@@ -4,6 +4,7 @@ import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import type { MessageKey } from "../../../core/i18n/languages";
 import type { FieldSchema } from "../../../form/schema";
+import { NumberDone } from "../../../ui/NumberDone";
 import { adviceFor } from "./advice";
 import { DeviceValues } from "./StreamValues";
 import { useStreamText } from "./useStreamText";
@@ -191,19 +192,22 @@ interface NumberProps {
   value: number;
   min: number;
   unit: string;
-  onChange: (value: number | undefined) => void;
+  onChange: (value: number) => void;
 }
 function NumberField({ label, value, min, unit, onChange }: NumberProps) {
   return (
     <Labelled label={label}>
       {(id) => (
         <span className="cv-num">
-          <input
+          <NumberDone
             id={id}
-            type="number"
             min={min}
             value={value || ""}
-            onChange={(e) => onChange(e.target.value ? Math.round(Number(e.target.value)) : undefined)}
+            onDone={(typed) => {
+              const n = Math.round(Number(typed));
+              // Пусто и ноль — прежнее значение
+              if (n > 0) onChange(Math.max(min, n));
+            }}
           />
           <small>{unit}</small>
         </span>

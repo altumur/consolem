@@ -3,6 +3,7 @@ import { motionSteps } from "../../form/storage/motionDetector";
 import { lazyPart } from "../../ui/lazyPart";
 import { deviceItems } from "./config/command";
 import { CaptionsValue, CirclesValue, PortValue, ToursValue, TrackValue } from "./planValues";
+import { PlanNote } from "./PlanNote";
 import { ExtraArchivesValue } from "./rec/ExtraArchivesValue";
 
 const MODES = ["none", "always", "motion", "sched", "replica", "backup"] as const;
@@ -22,6 +23,7 @@ export const cameraCard: ProfileCard = {
   Card: lazyPart(async () => (await import("./CameraCard")).CameraCard),
   HeadActions: lazyPart(async () => (await import("./copy/CopyDialog")).CopyButton),
   menu: deviceItems,
+  PlanNote,
   planSteps: motionSteps,
   planNames: {
     fisheyeCircles: "cam.circle",

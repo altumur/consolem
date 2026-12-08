@@ -11,6 +11,11 @@ export const detectorCard: ProfileCard = {
   planOnOff: true,
   planWords,
   planLines,
+  planText: ([, name, field], _, t) => {
+    if (name !== "neuralFilter") return {};
+    if (field === "enabled") return { label: { text: t("det.neuralFilter") } };
+    return field === "file" ? { label: { text: t("det.nn.filterFile") } } : {};
+  },
   Card: lazyPart(async () => (await import("./DetectorCard")).DetectorCard),
 };
 /** Поддетектор открывает окно своего детектора. */

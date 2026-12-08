@@ -55,7 +55,11 @@ export function Params({ unit, volumes }: { unit: Unit; volumes: readonly Unit[]
               hint="rec.retentionHint"
               type="number"
               value={edits.get("retentionDays")}
-              onChange={(v) => edits.set("retentionDays", Math.max(0, Math.round(Number(v))))}
+              onChange={(v) => {
+                // Пустое поле и число меньше нуля — не «без ограничения»
+                const days = Math.round(Number(v));
+                if (v.trim() !== "" && days >= 0) edits.set("retentionDays", days);
+              }}
             />
             <Fixed label="arc.kind" value={kindFull(unit.kind, provider)} />
             <Fixed label="arc.storage" hint="arc.storage.hint" value={t(`arc.storage.${type}`)} />

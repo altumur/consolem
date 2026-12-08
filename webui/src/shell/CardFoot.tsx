@@ -24,7 +24,10 @@ export function CardFoot({ uid }: { uid: string }) {
   const fieldName = useFieldName();
   const linesOf = usePlanLines();
   const labelsOf = (d: Draft) =>
-    linesOf(d.base, draftRows(d)).map(({ row, own }) => own?.label ?? fieldName(d.base, row.path));
+    linesOf(d.base, draftRows(d)).map(({ row, own }) => {
+      const field = own?.label ?? fieldName(d.base, row.path);
+      return d.base.uid === uid ? field : t("plan.inner", { name: d.base.name, field });
+    });
   const invalid = usePageInvalid();
   const job = useQueue((s) => s.job);
   const [plan, setPlan] = useState<"own" | "all" | null>(null);

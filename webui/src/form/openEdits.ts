@@ -4,6 +4,8 @@ import { createStore } from "zustand/vanilla";
 export interface Start {
   now: readonly unknown[];
   back: (() => void) | undefined;
+  /** «Применить» заканчивает правку */
+  untilApplied?: true;
 }
 /** Раздел в правке → значения, с которых её начали. */
 type Sections = ReadonlyMap<string, Start>;
@@ -25,6 +27,17 @@ export function setOpenEdit(uid: string, page: string, section: string, start: S
 /** Ушли с объекта. */
 export const closeEdits = (uid: string) =>
   edits.setState(({ open }) => ({ open: new Map([...open].filter(([key]) => !key.startsWith(`${uid}|`))) }));
+
+/** Правки объекта применили. */
+export const closeApplied = (uid: string) =>
+  edits.setState(({ open }) => ({
+    open: new Map(
+      [...open].map(([key, list]) => [
+        key,
+        key.startsWith(`${uid}|`) ? new Map([...list].filter(([, s]) => !s.untilApplied)) : list,
+      ]),
+    ),
+  }));
 
 /** Есть ли на вкладке раздел в правке. Вкладка — конец имени страницы: «camera.vid». */
 export function useUnfinished(uid: string): (tab: string) => boolean {

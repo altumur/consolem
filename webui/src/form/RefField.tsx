@@ -71,9 +71,12 @@ export function RefField({
   });
   const names = useNames(value);
   const chosen: Choice[] = value.map((uid) => ({ uid, name: names.get(uid) ?? uid }));
+  const isOwn = (u: { domainId?: string | null }) => !!self && u.domainId === self.domainId;
   // Нераспределённый сервер ещё не в домене
   const list = (found.data?.slice(0, SHORT) ?? [])
     .filter((u) => u.uid !== self?.uid && !(ref?.scope === "domain" && u.properties["allocated"] === false))
+    // Свой домен — первым
+    .toSorted((a, b) => Number(isOwn(b)) - Number(isOwn(a)))
     .map(({ uid, name }) => ({ uid, name }));
   const common = {
     items: list,

@@ -14,6 +14,7 @@ import { SEND_PATH, type SendMode } from "../sendMode";
 import { useCameraParts } from "../useChildren";
 import { configRows, type ConfigRow, type Reported } from "./configRows";
 import type { Command } from "./command";
+import { noteCommand } from "./ConfigNote";
 
 interface Props {
   unit: Unit;
@@ -44,6 +45,7 @@ export function ConfigDialog({ unit, mode, command, reported, onClose }: Props) 
   const add = () => {
     if (turnOn) editUnit(unit, SEND_PATH, "console");
     for (const { unit: of, path, to } of rows) editUnit(of, path, to);
+    noteCommand(unit.uid, { command, rows: turnOn ? [...rows, { unit, path: SEND_PATH, to: "console" }] : rows });
     toast(t(reset ? "cam.cfg.resetAdded" : "cam.cfg.loadAdded"));
     onClose();
   };

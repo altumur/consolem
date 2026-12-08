@@ -5,7 +5,7 @@ import { editUnit, useDrafts } from "../../../core/draft/drafts";
 import { useT } from "../../../core/i18n/I18n";
 import { Switch } from "../../../form/Field";
 import type { FieldSchema } from "../../../form/schema";
-import { UnitField } from "../../../form/SchemaFields";
+import { NumberDone } from "../../../ui/NumberDone";
 import { asPort, portKey, portOf, usePorts } from "./usePorts";
 
 /** Поля раздела «Поворотное устройство». */
@@ -14,6 +14,7 @@ export function PtzDeviceFields({ unit, schema }: { unit: Unit; schema: FieldSch
   const id = useId();
   const draft = useDrafts((s) => s.drafts[unit.uid]);
   const get = (name: string) => shown(unit, draft, ["properties", name]);
+  const address = get("ptzAddress");
   const on = get("ptzEnabled") !== false;
   const byPort = get("ptzSource") === "port";
   const set = (name: string, value: unknown) => editUnit(unit, ["properties", name], value);
@@ -80,13 +81,20 @@ export function PtzDeviceFields({ unit, schema }: { unit: Unit; schema: FieldSch
                 ))}
               </select>
             </div>
-            <UnitField
-              unit={unit}
-              parent={schema}
-              path={["properties", "ptzAddress"]}
-              schema={schema.properties["ptzAddress"] ?? {}}
-              locked={false}
-            />
+            <div>
+              <label htmlFor={`${id}a`}>{t("cam.plan.ptz.address")}</label>
+              <NumberDone
+                id={`${id}a`}
+                min={0}
+                max={255}
+                value={typeof address === "number" ? address : 1}
+                onDone={(typed) => {
+                  const n = parseInt(typed, 10);
+                  // Пустое поле — без правки: 0 тоже адрес
+                  if (Number.isFinite(n)) set("ptzAddress", Math.max(0, Math.min(255, n)));
+                }}
+              />
+            </div>
           </div>
           <small className="sub cs-hint">{t("cam.ptz.addressHint")}</small>
         </>

@@ -3,7 +3,7 @@ import { drafts } from "../../core/draft/drafts";
 import { setOwnSteps, useOwnSteps } from "../../core/draft/ownStep";
 import { useT } from "../../core/i18n/I18n";
 
-const REPLACE = "replace";
+export const REPLACE = "replace";
 const FIELDS = ["vendor", "model", "ip", "port"] as const;
 type Name = (typeof FIELDS)[number];
 export type Replacement = Readonly<Partial<Record<Name, string>>>;
@@ -40,6 +40,7 @@ export function usePutReplacement(unit: Unit): (next: Replacement) => void {
         // Команда не идёт операцией
         alone: true,
         label: t("ips.replace.label", { name: unit.name }),
+        was: changed.map((name) => ownValue(unit, name) || "—").join(" · "),
         result,
       },
     ]);

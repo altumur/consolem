@@ -3,7 +3,17 @@ import { useState } from "react";
 import { getCreatable } from "../../core/api/gen/contract";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { isRecord, same, shown } from "../../core/draft/draft";
-import { addSteps, dropSteps, editUnit, replaceStep, useDrafts, type DraftStep } from "../../core/draft/drafts";
+import {
+  addSteps,
+  drafts as store,
+  dropEdits,
+  dropSteps,
+  editUnit,
+  replaceStep,
+  useDrafts,
+  type DraftStep,
+} from "../../core/draft/drafts";
+import { setOwnSteps } from "../../core/draft/ownStep";
 import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
 import { isOf } from "../../core/kinds/abilities";
@@ -14,8 +24,11 @@ import type { Sub } from "../../form/detectors/shapes";
 import { newSubdetector } from "../../form/detectors/zones";
 import { asFields, type FieldSchema } from "../../form/schema";
 import { draftValues } from "../../form/useUnitSchema";
+import { toast } from "../../ui/toasts";
 
 const NONE: readonly DraftStep[] = [];
+const REMOVE = "deleteSubdetector";
+const UNDO_SECS = 10;
 
 /** Сервер сливает объекты по полям: поле, которого больше нет, уходит как null. */
 function withLost(value: unknown, saved: unknown): unknown {
@@ -63,7 +76,10 @@ export function useSubs(unit: Unit) {
   const drafts = useDrafts((s) => s.drafts);
   const steps = useDrafts((s) => s.steps[unit.uid]) ?? NONE;
   const children = useQuery(childrenQuery(unit.uid)).data ?? [];
-  const units = children.filter((u) => isOf(system, u.kind, "vms.subdetector/1"));
+  const leaving = steps.filter((s) => s.op === REMOVE);
+  const units = children.filter(
+    (u) => isOf(system, u.kind, "vms.subdetector/1") && !leaving.some((s) => s.item.uid === u.uid),
+  );
   const saved = units.map((u): Sub => {
     const draft = drafts[u.uid];
     return {
@@ -116,6 +132,31 @@ export function useSubs(unit: Unit) {
     kinds: offer && system.can("createOperation") ? kinds.map(String) : [],
     removing,
     endRemoving: () => setRemoving(null),
+    /** Удалит «Применить», шагом плана */
+    remove: ({ id, name }: Sub, opened: (id: string) => void) => {
+      const gone = children.find((u) => u.uid === id);
+      if (!gone) return;
+      const edits = drafts[id]?.edits ?? [];
+      const step = {
+        item: { uid: id, delete: true as const },
+        version: gone.version,
+        label: t("det.sub.removeStep", { name }),
+        result: t("cam.stream.willRemove"),
+      };
+      dropEdits(id);
+      setOwnSteps(unit.uid, REMOVE, [...leaving, step]);
+      toast(t("det.sub.removed", { name }), {
+        label: t("common.undo"),
+        secs: UNDO_SECS,
+        run: () => {
+          const waits = (store.getState().steps[unit.uid] ?? NONE).filter((s) => s.op === REMOVE && s.item.uid === id);
+          if (!waits.length) return;
+          dropSteps(waits);
+          for (const e of edits) editUnit(gone, e.path, e.value);
+          opened(id);
+        },
+      });
+    },
     /** Новый — в черновик; ответ — его id */
     create: (code: string, name: string): string => {
       const n = Date.now();

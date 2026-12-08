@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useText } from "../../../core/i18n/useText";
@@ -17,6 +17,7 @@ const COLORS = [
   ["#ff4d4f", "cam.text.red"],
   ["#000000", "cam.text.black"],
 ] as const;
+const ARROWS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 const STYLES = ["normal", "bold", "italic", "bold-italic"] as const;
 
 interface Props {
@@ -31,6 +32,7 @@ export function CaptionForm({ unit, of, fields, locked, onChange }: Props) {
   const t = useT();
   const text = useText();
   const id = useId();
+  const dots = useRef(new Map<number, HTMLButtonElement | null>());
   const fonts = useFonts(unit, fields, of.font);
   // Пустой текст не сохраняем: показываем ввод, пока в нём ничего нет
   const [emptied, setEmptied] = useState(false);
@@ -121,9 +123,20 @@ export function CaptionForm({ unit, of, fields, locked, onChange }: Props) {
           <div className="sf-wide">
             <label id={`${id}color`}>{t("cam.text.color")}</label>
             <div className="ot-cs" role="radiogroup" aria-labelledby={`${id}color`}>
-              {COLORS.map(([color, name]) => (
+              {COLORS.map(([color, name], i) => (
                 <button
                   key={color}
+                  ref={(dot) => void dots.current.set(i, dot)}
+                  tabIndex={of.color === color || (i === 0 && !COLORS.some(([c]) => c === of.color)) ? 0 : -1}
+                  onKeyDown={(e) => {
+                    const step = ARROWS[e.key];
+                    if (!step) return;
+                    e.preventDefault();
+                    const at = (i + step + COLORS.length) % COLORS.length;
+                    const next = COLORS[at];
+                    if (next) onChange({ color: next[0] });
+                    dots.current.get(at)?.focus({ preventScroll: true });
+                  }}
                   type="button"
                   role="radio"
                   aria-checked={of.color === color}

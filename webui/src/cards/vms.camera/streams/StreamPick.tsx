@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import type { Player } from "../../../core/video/player";
@@ -14,6 +14,7 @@ export function StreamPick({ camera, streams, player }: { camera: Unit; streams:
   const [chosen, setChosen] = useState("");
   const alive = streams.filter((s) => s.status?.link !== "offline");
   const picked = alive.find((s) => s.uid === chosen) ?? alive[0] ?? streams[0];
+  const rows = useRef(new Map<string, HTMLButtonElement | null>());
   const pick = (stream: Unit) => {
     setChosen(stream.uid);
     const { streamId, codec } = stream.properties;
@@ -32,7 +33,9 @@ export function StreamPick({ camera, streams, player }: { camera: Unit; streams:
         if (!step || !picked) return;
         e.preventDefault();
         const next = alive[(alive.indexOf(picked) + step + alive.length) % alive.length];
-        if (next) pick(next);
+        if (!next) return;
+        pick(next);
+        rows.current.get(next.uid)?.focus();
       }}
     >
       <div className="cv-sps-h">{t("cam.vid.stream")}</div>
@@ -45,6 +48,7 @@ export function StreamPick({ camera, streams, player }: { camera: Unit; streams:
         return (
           <button
             key={s.uid}
+            ref={(row) => void rows.current.set(s.uid, row)}
             type="button"
             role="radio"
             className="cv-sp"

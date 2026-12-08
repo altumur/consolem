@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { shown, type Path } from "../../../core/draft/draft";
 import { drafts, editUnit, useDrafts } from "../../../core/draft/drafts";
+import { setOwnSteps, useOwnSteps } from "../../../core/draft/ownStep";
 import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { childrenKey } from "../../../core/units/queries";
@@ -10,9 +11,10 @@ import { useNav } from "../../../core/nav/nav";
 import { AddDialog, kindsUnder } from "../../../form/AddDialog";
 import type { EditSection } from "../../../form/EditSections";
 import { setOpenEdit, useOpenEdits } from "../../../form/openEdits";
-import { DeleteDialog } from "../../../tree/DeleteDialog";
 import { Button } from "../../../ui/Button";
+import { Confirm } from "../../../ui/Confirm";
 import { Icon } from "../../../ui/Icon";
+import { toast } from "../../../ui/toasts";
 import { useSendMode } from "../sendMode";
 import { StreamColumn } from "./StreamColumn";
 
@@ -23,32 +25,37 @@ interface Was {
 }
 
 const PAGE = "camera.vid";
+const REMOVE = "deleteStream";
 /** Раздел «Параметры потоков»: поток — свой объект и свой черновик, а «Изменить» на всех одно. */
-export function useStreamsSection(camera: Unit, streams: Unit[]): EditSection {
+export function useStreamsSection(camera: Unit, all: Unit[]): EditSection {
   const t = useT();
+  const leaving = useOwnSteps(camera.uid, REMOVE);
+  const streams = all.filter((s) => !leaving.some((x) => x.item.uid === s.uid));
   const { can } = useSystem();
   const { on: send, rtsp } = useSendMode(camera);
   const open = useOpenEdits(camera.uid, PAGE).get("streams");
   const editing = open !== undefined;
   const close = () => setOpenEdit(camera.uid, PAGE, "streams", null);
   const start = () => {
-    const all = drafts.getState().drafts;
+    const drawn = drafts.getState().drafts;
+    const gone = leaving;
     const was = streams.flatMap((unit) =>
       [["name"], ...Object.keys(unit.properties).map((p) => ["properties", p])].map((path): Was => ({
         unit,
         path,
-        value: shown(unit, all[unit.uid], path),
+        value: shown(unit, drawn[unit.uid], path),
       })),
     );
     // Поля, которых при «Изменить» не было, вернёт снятие правки
     const back = () => {
+      setOwnSteps(camera.uid, REMOVE, gone);
       for (const unit of streams)
         for (const { path } of drafts.getState().drafts[unit.uid]?.edits ?? []) {
           const before = was.find((w) => w.unit.uid === unit.uid && w.path.join() === path.join());
           editUnit(unit, path, before?.value);
         }
     };
-    setOpenEdit(camera.uid, PAGE, "streams", { now: [], back });
+    setOpenEdit(camera.uid, PAGE, "streams", { now: [], back, untilApplied: true });
   };
   const cancel = () => {
     open?.back?.();
@@ -106,7 +113,21 @@ function Streams({ camera, streams, editing, send, rtsp }: Props) {
   const go = useNav((s) => s.go);
   const draft = useDrafts((s) => s.drafts[camera.uid]);
   const [adding, setAdding] = useState(false);
-  const [removing, setRemoving] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<Unit | null>(null);
+  const leaving = useOwnSteps(camera.uid, REMOVE);
+  // Удалит «Применить», шагом плана
+  const remove = ({ uid, name, version }: Unit) => {
+    setOwnSteps(camera.uid, REMOVE, [
+      ...leaving,
+      {
+        item: { uid, delete: true },
+        version,
+        label: t("cam.stream.removeStep", { name }),
+        result: t("cam.stream.willRemove"),
+      },
+    ]);
+    toast(t("cam.stream.removeLater", { name }));
+  };
   const url = shown(camera, draft, ["properties", "rtspUrl"]);
   const canAdd = kindsUnder(system, camera.kind).some((k) => system.kinds.get(k)?.implements?.includes("vms.stream/1"));
   return (
@@ -129,7 +150,7 @@ function Streams({ camera, streams, editing, send, rtsp }: Props) {
             rtsp={rtsp}
             editing={editing}
             send={send}
-            onRemove={() => setRemoving(s.uid)}
+            onRemove={() => setRemoving(s)}
           />
         ))}
       </div>
@@ -167,7 +188,22 @@ function Streams({ camera, streams, editing, send, rtsp }: Props) {
           onCreated={() => void client.invalidateQueries({ queryKey: childrenKey(camera.uid) })}
         />
       )}
-      {removing !== null && <DeleteDialog ids={[removing]} onClose={() => setRemoving(null)} />}
+      {removing !== null && (
+        <Confirm
+          title={t("cam.stream.ask")}
+          action={t("delete.action")}
+          danger
+          count={1}
+          onConfirm={() => remove(removing)}
+          onClose={() => setRemoving(null)}
+        >
+          <ul className="bk-del">
+            <li>{t("cam.stream.ask1", { name: removing.name })}</li>
+            <li>{t("cam.stream.ask2")}</li>
+            <li>{t("cam.stream.ask3")}</li>
+          </ul>
+        </Confirm>
+      )}
     </>
   );
 }

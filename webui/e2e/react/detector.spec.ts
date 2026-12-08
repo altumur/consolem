@@ -103,3 +103,41 @@ test("нейросеть: путь вручную, сервер файла не 
   await page.locator(".nn-path").getByRole("button").click();
   await expect(page.locator("main .nn-err[role=alert]")).toContainText("не нашёл файл");
 });
+
+test("поддетектор удаляют шагом плана; уведомление возвращает его с правками", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${PASSAGE}`);
+  await page.getByRole("button", { name: "В обе стороны" }).click();
+  const remove = async () => {
+    await page.getByRole("button", { name: "Удалить поддетектор…" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("Пропадут линия и настройки поддетектора.");
+    await dialog.getByRole("textbox").fill("1");
+    await page.keyboard.press("Enter");
+  };
+  await remove();
+  await expect(page.getByText("— Удалить: поддетектор «Въезд на парковку»")).toBeVisible();
+  await page.getByRole("button", { name: "Отменить" }).click();
+  await expect(page.locator(".dw-sub").getByLabel("Имя", { exact: true })).toHaveValue("Въезд на парковку");
+  await expect(page.getByRole("button", { name: "Показать план (1)" })).toBeVisible();
+  await remove();
+  expect((await fetch(`${stand.url}/units/${PASSAGE}`)).status).toBe(200);
+  await apply(page);
+  await expect.poll(async () => (await fetch(`${stand.url}/units/${PASSAGE}`)).status).toBe(404);
+});
+
+test("нейрофильтр: правка видна, план называет файл", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${TRACKER}`);
+  const on = page.getByRole("switch", { name: "Включить нейрофильтр" });
+  await on.click();
+  await expect(on).toHaveAttribute("aria-checked", "true");
+  await on.click();
+  await expect(on).toHaveAttribute("aria-checked", "false");
+  await on.click();
+  const file = page.getByLabel("Файл нейрофильтра");
+  await file.selectOption({ index: 1 });
+  await page.getByRole("button", { name: "Показать план (2)" }).click();
+  await expect(page.getByRole("dialog").getByRole("cell", { name: "Файл нейрофильтра", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await apply(page);
+  expect((await propertiesOf(stand.url, TRACKER))["neuralFilter"]).toMatchObject({ enabled: true });
+});
