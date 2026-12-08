@@ -32,44 +32,52 @@
   const inFolder = async (env, folderId) => (await env.pages(`/units?folderId=${folderId}&limit=1000`)).map((u) => u.uid);
 
   /* Объект тестов механизма — у самой системы (GET /kinds, GET /units), а не камера набора (запрос владельца 184500Z): так
-     правка, версии, операции и откат проверяются и у системы без VMS (набор agents). Есть камера «Главный вход» — она: на demo
-     тесты проверяют то же, что раньше. Иначе — первый объект вида с переименованием (capability rename; domain и folder не в
-     счёт), у которого правится имя (Unit.writable). Такого нет — SKIP: системе нечего показать.
-     str — свойство-строка вида без ограничений (правка «другого поля»), folder — папка того же домена, где объекта нет (шаг
-     folders, если у вида есть capability folders), others — другие переименуемые объекты (длинная операция), сначала того же вида */
+     правка, версии, операции и откат проверяются и у системы без VMS (набор agents). Есть камера «Главный вход» и её имя
+     правится — она: на demo тесты проверяют то же, что раньше. Иначе — первый объект на связи вида с переименованием
+     (capability rename; domain и folder не в счёт), у которого правится имя (Unit.writable). Такого нет — SKIP: системе
+     нечего показать. Каждый вид читается одной короткой страницей: у стенда могут быть десятки тысяч объектов.
+     str — свойство-строка свободного текста (short, description, comment, note) без ограничений схемы: правка «другого поля»;
+     folder — папка того же домена, где объекта нет (шаг folders, если у вида есть capability folders) */
   const CORE = new Set(["domain", "folder"]);
+  const FREE_TEXT = ["short", "description", "comment", "note"];
   const nameOk = (u) => !u.writable || u.writable.includes("name");
+  const online = (u) => (u.status || {}).link !== "offline";
   const plainStr = (s) => !!s && s.type === "string" && !s.readOnly && !s.writeOnly && !s.enum && s.const === undefined && !s.format && !s.pattern && !s.minLength
     && !["x-immutable", "x-ref", "x-bound-to", "x-transient", "x-dev", "x-rights", "x-unique", "x-hidden"].some((k) => k in s);
+  const renamable = async (env) => (await env.ok("GET", "/kinds")).items.filter((k) => !CORE.has(k.kind) && (k.capabilities || []).includes("rename"));
+  const firstOf = async (env, k, n) => (await env.ok("GET", `/units?kind=${encodeURIComponent(k.kind)}&limit=${n}`)).items.filter(nameOk);
   async function subject(env) {
-    const kinds = (await env.ok("GET", "/kinds")).items.filter((k) => !CORE.has(k.kind) && (k.capabilities || []).includes("rename"));
-    const ofKind = async (k) => (await env.pages(`/units?kind=${encodeURIComponent(k.kind)}&limit=1000`)).filter(nameOk);
-    const camKind = cam && kinds.find((k) => k.kind === "camera");
+    const kinds = await renamable(env);
     let kind = null, u = null;
-    if (camKind) [kind, u] = [camKind, await env.ok("GET", U(cam.id))];
+    const camKind = cam && kinds.find((k) => k.kind === "camera");
+    if (camKind) {
+      const got = await env.ok("GET", U(cam.id));
+      if (nameOk(got)) [kind, u] = [camKind, got];
+    }
     for (const k of kinds) {
       if (u) break;
-      const list = await ofKind(k);
-      if (list.length) [kind, u] = [k, list[0]];
+      const x = (await firstOf(env, k, 20)).find(online);
+      if (x) [kind, u] = [k, x];
     }
-    if (!u) ApiTest.skip("у системы нет объекта, который можно переименовать");
+    if (!u) ApiTest.skip("у системы нет объекта на связи, который можно переименовать");
     const schema = (kind.schema || {}).properties || {};
     const can = (n) => !u.writable || u.writable.includes(n);
-    const str = ["short"].concat(Object.keys(schema)).find((n) => plainStr(schema[n]) && can(n)) || null;
+    const str = FREE_TEXT.find((n) => plainStr(schema[n]) && can(n)) || null;
     const folders = (kind.capabilities || []).includes("folders")
-      ? (await env.pages("/units?kind=folder&limit=1000")).filter((f) => (f.domainId || null) === (u.domainId || null) && !(u.folders || []).includes(f.uid)) : [];
-    const others = [];
-    for (const k of [kind].concat(kinds.filter((x) => x !== kind))) {
-      if (others.length >= 19) break;
-      others.push(...(await ofKind(k)).filter((x) => x.uid !== u.uid).slice(0, 19 - others.length));
-    }
-    return { u, kind: kind.kind, str, folder: folders[0] || null, others };
+      ? (await env.ok("GET", "/units?kind=folder&limit=100")).items.filter((f) => (f.domainId || null) === (u.domainId || null) && !(u.folders || []).includes(f.uid)) : [];
+    return { u, kind: kind.kind, str, folder: folders[0] || null };
   }
-  // Длинная операция: 19 других объектов и объект теста последним шагом. Пока она идёт, с ней можно делать что угодно
-  const longOf = async (env, s) => {
-    const all = s.others.concat(s.u);
+  // Длинная операция: до 19 других объектов (сначала того же вида) и объект теста последним шагом. Пока она идёт, с ней
+  // можно делать что угодно
+  async function longOf(env, s) {
+    const kinds = await renamable(env), others = [];
+    for (const k of kinds.sort((a, b) => (b.kind === s.kind) - (a.kind === s.kind))) {
+      if (others.length >= 19) break;
+      others.push(...(await firstOf(env, k, 20)).filter((x) => x.uid !== s.u.uid).slice(0, 19 - others.length));
+    }
+    const all = others.concat(s.u);
     return plan(all.map((x) => named(x.uid, `${x.name} 2`)), await vers(env, all.map((x) => x.uid)));
-  };
+  }
 
   /* ===== PATCH /units/{uid} — сразу, без очереди (переименование в дереве) ===== */
 
@@ -442,6 +450,8 @@
     const was = await env.ok("GET", U(id));
     // Поля — имя и свойство-строка вида; папки — шагом folders, если вид кладётся в папки и в домене есть другая папка
     const patch = Object.assign({ name: "Временное имя" }, s.str ? { properties: { [s.str]: "1c" } } : {});
+    // У камеры — ещё режим записи, как раньше: откат перечисления VMS
+    if (s.kind === "camera") patch.properties = Object.assign(patch.properties || {}, { recordMode: "motion" });
     const steps = [{ uid: id, patch }].concat(s.folder ? [{ uid: id, folders: (was.folders || []).concat(s.folder.uid) }] : []);
     const op = await env.runOperation(plan(steps, { [id]: was.version }));
     const res = await env.call("POST", `/operations/${op.id}/revert`);
@@ -454,14 +464,15 @@
     } else assert.eq([back.ok, back.failed], [1, 0], "поля вернулись");
     const d = await env.ok("GET", U(id));
     assert.eq([d.name, s.str ? d.properties[s.str] : null], [was.name, s.str ? was.properties[s.str] : null], "поля вернулись");
+    if (s.kind === "camera") assert.eq(d.properties.recordMode, was.properties.recordMode, "режим записи вернулся");
     const twice = await env.call("POST", `/operations/${op.id}/revert`);
     assert.status(twice, 409, "NOT_REVERTIBLE", "второй раз");
     assert.eq(twice.body.params.reason, "reverted", "причина");
     assert.status(await env.call("GET", `/operations/${UNKNOWN}`), 404, "NOT_FOUND");
   }, { needs: ["createOperation", "getOperation", "revertOperation", "listKinds", "listUnits"] });
 
-  // Чужая правка — мимо стопки отката. Правка путём API всегда в стопке (и становится верхней), мимо неё меняет только
-  // система: детектор пропал (событие стенда device.lost) — камеры, что писали по нему, теряют его из recordDetectorIds
+  // Правка мимо стопки отката — от системы: детектор пропал (событие стенда device.lost), камеры, что писали по нему,
+  // теряют его из recordDetectorIds. Правка путём API всегда в стопке своего автора (и становится там верхней)
   const dets = FX.devices.filter((d) => d.type === "det").slice(0, 2).map((d) => d.id);
   const lost = (env, id) => env.ok("POST", "/test/events", { type: "device.lost", deviceId: id });
   const recordBy = async (env, ids) => env.ok("PATCH", U(cam.id), { properties: { recordDetectorIds: ids } }, at(await ver(env, cam.id)));
@@ -479,7 +490,7 @@
     const done = await env.finished(res.id);
     assert.eq(done.items.map((x) => [x.state, x.code]), [["fail", "VERSION_MISMATCH"]], "откат не выполнен");
     assert.eq((await env.ok("GET", U(id))).name, "Имя от B", "чужая правка цела");
-  }, { needs: ["patchUnit", "createOperation", "revertOperation", "testActAs", "listKinds", "listUnits"] });
+  }, { needs: ["patchUnit", "createOperation", "getOperation", "revertOperation", "testActAs", "listKinds", "listUnits"] });
 
   test("Операция: «Отменить» после правки системы (device.lost) того же поля — шаг отката fail VERSION_MISMATCH, чужое не затирается", async () => {
     const env = await makeEnv();
@@ -673,7 +684,7 @@
     await actAs(env, a);
     await redo(env, opA);
     assert.eq((await env.ok("GET", U(id))).name, "Имя от A", "повтор A после правки B");
-  }, { needs: ["patchUnit", "listOperations", "revertOperation", "redoOperation", "testActAs", "listKinds", "listUnits"] });
+  }, { needs: ["patchUnit", "listOperations", "getOperation", "revertOperation", "redoOperation", "testActAs", "listKinds", "listUnits"] });
 
   test("Чужая операция: cancel и retry-failed — с правом на её объекты; без права — 403 PERMISSION_DENIED", async () => {
     const env = await makeEnv();
@@ -686,7 +697,7 @@
     const stopped = await env.ok("POST", `/operations/${long.id}/cancel`);
     assert.eq([stopped.state, stopped.actor], ["done", meLogin()], "администратор остановил чужую операцию");
     await actAs(env, meLogin());
-    // Неудачный шаг у любой системы: команды, которой у вида нет, — fail NOT_FOUND при выполнении (камера на сервере без связи — только у VMS)
+    // Неудачный шаг у любой системы: команды, которой у вида нет, — fail при выполнении, код — у системы (камера на сервере без связи — только у VMS)
     const op = await env.runOperation(plan([{ uid: s.u.uid, action: "нет-такой-команды", params: {} }], await vers(env, [s.u.uid])));
     assert.eq(op.failed, 1, "шаг не выполнен");
     await actAs(env, none);
@@ -695,7 +706,7 @@
     const again = await env.call("POST", `/operations/${op.id}/retry-failed`);
     assert.status(again, 202, null, "retry-failed с правом");
     assert.eq([again.body.retryOf, again.body.actor], [op.id, admin], "повтор — операция того, кто повторил");
-  }, { needs: ["createOperation", "cancelOperation", "retryFailedOperation", "listOperations", "testActAs", "listKinds", "listUnits"] });
+  }, { needs: ["createOperation", "getOperation", "cancelOperation", "retryFailedOperation", "listOperations", "testActAs", "listKinds", "listUnits"] });
 
   test("Повтор: чужая правка поля — шаг fail VERSION_MISMATCH, чужое цело; созданное не создаётся заново; не откатившееся не повторяется", async () => {
     const env = await makeEnv();

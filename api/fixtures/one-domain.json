@@ -6052,7 +6052,6 @@
      },
      "templateId": {
       "type": "string",
-      "format": "uuid",
       "description": "configMode: template. Копируются разрешение и частота кадров потоков, сами потоки, firmware. Адрес, логин, пароль, имя, записи, папки, детекторы, norm — нет. Другая модель или нет камеры — 422 VALIDATION_FAILED, field: templateId",
       "x-immutable": true,
       "x-transient": true
@@ -37613,7 +37612,9 @@
     "journalSearch",
     "journalAudit",
     "autoRules",
-    "ruleSteps"
+    "ruleSteps",
+    "moveCheckLicense",
+    "moveWaitLink"
    ],
    "sections": [
     {

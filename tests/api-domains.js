@@ -269,7 +269,7 @@
     assert.status(old, 200, null, "без waitLink: 200, операция законченная");
     assert.eq([old.body.state, old.body.items.map((x) => [x.state, x.code, "waitsFor" in x])], ["done", [["ok", null, false]]], "шаг выполнен сразу");
     assert.eq((await env.ok("GET", U(off2.id))).properties.allocated, true, "без waitLink — принят без связи");
-  }, { needs: ["createOperation", "getOperation", "cancelOperation", "implements:vms.server/1"] });
+  }, { needs: ["feature:moveWaitLink", "createOperation", "getOperation", "cancelOperation", "implements:vms.server/1"] });
 
   test("Серверы: приём с waitLink (0.62.0) — связь появилась (unit.link): шаг выполняется, operation.progress, сервер принят", async () => {
     const [off] = offUnalloc;
@@ -291,7 +291,7 @@
     await ApiTest.settle();
     stop();
     assert.ok(seen.some((m) => m.type === "operation.progress" && m.entityId === res.body.id && m.payload.item.state === "ok"), "operation.progress шага");
-  }, { needs: ["createOperation", "getOperation", "testEvent", "implements:vms.server/1"] });
+  }, { needs: ["feature:moveWaitLink", "createOperation", "getOperation", "testEvent", "implements:vms.server/1"] });
 
   // Пункт F89 (контракт 0.62.0): функция лицензии servers — серверы, принятые в домен; checkLicense шага move проверяет место
   const licRow = async (env, dom) => (await env.list(`/licenses?domainId=${dom}`)).find((l) => l.kind === "servers");
@@ -359,7 +359,7 @@
     const sys = (await env.list("/licenses")).find((l) => l.kind === "servers");
     const keys = await env.list("/licenses/keys");
     assert.eq(sys.used, keys.flatMap((k) => k.features.filter((f) => f.code === "servers")).reduce((n, f) => n + f.used, 0), "система: сумма ключей");
-  }, { needs: ["createOperation", "getOperation", "retryFailedOperation", "listLicenses", "listLicenseKeys", "listUnits", "implements:vms.server/1"] });
+  }, { needs: ["feature:moveCheckLicense", "createOperation", "getOperation", "retryFailedOperation", "listLicenses", "listLicenseKeys", "listUnits", "implements:vms.server/1"] });
 
   test("Серверы: приём с checkLicense (0.62.0) — пул ключа занят: отказ LICENSE_EXCEEDED с занятым и всего по пулу, хотя в строке домена место есть", async () => {
     const probe = await makeEnv();
@@ -377,7 +377,7 @@
     const op = await env.runOperation({ idempotencyKey: key(), items: [licStep(s, free, { checkLicense: true })], expectedVersions: await vers(env, [s.id]) });
     assert.eq([op.items[0].state, op.items[0].code, op.items[0].params], ["fail", "LICENSE_EXCEEDED", { kind: "servers", used: pool, total: pool }], "пул занят: отказ, params — пул");
     assert.eq((await env.ok("GET", U(s.id))).properties.allocated, false, "сервер не принят");
-  }, { needs: ["createOperation", "listLicenses", "listLicenseKeys", "implements:vms.server/1"] });
+  }, { needs: ["feature:moveCheckLicense", "createOperation", "listLicenses", "listLicenseKeys", "implements:vms.server/1"] });
 
   test("Серверы: приём с waitLink (0.62.0) — пауза и продолжение операции ожидание не снимают; связь появилась — шаг выполнен", async () => {
     const [off] = offUnalloc;
@@ -401,7 +401,7 @@
     // unit.link — только у сервера: связь устройства меняет device.signal
     const dev = FX.devices[0];
     assert.status(await env.call("POST", "/test/events", { type: "unit.link", deviceId: dev.id, online: false }), 422, "NOT_SUPPORTED", "unit.link у устройства");
-  }, { needs: ["createOperation", "getOperation", "pauseOperation", "resumeOperation", "testEvent", "implements:vms.server/1"] });
+  }, { needs: ["feature:moveWaitLink", "createOperation", "getOperation", "pauseOperation", "resumeOperation", "testEvent", "implements:vms.server/1"] });
 
   test("Серверы: повтор операции с тем же idempotencyKey — тот же ответ, второй раз не выполняется", async () => {
     const env = await makeEnv();
