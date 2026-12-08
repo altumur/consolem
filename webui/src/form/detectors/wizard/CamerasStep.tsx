@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { modelOf } from "../../../core/units/modelOf";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
+import { useDomains } from "../../../core/domain/domain";
 import { useT } from "../../../core/i18n/I18n";
 import { Icon } from "../../../ui/Icon";
 import { editWizard, type WizardDraft } from "./draft";
@@ -8,6 +9,8 @@ import { count, matches, type Dimension, type Picked } from "./facets";
 import type { WizardPlan } from "./usePlan";
 
 const SHOWN = 4;
+const short = ({ properties: { short: n } }: Unit) =>
+  (typeof n === "string" || typeof n === "number") && String(n).trim() ? `${n}. ` : "";
 const toggle = (uids: readonly string[], on: boolean) =>
   editWizard(({ cameras }) => ({
     cameras: on ? [...new Set([...cameras, ...uids])] : cameras.filter((c) => !uids.includes(c)),
@@ -16,6 +19,7 @@ const toggle = (uids: readonly string[], on: boolean) =>
 /** Шаг «На каких камерах». */
 export function CamerasStep({ draft, plan }: { draft: WizardDraft; plan: WizardPlan }) {
   const t = useT();
+  const domains = useDomains().data ?? [];
   const [picked, setPicked] = useState<Picked>({});
   const { cameras, choice, names, why, query } = plan;
   const serverOf = (c: Unit) => names.servers.get(c.properties["serverId"]) ?? "";
@@ -29,6 +33,11 @@ export function CamerasStep({ draft, plan }: { draft: WizardDraft; plan: WizardP
       id: "folder",
       label: t("det.wz.dim.folder"),
       of: (c) => (c.folders ?? []).map((uid) => names.folders.get(uid) ?? ""),
+    },
+    {
+      id: "domain",
+      label: t("det.wz.dim.domain"),
+      of: (c) => domains.flatMap((d) => (d.uid === c.domainId ? d.name : [])),
     },
   ];
   const words = query.trim().toLocaleLowerCase();
@@ -95,10 +104,21 @@ export function CamerasStep({ draft, plan }: { draft: WizardDraft; plan: WizardP
                 onChange={(e) => toggle([c.uid], e.target.checked)}
               />
               <span className="cp-name">
-                <Icon name="cctv" />
+                <span className="ici ici-camera">
+                  <Icon name="cctv" />
+                </span>{" "}
+                {short(c)}
                 {c.name}
               </span>
-              <span className="cp-meta">{[modelOf(c) || "—", serverOf(c)].filter(Boolean).join(" · ")}</span>
+              <span className="cp-meta">
+                {[modelOf(c) || "—", serverOf(c)].filter(Boolean).join(" · ")}
+                {plan.world.offline.has(c.properties["serverId"]) && (
+                  <>
+                    {" "}
+                    · <span className="bk-bad">{t("det.wz.no.offline")}</span>
+                  </>
+                )}
+              </span>
               {note && (
                 <span className="cp-note" title={note}>
                   {note}

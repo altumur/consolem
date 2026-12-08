@@ -3,18 +3,19 @@ import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import type { MessageKey } from "../../core/i18n/languages";
 import type { Settings } from "../../form/detectors/family";
-import { sizeOf } from "../../form/detectors/rows";
+import { isWhole, sizeOf } from "../../form/detectors/rows";
 import { hasSize } from "../../form/detectors/sections";
-import { detectorShapes, subColor, subShapes, swapAreas, type Sub } from "../../form/detectors/shapes";
+import { detectorShapes, subShapes, swapAreas } from "../../form/detectors/shapes";
 import { useFrame, type Frame } from "../../form/detectors/useFrame";
 import { ZoneFrame } from "../../form/detectors/ZoneFrame";
 import type { FieldSchema } from "../../form/schema";
 import { DeleteDialog } from "../../tree/DeleteDialog";
 import { Button } from "../../ui/Button";
 import { ColumnGrip } from "../../ui/ColumnGrip";
-import { Icon } from "../../ui/Icon";
 import { toast } from "../../ui/toasts";
+import { Drawing, Focus, FreezeButton, PlayLine } from "./FrameHead";
 import { Panel, type PanelTab } from "./Panel";
+import { useSubType } from "./SubTab";
 import { useSettings, useSubs } from "./useDetector";
 
 const WIDTH_KEY = "consolem-dw-rw";
@@ -41,6 +42,9 @@ export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Pro
   const [share, setShare] = useState(savedShare);
   const [zones, setZones] = useState(true);
   const [sizes, setSizes] = useState(false);
+  const [frozen, setFrozen] = useState(false);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const typeOf = useSubType(list);
 
   const open = list.subs.find((s) => s.id === sub);
   const plain = settings.family === "other" || settings.family === "meta";
@@ -79,12 +83,14 @@ export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Pro
               name={unit.name}
               subs={list.subs}
               current={onSub ? current : undefined}
+              typeOf={typeOf}
+              onHover={setHovered}
               onPick={(s) => show(s ? "sub" : "det", s?.id)}
             />
           )}
           <div className="dw-tools">
             {frame.draw && <Drawing frame={frame} />}
-            {(!plain || subs.length > 0) && (
+            {!plain && (
               <span className="dw-lay">
                 <span className="sub dw-tools-l">{t("det.show")}</span>
                 <Button
@@ -96,6 +102,7 @@ export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Pro
                 >
                   {t("det.zonesShort")}
                 </Button>
+                {camera && <FreezeButton frozen={frozen} onToggle={() => setFrozen(!frozen)} />}
               </span>
             )}
           </div>
@@ -104,6 +111,9 @@ export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Pro
             frame={frame}
             pale={rest.flatMap((d) => d.shapes)}
             size={sizes && hasSize(settings) ? sizeOf(settings.values["objectSize"]) : null}
+            onSize={(size) => settings.set("objectSize", isWhole(size) ? undefined : size)}
+            frozen={frozen}
+            hovered={hovered}
             hidden={!zones}
             locked={settings.locked}
             onTap={(key) => {
@@ -113,6 +123,7 @@ export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Pro
             }}
           />
           <p className="sub dw-hint">{t(hintOf(settings, frame))}</p>
+          {camera && camera.status?.link !== "offline" && <PlayLine frozen={frozen} />}
         </div>
         <ColumnGrip
           label={t("det.width.settings")}
@@ -151,64 +162,13 @@ export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Pro
   );
 }
 
-interface FocusProps {
-  name: string;
-  subs: readonly Sub[];
-  /** undefined — открыт сам детектор, null — список поддетекторов */
-  current: Sub | null | undefined;
-  onPick: (sub: Sub | null) => void;
-}
-/** Чьи зоны на кадре яркие. */
-function Focus({ name, subs, current, onPick }: FocusProps) {
-  const t = useT();
-  const chip = (s: Sub | null, text: string, color: string) => {
-    const on = s ? current?.id === s.id : current === undefined;
-    const off = s?.values["enabled"] === false;
-    return (
-      <button
-        key={s?.id ?? ""}
-        type="button"
-        role="radio"
-        aria-checked={on}
-        className={["dw-fc", on && "on", off && "off"].filter(Boolean).join(" ")}
-        onClick={() => onPick(s)}
-      >
-        {on ? <Icon name="check" /> : <i className="dw-tdot" style={{ background: color }} />}
-        <span>{text}</span>
-        {off && <span className="sub">{t("common.off")}</span>}
-      </button>
-    );
-  };
-  return (
-    <div className="dw-focus" role="radiogroup" aria-label={t("det.focus")}>
-      <span className="sub dw-tools-l">{t("det.focus")}</span>
-      {chip(null, name, "var(--dw-in)")}
-      {subs.map((s, i) => chip(s, s.name, subColor(i)))}
-    </div>
-  );
-}
-
-function Drawing({ frame }: { frame: Frame }) {
-  const t = useT();
-  if (!frame.draw) return null;
-  return (
-    <>
-      <span className="dw-drawing">
-        <i className="dw-sw" style={{ background: frame.draw.color }} />
-        <span>{t("det.drawing", { what: frame.draw.name })}</span>
-      </span>
-      <Button small onClick={() => frame.start(null)}>
-        {t("common.undo")}
-      </Button>
-    </>
-  );
-}
-
 function hintOf({ family }: Settings, { draw, areas, selected }: Frame): MessageKey {
   if (draw?.tool === "quad") return "det.hint.quad";
   if (draw?.tool === "line") return "det.hint.line";
   if (draw && areas.started.length && !areas.drag) return "det.hint.poly";
-  if (draw) return draw.key === "ex" || draw.key.endsWith("/x") ? "det.hint.ex" : "det.hint.in";
+  if (draw?.key.endsWith("/x")) return "det.hint.subEx";
+  if (draw?.key.startsWith("visit:")) return "det.hint.visitDraw";
+  if (draw) return draw.key === "ex" ? "det.hint.ex" : "det.hint.in";
   if (family === "visitors") return "det.hint.visitors";
   if (selected) return "det.hint.selected";
   if (family === "other") return "det.hint.other";

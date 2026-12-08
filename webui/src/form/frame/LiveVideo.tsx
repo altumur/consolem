@@ -4,9 +4,17 @@ import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Player } from "../../core/video/player";
+import { Icon } from "../../ui/Icon";
 
+interface Props {
+  camera: Pick<Unit, "uid" | "status">;
+  /** Стоп-кадр */
+  frozen?: boolean;
+  /** Сказать на кадре, что это живое видео */
+  tag?: boolean;
+}
 /** Живое видео камеры под рисунком: идёт сразу, без звука. */
-export function LiveVideo({ camera: { uid, status } }: { camera: Pick<Unit, "uid" | "status"> }) {
+export function LiveVideo({ camera: { uid, status }, frozen = false, tag = false }: Props) {
   const t = useT();
   const allowed = useSystem().can("startUnitLive");
   const [player] = useState(() => {
@@ -20,10 +28,29 @@ export function LiveVideo({ camera: { uid, status } }: { camera: Pick<Unit, "uid
   useEffect(() => {
     if (allowed && !offline) player.watch();
   }, [player, allowed, offline]);
+  useEffect(() => {
+    if (player.store.getState().paused !== frozen) player.toggle();
+  }, [player, frozen]);
+  const off = failed || offline || !allowed;
   return (
     <>
       <video className="live-video" ref={attach} muted playsInline />
-      {(failed || offline || !allowed) && <span className="live-note">{t("frame.noVideo")}</span>}
+      {off && <span className="live-note">{t("frame.noVideo")}</span>}
+      {tag && !off && (
+        <span className="dw-tag">
+          <LiveMark frozen={frozen} />
+        </span>
+      )}
+    </>
+  );
+}
+
+export function LiveMark({ frozen }: { frozen: boolean }) {
+  const t = useT();
+  return (
+    <>
+      {frozen ? <Icon name="pause" size={12} /> : <i className="dw-rec" />}
+      {t(frozen ? "det.frame.freeze" : "det.frame.live")}
     </>
   );
 }

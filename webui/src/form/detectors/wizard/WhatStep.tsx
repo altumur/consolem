@@ -4,6 +4,10 @@ import { editWizard, type WizardDraft } from "./draft";
 import type { Choice } from "./plan";
 import type { WizardPlan } from "./usePlan";
 
+const ANALYTICS = ["meta", "faceTV", "faceVA", "faceVL"] as const;
+const LONG = 8;
+const models = (list: readonly string[]) =>
+  list.slice(0, 2).join(", ") + (list.length > 2 ? ` +${list.length - 2}` : "");
 const pickChoice = (key: string) => editWizard((d) => (d.choice === key ? {} : { choice: key, values: {}, zones: {} }));
 
 /** Шаг «Что создать»: один вид детектора. */
@@ -15,10 +19,10 @@ export function WhatStep({ draft, plan }: { draft: WizardDraft; plan: WizardPlan
   const found = plan.choices.filter((c) => c.name.toLocaleLowerCase().includes(words));
   const about = (c: Choice) => {
     if (c.option)
-      return draft.camera
-        ? ""
-        : [t("det.wz.able", { n: c.cameras }), c.models.slice(0, 2).join(", ")].filter(Boolean).join(" · ");
+      return draft.camera ? "" : [t("det.wz.able", { n: c.cameras }), models(c.models)].filter(Boolean).join(" · ");
     if (c.values["analyticsKind"] === undefined) return "";
+    const own = ANALYTICS.find((k) => k === c.values["analyticsKind"]);
+    if (own) return t(`det.wz.about.${own}`);
     const events = plan.eventsOf(c).map((e) => e.label);
     return events.length ? t("det.wz.events", { names: events.join(", ") }) : t("det.wz.eventsNone");
   };
@@ -35,23 +39,25 @@ export function WhatStep({ draft, plan }: { draft: WizardDraft; plan: WizardPlan
             choice={choice}
             on={choice.key === draft.choice}
             why={locked ? plan.why(choice, locked) : ""}
-            about={about(choice)}
+            about={(locked && plan.clash(choice, locked)) || about(choice)}
           />
         ))}
-        {!list.length && <p className="sub">{plan.ready ? empty : t("common.loading")}</p>}
+        {!list.length && <p className="sub">{plan.ready ? empty : t("det.wz.reading")}</p>}
       </div>
     );
   return (
     <section className="cp-col">
-      <input
-        type="text"
-        className="rl-tpl-q"
-        value={query}
-        placeholder={t("det.wz.find")}
-        aria-label={t("det.wz.find")}
-        autoComplete="off"
-        onChange={(e) => setQuery(e.target.value)}
-      />
+      {plan.choices.length >= LONG && (
+        <input
+          type="text"
+          className="rl-tpl-q"
+          value={query}
+          placeholder={t("det.wz.find")}
+          aria-label={t("det.wz.find")}
+          autoComplete="off"
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      )}
       {!found.length && words && <p className="sub">{t("common.nothing")}</p>}
       <div className="cp-scroll dc-what2">
         {column(
@@ -64,7 +70,7 @@ export function WhatStep({ draft, plan }: { draft: WizardDraft; plan: WizardPlan
           found.filter((c) => c.option),
           t("det.wz.builtin"),
           t(draft.camera ? "det.wz.builtinOne" : "det.wz.builtinMany"),
-          t("det.wz.builtinNone"),
+          t(draft.camera ? "det.wz.builtinNoneOne" : "det.wz.builtinNone"),
         )}
       </div>
     </section>
@@ -72,13 +78,12 @@ export function WhatStep({ draft, plan }: { draft: WizardDraft; plan: WizardPlan
 }
 
 function Row({ choice: { key, name }, on, why, about }: { choice: Choice; on: boolean; why: string; about: string }) {
-  const small = why || about;
   return (
     <label className={why ? "cp-det dc-off" : "cp-det"} title={why || undefined}>
       <input type="radio" name="detChoice" checked={on} disabled={!!why} onChange={() => pickChoice(key)} />
       <span className="cp-det-nm">
         {name}
-        {small && <small>{small}</small>}
+        {about && <small>{about}</small>}
       </span>
     </label>
   );

@@ -17,7 +17,7 @@ const onCamera = (action: string, params: Record<string, unknown>): RuleAction =
   params,
 });
 
-interface NewRule {
+export interface NewRule {
   name: string;
   owner: string;
   /** Вид камеры */
@@ -26,8 +26,14 @@ interface NewRule {
   cameras: readonly string[];
 }
 /** Новое правило: событие детектора — запись, а с ней и тревога. */
-export function ruleOf({ name, owner, kind, event, cameras }: NewRule, { mode, minutes }: RuleChoice): RuleCreate {
-  const record = onCamera("record", minutes === null ? { duration: "event" } : { duration: "min", minutes });
+export function ruleOf(
+  { name, owner, kind, event, cameras }: NewRule,
+  { mode, minutes, archive, own }: RuleChoice,
+): RuleCreate {
+  const record = onCamera("record", {
+    ...(minutes === null ? { duration: "event" } : { duration: "min", minutes }),
+    ...(archive && { archive }),
+  });
   return {
     name,
     owner,
@@ -48,6 +54,7 @@ export function ruleOf({ name, owner, kind, event, cameras }: NewRule, { mode, m
     serverId: null,
     runAsRoleId: null,
     allowChain: true,
+    ...(mode === "custom" && own),
   };
 }
 
