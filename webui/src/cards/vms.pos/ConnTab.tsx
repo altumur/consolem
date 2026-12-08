@@ -4,6 +4,7 @@ import { inFolders } from "../../core/kinds/abilities";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Field } from "../../form/Field";
 import type { FieldSchema } from "../../form/schema";
+import { FolderField } from "../../form/storage/FolderField";
 import { ReadOnly, UnitCard, UnitFields } from "../../form/UnitCard";
 import { FoldersSection } from "../../tree/FoldersSection";
 import { Card } from "../../ui/Card";
@@ -12,6 +13,7 @@ import { usePos } from "./usePos";
 
 const DRIVER = "PosXml";
 const LEGACY = "POSLegacy";
+const PARSER = { label: "pos.parserFiles", extensions: [".txt", ".prl"] } as const;
 
 export function ConnTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
   const t = useT();
@@ -29,6 +31,7 @@ export function ConnTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
   const network = protocol === "rs232" ? [] : ["ip", "port"];
   const byProtocol = { rs232: ["comPort", "baudRate", "parity"], udp: ["udpMaxPacket"] }[String(protocol)] ?? [];
   const { mac } = unit.properties;
+  const [serverId, parserFile] = [value("serverId"), value("parserFile")];
   // Драйвер — из перечня; свой, которого в нём нет, остаётся
   const vendor = schema.properties?.["vendor"];
   const drivers = [...new Set([typeof driver === "string" ? driver : DRIVER, ...(vendor?.examples ?? []).map(String)])];
@@ -55,16 +58,21 @@ export function ConnTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
         {driver !== DRIVER && <div className="nt">{t("pos.notPosXml")}</div>}
       </UnitCard>
       <Card title={t("pos.receive")}>
-        <div className="g">
-          <Field
-            name="protocol"
-            schema={schema.properties?.["protocol"] ?? {}}
-            value={protocol}
-            readOnly={!system.can("patchUnit")}
-            onChange={setProtocol}
-          />
-        </div>
-        <UnitFields {...common} fields={[...byProtocol, "encoding"]} />
+        <UnitFields
+          {...common}
+          fields={[...byProtocol, "encoding"]}
+          grid="g pos-g"
+          top={0}
+          lead={
+            <Field
+              name="protocol"
+              schema={schema.properties?.["protocol"] ?? {}}
+              value={protocol}
+              readOnly={!system.can("patchUnit")}
+              onChange={setProtocol}
+            />
+          }
+        />
         <details className="pos-adv">
           <summary>{t("pos.more")}</summary>
           <UnitFields
@@ -77,6 +85,22 @@ export function ConnTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
               "timeOffsetMs",
               ...(legacy ? ["retalix"] : []),
             ]}
+            grid="g pos-g"
+            top={8}
+            own={{
+              parserFile: (
+                <FolderField
+                  mode="file"
+                  type={PARSER}
+                  label="pos.f.parserFile"
+                  placeholder="pos_kassa.prl"
+                  disabled={!system.can("patchUnit")}
+                  source={{ serverId: typeof serverId === "string" ? serverId : null }}
+                  value={typeof parserFile === "string" ? parserFile : ""}
+                  onChange={(path) => set("parserFile", path)}
+                />
+              ),
+            }}
           />
           <p className="sub">{t("pos.parser")}</p>
         </details>

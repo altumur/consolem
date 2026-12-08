@@ -15,8 +15,8 @@ import { useMove } from "../ptz/useMove";
 import { Controls, useRateText, type Actions } from "./Controls";
 import { KeysHelp } from "./KeysHelp";
 import { Titles } from "./Titles";
-import { useTime } from "./time";
-import { useLiveWords } from "./useLiveWords";
+import { useTime } from "../../../form/frame/time";
+import { useLiveWords } from "../../../form/frame/useLiveWords";
 import type { Timeline } from "./useTimeline";
 
 const CLICK_MS = 250;

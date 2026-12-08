@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { useIntl } from "react-intl";
 import { listLicenses } from "../../../core/api/gen/contract";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { shown } from "../../../core/draft/draft";
@@ -8,18 +9,16 @@ import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { useFieldError } from "../../../form/errorText";
 import { useNames } from "../../../form/RefField";
+import { useUnitSchema } from "../../../form/useUnitSchema";
 import { Button } from "../../../ui/Button";
 import { Confirm } from "../../../ui/Confirm";
 import { Icon } from "../../../ui/Icon";
+import { checkPoints, type Check, type Point } from "./calibration";
 import { NumberBox } from "./NumberBox";
 
 const PATH = ["properties", "tagTrack"];
 export const MODES = ["off", "manual", "auto", "userPriority", "ptzPriority"] as const;
 type Mode = (typeof MODES)[number];
-interface Point {
-  x: number;
-  y: number;
-}
 interface Overview {
   uid: string;
   points: Point[];
@@ -34,9 +33,18 @@ export function useTracking(unit: Unit): Tracking {
   const draft = useDrafts((s) => s.drafts[unit.uid]);
   return shown(unit, draft, PATH) ?? {};
 }
-/** Точек привязки меньше сервер не примет. */
-const MIN_POINTS = 6;
-export const bound = ({ overviews = [] }: Tracking) => overviews.filter((o) => o.points.length >= MIN_POINTS).length;
+/** Сколько точек нужно: меньше и больше сервер не примет. */
+function useLimits(unit: Unit) {
+  const schema = useUnitSchema(unit)?.properties?.["tagTrack"];
+  const points = schema?.properties?.["overviews"]?.items?.properties?.["points"];
+  return { min: points?.minItems ?? 6, max: points?.maxItems ?? 10 };
+}
+/** Сколько обзорных камер привязано. */
+export function useBound(unit: Unit): number {
+  const limits = useLimits(unit);
+  const { overviews = [] } = useTracking(unit);
+  return overviews.filter((o) => !checkPoints(o.points, limits).block.length).length;
+}
 
 /** Слежение Tag&Track Pro: порядок, время на объекте, обзорные камеры. */
 export function TagTrack({ unit }: { unit: Unit }) {
@@ -48,7 +56,7 @@ export function TagTrack({ unit }: { unit: Unit }) {
   const { mode = "off", objectTimeSec = 10, overviews = [] } = tracking;
   const locked = !can("patchUnit") || (unit.writable !== undefined && !unit.writable.includes("tagTrack"));
   const inTurn = mode !== "off" && mode !== "manual";
-  const ready = bound(tracking);
+  const ready = useBound(unit);
   const set = (change: Tracking) => editUnit(unit, PATH, { ...tracking, ...change });
   return (
     <>
@@ -94,6 +102,7 @@ export function TagTrack({ unit }: { unit: Unit }) {
         <span>{t("cam.track.bound", { n: ready, all: overviews.length })}</span>
       </div>
       <Overviews
+        unit={unit}
         overviews={overviews}
         locked={locked}
         onRemove={(uid) => set({ overviews: overviews.filter((o) => o.uid !== uid) })}
@@ -125,15 +134,28 @@ function Licenses({ domainId }: { domainId: string | null }) {
   );
 }
 
+/** Что с калибровкой обзорной камеры. */
+function useCheckText({ min }: { min: number }) {
+  const t = useT();
+  const intl = useIntl();
+  return ({ points, checkedAt }: Overview, { block, error }: Check): string => {
+    const n = points.length;
+    if (block.length) return n < min ? t("cam.track.few", { n, min }) : t("cam.track.line");
+    const one = { minimumFractionDigits: 1, maximumFractionDigits: 1 };
+    const deg = error === null ? "" : intl.formatNumber(error, one);
+    return t(checkedAt ? "cam.track.checked" : "cam.track.unchecked", { n, deg });
+  };
+}
+
 const [WIDTH, HEIGHT] = [480, 270];
 /** Где в кадре обзорной камеры стоят точки калибровки. */
-function CalibrationMap({ points }: { points: readonly Point[] }) {
+function CalibrationMap({ points, bad }: { points: readonly Point[]; bad: readonly number[] }) {
   return (
     <div className="tt-thumb" style={{ cursor: "default" }} aria-hidden="true">
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} width="100%" height="100%">
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} width="100%" height="100%" style={{ display: "block" }}>
         {points.map(({ x, y }, i) => (
           <g key={i} transform={`translate(${x * WIDTH} ${y * HEIGHT})`}>
-            <circle r={11} fill="#0a6cff" stroke="#fff" strokeWidth={2} />
+            <circle r={11} fill={bad.includes(i) ? "#e07b00" : "#0a6cff"} stroke="#fff" strokeWidth={2} />
             <text fill="#fff" fontSize={12} fontWeight={700} textAnchor="middle" dominantBaseline="central">
               {i + 1}
             </text>
@@ -145,23 +167,27 @@ function CalibrationMap({ points }: { points: readonly Point[] }) {
 }
 
 interface OverviewsProps {
+  unit: Unit;
   overviews: Overview[];
   locked: boolean;
   onRemove: (uid: string) => void;
 }
-function Overviews({ overviews, locked, onRemove }: OverviewsProps) {
+function Overviews({ unit, overviews, locked, onRemove }: OverviewsProps) {
   const t = useT();
   const names = useNames(overviews.map((o) => o.uid));
+  const limits = useLimits(unit);
+  const checkText = useCheckText(limits);
   const [asked, setAsked] = useState<Overview | null>(null);
   const nameOf = (o: Overview) => names.get(o.uid) ?? o.uid;
   return (
     <>
       <ul className="tt-cards">
         {overviews.map((o) => {
-          const ok = o.points.length >= MIN_POINTS;
+          const check = checkPoints(o.points, limits);
+          const ok = !check.block.length;
           return (
             <li key={o.uid} className={ok ? "tt-card" : "tt-card off"}>
-              <CalibrationMap points={o.points} />
+              <CalibrationMap points={o.points} bad={check.bad} />
               <div className="tt-card-b">
                 <div className="tt-card-h">
                   <span className={ok ? (o.checkedAt ? "tt-st ok" : "tt-st") : "tt-st bad"} aria-hidden="true">
@@ -172,9 +198,14 @@ function Overviews({ overviews, locked, onRemove }: OverviewsProps) {
                     {t(ok ? "cam.track.isBound" : "cam.track.isNotBound")}
                   </span>
                 </div>
-                <div className="tt-card-t">
-                  {t(o.checkedAt ? "cam.track.checked" : "cam.track.unchecked", { n: o.points.length })}
-                </div>
+                <div className={ok ? "tt-card-t" : "tt-card-t cv-bad"}>{checkText(o, check)}</div>
+                {ok && check.warn[0] && (
+                  <div className="tt-card-t cv-bad">
+                    {check.warn[0] === "far"
+                      ? t("cam.track.far", { n: check.bad.length, list: check.bad.map((i) => i + 1).join(", ") })
+                      : t("cam.track.onePart")}
+                  </div>
+                )}
                 {!locked && (
                   <div className="tt-card-a">
                     <Button

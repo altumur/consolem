@@ -24,7 +24,7 @@ export interface FilesProps {
   start: string;
   /** Можно назвать папку или файл, которых ещё нет */
   allowNew?: boolean;
-  type?: FileType;
+  type?: FileType | undefined;
   login?: Login | undefined;
   /** Почему этот путь брать нельзя */
   refuse?: ((path: string) => string | null) | undefined;

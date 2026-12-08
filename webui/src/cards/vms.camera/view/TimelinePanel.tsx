@@ -10,7 +10,7 @@ import { Button } from "../../../ui/Button";
 import { toast } from "../../../ui/toasts";
 import { RecordCalendar } from "./RecordCalendar";
 import type { Range } from "./ticks";
-import { useTime } from "./time";
+import { useTime } from "../../../form/frame/time";
 import { TimelineBar } from "./TimelineBar";
 import { WINDOWS, type Timeline, type Window } from "./useTimeline";
 

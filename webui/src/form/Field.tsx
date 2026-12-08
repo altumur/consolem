@@ -2,8 +2,8 @@ import { useId, type ReactNode } from "react";
 import { useIntl } from "react-intl";
 import { useT } from "../core/i18n/I18n";
 import { Suggest } from "../ui/Suggest";
-import { RefField } from "./RefField";
-import { isNullable, typeOf, widgetOf, type FieldSchema } from "./schema";
+import { RefField, useNames } from "./RefField";
+import { isNullable, refOf, typeOf, widgetOf, type FieldSchema } from "./schema";
 import { useFieldText } from "./useFieldText";
 import { unitLabel, useValueText } from "./useValueText";
 import { JsonInput } from "./JsonInput";
@@ -42,6 +42,8 @@ export function Field(props: FieldProps) {
   const intl = useIntl();
   const valueText = useValueText();
   const id = useId();
+  const uids = readOnly && refOf(schema) ? [value].flat().filter((x): x is string => typeof x === "string") : [];
+  const names = useNames(uids);
   const label = props.label ?? fieldText.label(name, schema);
   const bad = error !== undefined;
   const cls = bad ? "bad sf-bad" : undefined;
@@ -72,11 +74,12 @@ export function Field(props: FieldProps) {
   );
   if (readOnly) {
     const shown = valueText(schema, value, secretSet);
+    const refs = uids.map((uid) => names.get(uid) ?? uid).join(", ");
     return box(
       shown.length > 60 ? (
         <textarea id={id} rows={2} readOnly disabled value={shown} />
       ) : (
-        <input id={id} type="text" readOnly disabled value={shown} />
+        <input id={id} type="text" readOnly disabled value={refOf(schema) ? refs || "—" : shown} />
       ),
     );
   }

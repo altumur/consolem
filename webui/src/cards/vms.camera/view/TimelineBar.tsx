@@ -5,7 +5,7 @@ import { useT } from "../../../core/i18n/I18n";
 import { isPlaying, type Player } from "../../../core/video/player";
 import { spanAt, type Span } from "../../../core/video/spans";
 import { ticksOf, type Range } from "./ticks";
-import { useTime } from "./time";
+import { useTime } from "../../../form/frame/time";
 import { eventMs, type Timeline } from "./useTimeline";
 
 const CLICK_PX = 4;

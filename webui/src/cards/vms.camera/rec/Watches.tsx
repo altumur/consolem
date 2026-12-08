@@ -16,7 +16,7 @@ import { Confirm } from "../../../ui/Confirm";
 import { Dialog } from "../../../ui/Dialog";
 import { Icon } from "../../../ui/Icon";
 import { useDuration } from "../useDuration";
-import { useTime } from "../view/time";
+import { useTime } from "../../../form/frame/time";
 import { ArchiveField, jobBody, JobFields, KindField, NEW_JOB, useDetectorKinds, type Job } from "./JobFields";
 import { useJobRequest, watchesKey } from "./useJobs";
 import type { Recording } from "./useRecording";

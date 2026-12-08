@@ -3,9 +3,11 @@ import type { Unit } from "../../core/api/gen/contract.schemas";
 import { shown } from "../../core/draft/draft";
 import { editUnit, useDrafts } from "../../core/draft/drafts";
 import { useT } from "../../core/i18n/I18n";
+import type { MessageKey } from "../../core/i18n/languages";
 import type { ProfileCard } from "../../core/kinds/card";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Switch } from "../../form/Field";
+import { FolderField } from "../../form/storage/FolderField";
 import { UnitCard, UnitFields } from "../../form/UnitCard";
 import { useUnitSchema } from "../../form/useUnitSchema";
 import { Card } from "../../ui/Card";
@@ -64,8 +66,32 @@ function SmsCard({ unit }: { unit: Unit }) {
 /** Агент экспорта: папки, формат, вход в сетевую папку. */
 function ExportCard({ unit }: { unit: Unit }) {
   const t = useT();
+  const { can } = useSystem();
+  const draft = useDrafts((s) => s.drafts[unit.uid]);
   const schema = useUnitSchema(unit);
   if (!schema) return null;
+  const text = (name: string) => {
+    const v = shown(unit, draft, ["properties", name]);
+    return typeof v === "string" ? v : "";
+  };
+  const set = (name: string, v: string) => editUnit(unit, ["properties", name], v);
+  const server = unit.properties["serverId"];
+  const folder = (name: string, label: MessageKey, hint?: MessageKey) => (
+    <FolderField
+      label={label}
+      {...(hint && { hint })}
+      allowNew
+      disabled={!can("patchUnit")}
+      source={{ serverId: typeof server === "string" ? server : null }}
+      login={{ login: text("login"), password: text("password") }}
+      value={text(name)}
+      onChange={(path, { login, password }) => {
+        set(name, path);
+        if (login && login !== text("login")) set("login", login);
+        if (password && password !== text("password")) set("password", password);
+      }}
+    />
+  );
   const formats = { ...schema.properties?.["format"], enum: ["MP4", "AVI"] };
   return (
     <UnitCard
@@ -73,8 +99,10 @@ function ExportCard({ unit }: { unit: Unit }) {
       schema={{ ...schema, properties: { ...schema.properties, format: formats } }}
       title={t("svc.export")}
       fields={["name", "path", "framesPath", "format"]}
-      labels={{ path: t("svc.export.path"), framesPath: t("svc.export.frames") }}
-      hints={{ framesPath: <div className="bk-hint">{t("svc.export.framesHint")}</div> }}
+      own={{
+        path: folder("path", "svc.export.path"),
+        framesPath: folder("framesPath", "svc.export.frames", "svc.export.framesHint"),
+      }}
     >
       <UnitFields
         unit={unit}

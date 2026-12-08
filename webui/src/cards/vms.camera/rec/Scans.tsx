@@ -8,7 +8,7 @@ import { useSystem } from "../../../core/kinds/SystemProvider";
 import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
 import { Icon } from "../../../ui/Icon";
-import { useTime } from "../view/time";
+import { useTime } from "../../../form/frame/time";
 import { ArchiveField, jobBody, JobFields, KindField, NEW_JOB, useDetectorKinds, type Job } from "./JobFields";
 import { scansKey, useJobRequest } from "./useJobs";
 import type { Recording } from "./useRecording";
