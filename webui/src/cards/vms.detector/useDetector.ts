@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { getCreatable } from "../../core/api/gen/contract";
 import type { Unit } from "../../core/api/gen/contract.schemas";
-import { same, shown } from "../../core/draft/draft";
+import { isRecord, same, shown } from "../../core/draft/draft";
 import { addSteps, dropSteps, editUnit, replaceStep, useDrafts, type DraftStep } from "../../core/draft/drafts";
 import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
@@ -16,6 +16,12 @@ import { asFields, type FieldSchema } from "../../form/schema";
 import { draftValues } from "../../form/useUnitSchema";
 
 const NONE: readonly DraftStep[] = [];
+
+/** Сервер сливает объекты по полям: поле, которого больше нет, уходит как null. */
+function withLost(value: unknown, saved: unknown): unknown {
+  if (!isRecord(value) || !isRecord(saved)) return value;
+  return { ...Object.fromEntries(Object.keys(saved).map((name) => [name, null])), ...value };
+}
 
 /** Настройки детектора: объект с черновиком поверх. */
 export function useSettings(unit: Unit, schema: FieldSchema, camera: Unit | null): Settings {
@@ -42,7 +48,7 @@ export function useSettings(unit: Unit, schema: FieldSchema, camera: Unit | null
     label: (name) => text(schema.properties?.[name]?.["x-label"]) || name,
     set: (name, value, byDefault) => {
       const implied = byDefault !== undefined && (unit.properties[name] ?? null) === null && same(value, byDefault);
-      editUnit(unit, ["properties", name], implied ? undefined : value);
+      editUnit(unit, ["properties", name], implied ? undefined : withLost(value, unit.properties[name]));
     },
   };
 }

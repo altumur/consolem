@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import type { Areas } from "../frame/areas";
 import { HEIGHT, WIDTH, type Point } from "../frame/geometry";
+import { arrow, PointNumbers, ZoneMarks, type XY } from "./zoneMarks";
 import { isFixed, POINTS_MAX, type Shape } from "./useFrame";
 
 type Points = readonly Point[];
@@ -43,8 +44,10 @@ export function Figure(props: FigureProps) {
           {name}
         </text>
       )}
+      {!pale && look === "in" && shape.meta && <ZoneMarks points={points} meta={shape.meta} color={color} />}
       {handles && selected && !isFixed(shape) && points.length < POINTS_MAX && <Sides points={points} index={index} />}
       {handles && <Handles points={points} index={index} point={point} r={isSub ? 1.5 : 1.7} />}
+      {handles && selected && shape.meta && <PointNumbers points={points} />}
     </g>
   );
 }
@@ -68,8 +71,8 @@ function Handles({ points, index, point, r = 1.7 }: HandlesProps) {
   ));
 }
 /** «+» на сторонах. */
-function Sides({ points, index }: { points: Points; index: number | undefined }) {
-  return points.map((p, i) => {
+function Sides({ points, index, open }: { points: Points; index: number | undefined; open?: boolean }) {
+  return points.slice(0, open ? -1 : undefined).map((p, i) => {
     const next = points[(i + 1) % points.length] ?? p;
     const x = ((p[0] + next[0]) / 2) * WIDTH;
     const y = ((p[1] + next[1]) / 2) * HEIGHT;
@@ -82,45 +85,63 @@ function Sides({ points, index }: { points: Points; index: number | undefined })
   });
 }
 
-/** Линия: с какой стороны A, с какой B и куда ждут объект. */
-function Line({ shape, index, pale = false, lit = false, point = null, handles = false }: FigureProps) {
-  const { points, color, name, direction = "both" } = shape;
-  const [from, to] = points;
-  if (!from || !to) return null;
+/** Линия: у каждого отрезка — с какой стороны A, с какой B и куда ждут объект. */
+function Line(props: FigureProps) {
+  const { shape, index, pale = false, lit = false, selected = false, point = null, handles = false } = props;
+  const { points, color, name, open = false } = shape;
+  const last = points.at(-1);
+  if (!last) return null;
+  const chosen = open && selected;
+  return (
+    <g style={tint(color)} className={pale ? (lit ? "dim hov" : "dim") : undefined}>
+      <polyline
+        className={chosen ? "dw-l sel" : "dw-l"}
+        data-hit={index}
+        points={points.map(svg).join(" ")}
+        fill="none"
+        stroke={color}
+      />
+      {!pale &&
+        points.slice(0, -1).map((from, i) => <Segment key={i} shape={shape} from={from} to={points[i + 1] ?? from} />)}
+      {!pale && (
+        <text className="dw-tx" x={last[0] * WIDTH + 1.5} y={last[1] * HEIGHT - 1}>
+          {name}
+        </text>
+      )}
+      {handles && chosen && points.length < POINTS_MAX && <Sides points={points} index={index} open />}
+      {handles && <Handles points={points} index={index} point={point} />}
+    </g>
+  );
+}
+
+function Segment({ shape, from, to }: { shape: Shape; from: Point; to: Point }) {
+  const { points, color, direction = "both" } = shape;
   const [x1, y1, x2, y2] = [from[0] * WIDTH, from[1] * HEIGHT, to[0] * WIDTH, to[1] * HEIGHT];
   const length = Math.hypot(x2 - x1, y2 - y1) || 1;
   const [nx, ny] = [(y1 - y2) / length, (x2 - x1) / length];
+  // Стрелка короткого отрезка ломаной короче
+  const reach = points.length > 2 ? Math.min(7, length * 0.8) : 7;
   // Точка на стрелке поперёк линии, far единиц от середины
-  const across = (far: number) => ({ x: (x1 + x2) / 2 + nx * far, y: (y1 + y2) / 2 + ny * far });
-  const head = (side: 1 | -1) => {
-    const tip = across(7 * side);
-    const base = across(4 * side);
-    return `M${base.x - ny * 2} ${base.y + nx * 2}L${tip.x} ${tip.y}L${base.x + ny * 2} ${base.y - nx * 2}`;
-  };
-  const heads = [direction !== "ba" && head(1), direction !== "ab" && head(-1)].filter(Boolean).join("");
-  const [start, end, a, b] = [across(-7), across(7), across(-10), across(10)];
+  const across = (far: number): XY => [(x1 + x2) / 2 + nx * far, (y1 + y2) / 2 + ny * far];
+  const [start, end, a, b] = [across(-reach), across(reach), across(-reach - 3), across(reach + 3)];
+  const heads = [direction !== "ba" && arrow(start, end), direction !== "ab" && arrow(end, start)];
   return (
-    <g style={tint(color)} className={pale ? (lit ? "dim hov" : "dim") : undefined}>
-      <line className="dw-l" data-hit={index} x1={x1} y1={y1} x2={x2} y2={y2} stroke={color} />
+    <>
       <g pointerEvents="none" fill="none" stroke={color} strokeWidth=".9">
-        <path d={`M${start.x} ${start.y}L${end.x} ${end.y}`} strokeDasharray="1.5 1" />
-        <path d={heads} />
+        <path d={`M${start.join(" ")}L${end.join(" ")}`} strokeDasharray="1.5 1" />
+        <path d={heads.filter(Boolean).join("")} />
       </g>
-      {!pale && (
-        <>
-          <text className="dw-tx" x={a.x} y={a.y + 1} textAnchor="middle">
-            {"A"}
-          </text>
-          <text className="dw-tx" x={b.x} y={b.y + 1} textAnchor="middle">
-            {"B"}
-          </text>
-          <text className="dw-tx" x={x2 + 1.5} y={y2 - 1}>
-            {name}
-          </text>
-        </>
-      )}
-      {handles && <Handles points={points} index={index} point={point} />}
-    </g>
+      {(
+        [
+          ["A", a],
+          ["B", b],
+        ] as const
+      ).map(([side, [x, y]]) => (
+        <text key={side} className="dw-tx" x={x} y={y + 1} textAnchor="middle">
+          {side}
+        </text>
+      ))}
+    </>
   );
 }
 
@@ -128,7 +149,7 @@ function Line({ shape, index, pale = false, lit = false, point = null, handles =
 export function Started({ areas: { tool, started, cursor, drag }, color }: { areas: Areas; color: string }) {
   const [from] = started;
   if (!from) return null;
-  const rect = drag?.what === "rect" && tool !== "line" && cursor;
+  const rect = drag?.what === "rect" && tool !== "line" && tool !== "polyline" && cursor;
   const path = cursor ? [...started, cursor] : started;
   const shown: Points = rect ? [from, [cursor[0], from[1]], cursor, [from[0], cursor[1]], from] : path;
   return (

@@ -23,7 +23,7 @@ interface NumberProps {
   value: number | undefined;
   min: number;
   max: number;
-  step?: number | undefined;
+  step?: number | "any" | undefined;
   disabled?: boolean | undefined;
   id?: string;
   /** undefined — поле очистили */
@@ -49,7 +49,7 @@ export function NumberInput({ label, value, min, max, step = 1, disabled, id, em
         const text = e.target.value;
         setTyped(text);
         const n = Number(text);
-        if (text === "" ? empty : n >= min && n <= max && (step % 1 !== 0 || Number.isInteger(n)))
+        if (text === "" ? empty : n >= min && n <= max && (step === "any" || step % 1 !== 0 || Number.isInteger(n)))
           onChange(text === "" ? undefined : n);
       }}
       onBlur={() => setTyped(null)}

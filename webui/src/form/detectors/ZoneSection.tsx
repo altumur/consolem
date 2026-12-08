@@ -5,7 +5,7 @@ import { DrawButton, ShapeRows } from "./ShapeRows";
 import { Help, Section } from "./rows";
 import { swapAreas } from "./shapes";
 import type { Frame, Shape } from "./useFrame";
-import { areasOf, lineOf } from "./zones";
+import { areasOf, polylineOf } from "./zones";
 
 interface Props {
   settings: Settings;
@@ -17,7 +17,7 @@ export function ZoneSection({ settings, frame, shapes }: Props) {
   const t = useT();
   const { family, locked, values, has } = settings;
   if (family === "visitors") return <VisitorSection settings={settings} frame={frame} shapes={shapes} />;
-  const line = lineOf(values["zone"]) !== null;
+  const line = polylineOf(values["zone"]) !== null;
   const noZone = family !== "linecross" && !areasOf(values).some((a) => a.type === "in");
   return (
     <Section title={t("det.zones")}>
@@ -25,9 +25,11 @@ export function ZoneSection({ settings, frame, shapes }: Props) {
         frame={frame}
         shapes={shapes.filter((s) => s.look !== "cal")}
         locked={locked}
-        about={({ look }) =>
-          t(look === "ex" ? "det.zone.exAbout" : look === "in" ? "det.zone.inAbout" : "det.zone.lineAbout")
-        }
+        about={({ look, meta }) => {
+          if (look === "ex") return t("det.zone.exAbout");
+          if (look === "line") return t("det.zone.lineAbout");
+          return t(meta?.crossing ? "det.zone.crossAbout" : "det.zone.inAbout");
+        }}
       />
       {noZone && <p className="sub">{t("det.zone.none")}</p>}
       {family === "linecross" && !line && <p className="sub">{t("det.zone.noLine")}</p>}

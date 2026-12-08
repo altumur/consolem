@@ -3,10 +3,14 @@ import type { Unit } from "../../core/api/gen/contract.schemas";
 import { same } from "../../core/draft/draft";
 import { useT } from "../../core/i18n/I18n";
 import { closeArea, context, down, key, move, up } from "../frame/areas";
+import type { Point } from "../frame/geometry";
 import { FrameStage } from "../frame/FrameStage";
 import { LiveVideo } from "../frame/LiveVideo";
 import { Figure, SizeBox, Started } from "./figures";
+import type { Settings } from "./family";
+import { MarkFigures } from "./MarkFigures";
 import type { Size } from "./rows";
+import type { Marks } from "./useMarks";
 import { useSizeBoxes } from "./useSizeBoxes";
 import { limitsOf, type Frame, type Shape } from "./useFrame";
 
@@ -23,6 +27,8 @@ interface Props {
   /** Чьи бледные зоны показать ярче */
   hovered?: string | null;
   hidden?: boolean;
+  /** Рейки, рамка человека, сектора, шкала */
+  marks?: { drawn: Marks; settings: Settings };
   locked: boolean;
   /** Щёлкнули область, не сдвинув */
   onTap?: ((key: string) => void) | undefined;
@@ -38,6 +44,7 @@ export function ZoneFrame(props: Props) {
     frozen = false,
     hovered,
     hidden = false,
+    marks,
     locked,
     onTap,
   } = props;
@@ -50,6 +57,10 @@ export function ZoneFrame(props: Props) {
     // Рисовать начинают кнопкой в панели, а Esc и Enter нужны кадру
     if (drawing) stage.current?.focus({ preventScroll: true });
   }, [drawing]);
+  const added = marks?.drawn.count;
+  useEffect(() => {
+    if (added) stage.current?.scrollIntoView({ block: "nearest" });
+  }, [added]);
   const limits = limitsOf(shapes);
   const boxes = useSizeBoxes(size, (next) => onSize?.(next));
   const finish = () => {
@@ -60,6 +71,10 @@ export function ZoneFrame(props: Props) {
     if (shape) onTap?.(shape.key);
   };
   const empty = hidden && !draw;
+  const grab = (at: Point, hit: string | null) => {
+    if (!draw && marks?.drawn.down(at, hit)) frame.select(null);
+    else if (!boxes.down(at, hit)) apply(down(areas, at, hit, limits));
+  };
   return (
     <FrameStage
       ref={stage}
@@ -69,9 +84,9 @@ export function ZoneFrame(props: Props) {
       className={draw ? "draw" : ""}
       {...(!locked &&
         (!empty || size) && {
-          onDown: (at, hit) => !boxes.down(at, hit) && apply(down(areas, at, hit, limits)),
-          onMove: (at) => !boxes.move(at) && apply(move(areas, at)),
-          onUp: () => !boxes.up() && areas.drag && finish(),
+          onDown: grab,
+          onMove: (at) => !marks?.drawn.move(at) && !boxes.move(at) && apply(move(areas, at)),
+          onUp: () => !marks?.drawn.up() && !boxes.up() && areas.drag && finish(),
           onDouble: () => apply(closeArea(areas, limits)),
           onContext: (hit, at) => apply(context(areas, hit, limits, at)),
           onKey: (name, shiftKey) => {
@@ -99,6 +114,7 @@ export function ZoneFrame(props: Props) {
             handles={!draw && !locked}
           />
         ))}
+      {marks && !empty && <MarkFigures settings={marks.settings} marks={marks.drawn} handles={!draw && !locked} />}
       {size &&
         (["min", "max"] as const).map((part) => (
           <SizeBox key={part} part={part} at={boxes.at[part]} size={size[part]} label={t(`det.size.${part}On`)} />

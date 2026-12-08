@@ -1,13 +1,16 @@
 import { arrowStep, distance, nearSide, shift, type Point } from "./geometry";
 
 type Area = readonly Point[];
-/** area — протянуть прямоугольник или щёлкать многоугольник; line — протянуть; quad — четыре щелчка */
-export type Tool = "poly" | "rect" | "area" | "line" | "quad";
+/** area — протянуть прямоугольник или щёлкать многоугольник; line — протянуть;
+ * polyline — протянуть или щёлкать ломаную; quad — четыре щелчка */
+export type Tool = "poly" | "rect" | "area" | "line" | "polyline" | "quad";
 export interface Limits {
   areas: number;
   points: number;
   /** Области, у которых число точек постоянно: линия, четырёхугольник */
   fixed?: readonly boolean[];
+  /** Ломаные: точек — от двух, последняя с первой не соединена */
+  open?: readonly boolean[];
 }
 /** Редактор областей на кадре: области и то, что делает мышь. */
 export interface Areas {
@@ -68,8 +71,10 @@ function addArea(m: Areas, area: Area, limits: Limits): Areas {
   return { ...idle(m), areas: [...m.areas, area], area: m.areas.length, point: null };
 }
 export function closeArea(m: Areas, limits: Limits): Areas {
-  if ((m.tool !== "poly" && m.tool !== "area") || !m.started.length) return m;
-  return m.started.length < 3 ? { ...m, refusal: "fewPoints" } : addArea(m, m.started, limits);
+  if ((m.tool !== "poly" && m.tool !== "area" && m.tool !== "polyline") || !m.started.length) return m;
+  return m.started.length < (m.tool === "polyline" ? 2 : 3)
+    ? { ...m, refusal: "fewPoints" }
+    : addArea(m, m.started, limits);
 }
 function closeRect(m: Areas, [x, y]: Point, limits: Limits): Areas {
   const [from] = m.started;
@@ -91,7 +96,8 @@ function closeRect(m: Areas, [x, y]: Point, limits: Limits): Areas {
 function addPoint(m: Areas, at: Point, limits: Limits): Areas {
   const [first] = m.started;
   const last = m.started.at(-1);
-  if (first && m.started.length >= 3 && distance(at, first) <= CLOSE) return closeArea(m, limits);
+  if (first && m.tool !== "polyline" && m.started.length >= 3 && distance(at, first) <= CLOSE)
+    return closeArea(m, limits);
   // Второй щелчок двойного
   if (last && distance(at, last) <= 1) return m;
   if (m.started.length >= limits.points) return { ...m, refusal: "manyPoints" };
@@ -106,7 +112,8 @@ function parseHit(hit: string | null) {
 }
 
 export function down(m: Areas, at: Point, hit: string | null, limits: Limits): Areas {
-  if (m.tool === "poly" || m.tool === "quad" || (m.tool === "area" && m.started.length)) return addPoint(m, at, limits);
+  if (m.tool === "poly" || m.tool === "quad" || ((m.tool === "area" || m.tool === "polyline") && m.started.length))
+    return addPoint(m, at, limits);
   if (m.tool) return m.started.length ? closeRect(m, at, limits) : { ...m, started: [at], drag: { what: "rect" } };
   const on = parseHit(hit);
   const area = on && m.areas[on.area];
@@ -152,15 +159,17 @@ export function up(m: Areas, limits: Limits): Areas {
   if (drag?.what === "rect") {
     if (!from || !cursor || distance(from, cursor) <= 2)
       return { ...m, drag: null, ...(m.tool === "line" && { started: [], cursor: null }) };
-    return m.tool === "line" ? addArea(m, [from, cursor], limits) : closeRect(m, cursor, limits);
+    return m.tool === "line" || m.tool === "polyline"
+      ? addArea(m, [from, cursor], limits)
+      : closeRect(m, cursor, limits);
   }
   return drag?.what === "point" && drag.moved ? { ...m, drag: null, point: null } : { ...m, drag: null };
 }
 
-function removePoint(m: Areas, index: number, point: number, { fixed }: Limits): Areas {
+function removePoint(m: Areas, index: number, point: number, { fixed, open }: Limits): Areas {
   const area = m.areas[index];
   if (!area || fixed?.[index]) return m;
-  if (area.length <= 3) return { ...m, refusal: "fewPoints" };
+  if (area.length <= (open?.[index] ? 2 : 3)) return { ...m, area: index, refusal: "fewPoints" };
   return { ...replace(m, index, area.toSpliced(point, 1)), point: null };
 }
 /** Правый щелчок: убрать последнюю точку начатой области или точку под мышью; на стороне — добавить точку. */
@@ -170,9 +179,9 @@ export function context(m: Areas, hit: string | null, limits: Limits, at?: Point
   const area = on && m.areas[on.area];
   if (!area) return m;
   if (on.sign === ":") return removePoint(m, on.area, on.at, limits);
-  const side = on.sign === "+" ? on.at : at ? nearSide(area, at) : null;
+  const side = on.sign === "+" ? on.at : at ? nearSide(area, at, limits.open?.[on.area]) : null;
   if (!at || side === null || limits.fixed?.[on.area]) return m;
-  if (area.length >= limits.points) return { ...m, refusal: "manyPoints" };
+  if (area.length >= limits.points) return { ...m, area: on.area, refusal: "manyPoints" };
   return { ...replace(m, on.area, area.toSpliced(side + 1, 0, at)), area: on.area, point: side + 1 };
 }
 

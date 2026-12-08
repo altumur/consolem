@@ -27,9 +27,9 @@ export function shift(points: readonly Point[], dx: number, dy: number): Point[]
   return points.map((p) => [clamp(p[0] + x), clamp(p[1] + y)]);
 }
 
-/** Сторона многоугольника у точки; null — рядом стороны нет. */
-export function nearSide(points: readonly Point[], at: Point): number | null {
-  const far = points.map((a, i) => {
+/** Сторона у точки; null — рядом стороны нет. У ломаной (open) последняя точка с первой не соединена. */
+export function nearSide(points: readonly Point[], at: Point, open = false): number | null {
+  const far = points.slice(0, open ? -1 : undefined).map((a, i) => {
     const b = points[(i + 1) % points.length] ?? a;
     const [dx, dy] = [(b[0] - a[0]) * WIDTH, (b[1] - a[1]) * HEIGHT];
     const along = ((at[0] - a[0]) * WIDTH * dx + (at[1] - a[1]) * HEIGHT * dy) / (dx * dx + dy * dy || 1);

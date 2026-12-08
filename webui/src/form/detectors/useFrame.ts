@@ -3,6 +3,7 @@ import { useT } from "../../core/i18n/I18n";
 import { toast } from "../../ui/toasts";
 import { openAreas, type Areas, type Tool } from "../frame/areas";
 import type { Point } from "../frame/geometry";
+import type { ZoneMeta } from "./zones";
 
 type Points = readonly Point[];
 /** Фигура на кадре. */
@@ -18,6 +19,14 @@ export interface Shape {
   row?: string;
   points: Points;
   direction?: unknown;
+  /** Ломаная: точки можно добавлять и удалять */
+  open?: true;
+  /** Поля зоны или линии детектора */
+  meta?: ZoneMeta & {
+    /** Как зовут, пока названия нет */
+    unnamed: string;
+    set: (name: keyof ZoneMeta, value: unknown) => void;
+  };
   set: (points: Points) => void;
   remove?: () => void;
 }
@@ -41,12 +50,13 @@ export interface Frame {
   start: (key: string | null) => void;
 }
 export const POINTS_MAX = 64;
-export const isFixed = ({ look }: Shape) => look === "line" || look === "cal";
-/** Пределы редактора: линия и четырёхугольник точек не прибавляют. */
+export const isFixed = ({ look, open }: Shape) => (look === "line" && !open) || look === "cal";
+/** Пределы редактора: линия поддетектора и четырёхугольник точек не прибавляют. */
 export const limitsOf = (shapes: readonly Shape[]) => ({
   areas: Infinity,
   points: POINTS_MAX,
   fixed: shapes.map(isFixed),
+  open: shapes.map((s) => s.open === true),
 });
 
 interface State extends Omit<Areas, "areas" | "area" | "tool" | "refusal"> {
@@ -70,7 +80,11 @@ export function useFrame(shapes: readonly Shape[], draws: readonly Draw[]): Fram
   };
   const apply = (next: Areas) => {
     if (next === areas) return;
-    if (next.refusal) toast(t(next.refusal === "fewPoints" ? "det.zone.fewPoints" : "det.zone.manyPoints"));
+    if (next.refusal) {
+      const line = draw ? draw.tool === "polyline" : shapes[next.area ?? -1]?.open;
+      const few = line ? (draw ? "det.line.unfinished" : "det.line.fewPointsHint") : "det.zone.fewPoints";
+      toast(t(next.refusal === "fewPoints" ? few : line ? "det.line.manyPoints" : "det.zone.manyPoints"));
+    }
     let chosen = next.area === null ? null : (shapes[next.area]?.key ?? null);
     const added = next.areas.length > shapes.length ? next.areas.at(-1) : undefined;
     if (added && draw) chosen = draw.add(added);

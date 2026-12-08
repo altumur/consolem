@@ -3,6 +3,7 @@ import { Button } from "../../ui/Button";
 import { Chevron } from "../../ui/Chevron";
 import { Icon } from "../../ui/Icon";
 import type { Point } from "../frame/geometry";
+import { ZoneForm } from "./ZoneForm";
 import { NumberInput } from "./rows";
 import { isFixed, POINTS_MAX, type Frame, type Shape } from "./useFrame";
 
@@ -60,6 +61,9 @@ export function ShapeRows({ frame, shapes, locked, about }: Props) {
             </Button>
           )}
         </div>
+        {on && shape.meta && (
+          <ZoneForm meta={shape.meta} polygon={shape.look === "in" ? points.length : null} locked={locked} />
+        )}
         {on && <PointRows frame={frame} shape={shape} locked={locked} />}
       </div>
     );
@@ -67,12 +71,26 @@ export function ShapeRows({ frame, shapes, locked, about }: Props) {
 }
 
 const percent = (v: number) => Math.round(v * 1000) / 10;
-function PointRows({ frame, shape: { key, points, set }, locked }: { frame: Frame; shape: Shape; locked: boolean }) {
+function PointRows({
+  frame,
+  shape: { key, points, set, open },
+  locked,
+}: {
+  frame: Frame;
+  shape: Shape;
+  locked: boolean;
+}) {
   const t = useT();
-  const few = points.length <= 3;
-  const first = points[0] ?? [0, 0];
-  const last = points.at(-1) ?? first;
-  const middle: Point = [(first[0] + last[0]) / 2, (first[1] + last[1]) / 2];
+  const few = points.length <= (open ? 2 : 3);
+  const add = () => {
+    // После выбранной точки или последней; у линии за последней стороны нет
+    const side = Math.min(frame.areas.point ?? points.length - 1, points.length - (open ? 2 : 1));
+    const from = points[side] ?? [0, 0];
+    const to = points[(side + 1) % points.length] ?? from;
+    const middle: Point = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+    set(points.toSpliced(side + 1, 0, middle));
+    frame.select(key, side + 1);
+  };
   return (
     <div className="dw-pts">
       {points.map((p, i) => (
@@ -102,7 +120,7 @@ function PointRows({ frame, shape: { key, points, set }, locked }: { frame: Fram
               small
               className="dw-del"
               aria-label={t("det.point.remove", { n: i + 1 })}
-              title={few ? t("det.zone.fewPoints") : undefined}
+              title={few ? t(open ? "det.line.fewPoints" : "det.zone.fewPoints") : undefined}
               disabled={few}
               onClick={() => {
                 set(points.toSpliced(i, 1));
@@ -116,14 +134,7 @@ function PointRows({ frame, shape: { key, points, set }, locked }: { frame: Fram
       ))}
       {!locked && (
         <div className="dw-row">
-          <Button
-            small
-            disabled={points.length >= POINTS_MAX}
-            onClick={() => {
-              set([...points, middle]);
-              frame.select(key, points.length);
-            }}
-          >
+          <Button small disabled={points.length >= POINTS_MAX} onClick={add}>
             <Icon name="plus" />
             {t("det.point.add")}
           </Button>

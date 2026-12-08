@@ -38,7 +38,10 @@ export function useRowValues(unit: Unit, row: PlanRow) {
   const system = useSystem();
   const valueText = useValueText();
   const schema = useSchemaAt()(unit, row.path);
-  const Value = cardFor(system, unit, CARDS)?.planValues?.[row.path[1] ?? ""];
+  const t = useT();
+  const card = cardFor(system, unit, CARDS);
+  const Value = card?.planValues?.[row.path[1] ?? ""];
+  const words = card?.planWords?.[row.path[1] ?? ""];
   const values = [row.from, row.to, row.theirs?.value];
   const names = useNames(
     refOf(schema) ? (values.flat().filter((v) => typeof v === "string" && v !== "") as string[]) : [],
@@ -46,7 +49,13 @@ export function useRowValues(unit: Unit, row: PlanRow) {
   const named = (v: unknown): unknown =>
     Array.isArray(v) ? v.map(named) : typeof v === "string" ? (names.get(v) ?? v) : v;
   const show = (v: unknown): ReactNode =>
-    Value ? <Value value={v} /> : valueText(schema, named(v), unit.secrets?.[row.path.at(-1) ?? ""]);
+    Value ? (
+      <Value value={v} />
+    ) : words ? (
+      words(v, t)
+    ) : (
+      valueText(schema, named(v), unit.secrets?.[row.path.at(-1) ?? ""])
+    );
   // Список масок или туров: снаружи то же самое, изменилось внутри
   const inside = !Value && show(row.to) === show(row.from) && !schema.writeOnly;
   return { show, inside };

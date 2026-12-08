@@ -1,8 +1,23 @@
+import { toast } from "../../ui/toasts";
 import type { useT } from "../../core/i18n/I18n";
 import type { Point } from "../frame/geometry";
 import type { Settings, Values } from "./family";
 import type { Draw, Shape } from "./useFrame";
-import { areasOf, isLine, lineOf, pointsOf, polygonOf, zonesOf, zoneToOf, type Area } from "./zones";
+import {
+  areasOf,
+  frontAfter,
+  isLine,
+  lineOf,
+  lineZone,
+  metaOf,
+  pointsOf,
+  polygonOf,
+  polylineOf,
+  withMeta,
+  zonesOf,
+  zoneToOf,
+  type Area,
+} from "./zones";
 
 type T = ReturnType<typeof useT>;
 type Points = readonly Point[];
@@ -34,9 +49,13 @@ const join = (...all: Drawn[]): Drawn => ({
 /** Зоны, линия и калибровка детектора. */
 export function detectorShapes(s: Settings, t: T): Drawn {
   const { values, family, has, set } = s;
+  // У счётчика людей и уровня воды вместо зоны своя фигура
+  if (family === "people" || family === "water") return { shapes: [], draws: [] };
   if (family === "visitors") return visitorShapes(s, t);
   const all = [zoneShapes(s, t)];
-  if (family === "linecross")
+  if (family === "linecross") {
+    const { zone } = values;
+    const meta = metaOf(zone);
     all.push(
       single(
         {
@@ -44,15 +63,23 @@ export function detectorShapes(s: Settings, t: T): Drawn {
           owner: "det",
           look: "line",
           color: color("ln"),
-          name: "",
+          name: meta.name,
+          row: meta.name || t("det.zone.line"),
+          open: true,
+          meta: {
+            ...meta,
+            unnamed: t("det.zone.line"),
+            set: (name, value) => set("zone", withMeta(zone as Area["raw"], name, value)),
+          },
           direction: values["direction"],
-          set: (points) => set("zone", { shape: "line", points }),
+          set: (points) => set("zone", lineZone(zone, points)),
         },
-        lineOf(values["zone"]),
-        "line",
+        polylineOf(zone),
+        "polyline",
         t("det.draw.line"),
       ),
     );
+  }
   const area = pointsOf(values["speedCalibArea"]);
   if (family === "lpr" && has("speedCalibArea"))
     all.push(
@@ -82,16 +109,31 @@ function zoneShapes({ values, family, has, set }: Settings, t: T): Drawn {
     if (!line) set("zone", zone);
     if (has("extraZones")) set("extraZones", extraZones);
   };
-  const shapes = areas.map(({ type, points }, i): Shape => {
+  const shapes = areas.map(({ type, points, raw }, i): Shape => {
     const n = areas.slice(0, i + 1).filter((a) => a.type === type).length;
+    const meta = metaOf(raw);
+    const unnamed = t(`det.zone.${type}`, { n });
+    const change = (next: Partial<Area>) => save(areas.map((a, j) => (j === i ? { ...a, ...next } : a)));
     return {
       key: `area:${i}`,
       owner: "det",
       look: type,
       color: color(type),
-      name: t(`det.zone.${type}`, { n }),
+      name: meta.name || unnamed,
       points,
-      set: (next) => save(areas.map((a, j) => (j === i ? { ...a, points: next } : a))),
+      meta: {
+        ...meta,
+        unnamed,
+        set: (name, value) => change({ raw: withMeta(raw, name, value) }),
+      },
+      set: (next) => {
+        const was = meta.frontEdge;
+        const front = was === null ? null : frontAfter(points, next, was);
+        if (front !== was) {
+          if (front === null) toast(t("det.zone.frontLost"));
+          change({ points: next, raw: withMeta(raw, "frontEdge", front) });
+        } else change({ points: next });
+      },
       remove: () => save(areas.filter((_, j) => j !== i)),
     };
   });

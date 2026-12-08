@@ -14,6 +14,8 @@ const FAMILIES = [
   "operatorControl",
   "visitors",
   "face",
+  "people",
+  "water",
   "other",
 ] as const;
 type Family = (typeof FAMILIES)[number];
@@ -28,6 +30,8 @@ const ANALYTICS: Record<string, Family> = {
   faceTV: "face",
   faceVA: "face",
   faceVL: "face",
+  peopleCounter: "people",
+  waterLevel: "water",
 };
 /** Семейство: какие настройки показывает окно детектора. */
 export function familyOf({ detectorKind, analyticsKind }: Values): Family {
@@ -90,7 +94,7 @@ export function rivals(conflicts: Readonly<Record<string, readonly string[]>> | 
 export interface FineField {
   name: string;
   families: readonly Family[];
-  type: "number" | "switch" | "select" | "range" | "size" | "share" | "quad" | "stream";
+  type: "number" | "switch" | "select" | "range" | "size" | "quad" | "stream";
   byDefault?: unknown;
   min?: number;
   max?: number;
@@ -160,7 +164,6 @@ const FINE: readonly FineField[] = [
     byDefault: 0,
     needs: "similarSearch",
   },
-  { name: "humanSize", type: "share", families: ["crowd"] },
   { name: "speedCalibArea", type: "quad", families: ["lpr"] },
 ];
 
