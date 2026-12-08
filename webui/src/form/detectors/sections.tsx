@@ -54,7 +54,7 @@ export function SizeSection({ settings, shown = false, onShow }: SizeProps) {
           disabled={locked}
           onChange={(size) => set("objectSize", isWhole(size) ? undefined : size)}
         />
-        <Help>{t("det.size.help")}</Help>
+        <Help>{t(shown ? "det.size.drag" : "det.size.help")}</Help>
       </div>
     </Section>
   );

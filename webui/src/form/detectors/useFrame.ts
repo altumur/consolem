@@ -14,6 +14,8 @@ export interface Shape {
   color: string;
   /** Подпись на кадре */
   name: string;
+  /** Подпись в списке зон, если другая */
+  row?: string;
   points: Points;
   direction?: unknown;
   set: (points: Points) => void;

@@ -45,11 +45,16 @@ export function SubEditor({ sub, settings, schema, frame, onSize }: Props) {
       </div>
       {isLine(kind) ? (
         kind === "line" && (
-          <Direction value={values["direction"]} disabled={locked} onChange={(v) => set("direction", v)} />
+          <Direction
+            value={values["direction"]}
+            help={t("det.sub.lineHelp")}
+            disabled={locked}
+            onChange={(v) => set("direction", v)}
+          />
         )
       ) : (
         <div className="dw-f">
-          <label>{t("det.sub.areas")}</label>
+          <label>{t(kind === "a2a" || kind === "abandoned" ? "det.sub.areas" : "det.sub.area")}</label>
           <ShapeRows
             frame={frame}
             shapes={own}
@@ -63,7 +68,19 @@ export function SubEditor({ sub, settings, schema, frame, onSize }: Props) {
           )}
         </div>
       )}
-      <Help>{t(isLine(kind) ? "det.sub.lineHelp" : "det.sub.areaHelp")}</Help>
+      {kind !== "line" && (
+        <Help>
+          {t(
+            isLine(kind)
+              ? "det.sub.lineHelp"
+              : kind === "abandoned"
+                ? "det.sub.areaExHelp"
+                : kind === "a2a"
+                  ? "det.sub.areas2Help"
+                  : "det.sub.areaHelp",
+          )}
+        </Help>
+      )}
       <TimeRows sub={sub} locked={locked} />
       {kind === "multi" && (
         <NumberRow

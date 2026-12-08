@@ -1,6 +1,16 @@
 import { useT } from "../../core/i18n/I18n";
 import { SIZED, type Settings } from "../../form/detectors/family";
-import { Help, isWhole, NumberInput, NumberRow, SegRow, sizeOf, SizeRows, SwitchRow } from "../../form/detectors/rows";
+import {
+  Help,
+  NumberInput,
+  NumberRow,
+  percent,
+  SegRow,
+  sizeOf,
+  SizeRows,
+  SwitchRow,
+  type Size,
+} from "../../form/detectors/rows";
 import type { Sub } from "../../form/detectors/shapes";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
@@ -112,44 +122,53 @@ export function SubSize({ sub: { values, set }, settings, onSize }: Pick<Props, 
   const own = values["objectSize"] !== undefined && values["objectSize"] !== null;
   const limited = SIZED.includes(settings.family) && settings.has("objectSize");
   const parent = sizeOf(limited ? settings.values["objectSize"] : undefined);
+  const seg = {
+    label: t("det.size"),
+    value: own ? "own" : "det",
+    options: [
+      ["det", t("det.sub.sizeDet")],
+      ["own", t("det.sub.sizeOwn")],
+    ],
+    disabled: settings.locked,
+    onChange: (v: string) => set("objectSize", v === "own" ? parent : undefined),
+  } as const;
+  if (own)
+    return (
+      <SegRow {...seg} help={t(limited ? "det.sub.sizeOwnOfDet" : "det.sub.sizeOwnHelp")}>
+        <SizeRows
+          size={sizeOf(values["objectSize"])}
+          disabled={settings.locked}
+          onChange={(size) => set("objectSize", size)}
+        />
+      </SegRow>
+    );
   return (
-    <>
-      <SegRow
-        label={t("det.size")}
-        value={own ? "own" : "det"}
-        options={[
-          ["det", t("det.sub.sizeDet")],
-          ["own", t("det.sub.sizeOwn")],
-        ]}
-        help={t(own ? "det.sub.sizeOwnHelp" : "det.sub.sizeDetHelp")}
-        disabled={settings.locked}
-        onChange={(v) => set("objectSize", v === "own" ? parent : undefined)}
-      />
-      {own && (
-        <div className="dw-f">
-          <SizeRows
-            size={sizeOf(values["objectSize"])}
-            disabled={settings.locked}
-            onChange={(size) => set("objectSize", size)}
-          />
+    <SegRow {...seg}>
+      {limited ? <ParentSize size={parent} /> : <p className="sub">{t("det.sub.sizeFree")}</p>}
+      <Help>{t("det.sub.sizeDetHelp")}</Help>
+      {limited && (
+        <div className="dw-row">
+          <Button small onClick={onSize}>
+            {t("det.sub.sizeGo")}
+          </Button>
         </div>
       )}
-      {!own && limited && (
-        <div className="dw-f">
-          {isWhole(parent) ? (
-            <p className="sub">{t("det.sub.sizeFree")}</p>
-          ) : (
-            <SizeRows size={parent} disabled onChange={() => undefined} />
-          )}
-          <div className="dw-row">
-            <Button small onClick={onSize}>
-              {t("det.sub.sizeGo")}
-            </Button>
-          </div>
-        </div>
-      )}
-    </>
+    </SegRow>
   );
+}
+/** Размер детектора — только видно. */
+function ParentSize({ size }: { size: Size }) {
+  const t = useT();
+  return (["min", "max"] as const).map((part) => {
+    const [w, h] = size[part];
+    const free = part === "min" ? !w && !h : w === 1 && h === 1;
+    return (
+      <div className="dw-sz-r" key={part}>
+        <span>{t(`det.size.${part}`)}</span>
+        <b>{free ? t("det.noLimit") : `${percent(w)} × ${percent(h)} %`}</b>
+      </div>
+    );
+  });
 }
 
 export function More({ sub: { values, set }, locked }: { sub: Sub; locked: boolean }) {
@@ -158,6 +177,16 @@ export function More({ sub: { values, set }, locked }: { sub: Sub; locked: boole
   const offset = { x: 15, y: 10, ...(values["offset"] as object | undefined) };
   const saved = values["group"] as { count?: number; waitSec?: number } | null | undefined;
   const group = { count: 2, waitSec: 2, ...saved };
+  const axisInput = (axis: "x" | "y") => (
+    <NumberInput
+      label={t("det.sub.offsetAxis", { axis: axis.toUpperCase() })}
+      min={1}
+      max={40}
+      disabled={locked}
+      value={offset[axis]}
+      onChange={(n) => set("offset", { ...offset, [axis]: n })}
+    />
+  );
   return (
     <details className="dw-adv">
       <summary>{t("det.sub.more")}</summary>
@@ -165,6 +194,7 @@ export function More({ sub: { values, set }, locked }: { sub: Sub; locked: boole
         <div className="dw-f dw-num">
           <label>{t("det.sub.speed")}</label>
           <span className="dw-in">
+            <span>{t("det.sub.from")}</span>
             <NumberInput
               label={t("det.sub.speedMin")}
               min={0}
@@ -173,7 +203,7 @@ export function More({ sub: { values, set }, locked }: { sub: Sub; locked: boole
               value={speed.min}
               onChange={(n = 0) => set("speed", { min: n, max: Math.max(n, speed.max) })}
             />
-            <span>–</span>
+            <span>{t("det.sub.to")}</span>
             <NumberInput
               label={t("det.sub.speedMax")}
               min={0}
@@ -188,22 +218,15 @@ export function More({ sub: { values, set }, locked }: { sub: Sub; locked: boole
         <div className="dw-f dw-num">
           <label>{t("det.sub.offset")}</label>
           <span className="dw-in">
-            {(["x", "y"] as const).map((axis) => (
-              <NumberInput
-                key={axis}
-                label={t("det.sub.offsetAxis", { axis: axis.toUpperCase() })}
-                min={1}
-                max={40}
-                disabled={locked}
-                value={offset[axis]}
-                onChange={(n) => set("offset", { ...offset, [axis]: n })}
-              />
-            ))}
+            {axisInput("x")}
+            <span>×</span>
+            {axisInput("y")}
             <span>{t("det.sub.ofBox")}</span>
           </span>
           <Help>{t("det.sub.offsetHelp")}</Help>
         </div>
         <SwitchRow
+          apart
           label={t("det.sub.group")}
           on={!!saved}
           disabled={locked}
