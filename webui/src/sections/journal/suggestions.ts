@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { listUnits } from "../../core/api/gen/contract";
+import { findUnits } from "../../core/units/lists";
 import { useT } from "../../core/i18n/I18n";
 import { isOf } from "../../core/kinds/abilities";
 import { useSystem } from "../../core/kinds/SystemProvider";
@@ -46,8 +46,8 @@ export function useSuggestions(open: boolean) {
     enabled:
       open && q !== "" && (scope === null || ["camera", "server", "object"].includes(scope)) && searched.length > 0,
     staleTime: 60_000,
-    queryFn: () => listUnits({ q, kind: searched.join(","), limit: 12 }),
-  }).data?.items;
+    queryFn: ({ signal }) => findUnits({ q, kind: searched.join(",") }, 12, signal),
+  }).data;
 
   // Имена серверов камер, которые могут попасть в подсказки
   const serverOf = (id: string) => {

@@ -10,6 +10,7 @@ import type {
   RuleTrigger,
 } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
+import { useTimeCondition } from "./useTimeCondition";
 import { useIssueText, type RuleWords } from "./words";
 
 type Params = Readonly<Record<string, unknown>>;
@@ -52,6 +53,7 @@ export function useTraceText(words: RuleWords, unitName: (uid: string) => string
   const word = useWord();
   const intl = useIntl();
   const issueText = useIssueText();
+  const time = useTimeCondition(words);
 
   // Параметр кода → слово: имя объекта, правила, роли, время
   const say = (name: string, v: unknown): PrimitiveType => {
@@ -107,8 +109,13 @@ export function useTraceText(words: RuleWords, unitName: (uid: string) => string
     if (m.code === "chain.invalid") return issueText(m.code);
     return phrase(m.code, m.params);
   };
-  const check = (c: RuleFireChecksItem): string =>
-    isModeCheck(c) ? t("rules.trace.modeOff") : phrase(`check.${c.code}`, c.params);
+  const check = (c: RuleFireChecksItem): string => {
+    if (isModeCheck(c)) return t("rules.trace.modeOff");
+    const condition = asCondition(c.params["condition"]);
+    if (c.code === "cond" && condition?.kind === "time")
+      return t("rules.trace.check.time", { x: time(condition.scheduleId) });
+    return phrase(`check.${c.code}`, c.params);
+  };
   const step = (s: RuleFireStepsItem): string =>
     s.action ? words.step(s.action, { deviceId: s.deviceId }) : message(s.label) || "—";
   /** Шаг без устройства: оно рядом ссылкой */
