@@ -1,0 +1,101 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { listUnits } from "../core/api/gen/contract";
+import type { AssistFoundFilter, ListUnitsParams } from "../core/api/gen/contract.schemas";
+import { useT } from "../core/i18n/I18n";
+import { useProblemText } from "../core/i18n/useProblemText";
+import { useSystem } from "../core/kinds/SystemProvider";
+import { nav } from "../core/nav/nav";
+import { setPicked } from "../tree/filter";
+import { selection } from "../tree/selection";
+import { toast } from "../ui/toasts";
+import type { Found, Plan } from "./chat";
+import { draftPlan } from "./planEdits";
+import { assist, closeDock, dockPlace, editChat } from "./store";
+
+/** Фильтр отбора → параметры GET /units. */
+export function unitsQuery({ kinds, fields, implements: profiles, status, noDetector, ...rest }: AssistFoundFilter) {
+  const query: ListUnitsParams = {
+    ...rest,
+    ...(kinds?.length && { kind: kinds.join(",") }),
+    ...(fields?.length && { fields: fields.join(",") }),
+    ...(profiles?.length && { implements: profiles.join(",") }),
+    ...(status?.length && { status: status.join(",") }),
+    ...(noDetector && { noDetector: String(noDetector) }),
+  };
+  return query;
+}
+export const totalOf = ({ total, ids }: Found) => total ?? ids?.length ?? 0;
+
+// Срезы, где место есть любому объекту
+const WIDE = new Set([undefined, "all"]);
+
+/** Показать в консоли то, что предложил ассистент. */
+export function useArrive() {
+  const t = useT();
+  const client = useQueryClient();
+  const problemText = useProblemText();
+  const { limits } = useSystem();
+
+  const uncover = (text: string) => {
+    if (dockPlace(assist.getState()) === "side" || !assist.getState().open) return;
+    closeDock();
+    // План ждёт решения, а панели не видно
+    const { current } = assist.getState();
+    if (current !== null) editChat(current, { unread: true });
+    toast(text);
+  };
+
+  const showFound = (found: Found) => {
+    const { id, ids, filter, conditions } = found;
+    setPicked({
+      ...{ id, conditions, total: totalOf(found) },
+      ...(ids && { ids: ids.slice(0, limits.selectMax) }),
+      ...(filter && { filter: unitsQuery(filter) }),
+    });
+    const { place, go } = nav.getState();
+    if (place.app !== "hw" || !WIDE.has(place.slice))
+      go({ app: "hw", slice: "all", ...(place.node && { node: place.node }) }, { link: true });
+  };
+
+  /** Всё отобранное — в отметки дерева. */
+  const selectFound = async (found: Found) => {
+    showFound(found);
+    try {
+      const uids = [...(found.ids ?? [])];
+      let cursor: string | undefined;
+      while (found.filter && uids.length < limits.selectMax) {
+        const page = await listUnits({
+          ...unitsQuery(found.filter),
+          limit: limits.pageMax,
+          ...(cursor !== undefined && { cursor }),
+        });
+        uids.push(...page.items.map((u) => u.uid));
+        cursor = page.nextCursor;
+        if (cursor === undefined) break;
+      }
+      const ids = new Set(uids.slice(0, limits.selectMax));
+      selection.setState({ ids });
+      toast(t("asst.selected", { n: ids.size }));
+    } catch (e) {
+      toast(problemText(e));
+    }
+  };
+
+  /** План настройки — в черновик; дерево показывает его объекты. */
+  const openPlan = async ({ id, items = [] }: Plan) => {
+    try {
+      await draftPlan(client, items);
+    } catch (e) {
+      toast(problemText(e));
+      return;
+    }
+    const ids = items.map((i) => i.uid);
+    setPicked({ id, ids, total: ids.length, conditions: [] });
+    nav.getState().go({ app: "hw", slice: "all", ...(ids[0] !== undefined && { node: ids[0] }) }, { link: true });
+    uncover(t("asst.plan.inCards"));
+  };
+
+  const openOrder = (plan: Plan) => assist.setState({ order: plan });
+
+  return { showFound, selectFound, openPlan, openOrder };
+}

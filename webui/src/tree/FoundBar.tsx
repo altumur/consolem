@@ -2,6 +2,7 @@ import { useCallback, useEffect, useEffectEvent } from "react";
 import { useT } from "../core/i18n/I18n";
 import { useProblemText } from "../core/i18n/useProblemText";
 import { Icon } from "../ui/Icon";
+import { setPicked, useTreeFilter, type Picked } from "./filter";
 import type { NodeRow } from "./rows";
 import type { useFound } from "./useFound";
 
@@ -40,12 +41,15 @@ export function FoundBar({ found: { rows, hits, found }, current, onStep, onShow
       window.removeEventListener("keydown", listen);
     };
   }, []);
+  const picked = useTreeFilter((s) => s.picked);
   const n = hits.size;
-  const text = found.isPending
-    ? t("tree.found.busy")
-    : found.hasNextPage
-      ? t("tree.found.more", { n })
-      : t("tree.found.all", { n });
+  const text = picked
+    ? t("tree.picked", { n })
+    : found.isPending
+      ? t("tree.found.busy")
+      : found.hasNextPage
+        ? t("tree.found.more", { n })
+        : t("tree.found.all", { n });
   const button = (by: 1 | -1) => {
     const label = t(by > 0 ? "tree.found.next" : "tree.found.prev");
     return (
@@ -64,11 +68,35 @@ export function FoundBar({ found: { rows, hits, found }, current, onStep, onShow
     );
   };
   return (
-    <div className="filt-hint" id="filtHint" aria-live="polite" style={{ padding: "4px 14px" }}>
-      <span className="filt-hint-t">{at >= 0 ? t("tree.found.at", { i: at + 1, n: list.length }) : text}</span>
-      <span className="filt-steps">
-        {button(-1)}
-        {button(1)}
+    <>
+      {picked && <PickedTag picked={picked} />}
+      <div className="filt-hint" id="filtHint" aria-live="polite" style={{ padding: "4px 14px" }}>
+        <span className="filt-hint-t">{at >= 0 ? t("tree.found.at", { i: at + 1, n: list.length }) : text}</span>
+        <span className="filt-steps">
+          {button(-1)}
+          {button(1)}
+        </span>
+      </div>
+    </>
+  );
+}
+
+/** Что отобрал ассистент; крестик возвращает дерево. */
+function PickedTag({ picked: { total, conditions } }: { picked: Picked }) {
+  const t = useT();
+  const label = [t("tree.pickedTag", { n: total }), ...conditions].join(" · ");
+  return (
+    <div className="filt-tags" style={{ padding: "8px 8px 0" }}>
+      <span className="ftag">
+        <span title={label}>{label}</span>
+        <button
+          type="button"
+          aria-label={t("tree.pickedOff")}
+          title={t("tree.pickedOff")}
+          onClick={() => setPicked(null)}
+        >
+          <Icon name="x" size={14} />
+        </button>
       </span>
     </div>
   );
