@@ -2178,7 +2178,8 @@
     notFace: "Это поле есть только у детектора лиц", notPlate: "Это поле есть только у детектора номеров", notRepeat: "Фильтр повторов есть только у детекторов лиц и номеров",
     notPrivacy: "Это поле есть только у маскирования по людям", unknownRecognizer: "Такого внешнего распознавателя нет на сервере детектора",
     notPeopleCounter: "Прямоугольник с секторами есть только у счётчика людей", emptyRect: "У прямоугольника счётчика нет ширины или высоты",
-    notWater: "Шкала и линии есть только у детектора уровня воды", minAboveMax: "Наименьшее значение шкалы не меньше наибольшего" };
+    notWater: "Шкала и линии есть только у детектора уровня воды", minAboveMax: "Наименьшее значение шкалы не меньше наибольшего",
+    visibleAboveMax: "Видимый низ шкалы выше видимого верха", sameRays: "Лучи секторов совпадают: секторов нет" };
   const b2 = (name, reason, params) => ({ code: "VALIDATION_FAILED", field: `/properties/${name}`, params: Object.assign({ reason }, params || {}), text: B2_TEXT[reason] });
   const computeServerDevices = (srv, ctx) => {
     const su = srv && ctx.units.get(srv.id);
@@ -2206,11 +2207,14 @@
       if (!fam("peopleCounter")) return b2("peopleZone", "notPeopleCounter");
       const [[x0, y0], [x1, y1]] = (whole.peopleZone || set.peopleZone).rect || [[0, 0], [1, 1]];
       if (x0 === x1 || y0 === y1) return b2("peopleZone", "emptyRect");
+      const ed = (whole.peopleZone || set.peopleZone).entryDeg;
+      if (Array.isArray(ed) && ed[0] === ed[1]) return Object.assign(b2("peopleZone", "sameRays"), { field: "/properties/peopleZone/entryDeg" });
     }
     if (asked("waterGauge")) {
       if (!fam("waterLevel")) return b2("waterGauge", "notWater");
       const g = whole.waterGauge || set.waterGauge, lo = g.min ?? 0, hi = g.max ?? 20, vlo = g.visibleMin ?? 0, vhi = g.visibleMax ?? 1;
-      if (lo >= hi || vlo > vhi) return b2("waterGauge", "minAboveMax");
+      if (lo >= hi) return Object.assign(b2("waterGauge", "minAboveMax"), { field: "/properties/waterGauge/min" });
+      if (vlo > vhi) return Object.assign(b2("waterGauge", "visibleAboveMax"), { field: "/properties/waterGauge/visibleMin" });
     }
     if (asked("externalRecognizer")) {
       if (!isFaceDet(whole)) return b2("externalRecognizer", "notFace");

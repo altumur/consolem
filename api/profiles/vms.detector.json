@@ -1098,7 +1098,7 @@
      }
     }
    },
-   "meaning": "«Прямоугольник и сектора»: Счётчик людей (analyticsKind: peopleCounter), в Axxon One — прямоугольник с секторами (SectoredRectangle): rect — два противоположных угла прямоугольника [x, y] в долях кадра; entryDeg — два луча из центра прямоугольника, углы в градусах от направления вверх (−Y) по часовой стрелке (к +X), от 0 до 359. Сектор «Вход» — от первого луча до второго по часовой стрелке (событие visitor.in), остальные направления — «Выход» (visitor.out). У другого семейства — 422 VALIDATION_FAILED, field /properties/peopleZone, params.reason: notPeopleCounter; прямоугольник нулевой ширины или высоты — params.reason: emptyRect. Нет поля — прямоугольника нет, детектор не считает",
+   "meaning": "«Прямоугольник и сектора»: Счётчик людей (analyticsKind: peopleCounter), в Axxon One — прямоугольник с секторами (SectoredRectangle): rect — два противоположных угла прямоугольника [x, y] в долях кадра; entryDeg — два луча из центра прямоугольника, углы в градусах от направления вверх (−Y) по часовой стрелке (к +X), от 0 до 359. Сектор «Вход» — от первого луча до второго по часовой стрелке (событие visitor.in), остальные направления — «Выход» (visitor.out). У другого семейства — 422 VALIDATION_FAILED, field /properties/peopleZone, params.reason: notPeopleCounter; прямоугольник нулевой ширины или высоты — params.reason: emptyRect; равные лучи — field /properties/peopleZone/entryDeg, params.reason: sameRays. Нет поля — прямоугольника нет, детектор не считает",
    "since": "1.15",
    "absent": "unsupported"
   },
@@ -1184,7 +1184,7 @@
      }
     }
    },
-   "meaning": "«Шкала и линии уровня воды»: Детектор уровня воды (analyticsKind: waterLevel), в Axxon One — Water level detector: scale — четыре угла мерной шкалы в кадре [x, y] в долях кадра; eventLine — верхняя линия (вода выше — событие water), warningLine — нижняя линия (вода выше — предупреждение); max и min — наибольшее и наименьшее значение шкалы (от −1000 до 1000, нет — 20 и 0); step — цена деления (от 0,001 до 1000, нет — 1); visibleMin и visibleMax — значения шкалы, которые видно в кадре при обычном уровне воды (нет — 0 и 1). У другого семейства — 422 VALIDATION_FAILED, field /properties/waterGauge, params.reason: notWater; min не меньше max или visibleMin больше visibleMax — params.reason: minAboveMax. Нет поля — шкалы нет, детектор не меряет",
+   "meaning": "«Шкала и линии уровня воды»: Детектор уровня воды (analyticsKind: waterLevel), в Axxon One — Water level detector: scale — четыре угла мерной шкалы в кадре [x, y] в долях кадра; eventLine — верхняя линия (вода выше — событие water), warningLine — нижняя линия (вода выше — предупреждение); max и min — наибольшее и наименьшее значение шкалы (от −1000 до 1000, нет — 20 и 0); step — цена деления (от 0,001 до 1000, нет — 1); visibleMin и visibleMax — значения шкалы, которые видно в кадре при обычном уровне воды (нет — 0 и 1). У другого семейства — 422 VALIDATION_FAILED, field /properties/waterGauge, params.reason: notWater; min не меньше max — field /properties/waterGauge/min, params.reason: minAboveMax; visibleMin больше visibleMax — field /properties/waterGauge/visibleMin, params.reason: visibleAboveMax. Нет поля — шкалы нет, детектор не меряет",
    "since": "1.15",
    "absent": "unsupported"
   }
@@ -1192,7 +1192,7 @@
  "changes": [
   {
    "version": "1.15",
-   "what": "Пробелы F239, F207 (сектора) и F150 отчёта против Axxon One: значение analyticsKind peopleCounter (счётчик людей, события камеры visitor.in, visitor.out) и необязательные поля peopleZone (прямоугольник и два луча секторов «Вход» и «Выход») и waterGauge (шкала, верхняя и нижняя линии, числа шкалы детектора уровня воды). Сервер принимает их только у своего семейства (notPeopleCounter, notWater) и проверяет прямоугольник (emptyRect) и границы шкалы (minAboveMax). Нет поля — как раньше. Контракт не меняется"
+   "what": "Пробелы F239, F207 (сектора) и F150 отчёта против Axxon One: значение analyticsKind peopleCounter (счётчик людей, события камеры visitor.in, visitor.out) и необязательные поля peopleZone (прямоугольник и два луча секторов «Вход» и «Выход») и waterGauge (шкала, верхняя и нижняя линии, числа шкалы детектора уровня воды). Сервер принимает их только у своего семейства (notPeopleCounter, notWater) и проверяет прямоугольник (emptyRect), равные лучи (sameRays), границы шкалы (minAboveMax) и видимые границы (visibleAboveMax). Нет поля — как раньше. Контракт не меняется"
   },
   {
    "version": "1.14",

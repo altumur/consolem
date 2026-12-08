@@ -853,7 +853,7 @@ function detFieldsHtml(cam,d,nameLb,noSensFld,basic){
   const opt=detOption(cam,d),draft=!hwVer.has(d.id),opts=cam?.detectorOptions||[];
   const place=draft&&opts.length?`<div><label>${i18n("Размещение")}</label><select ${onEv("change",["detPlace",`${cam.id}`,`${d.id}`,onEv.value])}><option value="" ${d.template?"":"selected"}>${i18n("Серверный")}</option>${opts.map(o=>`<option value="${escHtml(o.template)}" ${o.template===d.template?"selected":""}>${escHtml(i18n("Встроенный"))}: ${escHtml(o.name)}</option>`).join("")}</select></div>`
     :pfw(d,"builtin",fldRo("Размещение",i18n(d.builtin?"Встроенный":"Серверный")));
-  // Прототип 144: вид вне списка типов (детектор с analyticsKind: счётчики, уровень воды) — тип только для чтения,
+  // Прототип 144: вид вне списка типов (любой детектор с detectorKind: other — счётчики, уровень воды и другие семейства analyticsKind) — тип только для чтения,
   // иначе список показывает чужой тип, которого у детектора нет
   const kind=d.builtin?fldRo("Тип",detKindText(d,cam)):d.kind&&!DET_TYPES.includes(d.kind)?fldRo("Тип",detKindText(d,cam)):sl("Тип",DET_TYPES,d.kind||DET_TYPES[0]);
   const noSens=!!opt&&opt.sensitivityMin==null;

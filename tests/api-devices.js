@@ -1223,7 +1223,7 @@
 
   // С профиля vms.detector/1 1.15 (пробелы F239, F207, F150): счётчик людей — прямоугольник с секторами peopleZone;
   // детектор уровня воды — шкала и линии waterGauge. Только у своего семейства; смена семейства хранимое не трогает
-  test("Счётчик людей и уровень воды (1.15): peopleZone и waterGauge; у другого семейства — 422 notPeopleCounter и notWater; пустой прямоугольник — emptyRect; границы шкалы — minAboveMax", async () => {
+  test("Счётчик людей и уровень воды (1.15): peopleZone и waterGauge; у другого семейства — 422 notPeopleCounter и notWater; пустой прямоугольник — emptyRect, равные лучи — sameRays; границы шкалы — minAboveMax, видимые границы — visibleAboveMax", async () => {
     const env = await makeEnv();
     const ak = (await env.ok("GET", "/kinds/det")).schema.properties.analyticsKind;
     assert.ok(ak.enum.includes("peopleCounter") && ak["x-enum-labels"].peopleCounter.text, "peopleCounter — значение с подписью");
@@ -1237,12 +1237,18 @@
     field(flat, "VALIDATION_FAILED", P("peopleZone"), "прямоугольник без ширины");
     assert.eq(flat.body.params.reason, "emptyRect", "reason: emptyRect");
     field(await props(env, turned, { peopleZone: { rect: pz.rect, entryDeg: [360, 0] } }), "VALIDATION_FAILED", P("peopleZone/entryDeg/0"), "угол 360 — отказ схемы");
+    const same = await props(env, turned, { peopleZone: { rect: pz.rect, entryDeg: [90, 90] } });
+    field(same, "VALIDATION_FAILED", P("peopleZone/entryDeg"), "равные лучи");
+    assert.eq(same.body.params.reason, "sameRays", "reason: sameRays");
     const wg = { scale: [[0.8, 0.26], [0.84, 0.26], [0.84, 0.62], [0.8, 0.62]], eventLine: [[0.72, 0.34], [0.92, 0.34]], warningLine: [[0.72, 0.47], [0.92, 0.47]], max: 20, min: 0, step: 1, visibleMin: 0, visibleMax: 1 };
     const wl = await addDet(env, camU, "Уровень воды", { detectorKind: "other", analyticsKind: "waterLevel", waterGauge: wg });
     assert.eq(wl.properties.waterGauge, wg, "создан со шкалой и линиями");
     const lo = await props(env, wl, { waterGauge: Object.assign({}, wg, { min: 30 }) });
-    field(lo, "VALIDATION_FAILED", P("waterGauge"), "наименьшее выше наибольшего");
+    field(lo, "VALIDATION_FAILED", P("waterGauge/min"), "наименьшее выше наибольшего");
     assert.eq(lo.body.params.reason, "minAboveMax", "reason: minAboveMax");
+    const vis = await props(env, wl, { waterGauge: Object.assign({}, wg, { visibleMin: 5, visibleMax: 1 }) });
+    field(vis, "VALIDATION_FAILED", P("waterGauge/visibleMin"), "видимый низ выше видимого верха");
+    assert.eq(vis.body.params.reason, "visibleAboveMax", "reason: visibleAboveMax");
     field(await props(env, wl, { waterGauge: Object.assign({}, wg, { scale: wg.scale.slice(0, 3) }) }), "VALIDATION_FAILED", P("waterGauge/scale"), "три угла шкалы — отказ схемы");
     // Другое семейство
     const mo = await addDet(env, camU, "Движение без шкалы", { detectorKind: "motion", sensitivity: 10 });
