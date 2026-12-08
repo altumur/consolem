@@ -314,7 +314,7 @@ test.describe("форма правила", () => {
   test("А-18: годность и состояние", async ({ page, stand }) => {
     const main = page.getByRole("main");
     await expect(main.locator(".sub", { hasText: /^Сервер: / })).toBeVisible();
-    const valid = page.getByLabel("Годность действия");
+    const valid = page.getByRole("spinbutton", { name: "Годность действия" });
     await valid.fill("5");
     await valid.blur();
     await expect(main.getByText("Годность действия должна быть от 10 до 600 секунд").first()).toBeVisible();

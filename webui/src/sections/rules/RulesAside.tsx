@@ -7,10 +7,11 @@ import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { matches } from "../../ui/pages";
 import { pageOption } from "../../core/nav/rulesPage";
-import { FILTERS, isBroken, passes } from "./model";
+import { FILTERS, passes } from "./model";
 import { useLists } from "./queries";
 import { NewRuleRow, RuleRow } from "./RuleRow";
 import { SpecialRows, useSpecial } from "./SpecialRows";
+import { useIssues } from "./ruleIssue";
 import { useAudit } from "./useAudit";
 import { fired, useFires } from "./useFires";
 import { useNow } from "../../core/now";
@@ -28,19 +29,26 @@ export function RulesAside() {
   const draft = useView((s) => s.draft?.rule);
   const fires = useFires(rules.map((r) => r.id));
   const now = useNow(30_000);
-  const words = useRuleWords(draft ? [...rules, draft] : rules);
+  const kept = useView((s) => s.kept?.content);
+  const all = draft ? [...rules, draft] : rules;
+  const words = useRuleWords(kept ? [...all, kept] : all);
+  const issuesOf = useIssues(words, all);
+  const issues = new Map(all.map((r) => [r.id, issuesOf(r)]));
+  const bad = (r: Rule) => !!issues.get(r.id)?.length;
   const found = (r: Rule) => !q || matches(q, r.name, words.summary(r, true));
   const fresh = draft && found(draft) ? draft : undefined;
   const { page } = usePage();
   const opened = page.type === "rule" ? page.id : "";
   // Открытое правило не пропадает из списка, даже если правка увела его из отбора
-  const shown = rules.filter((r) => (r.id === opened || passes(r, filter, fired(fires, r.id), now)) && found(r));
+  const shown = rules.filter(
+    (r) => (r.id === opened || passes(r, filter, fired(fires, r.id), now, bad(r))) && found(r),
+  );
   const special = useSpecial(q);
   const places = [...special.places, ...shown.map(({ id }) => pageOption({ type: "rule", id }))];
   useFoundHere(places.length + (fresh ? 1 : 0), places);
   return (
     <aside id="aside" data-chrome="">
-      <Head rules={draft ? [...rules, draft] : rules} now={now} fires={fires} />
+      <Head rules={all} now={now} fires={fires} issues={issues} />
       <div className="tree" id="tree" role="tree" aria-label={t("rail.automation")}>
         <SpecialRows found={special} q={q} />
         {STARTS.map((start) => {
@@ -60,9 +68,17 @@ export function RulesAside() {
                 </span>
               </div>
               {list.map((r) => (
-                <RuleRow key={r.id} rule={r} fires={fires.get(r.id)} now={now} title={words.summary(r)} q={q} />
+                <RuleRow
+                  key={r.id}
+                  rule={r}
+                  issues={issues.get(r.id) ?? []}
+                  fires={fires.get(r.id)}
+                  now={now}
+                  title={words.summary(r)}
+                  q={q}
+                />
               ))}
-              {added && <NewRuleRow rule={added} />}
+              {added && <NewRuleRow rule={added} issues={issues.get(added.id) ?? []} />}
             </div>
           );
         })}
@@ -74,11 +90,17 @@ export function RulesAside() {
   );
 }
 
-function Head({ rules, now, fires }: { rules: Rule[]; now: number; fires: ReadonlyMap<string, RuleFire[]> }) {
+interface HeadProps {
+  rules: Rule[];
+  now: number;
+  fires: ReadonlyMap<string, RuleFire[]>;
+  issues: ReadonlyMap<string, readonly string[]>;
+}
+function Head({ rules, now, fires, issues }: HeadProps) {
   const t = useT();
   const { can } = useSystem();
   const filter = useView((s) => s.filter);
-  const found = useAudit().found.length + rules.filter((r) => r.id === "" && isBroken(r)).length;
+  const found = useAudit().found.length + (issues.get("")?.length ?? 0);
   return (
     <div className="box">
       {can("createRule") && (
@@ -92,7 +114,7 @@ function Head({ rules, now, fires }: { rules: Rule[]; now: number; fires: Readon
       </Button>
       <div className="rl-chips" role="toolbar" aria-label={t("rules.filter")}>
         {FILTERS.map((f) => {
-          const n = rules.filter((r) => passes(r, f, fired(fires, r.id), now)).length;
+          const n = rules.filter((r) => passes(r, f, fired(fires, r.id), now, !!issues.get(r.id)?.length)).length;
           return (
             <button
               key={f}

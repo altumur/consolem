@@ -15,6 +15,8 @@ interface Props {
   words: RuleWords;
   /** Что не так с правилом */
   problems: readonly string[];
+  /** Цели из нескольких доменов, а шагу это нельзя */
+  crosses: boolean;
   /** Окно плана открыто */
   open: boolean;
   onOpen: (open: boolean) => void;
@@ -24,7 +26,18 @@ interface Props {
 }
 const SHOWN = 2;
 /** Подвал правки: сколько изменено, сброс и план. */
-export function RuleFoot({ was, content, words, problems, open, onOpen, onReset, onApply, creating = false }: Props) {
+export function RuleFoot({
+  was,
+  content,
+  words,
+  problems,
+  crosses,
+  open,
+  onOpen,
+  onReset,
+  onApply,
+  creating = false,
+}: Props) {
   const t = useT();
   const diff = useChanges(words)(was, content);
   const created: Change = {
@@ -68,6 +81,7 @@ export function RuleFoot({ was, content, words, problems, open, onOpen, onReset,
           changes={changes}
           words={words}
           problems={problems}
+          crosses={crosses}
           onClose={() => onOpen(false)}
           onApply={onApply}
         />

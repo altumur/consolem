@@ -27,6 +27,7 @@ const DETECTOR_RULES: RuleParts = {
   Plan: lazyPart(async () => (await ruleParts()).WizardPlan),
   Actions: lazyPart(async () => (await ruleParts()).WizardActions),
   Editor: lazyPart(async () => (await ruleParts()).WizardEditor),
+  Issues: lazyPart(async () => (await ruleParts()).WizardIssues),
 };
 const Servers = lazyPart(async () => (await import("../tree/servers/AddServers")).AddServers);
 const Archive = lazyPart(async () => (await import("../form/storage/newArchive/NewArchive")).NewArchive);

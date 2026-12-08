@@ -121,6 +121,7 @@ test("план: удалили первый из трёх — одна стро�
 
 const uids = (x: { target?: RuleContent["triggers"][number]["target"] }) => (x.target?.include ?? []).map((i) => i.uid);
 const plant: Plant = {
+  issues: () => [],
   ofStep: uids,
   ofTrigger: uids,
   name: (uid) => uid,
@@ -155,11 +156,10 @@ describe("проверка правил", () => {
   });
   test("находки", () => {
     const now = Date.parse("2026-12-08T00:00:00Z");
-    const list = [
-      rule("1", { status: { state: "refused", reason: "rule.targetGone" } }),
-      rule("2", { logOnly: true, logOnlySince: "2026-11-01T00:00:00Z" }),
-    ];
-    expect(findings(list, () => true, now, plant).map((f) => f.code)).toEqual(["err", "watch"]);
+    const list = [rule("1", { name: "broken" }), rule("2", { logOnly: true, logOnlySince: "2026-11-01T00:00:00Z" })];
+    expect(
+      findings(list, () => true, now, { ...plant, issues: (r) => (r.id === "1" ? ["x"] : []) }).map((f) => f.code),
+    ).toEqual(["err", "watch"]);
   });
 });
 

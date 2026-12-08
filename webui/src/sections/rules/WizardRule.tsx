@@ -1,9 +1,11 @@
+import { useEffect } from "react";
 import type { RuleCreate } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import type { OwnRule } from "../../form/detectors/wizard/draft";
 import { ConditionRows } from "./editor/ConditionsCard";
 import { StepList } from "./editor/StepList";
 import { useExample } from "./editor/useExample";
+import { useProblems } from "./ruleIssue";
 import { useRuleWords } from "./words";
 
 interface RulesProps {
@@ -46,8 +48,28 @@ export function WizardActions({ rules }: RulesProps) {
     .join("; ");
 }
 
+/** Что не так с правилом мастера; мастер ждёт, пока это исправят. */
+export function WizardIssues({ rule, onBroken }: { rule: RuleCreate; onBroken: (broken: boolean) => void }) {
+  const words = useRuleWords([rule]);
+  const issues = useProblems(words, [rule]).of(rule, null);
+  const broken = issues.length > 0;
+  useEffect(() => {
+    onBroken(broken);
+    return () => onBroken(false);
+  }, [broken, onBroken]);
+  return issues.map((x) => (
+    <div className="nt" key={x}>
+      {x}
+    </div>
+  ));
+}
+interface EditorProps {
+  rule: RuleCreate;
+  onChange: (own: OwnRule) => void;
+  onBroken: (broken: boolean) => void;
+}
 /** Правило мастера подробно: условия, действия, «Только журнал». */
-export function WizardEditor({ rule, onChange }: { rule: RuleCreate; onChange: (own: OwnRule) => void }) {
+export function WizardEditor({ rule, onChange, onBroken }: EditorProps) {
   const t = useT();
   const words = useRuleWords([rule]);
   const example = useExample(null, rule, words);
@@ -69,6 +91,7 @@ export function WizardEditor({ rule, onChange }: { rule: RuleCreate; onChange: (
         checks={[]}
         onChange={(steps) => put({ steps })}
       />
+      <WizardIssues rule={rule} onBroken={onBroken} />
       <label className="dc-on">
         <input type="checkbox" checked={rule.logOnly} onChange={(e) => put({ logOnly: e.target.checked })} />
         <span>

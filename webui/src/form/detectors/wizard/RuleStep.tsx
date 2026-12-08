@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
+import type { RuleCreate } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { unitsQuery } from "../../../core/units/lists";
 import { Confirm } from "../../../ui/Confirm";
@@ -9,6 +10,8 @@ import type { WizardPlan } from "./usePlan";
 
 const MINUTES = [5, 10, 30, 60];
 const put = (change: Partial<RuleChoice>) => editWizard(({ rule }) => ({ rule: { ...rule, ...change } }));
+
+const putBroken = (ruleBroken: boolean) => editWizard(() => ({ ruleBroken }));
 
 /** Шаг «Правило»: что делать, когда детектор сработает. */
 export function RuleStep({ draft, plan }: { draft: WizardDraft; plan: WizardPlan }) {
@@ -26,13 +29,13 @@ export function RuleStep({ draft, plan }: { draft: WizardDraft; plan: WizardPlan
         {events.length > 1 && <p className="sub dc-note">{t("det.wz.rulesAbout", { n: events.length })}</p>}
         {rule.detailed && first ? (
           <>
-            <Editor rule={first} onChange={(own) => put({ mode: "custom", own })} />
+            <Editor rule={first} onChange={(own) => put({ mode: "custom", own })} onBroken={putBroken} />
             <button type="button" className="dc-more" onClick={() => put({ detailed: false })}>
               {t("det.wz.simple")}
             </button>
           </>
         ) : (
-          <Simple draft={draft} plan={plan} />
+          <Simple draft={draft} plan={plan} first={first} />
         )}
       </div>
     </section>
@@ -45,9 +48,9 @@ const detail = () =>
   });
 
 /** Готовые варианты правила. */
-function Simple({ draft, plan }: { draft: WizardDraft; plan: WizardPlan }) {
+function Simple({ draft, plan, first }: { draft: WizardDraft; plan: WizardPlan; first: RuleCreate | undefined }) {
   const t = useT();
-  const { Actions } = useRuleParts();
+  const { Actions, Issues } = useRuleParts();
   const [asked, setAsked] = useState<"record" | "alarm" | null>(null);
   const { rule } = draft;
   const { rules } = plan;
@@ -106,6 +109,7 @@ function Simple({ draft, plan }: { draft: WizardDraft; plan: WizardPlan }) {
           )}
         {option("none", t("det.wz.nothing"), t("det.wz.nothingAbout"))}
       </div>
+      {first && rule.mode !== "add" && rule.mode !== "none" && <Issues rule={first} onBroken={putBroken} />}
       <button type="button" className="dc-more" onClick={detail}>
         {t("det.wz.detailed")}
       </button>

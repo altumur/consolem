@@ -1,5 +1,5 @@
 import type { Rule, RuleContent, RuleTrigger } from "../../core/api/gen/contract.schemas";
-import { allSteps, isBroken, isMuted, isSystemStep, isUnitStep, type UnitStep } from "./model";
+import { allSteps, isMuted, isSystemStep, isUnitStep, type UnitStep } from "./model";
 
 export const GROUPS = ["err", "loop", "down", "idle", "watch", "mute", "same"] as const;
 export type Group = (typeof GROUPS)[number];
@@ -26,6 +26,8 @@ export interface Finding {
 export type Down = "offline" | "ruleOff" | "off";
 /** Что проверка знает об устройствах. */
 export interface Plant {
+  /** Ошибки правила */
+  issues: (r: Rule) => readonly string[];
   /** Устройства действия; области раскрыты */
   ofStep: (s: UnitStep) => readonly string[];
   ofTrigger: (t: RuleTrigger) => readonly string[];
@@ -52,7 +54,7 @@ export function findings(rules: readonly Rule[], fired: (id: string) => boolean,
   const days = (r: Rule) => (r.logOnlySince ? Math.floor((now - Date.parse(r.logOnlySince)) / DAY) : 0);
   const muted = (r: Rule) => isMuted(r, now) && !!r.mute?.since && now - Date.parse(r.mute.since) >= DAY;
   return [
-    ...rules.filter(isBroken).map((r) => add("err", "err", r)),
+    ...rules.flatMap((r) => plant.issues(r).map((reason) => add("err", "err", r, { reason }))),
     ...rules.flatMap((r) => deviceLoops(r, rules, plant).map(([code, v, o]) => add("loop", code, r, v, o))),
     ...loops(rules).flatMap(([first, ...rest]) =>
       first

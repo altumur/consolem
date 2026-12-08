@@ -10,21 +10,25 @@ import { Icon, type IconName } from "../../ui/Icon";
 import { Menu, type MenuEntry } from "../../ui/Menu";
 import { Marked } from "../../ui/Marked";
 import { toast } from "../../ui/toasts";
-import { isBroken, isMuted, modeOf, type RuleMode } from "./model";
+import { isMuted, modeOf, type RuleMode } from "./model";
 import { useManyMenu } from "./useManyMenu";
 import { useIdleNote, useTill } from "./idle";
 import { useRuleActions } from "./useRuleActions";
 import { openDialog, toggleMark, usePage, useView } from "./view";
-import { useRuleIssue } from "./ruleIssue";
 
 const MODE_ICON: Record<RuleMode, IconName> = { off: "circle-pause", watch: "eye", work: "circle-play" };
 
+interface IconProps {
+  rule: Rule;
+  /** Что не так с правилом */
+  issues: readonly string[];
+  size?: number;
+}
 /** Состояние правила значком. */
-export function RuleIcon({ rule, size }: { rule: Rule; size?: number }) {
+export function RuleIcon({ rule, issues, size }: IconProps) {
   const t = useT();
-  const issueOf = useRuleIssue();
-  const bad = isBroken(rule);
-  const label = bad ? t("rules.errorIs", { reason: issueOf(rule) }) : t(`rules.mode.${modeOf(rule)}`);
+  const bad = issues.length > 0;
+  const label = bad ? t("rules.errorIs", { reason: issues.join("; ") }) : t(`rules.mode.${modeOf(rule)}`);
   return (
     <span className="rl-ic" role="img" aria-label={label} title={label}>
       <Icon name={bad ? "triangle-alert" : MODE_ICON[modeOf(rule)]} size={size ?? 18} />
@@ -33,7 +37,7 @@ export function RuleIcon({ rule, size }: { rule: Rule; size?: number }) {
 }
 
 /** Пункты меню правила: у строки списка и у кнопки «Ещё» карточки. */
-export function useRuleMenu(rule: Rule, now: number): { state: MenuEntry[]; more: MenuEntry[] } {
+export function useRuleMenu(rule: Rule, now: number, broken: boolean): { state: MenuEntry[]; more: MenuEntry[] } {
   const t = useT();
   const { can } = useSystem();
   const { setMode, unmute } = useRuleActions();
@@ -45,7 +49,7 @@ export function useRuleMenu(rule: Rule, now: number): { state: MenuEntry[]; more
     label,
     onPick: () => {
       if (drafted) toast(t("rules.draftFirst"));
-      else if (m !== "off" && isBroken(rule)) toast(t("rules.brokenOn"));
+      else if (m !== "off" && broken) toast(t("rules.brokenOn"));
       else if (m === "work") openDialog({ type: "turnOn", id: rule.id });
       else void setMode([rule.id], m);
     },
@@ -113,7 +117,7 @@ function DraftChip({ label }: { label: string }) {
   );
 }
 /** Новое правило: на сервере его ещё нет. */
-export function NewRuleRow({ rule }: { rule: Rule }) {
+export function NewRuleRow({ rule, issues }: Pick<IconProps, "rule" | "issues">) {
   const t = useT();
   const { page, open } = usePage();
   const option = useView((s) => s.draft?.option);
@@ -132,8 +136,8 @@ export function NewRuleRow({ rule }: { rule: Rule }) {
     >
       <span className="tw" />
       <span className="n-chk rl-chk" />
-      <span className={isBroken(rule) ? "ici rl-err" : "ici"}>
-        <RuleIcon rule={rule} />
+      <span className={issues.length ? "ici rl-err" : "ici"}>
+        <RuleIcon rule={rule} issues={issues} />
       </span>
       <span className="nm">{rule.name}</span>
       <DraftChip label={t("rules.chip.new")} />
@@ -149,6 +153,7 @@ export function NewRuleRow({ rule }: { rule: Rule }) {
 
 interface Props {
   rule: Rule;
+  issues: readonly string[];
   fires: RuleFire[] | undefined;
   now: number;
   title: string;
@@ -156,15 +161,14 @@ interface Props {
   q: string;
 }
 /** Правило в списке слева. */
-export function RuleRow({ rule, fires, now, title, q }: Props) {
+export function RuleRow({ rule, issues, fires, now, title, q }: Props) {
   const t = useT();
   const intl = useIntl();
   const { page, open } = usePage();
   const marked = useView((s) => s.marked.has(rule.id));
   const pending = usePending(rule.id);
   const drafted = useView((s) => s.draft?.id === rule.id);
-  const menu = useRuleMenu(rule, now);
-  const issueOf = useRuleIssue();
+  const menu = useRuleMenu(rule, now, issues.length > 0);
   const muted = isMuted(rule, now);
   const till = useTill();
   const idle = useIdleNote(now)(rule);
@@ -172,7 +176,7 @@ export function RuleRow({ rule, fires, now, title, q }: Props) {
   const last = fires?.find((f) => f.by !== "test");
   const mode = modeOf(rule);
   const tip = [
-    isBroken(rule) && `⚠ ${issueOf(rule)}`,
+    issues.length > 0 && `⚠ ${issues.join("; ")}`,
     pending && t("rules.deleting"),
     mode === "watch" && t("rules.watchTip"),
     idle,
@@ -225,8 +229,8 @@ export function RuleRow({ rule, fires, now, title, q }: Props) {
               toggleMark(rule.id);
             }}
           />
-          <span className={isBroken(rule) ? "ici rl-err" : "ici"}>
-            <RuleIcon rule={rule} />
+          <span className={issues.length ? "ici rl-err" : "ici"}>
+            <RuleIcon rule={rule} issues={issues} />
           </span>
           <span className="nm">
             <Marked text={rule.name} q={q} />

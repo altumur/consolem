@@ -123,7 +123,7 @@ function Window({ draft, kind, onDrop }: { draft: WizardDraft; kind: UnitKind; o
     what: choice !== null && (!draft.camera || fit.length > 0),
     cams: fit.length > 0,
     setup: true,
-    rule: draft.rule.mode !== "custom" || !!draft.rule.own?.steps.length,
+    rule: !draft.ruleBroken && (draft.rule.mode !== "custom" || !!draft.rule.own?.steps.length),
     end: true,
   };
   const step = usable.includes(draft.step) ? draft.step : "end";
