@@ -1,9 +1,14 @@
-/** Отдать человеку файл. */
-export function saveFile(name: string, type: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
+/** Отдать текст файлом. */
+export function saveFile(name: string, content: BlobPart, type: string) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  saveUrl(url, name);
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 4000);
+}
+export function saveUrl(url: string, name: string) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
 }

@@ -1,0 +1,87 @@
+import { expect, test } from "../stand.ts";
+
+test.use({ ui: "new" });
+
+const rows = ".pj-r";
+
+test("условия: панель слева, чип, ячейка, сброс", async ({ page, openApp }) => {
+  await openApp("#log");
+  await expect(page.locator(rows).first()).toBeVisible();
+  const before = await page.locator(rows).count();
+  await page.getByRole("group", { name: "Категория" }).getByText("Информация").click();
+  await expect.poll(() => page.locator(rows).count()).toBeLessThan(before);
+  await page.getByRole("button", { name: "Сбросить всё" }).click();
+  await expect(page.locator(rows)).toHaveCount(before);
+
+  await page.locator(`${rows} .pj-cell`, { hasText: "guard3" }).first().click();
+  const conditions = page.getByRole("group", { name: "Условия поиска" });
+  await expect(conditions).toContainText("Пользователь = guard3");
+  await expect(page.locator(rows).filter({ hasNotText: "guard3" })).toHaveCount(0);
+  await conditions.getByRole("button", { name: /guard3/ }).click();
+  await expect(conditions).toContainText("Пользователь ≠ guard3");
+  await expect(page.locator(rows).filter({ hasText: "система" }).first()).toBeVisible();
+});
+
+test("поиск в шапке: подсказка, текст, Backspace", async ({ page, openApp }) => {
+  await openApp("#log");
+  await expect(page.locator(rows).first()).toBeVisible();
+  await page.keyboard.press("Control+k");
+  const field = page.getByRole("combobox", { name: "Поиск в журнале" });
+  await expect(field).toBeFocused();
+  await field.fill("-guard3");
+  await expect(page.getByText("Скрыть: пользователь")).toBeVisible();
+  await field.press("Enter");
+  const conditions = page.getByRole("group", { name: "Условия поиска" });
+  await expect(conditions).toContainText("≠ guard3");
+  await field.press("Backspace");
+  await expect(conditions).not.toContainText("guard3");
+  await field.fill("линию");
+  await field.press("Enter");
+  await expect(conditions).toContainText("«линию»");
+  await expect(page.locator(rows).filter({ hasNotText: "линию" })).toHaveCount(0);
+  await expect(page.locator(`${rows} mark`).first()).toHaveText("линию");
+});
+
+test("событие: панель, рядом, видео", async ({ page, openApp }) => {
+  await openApp("#log");
+  const row = page.locator(rows).filter({ hasText: "Камера NVR 7" }).first();
+  await row.click();
+  const panel = page.getByRole("complementary", { name: "Подробности события" });
+  await expect(panel).toContainText("Случилось:");
+  await expect(panel.locator(".pj-nr").first()).toBeVisible();
+  await panel.getByRole("button", { name: /Открыть видео/ }).click();
+  await expect(page.locator("#tree").getByRole("treeitem").first()).toBeVisible();
+  await expect(page.locator("main")).toContainText("Камера NVR 7");
+});
+
+test("сохранить поиск; выгрузить CSV", async ({ page, openApp }) => {
+  await openApp("#log");
+  await page.getByRole("button", { name: "Ошибки за 24 часа" }).click();
+  await page.getByRole("button", { name: "Сохранить поиск" }).click();
+  await expect(page.locator("#tree").getByText("Ошибка · 24 часа")).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Экспорт CSV" }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.csv$/);
+});
+
+test("операции: отменить и повторить правку", async ({ page, openApp, stand }) => {
+  await openApp("#log");
+  const { items } = (await (await fetch(`${stand.url}/units?kind=folder&limit=1`)).json()) as {
+    items: { uid: string; version: string }[];
+  };
+  const unit = items[0];
+  await fetch(`${stand.url}/units/${unit?.uid ?? ""}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/merge-patch+json", "If-Match": `"${unit?.version ?? ""}"` },
+    body: JSON.stringify({ name: "Другая папка" }),
+  });
+  await page.locator("#tree").getByText("Операции").click();
+  const row = page.getByRole("row", { name: /Другая папка/ });
+  await row.getByRole("button", { name: "Отменить" }).click();
+  await expect(page.getByText("Возвращено: 1")).toBeVisible();
+  await page
+    .getByRole("row", { name: /правка/ })
+    .getByRole("button", { name: "Повторить" })
+    .click();
+  await expect(page.getByText("Повторено: 1")).toBeVisible();
+});

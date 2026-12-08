@@ -1,14 +1,18 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useT } from "../core/i18n/I18n";
 import { useNav } from "../core/nav/nav";
 import { Icon } from "../ui/Icon";
 import { ModeButton } from "../sections/rules/modes/ModeButton";
 import { PromptBell } from "../sections/rules/prompts/PromptBell";
-import { GlobalSearch } from "./GlobalSearch";
 import { QueueStatus } from "./QueueStatus";
 import { theme } from "../ui/theme";
 
-export function Header({ railShown, onRail }: { railShown: boolean; onRail: () => void }) {
+interface Props {
+  railShown: boolean;
+  onRail: () => void;
+  search: ReactNode;
+}
+export function Header({ railShown, onRail, search }: Props) {
   const t = useT();
   const pos = useNav((s) => s.pos);
   const last = useNav((s) => s.steps.length - 1);
@@ -51,7 +55,7 @@ export function Header({ railShown, onRail }: { railShown: boolean; onRail: () =
           <Icon name="chevron-right" size={16} />
         </button>
       </div>
-      <GlobalSearch />
+      {search}
       <ModeButton />
       <QueueStatus />
       <span className="tfoot-gap" style={{ flex: 1 }} />

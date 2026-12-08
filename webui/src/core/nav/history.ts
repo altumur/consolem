@@ -13,8 +13,8 @@ const MAX = 100;
 
 // Вкладка шагом не считается, но запоминается: «Назад» вернёт на неё
 function sameStep(a: Place, b: Place): boolean {
-  const key = ({ app, node, slice, option, event, topic }: Place) =>
-    JSON.stringify([app, node, slice, option, event, topic]);
+  const key = ({ app, node, slice, option, event, job, topic }: Place) =>
+    JSON.stringify([app, node, slice, option, event, job, topic]);
   return key(a) === key(b);
 }
 

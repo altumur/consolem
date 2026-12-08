@@ -61,7 +61,7 @@ export function ObjectTable({ items, name, more, busy, tools, bar, first }: Prop
       modelOf(i),
       t(`tree.status.${i.state as State}`),
     ]);
-    saveFile(`${name.replace(/[^\p{L}\p{N}.-]+/gu, "_").slice(0, 48)}_devices.csv`, "text/csv", csv([head, ...cells]));
+    saveFile(`${name.replace(/[^\p{L}\p{N}.-]+/gu, "_").slice(0, 48)}_devices.csv`, csv([head, ...cells]), "text/csv");
   };
   return (
     <>
