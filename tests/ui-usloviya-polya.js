@@ -122,7 +122,7 @@ UiCheck(async ({ ok, until }) => {
     ok(byLabel("Мин, %") && byLabel("Макс, %") && !byLabel("Значение, %"), "выход из диапазона: Мин и Макс");
     fire(byLabel("Мин, %"), "20"); paint(); fire(byLabel("Макс, %"), "80"); paint();
     ok(JSON.stringify(mt().percent) === '{"min":20,"max":80,"outside":true}', "Мин и Макс пишут {min, max, outside: true}: " + JSON.stringify(mt().percent));
-    ok(/нагрузка вне диапазона от 20 до 80 %/.test(phrase()), "итог: " + phrase());
+    ok(/нагрузка вне диапазона от 20 до 80 %/.test(phrase()) && !/вышло из диапазона/.test(phrase()), "итог без повтора тренда: " + phrase());
     fire(byLabel("Мин, %"), "90"); paint();
     ok(/Мин больше Макс/.test(err()), "Мин больше Макс: " + err());
     fire(byLabel("Мин, %"), "20"); paint();

@@ -773,7 +773,9 @@ function ruleLstPrune(mm,f){
 }
 function ruleDetServerKinds(){return refDetKinds.filter(k=>k!=="other"&&!DET_TRIG_OWN.includes(k)).map(k=>[k,detKindRu(k)])}
 function matchPhrase(k,match){
-  return k.match.filter(m=>evSet((match||{})[m.id])&&!m.off?.(match)).map(m=>matchOptLabel(m,match[m.id],match)).join(" ");
+  // Порог нагрузки сам говорит направление («выше», «ниже», «вне диапазона») — тренд тогда не повторяем
+  const ld=k.match.some(m=>m.load&&m.ft&&m.ft!=="enum"&&evSet((match||{})[m.id]));
+  return k.match.filter(m=>evSet((match||{})[m.id])&&!m.off?.(match)&&!(ld&&m.id==="trend")).map(m=>matchOptLabel(m,match[m.id],match)).join(" ");
 }
 // Для сравнения событий: пустые значения значат «любое»
 function matchKey(match){return JSON.stringify(Object.entries(match||{}).filter(([,v])=>v!==""&&v!=null).sort())}
@@ -3129,7 +3131,7 @@ function hcAddSource(ps){
 // x-ui-widget number — одно поле; число без него — «от» и «до» ({min, max}, пустая граница — нет ключа); строка с
 // x-ui-widget schedule — выбор расписания; прочая строка — текст с подсказками examples. Поле из ветки then (if/then в params)
 // видно, пока условие выполнено. Одно исключение по смыслу события: нагрузка (load.high) — при росте и спаде одно значение
-// ({min} или {max}), при выходе из диапазона (trend leave) — Мин и Макс с признаком outside: true («вне диапазона», сервер — с 0.70.0)
+// ({min} или {max}), при выходе из диапазона (trend leave) — Мин и Макс с признаком outside: true («вне диапазона», сервер — с 0.71.0)
 const EV_LOAD={event:"load.high",field:"percent",trend:"trend"};
 const evSet=v=>v!=null&&v!=="";
 const evRangeOf=v=>typeof v==="number"?{min:v,max:v}:v&&typeof v==="object"?v:{};
