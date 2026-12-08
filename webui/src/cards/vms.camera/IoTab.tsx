@@ -17,6 +17,7 @@ import { toast } from "../../ui/toasts";
 import { useCameraSections } from "./useCameraSections";
 import { useMark } from "../../tree/selection";
 import { Button } from "../../ui/Button";
+import { useKindNames } from "../../tree/contents/useKindNames";
 import { Icon } from "../../ui/Icon";
 import { kindIcon } from "../../ui/kindIcon";
 import { ModeLine } from "./ModeLine";
@@ -73,7 +74,7 @@ function Periphery({ camera, list, editing }: { camera: Unit; list: Unit[]; edit
   const isOn = (u: Unit) => isUnitOn(u, drafts[u.uid]);
   const stateOf = (u: Unit): State => (!isOn(u) ? "off" : u.status?.link === "offline" ? "bad" : "ok");
   const label = (kind: string) => text(system.kinds.get(kind)?.label) || kind;
-  const plural = (kind: string) => text(system.kinds.get(kind)?.labelPlural) || label(kind);
+  const plural = useKindNames();
   const facets: Facet[] = [
     { id: "kind", label: t("cam.io.types"), of: (u) => u.kind, text: plural },
     { id: "state", label: t("cam.io.states"), of: stateOf, text: (v) => t(`cam.io.${v as State}`) },

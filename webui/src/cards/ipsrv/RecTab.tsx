@@ -36,7 +36,9 @@ export function RecTab({ unit, parts: { cameras, storage } }: TabProps) {
       queryFn: () =>
         listUnits({ implements: "vms.archive/1", limit: limits.pageMax, ...(domainId !== null && { domainId }) }),
     }).data?.items ?? [];
-  const all = cameras.map((camera) => ({ camera, rec: recordOf(camera, drafts[camera.uid]) }));
+  const all = [...cameras]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((camera) => ({ camera, rec: recordOf(camera, drafts[camera.uid]) }));
   // Хранилище сервера или сетевое, в которое пишет каждая камера
   const choices = archives.filter((a) => {
     const spec = kinds.get(a.kind)?.["x-archive"];
