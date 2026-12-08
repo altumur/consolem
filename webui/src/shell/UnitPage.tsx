@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import { ApiError } from "../core/api/problem";
@@ -93,6 +93,11 @@ function UnitView({ unit }: { unit: Unit }) {
     (place.node && place.tab === undefined
       ? usualTab(all.on ? `all:${unit.kind}` : unit.kind, tabs, usual)
       : (tabs.find((x) => x.id === (place.node ? place.tab : "gen")) ?? tabs[0])?.id) ?? "gen";
+  // Другая вкладка — с начала
+  const body = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (body.current) body.current.scrollTop = 0;
+  }, [tab]);
   const pending = useIsPending(unit.uid);
   // Карточка поддетектора правит и свой детектор
   const host = isOf(system, unit.kind, "vms.subdetector/1") && unit.parentId ? unit.parentId : unit.uid;
@@ -147,7 +152,7 @@ function UnitView({ unit }: { unit: Unit }) {
         )}
       </div>
       <DeleteNote uid={unit.uid} />
-      <div className={pending ? "sc pend-ro" : "sc"} inert={pending}>
+      <div ref={body} className={pending ? "sc pend-ro" : "sc"} inert={pending}>
         <StatusNotes unit={unit} tab={tab} />
         {page.failed !== null && (
           <PageFailed

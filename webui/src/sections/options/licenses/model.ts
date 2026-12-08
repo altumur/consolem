@@ -1,5 +1,5 @@
 import type { LicenseKey, LicenseKeyFeature, LicenseKeyPatch, Unit } from "../../../core/api/gen/contract.schemas";
-import { isOffline } from "../useSettings";
+import { isOffline } from "../values";
 
 /** Ключ с его доменами. Домен без ключа — карточка без key. */
 export interface KeyCard {

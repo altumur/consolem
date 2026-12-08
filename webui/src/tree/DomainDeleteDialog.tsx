@@ -4,7 +4,7 @@ import { deleteUnit } from "../core/api/gen/contract";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import { ifMatch } from "../core/api/request";
 import { scheduleDelete } from "../core/deletion/deletion";
-import { chooseDomain, domainChoice, useDomains } from "../core/domain/domain";
+import { chooseDomain, useDomains } from "../core/domain/domain";
 import { dropDraft } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
 import { useProblemText } from "../core/i18n/useProblemText";
@@ -37,7 +37,7 @@ export function DomainDeleteDialog({ domain, onClose }: { domain: Unit; onClose:
       // Пока шёл отсчёт, домен могли наполнить: место для содержимого называем всегда
       await deleteUnit(domain.uid, to === undefined ? undefined : { moveTo: to }, ifMatch(domain.version));
       dropDraft(domain.uid);
-      if (domainChoice.getState().id === domain.uid) chooseDomain(to ?? null);
+      if (nav.getState().domain === domain.uid) chooseDomain(to ?? null);
       const { place, go } = nav.getState();
       if (place.node?.endsWith(domain.uid)) go({ app: "hw", ...(to !== undefined && { node: to }) });
       toast(t("domain.deleted"));

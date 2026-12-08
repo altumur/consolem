@@ -27,6 +27,7 @@ export function ObjectRow({ item, note, current, marked, onPick, onMark, onOpen 
   return (
     <tr
       className={cls}
+      data-unit={id}
       tabIndex={0}
       aria-selected={current}
       onClick={onPick}

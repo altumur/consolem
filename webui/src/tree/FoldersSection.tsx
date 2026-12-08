@@ -71,6 +71,7 @@ export function FoldersSection({ unit, note }: { unit: Unit; note?: ReactNode })
           {pages.rows.map(({ uid, name }) => (
             <div
               className="it"
+              data-unit={uid}
               key={uid}
               role="link"
               tabIndex={0}

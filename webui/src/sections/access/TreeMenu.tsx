@@ -59,8 +59,31 @@ function GroupMenu({ group, draw }: { group: UserGroup; draw: Draw }) {
   return draw(items, windows);
 }
 
+interface RowProps {
+  node: string;
+  area: ReactElement;
+}
+/** Меню правой кнопки у строки таблицы. */
+export function RowMenu({ node, area }: RowProps) {
+  return <AreaMenu node={node} area={area} none={area} />;
+}
 /** Меню правой кнопки у строки дерева. */
-export function TreeMenu({ node, area }: { node: string; area: ReactElement }) {
+export function TreeMenu({ node, area }: RowProps) {
+  // Меню пустого места дерева у строк без своего меню нет
+  const none = (
+    <div
+      style={{ display: "contents" }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+    >
+      {area}
+    </div>
+  );
+  return <AreaMenu node={node} area={area} none={none} />;
+}
+function AreaMenu({ node, area, none }: RowProps & { none: ReactElement }) {
   const t = useT();
   const go = useGo();
   const here = useNav((s) => s.place.node) === node;
@@ -80,16 +103,7 @@ export function TreeMenu({ node, area }: { node: string; area: ReactElement }) {
             {windows}
           </>
         ) : (
-          // Меню пустого места дерева у этих строк нет
-          <div
-            style={{ display: "contents" }}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-            }}
-          >
-            {area}
-          </div>
+          none
         )
       }
     />

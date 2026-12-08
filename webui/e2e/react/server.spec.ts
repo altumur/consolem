@@ -185,3 +185,10 @@ test("домен, «Топология»: узел ведут — соседи �
   await expect.poll(async () => (await place(center)).x).toBeLessThan(from.x + 190);
   await expect(page.locator(".tab.on")).toHaveText("Топология");
 });
+
+test("роль сервера: текущая и «Резервный»", async ({ page, openApp }) => {
+  await openApp("#node=20000001-0000-4000-8000-000000000000&tab=gen");
+  const options = page.getByLabel("Роль").locator("option");
+  await expect(options).toHaveCount(2);
+  await expect(options.last()).toHaveText("Резервный");
+});

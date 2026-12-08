@@ -6,6 +6,7 @@ import { editedRoles } from "./changes";
 import type { User } from "./model";
 import { Card, ListPage } from "./Page";
 import { activeHolders, isEmptyRole } from "./people";
+import { RowMenu } from "./TreeMenu";
 import { useGo } from "./useGo";
 import { useWords } from "./useWords";
 import { startWizard } from "./wizardStore";
@@ -30,25 +31,31 @@ export function RolesPage() {
           </thead>
           <tbody>
             {state.roles.map((r) => (
-              <tr key={r.id} className="click" onClick={() => go(`role:${r.id}`)}>
-                <td>
-                  <button type="button" className="lk">
-                    {r.name}
-                  </button>
-                  {isMine(r.id) && (
-                    <>
-                      {" · "}
-                      <span className="sub">{t("access.mineRole")}</span>
-                    </>
-                  )}
-                  {edited.has(r.id) && <span className="acc-mod"> ●</span>}
-                  <small className="acc-cmt">{r.comment}</small>
-                </td>
-                <td>
-                  <Logins users={activeHolders(state, r.id, today)} />
-                </td>
-                <td className={isEmptyRole(r) || r.global.unr ? "acc-em" : ""}>{words.rights(r)}</td>
-              </tr>
+              <RowMenu
+                key={r.id}
+                node={`role:${r.id}`}
+                area={
+                  <tr className="click" onClick={() => go(`role:${r.id}`)}>
+                    <td>
+                      <button type="button" className="lk">
+                        {r.name}
+                      </button>
+                      {isMine(r.id) && (
+                        <>
+                          {" · "}
+                          <span className="sub">{t("access.mineRole")}</span>
+                        </>
+                      )}
+                      {edited.has(r.id) && <span className="acc-mod"> ●</span>}
+                      <small className="acc-cmt">{r.comment}</small>
+                    </td>
+                    <td>
+                      <Logins users={activeHolders(state, r.id, today)} />
+                    </td>
+                    <td className={isEmptyRole(r) || r.global.unr ? "acc-em" : ""}>{words.rights(r)}</td>
+                  </tr>
+                }
+              />
             ))}
           </tbody>
         </table>

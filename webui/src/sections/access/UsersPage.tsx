@@ -9,6 +9,7 @@ import { List } from "./List";
 import { groupsOf, roleOf, type User } from "./model";
 import { Card, ListPage } from "./Page";
 import { activeRoles, allRoleIds, isPast, isSoon, isStale, roleEnd } from "./people";
+import { RowMenu } from "./TreeMenu";
 import { useGo } from "./useGo";
 import { LdapChip, RoleChips, rowClass, UserState } from "./UserParts";
 import { PickAll, PickOne, useSelection } from "./Picks";
@@ -155,29 +156,35 @@ function UserTable({ users, selection }: { users: readonly User[]; selection: Re
           </tr>
         )}
         row={(u) => (
-          <tr key={u.id} className={rowClass(u, today, selection, "click")} onClick={() => go(`user:${u.id}`)}>
-            {write && <PickOne user={u} selection={selection} disabled={u.id === myId} />}
-            <td>
-              <button type="button" className="lk">
-                {u.login}
-              </button>{" "}
-              {u.id === myId && (
-                <>
-                  · <span className="sub">{t("access.you")}</span>
-                </>
-              )}{" "}
-              <LdapChip user={u} />
-              {edited.has(u.id) && <span className="acc-mod"> ●</span>}
-            </td>
-            <td>{u.name}</td>
-            <td>
-              <RoleChips user={u} />
-            </td>
-            <td className={isStale(u, today, staleDays) ? "acc-warn" : "sub"}>{ago(u.lastLoginDate)}</td>
-            <td>
-              <UserState user={u} />
-            </td>
-          </tr>
+          <RowMenu
+            key={u.id}
+            node={`user:${u.id}`}
+            area={
+              <tr className={rowClass(u, today, selection, "click")} onClick={() => go(`user:${u.id}`)}>
+                {write && <PickOne user={u} selection={selection} disabled={u.id === myId} />}
+                <td>
+                  <button type="button" className="lk">
+                    {u.login}
+                  </button>{" "}
+                  {u.id === myId && (
+                    <>
+                      · <span className="sub">{t("access.you")}</span>
+                    </>
+                  )}{" "}
+                  <LdapChip user={u} />
+                  {edited.has(u.id) && <span className="acc-mod"> ●</span>}
+                </td>
+                <td>{u.name}</td>
+                <td>
+                  <RoleChips user={u} />
+                </td>
+                <td className={isStale(u, today, staleDays) ? "acc-warn" : "sub"}>{ago(u.lastLoginDate)}</td>
+                <td>
+                  <UserState user={u} />
+                </td>
+              </tr>
+            }
+          />
         )}
       />
     </Card>

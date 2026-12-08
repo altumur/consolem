@@ -14,6 +14,7 @@ export function UnitLink({ uid, tab, className = "as-link", children }: Props) {
     <button
       type="button"
       className={className}
+      data-unit={uid}
       onClick={(e) => {
         e.stopPropagation();
         go({ app: "hw", node: uid, ...(tab !== undefined && { tab }) }, { link: true });

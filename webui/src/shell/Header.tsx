@@ -2,10 +2,10 @@ import { useState, type ReactNode } from "react";
 import { AssistButton } from "../assistant/AssistButton";
 import { closeDock, useAssist } from "../assistant/store";
 import { useT } from "../core/i18n/I18n";
-import { useNav } from "../core/nav/nav";
 import { Icon } from "../ui/Icon";
 import { ModeButton } from "../sections/rules/modes/ModeButton";
 import { PromptBell } from "../sections/rules/prompts/PromptBell";
+import { HistoryButtons } from "./HistoryButtons";
 import { PlanCount } from "./PlanCount";
 import { QueueStatus } from "./QueueStatus";
 import { theme } from "../ui/theme";
@@ -17,9 +17,6 @@ interface Props {
 }
 export function Header({ railShown, onRail, search }: Props) {
   const t = useT();
-  const pos = useNav((s) => s.pos);
-  const last = useNav((s) => s.steps.length - 1);
-  const step = useNav((s) => s.step);
   const assistOpen = useAssist((s) => s.open);
   const rail = t(railShown ? "head.hideRail" : "head.showRail");
   return (
@@ -35,30 +32,7 @@ export function Header({ railShown, onRail, search }: Props) {
       >
         <Icon name="panel-left" size={16} />
       </button>
-      <div className="hd-nav" role="group" aria-label={t("head.history")}>
-        <button
-          type="button"
-          disabled={pos <= 0}
-          aria-label={t("common.back")}
-          title={t("common.back")}
-          onClick={() => {
-            step(-1);
-          }}
-        >
-          <Icon name="chevron-left" size={16} />
-        </button>
-        <button
-          type="button"
-          disabled={pos >= last}
-          aria-label={t("head.forward")}
-          title={t("head.forward")}
-          onClick={() => {
-            step(1);
-          }}
-        >
-          <Icon name="chevron-right" size={16} />
-        </button>
-      </div>
+      <HistoryButtons />
       {search}
       <PlanCount />
       <ModeButton />

@@ -146,7 +146,7 @@ function DetectorRow({ detector, type, onRemove }: { detector: Unit; type: strin
   if (subs) about.push(t("cam.det.subs", { n: subs }));
   return (
     <>
-      <div className="it" onClick={() => open(detector.uid)}>
+      <div className="it" data-unit={detector.uid} onClick={() => open(detector.uid)}>
         <span>
           <span className="ici ici-det">
             <Icon name="scan-eye" />

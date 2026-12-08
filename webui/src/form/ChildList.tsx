@@ -69,6 +69,7 @@ export function ChildRows({ list, empty, find, noun = "kids.noun" }: RowsProps) 
               return (
                 <div
                   className="it"
+                  data-unit={u.uid}
                   key={u.uid}
                   role="link"
                   tabIndex={0}

@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { getTreePaths } from "../core/api/gen/contract";
 import { useProblemText } from "../core/i18n/useProblemText";
+import { isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { nav } from "../core/nav/nav";
 import { toast } from "../ui/toasts";
@@ -12,10 +13,22 @@ import { selection, useMark, useSelection } from "./selection";
 import type { useFound } from "./useFound";
 
 /** Отметки строк дерева. */
-export function useTreeMarks(rows: readonly Row[], shape: TreeShape, found: ReturnType<typeof useFound>) {
+export function useTreeMarks(
+  rows: readonly Row[],
+  tree: TreeShape,
+  slice: string,
+  current: NodeRow | null,
+  found: ReturnType<typeof useFound>,
+) {
   const mark = useMark();
   const problemText = useProblemText();
-  const { selectMax } = useSystem().limits;
+  const system = useSystem();
+  const { selectMax } = system.limits;
+  const shape = useMarkShape(tree, slice);
+  // Срез «Детекторы» отмечает только их
+  const picks = (row: Row): row is NodeRow => canPick(row) && (slice !== "det" || !shape.holds(row.node));
+  /** Домен, сервер, папку, хранилище настраивают по одному: открытые — место, откуда начали */
+  const solo = ({ node }: NodeRow) => SOLO.some((profile) => isOf(system, node.kind, profile));
   const ids = useSelection((s) => s.ids);
   const inside = useSelection((s) => s.inside);
   const checking = useSelection((s) => s.checking);
@@ -35,9 +48,12 @@ export function useTreeMarks(rows: readonly Row[], shape: TreeShape, found: Retu
   const check = async (row: NodeRow) => {
     const { id } = row.node;
     const now = selection.getState();
+    // Открытый объект отмечен вместе с первой галочкой
+    const opened = current && current.node.id !== id && current.node.id !== now.left ? current : null;
+    const first = !now.ids.size && opened && picks(opened) && !solo(opened) ? [opened.node.id] : [];
     if (!shape.holds(row.node)) {
       nav.getState().go({ ...nav.getState().place, node: id });
-      mark([id], !now.ids.has(id), { anchor: row.key, checking: true, ...here() });
+      mark([...first, id], !now.ids.has(id), { anchor: row.key, checking: true, ...here() });
       return;
     }
     try {
@@ -45,8 +61,12 @@ export function useTreeMarks(rows: readonly Row[], shape: TreeShape, found: Retu
         ? pickable(rows, row, shape)
         : (now.inside.get(id) ?? (await readInside(shape, row.node, row.sections ?? [], selectMax)));
       const known = new Map(selection.getState().inside).set(id, own);
-      const full = markOf(own, selection.getState().ids) === "on";
-      mark(own, !full, { anchor: row.key, checking: true, inside: known, ...here() });
+      const marked = selection.getState().ids;
+      const all = picks(row) ? [id, ...own] : own;
+      const full = markOf(all, marked) === "on";
+      const target = picks(row) ? id : own[0];
+      if (!full && target !== undefined) nav.getState().go({ ...nav.getState().place, node: target });
+      mark(full ? all : [...first, ...all], !full, { anchor: row.key, checking: true, inside: known, ...here() });
     } catch (e) {
       toast(problemText(e));
     }
@@ -56,13 +76,12 @@ export function useTreeMarks(rows: readonly Row[], shape: TreeShape, found: Retu
     check,
     /** Ctrl+щелчок: сам объект */
     toggle: (row: NodeRow) => {
-      if (!canPick(row)) return;
+      if (!picks(row)) return;
       const { id } = row.node;
-      const now = selection.getState().ids;
-      const { node } = nav.getState().place;
-      const opened = rows.find((r) => r.type === "node" && r.node.id === node);
-      // Открытое устройство — первое в выборке; папка и сервер — место, откуда начали
-      const first = opened && canPick(opened) && !shape.holds(opened.node) ? [opened.node.id] : [];
+      const { ids: now, left } = selection.getState();
+      // Открытый объект — первый в выборке; папка и сервер — только вместе с такими же
+      const taken = current && picks(current) && (!solo(current) || (solo(row) && current.node.id !== left));
+      const first = taken ? [current.node.id] : [];
       const on = !now.has(id);
       const uids = on && !now.size ? [...first, id] : [id];
       nav.getState().go({ ...nav.getState().place, node: id });
@@ -70,8 +89,18 @@ export function useTreeMarks(rows: readonly Row[], shape: TreeShape, found: Retu
     },
     range: (row: NodeRow, current: string | null) => {
       const anchor = selection.getState().anchor ?? current ?? row.key;
-      const picked = rowsBetween(rows, anchor, row).map((r) => r.node.id);
+      const picked = rowsBetween(rows, anchor, row)
+        .filter(picks)
+        .map((r) => r.node.id);
       mark(picked, true, { fresh: true, anchor, checking: picked.length > 1, ...here() });
+    },
+    /** Ctrl+A: строки на экране */
+    visible: () => {
+      const ids = rows.filter(picks).map((r) => r.node.id);
+      const [first] = ids;
+      if (first === undefined) return;
+      nav.getState().go({ ...nav.getState().place, node: first });
+      mark(ids, true, { checking: true, ...here() });
     },
     /** Всё в дереве; идёт поиск — всё найденное. */
     all: async () => {
@@ -86,6 +115,28 @@ export function useTreeMarks(rows: readonly Row[], shape: TreeShape, found: Retu
       }
     },
   };
+}
+
+const SOLO = ["core.domain/1", "vms.server/1", "core.folder/1", "vms.archive/1", "vms.volume/1"];
+
+/** Что берёт галочка: в срезе «Детекторы» — детекторы, у сервера — без его служб. */
+function useMarkShape(shape: TreeShape, slice: string): TreeShape {
+  const system = useSystem();
+  return useMemo(() => {
+    const is = (kind: string, profile: string) => isOf(system, kind, profile);
+    const service = (kind: string) =>
+      !is(kind, "vms.camera/1") && system.kinds.get(kind)?.["x-ui-category"]?.some((c) => c.view === "sys") === true;
+    if (slice === "det")
+      return {
+        ...shape,
+        holds: ({ kind }) => !is(kind, "vms.detector/1"),
+        takes: ({ kind }) => is(kind, "vms.detector/1"),
+      };
+    return {
+      ...shape,
+      takes: (node, parent) => shape.takes(node, parent) && !(is(parent.kind, "vms.server/1") && service(node.kind)),
+    };
+  }, [shape, slice, system]);
 }
 
 const NOTHING: ReadonlySet<string> = new Set();

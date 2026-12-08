@@ -53,8 +53,13 @@ export function Menu({ button, ...rest }: Props) {
   );
 }
 
+/** Элемент или точка экрана */
+type Anchor = Element | { getBoundingClientRect: () => DOMRect };
 /** Меню у места без своей кнопки: у ячейки таблицы. */
-export function MenuAt({ onClose, ...rest }: Omit<Props, "button"> & { anchor: Element; onClose: () => void }) {
+export function MenuAt({
+  onClose,
+  ...rest
+}: Omit<Props, "button"> & { anchor: Anchor; gap?: number; onClose: () => void }) {
   return (
     <Base.Root
       open
@@ -81,7 +86,7 @@ export function MenuPopup({
   look = "tree",
   gap = side === "inline-end" && choice ? 12 : 4,
 }: Omit<Props, "button" | "choice"> & {
-  anchor?: Element | RefObject<Element | null> | undefined;
+  anchor?: Anchor | RefObject<Element | null> | undefined;
   choice?: string | undefined;
   gap?: number;
 }) {

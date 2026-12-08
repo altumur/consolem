@@ -7,15 +7,11 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { editUnit } from "../core/draft/drafts";
-import { canRename } from "../core/kinds/abilities";
-import { useSystem } from "../core/kinds/SystemProvider";
-import { busyOf, queue } from "../core/ops/queue";
 import { groupPlace } from "../core/units/group";
 import { unitQuery } from "../core/units/queries";
 import { ContextMenu } from "../ui/ContextMenu";
@@ -29,7 +25,6 @@ import { Favorites } from "./Favorites";
 import { useStar } from "./useStar";
 import { chooseKind, useKindChoice } from "./detectors/kindChoice";
 import { kindOfRow, kindRowId } from "./detectors/kindRows";
-import { useCutPaste } from "./cutPaste";
 import { useRowMenu } from "./rowMenu";
 import { SelectionBar } from "./SelectionBar";
 import type { MoreRow, NodeRow, Row } from "./rows";
@@ -38,11 +33,12 @@ import { FoundBar, FoundEnd } from "./FoundBar";
 import { useSliceCounts } from "./useSliceCounts";
 import { TreeHead } from "./TreeHead";
 import { TreeRow, type Part } from "./TreeRow";
-import { openTask, renameInTree, tasks, useTasks } from "./unitTasks";
+import { renameInTree, tasks, useTasks } from "./unitTasks";
 import { setOpen, treeState } from "./treeState";
 import { useEmptyMenu } from "./useEmptyMenu";
 import { useFound } from "./useFound";
 import { useReveal } from "./useReveal";
+import { useTreeKeys } from "./useTreeKeys";
 import { useTreeMarks } from "./useTreeMarks";
 import { useTreeRows, useTreeView } from "./useTree";
 
@@ -52,7 +48,6 @@ const ROW = 32;
 export function Tree({ note }: { note?: ReactNode }) {
   const t = useT();
   const client = useQueryClient();
-  const system = useSystem();
   const tree = useTreeView();
   const empty = useEmptyMenu(tree.slice);
   const { view } = tree;
@@ -81,7 +76,7 @@ export function Tree({ note }: { note?: ReactNode }) {
   const checking = useSelection((s) => s.checking);
   const sliceCount = useSliceCounts(tree.slice, tree.group)(tree.slice).text;
   const total = sliceCount.startsWith("≈") ? "" : sliceCount;
-  const { marks, check, toggle, range, all } = useTreeMarks(rows, shape, found);
+  const { marks, check, toggle, range, visible, all } = useTreeMarks(rows, shape, tree.slice, current, found);
 
   const scroll = useRef<HTMLDivElement>(null);
   const list = useVirtualizer({
@@ -190,18 +185,20 @@ export function Tree({ note }: { note?: ReactNode }) {
   );
   const renaming = useTasks((s) => s.renaming);
   const [menuRow, setMenuRow] = useState<NodeRow | null>(null);
-  const clip = useCutPaste();
   const readUnit = (uid: string) => client.query(unitQuery(uid));
   const menu = useRowMenu();
-  // Меню карточки сворачивает строки дерева и правит имя в них же
-  useEffect(() => {
-    const act = (row: Row, open: boolean) => {
+  const foldRow = useCallback(
+    (row: Row, open: boolean) => {
       if (row.type !== "node") return;
       if (fold) fold(row.key, open);
       else setOpen(view, [row.node.id], open);
-    };
-    tasks.setState({ rows, fold: act });
-  }, [rows, fold, view]);
+    },
+    [fold, view],
+  );
+  // Меню карточки сворачивает строки дерева и правит имя в них же
+  useEffect(() => {
+    tasks.setState({ rows, fold: foldRow });
+  }, [rows, foldRow]);
   useEffect(() => {
     if (renaming) showHidden(renaming.id);
   }, [renaming]);
@@ -217,45 +214,20 @@ export function Tree({ note }: { note?: ReactNode }) {
     pick(row);
     list.scrollToIndex(to);
   }
-  function onKey(e: KeyboardEvent) {
-    if ((e.ctrlKey || e.metaKey) && current) {
-      if (e.code === "KeyX" && clip.movable(current.node.kind)) clip.cut(marked.size ? [...marked] : [current.node.id]);
-      else if (e.code === "KeyV" && clip.ids.length && clip.target(current.node)) clip.paste(current.node.id);
-      else return;
-      e.preventDefault();
-      return;
-    }
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
-    const step = (from: number, by: 1 | -1) => {
-      let i = from + by;
-      while (rows[i] && rows[i]?.type !== "node") i += by;
-      move(i);
-    };
-    if (e.key === "ArrowDown") step(at, 1);
-    else if (e.key === "ArrowUp") step(at, -1);
-    else if (e.key === "Home") move(0);
-    else if (e.key === "End") step(rows.length, -1);
-    else if (e.key === "ArrowRight" && current) {
-      if (current.expandable && !current.open) flip(current);
-      else if (current.open) step(at, 1);
-    } else if (e.key === "ArrowLeft" && current) {
-      if (current.open) flip(current);
-      else move(rows.findIndex((r) => r.key === current.parentKey));
-    } else if (e.key === "Delete" && current && !current.node.group)
-      openTask({ do: "remove", ids: marked.size ? [...marked] : [current.node.id] });
-    else if (
-      e.key === "F2" &&
-      current &&
-      !busyOf(queue.getState().job).has(current.node.id) &&
-      canRename(system, { kind: current.node.kind })
-    )
-      renameInTree({ id: current.node.id, field: "name" });
-    else if (e.key === "Escape" && (checking || marked.size || clip.ids.length)) {
-      clearSelection();
-      clip.cut([]);
-    } else return;
-    e.preventDefault();
-  }
+  useTreeKeys({
+    rows,
+    current,
+    at,
+    area: scroll,
+    move: (to) => {
+      take();
+      move(to);
+    },
+    flip,
+    fold: foldRow,
+    mark: { check, visible },
+    slice: tree.slice,
+  });
 
   const renamed = !renaming
     ? null
@@ -295,12 +267,14 @@ export function Tree({ note }: { note?: ReactNode }) {
             {...(current && { "aria-activedescendant": rowId(current.key) })}
             onWheel={take}
             onPointerDown={take}
-            onKeyDown={(e) => {
-              take();
-              onKey(e);
-            }}
             onContextMenu={(e) => {
-              const id = e.target instanceof Element ? e.target.closest("[role=treeitem]")?.id : undefined;
+              // Клавиша меню — у открытой строки
+              const id =
+                e.button !== 2 && current
+                  ? rowId(current.key)
+                  : e.target instanceof Element
+                    ? e.target.closest("[role=treeitem]")?.id
+                    : undefined;
               setMenuRow(rows.find((r): r is NodeRow => r.type === "node" && rowId(r.key) === id) ?? null);
             }}
           >

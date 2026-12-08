@@ -121,6 +121,7 @@ export function DetectorTable({ rows, byKind }: { rows: readonly TableRow[]; byK
               return (
                 <Fragment key={uid}>
                   <tr
+                    data-unit={uid}
                     className={["gtbl-r dl-r", on && "on ts-on", off && "off"].filter(Boolean).join(" ")}
                     onClick={(e) => {
                       if (!(e.target instanceof Element && e.target.closest("button, input"))) open(uid);

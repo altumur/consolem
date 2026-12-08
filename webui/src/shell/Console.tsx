@@ -18,6 +18,7 @@ import { Tree } from "../tree/Tree";
 import { UnitDialogs } from "../tree/UnitDialogs";
 import { LongSelects } from "../ui/LongSelect";
 import { Splitter } from "../ui/Splitter";
+import { usePlaceScroll } from "../ui/usePlaceScroll";
 import { Tips } from "../ui/Tips";
 import { Toasts } from "../ui/ToastList";
 import { DeleteToasts } from "./DeleteToasts";
@@ -33,6 +34,7 @@ import { LearnBar } from "./LearnBar";
 import { DetectorsPage, Dock, RULE_PARTS, SelectionPage, Wizards } from "./parts";
 import { PlanDialog } from "./PlanDialog";
 import { Rail } from "./Rail";
+import { RightClickMenus } from "./RightClickMenus";
 import { SECTIONS } from "./sections";
 import { Unavailable } from "./Unavailable";
 import { useIdleExit } from "./useIdleExit";
@@ -49,6 +51,7 @@ export function Console() {
   const full = useFullScreen();
   const main = useRef<HTMLElement>(null);
   const narrowed = useRoom(main);
+  usePlaceScroll(main);
   const [plan, setPlan] = useState(false);
   const deleting = useStore(deletions, (s) => s.list.length);
   useLeaveWarning();
@@ -123,6 +126,7 @@ export function Console() {
       <ConnectionNotes />
       <LongSelects />
       <Tips />
+      <RightClickMenus />
       <Toasts count={deleting}>
         <DeleteToasts />
       </Toasts>

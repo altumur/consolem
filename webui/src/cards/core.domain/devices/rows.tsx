@@ -21,7 +21,7 @@ export function DeviceLine({ row, q, marked, onMark, onOpen }: LineProps) {
   const t = useT();
   const text = (value: string) => <Marked text={value} q={q} />;
   return (
-    <tr className={marked ? "gtbl-r lan-r ts-on" : "gtbl-r lan-r"} onClick={onOpen}>
+    <tr className={marked ? "gtbl-r lan-r ts-on" : "gtbl-r lan-r"} data-unit={row.id} onClick={onOpen}>
       <td className="lan-chk">
         <input
           type="checkbox"
