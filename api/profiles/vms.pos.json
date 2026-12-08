@@ -1,6 +1,6 @@
 {
  "id": "vms.pos/1",
- "version": "1.7",
+ "version": "1.8",
  "label": "Источник событий (касса)",
  "owner": "mockup",
  "reviewers": [
@@ -458,7 +458,14 @@
   },
   "vendor": {
    "schema": {
-    "type": "string"
+    "type": "string",
+    "examples": [
+     "Commax",
+     "Commax Complex Server",
+     "Live Eye",
+     "POSLegacy",
+     "PosXml"
+    ]
    },
    "meaning": "«Производитель»",
    "since": "1.1"
@@ -500,6 +507,10 @@
   "pos/raw"
  ],
  "changes": [
+  {
+   "version": "1.8",
+   "what": "Запрос владельца 134653Z, п. 10: в `vendor.examples` добавлен драйвер `Commax` (по ответу w2c 2026-11-30-100326Z). Только пример значения: поля и типы не менялись"
+  },
   {
    "version": "1.7",
    "what": "Ссылки на объекты — без `format: uuid` (запрос владельца 184500Z, п. 2): с контракта 0.69.0 `uid` объекта — не обязательно UUID. Послабление: прежние значения подходят, поля и типы не менялись"

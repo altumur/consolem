@@ -920,7 +920,9 @@
     const r = await env.ok("GET", "/reference");
     const rc = (r.ruleChecks || []).find((c) => c.what === "record");
     if (!rc || !(rc.fields || []).some((f) => f.id === "archiveId")) return "система не объявила archiveId у проверки record";
-    assert.ok(((r.ruleChecks.find((c) => c.what === "safe") || {}).fields || []).some((f) => f.id === "archiveId"), "у safe — тоже archiveId");
+    // safe и переменные итога — только если система их объявила в GET /reference (запрос владельца 134653Z, п. 4)
+    const safe = r.ruleChecks.find((c) => c.what === "safe");
+    if (safe) assert.ok((safe.fields || []).some((f) => f.id === "archiveId"), "у safe — тоже archiveId");
     const rec = cams.find((c) => c.archiveId && c.recordMode && c.recordMode !== "none" && (c.recordState === undefined || c.recordState === "running"));
     const archives = await env.list("/units?implements=vms.archive/1");
     const other = archives.find((a) => rec && a.uid !== rec.archiveId && !(rec.extraArchives || []).some((x) => x.archiveId === a.uid));
@@ -938,7 +940,7 @@
       const made = await env.ok("POST", "/rules", blank({ steps: [check("safe", dev(c.id), [recB()], [], { depthSec: 3600, params })] }));
       return (await env.ok("POST", `/rules/${made.id}/run`, { idempotencyKey: ApiTest.key() })).steps[0].note.code;
     };
-    assert.eq(await runSafe(rec, { archiveId: rec.archiveId }), enc(rec.archiveId) ? "check.yes" : "check.no", "safe с основным архивом — по его шифрованию");
+    if (safe) assert.eq(await runSafe(rec, { archiveId: rec.archiveId }), enc(rec.archiveId) ? "check.yes" : "check.no", "safe с основным архивом — по его шифрованию");
     // Строки extraArchives: пишущая строка — да; backup, пока основная запись идёт, — нет
     const rows = cams.filter((c) => c.archiveId && c.recordMode && c.recordMode !== "none" && (c.recordState === undefined || c.recordState === "running"))
       .flatMap((c) => (c.extraArchives || []).map((x) => [c, x]));
@@ -947,7 +949,7 @@
       const [c, x] = live;
       const made = await env.ok("POST", "/rules", blank({ steps: [check("record", dev(c.id), [recB()], [], { depthSec: 3600, params: { archiveId: x.archiveId } })] }));
       assert.eq((await env.ok("POST", `/rules/${made.id}/run`, { idempotencyKey: ApiTest.key() })).steps[0].note.code, "check.yes", "строка extraArchives, которая пишет, — да");
-      if (enc(x.archiveId) !== enc(c.archiveId)) assert.eq(await runSafe(c, {}), enc(x.archiveId) || enc(c.archiveId) ? "check.yes" : "check.no", "safe без archiveId — любой архив записи");
+      if (safe && enc(x.archiveId) !== enc(c.archiveId)) assert.eq(await runSafe(c, {}), enc(x.archiveId) || enc(c.archiveId) ? "check.yes" : "check.no", "safe без archiveId — любой архив записи");
     }
     const bk = rows.find(([, x]) => x.recordMode === "backup");
     if (bk) {
@@ -959,7 +961,8 @@
     assert.eq([notArch.status, issue(notArch), notArch.body.params.issue.params.field], [422, "control.params", "archiveId"], "uid не архива — control.params");
     const gone = await env.call("POST", "/rules", blank({ steps: [step, check("record", dev(rec.id), [], [], { depthSec: 60, params: { archiveId: "00000000-0000-4000-8000-0000000000ff" } })] }));
     assert.eq([gone.status, issue(gone)], [422, "control.params"], "архива нет — control.params");
-    const names = r.templateVars.filter((v) => (v.checks || []).includes("record")).map((v) => v.name);
+    const names = (r.templateVars || []).filter((v) => (v.checks || []).includes("record")).map((v) => v.name);
+    if (!names.length) return;
     assert.eq(names, ["successRecordCheck", "failureRecordCheck"], "переменные итога проверки записи");
     const mailed = r.ruleActions.some((x) => x.source === "ntf" && x.action === "email");
     const mail = (subject) => (mailed ? { source: "ntf", action: "email", to: "a@b.c", subject } : act("alarm", dev(camA.id), { text: subject }));

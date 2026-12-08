@@ -261,7 +261,7 @@
     assert.status(extra, 422, "VALIDATION_FAILED", "чужое поле");
     const plain = await run(undefined);
     assert.eq([plain.serverId ?? null, plain.category ?? "ip", plain.candidates.map((c) => c.id)], [null, "ip", FX.network.filter((c) => sees(c, null, "ip")).map((c) => c.id)], "без тела — как раньше: все серверы, ip");
-  }, { needs: ["startDiscovery", "getDiscovery"] });
+  }, { needs: ["startDiscovery", "getDiscovery"], since: "1.1" });
 
   /* ===== Виды, которые находит сервер ===== */
 
@@ -1727,7 +1727,7 @@
     assert.status(await props(env, free, { streamsMode: "console" }), 200, undefined, "камера не под регистратором правит поле, как раньше");
     const [rtsp] = await made(env, { kind: "ipsrv", name: "Регистратор RTSP", domainId: nvr.domainId, properties: { subtype: "nvr", vendor: "RTSP", ip: "10.7.7.7", port: 554 } });
     field(await props(env, rtsp, { streamsMode: "console" }), "VALIDATION_FAILED", P("streamsMode"), "регистратор RTSP: флажок не включается");
-  }, { needs: ["patchUnit", "createUnits", "kind:ipsrv", "kind:camera"], layer: "profile:vms.camera/1", since: "1.12" });
+  }, { needs: ["patchUnit", "createUnits", "kind:ipsrv", "kind:camera", "prop:camera.streamsMode", "prop:ipsrv.streamsMode"], layer: "profile:vms.camera/1", since: "1.12" });
 
   test("Титры кассы (overlayFontStyle, overlayFontHeight, F54): начертание — из перечня; высота — 0,02–0,5", async () => {
     const env = await makeEnv();
