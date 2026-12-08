@@ -5,17 +5,20 @@ import { Icon } from "./Icon";
 export function SearchBox({
   value,
   placeholder,
+  filter = false,
   onChange,
 }: {
   value: string;
   placeholder: string;
+  /** Над большой таблицей: отбор её строк */
+  filter?: boolean;
   onChange: (value: string) => void;
 }) {
   const t = useT();
   return (
-    <div className="sq lst-sq">
+    <div className={filter ? "sq lan-sq" : "sq lst-sq"}>
       <span className="sq-lead">
-        <Icon name="search" />
+        <Icon name={filter ? "funnel" : "search"} />
       </span>
       <input
         type="text"

@@ -1,6 +1,6 @@
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useSystem } from "../../core/kinds/SystemProvider";
-import { CamerasTable } from "../../form/storage/cameras/CamerasTable";
+import { ArchiveCameras } from "../../form/storage/cameras/ArchiveCameras";
 import { EdgeList } from "../../form/storage/EdgeList";
 import { useStorages } from "../../form/storage/useVolumes";
 import { HeldCopies } from "./HeldCopies";
@@ -14,7 +14,7 @@ export function ArchiveCard({ unit, tab }: { unit: Unit; tab: string }) {
       return (
         <section className="card">
           <div className="cb">
-            <CamerasTable key={unit.uid} place={unit} targets={[unit.uid]} />
+            <ArchiveCameras key={unit.uid} archive={unit} />
           </div>
         </section>
       );

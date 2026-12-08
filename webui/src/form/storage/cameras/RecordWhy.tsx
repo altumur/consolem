@@ -1,21 +1,16 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState, type ReactNode } from "react";
-import { patchUnit } from "../../../core/api/gen/contract";
-import { ifMatch } from "../../../core/api/request";
 import { useT } from "../../../core/i18n/I18n";
-import { useProblemText } from "../../../core/i18n/useProblemText";
-import { useSystem } from "../../../core/kinds/SystemProvider";
 import { useNav } from "../../../core/nav/nav";
-import { unitKey } from "../../../core/units/queries";
-import { Button } from "../../../ui/Button";
+import { pagePlace } from "../../../core/nav/rulesPage";
+import { childrenQuery } from "../../../core/units/queries";
 import { Icon } from "../../../ui/Icon";
-import { toast } from "../../../ui/toasts";
 import type { CameraLine } from "../archiveCameras";
-import { rowsOf } from "../recording";
-import { rulesQuery } from "../../../core/rules";
 import { rulePlace } from "../rulePlace";
 import { UnitLink } from "../UnitLink";
 import type { RecordingRule } from "../useRulesOf";
+import { useScheduleBase } from "../useScheduleBase";
+import { MotionGap } from "./MotionGap";
 import type { CameraTable } from "./useCameraTable";
 
 interface Props {
@@ -38,7 +33,7 @@ export function RecordWhy({ line, table, onServer, rules }: Props) {
     <>
       {row && onServer && (
         <Why>
-          {t("acam.inStorage")} <UnitLink uid={archiveId}>«{table.archive(archiveId)?.name ?? "—"}»</UnitLink>
+          {t("acam.inStorage")} «{table.archive(archiveId)?.name ?? "—"}»
         </Why>
       )}
       {mode === "always" && <Why>{t("acam.why.always")}</Why>}
@@ -47,19 +42,22 @@ export function RecordWhy({ line, table, onServer, rules }: Props) {
       {mode === "replica" && <Why>{t("acam.why.replica")}</Why>}
       {also.length > 0 && (
         <Why>
-          {t(row ? "acam.why.alsoRule" : "acam.why.rule")} <RuleLinks rules={also} />
+          {t(row ? "acam.why.alsoRule" : "acam.why.rule", { n: also.length })} <More items={ruleLinks(also)} />
         </Why>
       )}
       {others.length > 0 && (
         <Why>
           {t(row ? "acam.why.alsoIn" : "acam.why.in")}{" "}
-          {others.map((r, i) => (
-            <Fragment key={r.archiveId}>
-              {i > 0 && ", "}
-              <UnitLink uid={r.archiveId}>«{table.archive(r.archiveId)?.name}»</UnitLink> (
-              {t(`rec.mode.${r.recordMode}`).toLowerCase()})
-            </Fragment>
-          ))}
+          <More
+            items={others.map((r) => (
+              <>
+                <UnitLink className="lk" uid={r.archiveId}>
+                  {`«${table.archive(r.archiveId)?.name ?? ""}»`}
+                </UnitLink>{" "}
+                ({t(`rec.mode.${r.recordMode}`).toLowerCase()})
+              </>
+            ))}
+          />
           {!row && <>. {t("acam.why.adds")}</>}
         </Why>
       )}
@@ -70,36 +68,73 @@ export function RecordWhy({ line, table, onServer, rules }: Props) {
 const Why = ({ children }: { children: ReactNode }) => <div className="lan-why">{children}</div>;
 const Gap = ({ children }: { children: ReactNode }) => (
   <div className="lan-why lan-why-warn">
-    <Icon name="triangle-alert" /> {children}
+    <Icon name="triangle-alert" size={12} /> {children}
   </div>
 );
 
-function RuleLinks({ rules }: { rules: readonly RecordingRule[] }) {
-  const go = useNav((s) => s.go);
-  return rules.map(({ rule }, i) => (
-    <Fragment key={rule.id}>
-      {i > 0 && ", "}
-      <button type="button" className="lk" onClick={() => go(rulePlace(rule.id), { link: true })}>
-        «{rule.name}»
-      </button>
-    </Fragment>
-  ));
+/** Перечень: больше трёх — первые два и «и ещё N». */
+function More({ items }: { items: readonly ReactNode[] }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const long = items.length > 3;
+  const shown = long && !open ? items.slice(0, 2) : items;
+  return (
+    <>
+      {shown.map((item, i) => (
+        <Fragment key={i}>
+          {i > 0 && ", "}
+          {item}
+        </Fragment>
+      ))}
+      {long && (
+        <>
+          {" "}
+          <button
+            type="button"
+            className="lk lan-more"
+            title={open ? undefined : t("acam.more.all")}
+            onClick={() => setOpen(!open)}
+          >
+            {open ? t("acam.more.less") : t("acam.more", { n: items.length - 2 })}
+          </button>
+        </>
+      )}
+    </>
+  );
 }
 
+const ruleLinks = (rules: readonly RecordingRule[]) => rules.map(({ rule }) => <RuleLink key={rule.id} rule={rule} />);
+function RuleLink({ rule }: Pick<RecordingRule, "rule">) {
+  const go = useNav((s) => s.go);
+  return (
+    <button type="button" className="lk" onClick={() => go(rulePlace(rule.id), { link: true })}>
+      {`«${rule.name}»`}
+    </button>
+  );
+}
+
+const NEW = "+new";
 function Schedule({ line, table }: Pick<Props, "line" | "table">) {
   const t = useT();
+  const go = useNav((s) => s.go);
+  const text = useScheduleBase();
   const id = line.props["recordScheduleId"];
   const picked = table.schedules.find((s) => s.id === id);
+  const empty = picked && (picked.kind === "never" || (picked.kind === "week" && picked.week.every((d) => !d.length)));
   return (
     <>
       <div className="lan-why lan-sch-line">
-        <span>{t("rec.mode.sched")}</span>
+        <span>{t("acam.schedule")}</span>
         <select
           className="lan-sch"
           aria-label={t("rec.schedule")}
+          title={picked?.name}
           value={picked?.id ?? ""}
           disabled={!table.canEdit(line)}
-          onChange={(e) => table.setSchedule(line, e.target.value)}
+          onChange={(e) => {
+            if (e.target.value === NEW) void table.newSchedule(line);
+            else table.setSchedule(line, e.target.value);
+          }}
         >
           {!picked && (
             <option value="" disabled>
@@ -111,59 +146,56 @@ function Schedule({ line, table }: Pick<Props, "line" | "table">) {
               {s.name}
             </option>
           ))}
+          {table.canNewSchedule && <option value={NEW}>{t("acam.newSchedule")}</option>}
         </select>
+        {picked && (
+          <button
+            type="button"
+            className="lk"
+            onClick={() => go(pagePlace({ type: "schedule", id: picked.id }), { link: true })}
+          >
+            {t("acam.open")} →
+          </button>
+        )}
       </div>
+      {picked && !empty && <Why>{text(picked)}</Why>}
+      {picked && empty && <Gap>{t("acam.scheduleEmpty", { name: picked.name })}</Gap>}
       {!picked && <Gap>{t(id ? "rec.schedule.gone" : "rec.schedule.none")}</Gap>}
     </>
   );
 }
 
-function Motion({ line: { unit, archiveId }, rules }: { line: CameraLine; rules: readonly RecordingRule[] }) {
+function Motion({ line, rules }: { line: CameraLine; rules: readonly RecordingRule[] }) {
   const t = useT();
-  const { feature, can } = useSystem();
-  const client = useQueryClient();
-  const problemText = useProblemText();
-  const [busy, setBusy] = useState(false);
-  const kinds = unit.status?.observed?.["detectorKinds"];
-  if (Array.isArray(kinds) && !(kinds as unknown[]).includes("motion"))
+  const children = useQuery(childrenQuery(line.unit.uid)).data;
+  const kinds = line.unit.status?.observed?.["detectorKinds"];
+  const only = line.props["recordDetectorIds"];
+  const used = (children ?? []).filter((d) =>
+    Array.isArray(only) ? only.includes(d.uid) : d.properties["detectorKind"] === "motion",
+  );
+  if (children ? !used.length : Array.isArray(kinds) && !(kinds as unknown[]).includes("motion"))
     return (
       <>
         <Gap>{t("rec.motion.noDetector")}</Gap>
         <Why>
-          <UnitLink uid={unit.uid} tab="det">
+          <UnitLink className="lk" uid={line.unit.uid} tab="det">
             {t("acam.why.detectors")}
           </UnitLink>
         </Why>
       </>
     );
-  if (rules.length)
-    return (
-      <Why>
-        {t("rec.motion.rule")} <RuleLinks rules={rules} /> {t("rec.motion.starts")}
-      </Why>
-    );
-  if (!can("listRules")) return null;
-  const applied = rowsOf(unit.properties, unit).some((r) => r.archiveId === archiveId && r.recordMode === "motion");
-  if (feature("autoRules") && !applied) return <div className="lan-why lan-why-plan">{t("rec.motion.willCreate")}</div>;
-  const createRule = async () => {
-    setBusy(true);
-    try {
-      await patchUnit(unit.uid, { name: unit.name }, { autoRules: true }, ifMatch(unit.version));
-      void client.invalidateQueries({ queryKey: unitKey(unit.uid) });
-      void client.invalidateQueries({ queryKey: rulesQuery.queryKey });
-    } catch (e) {
-      toast(problemText(e));
-    }
-    setBusy(false);
-  };
+  if (!rules.length) return <MotionGap line={line} gap={(text) => <Gap>{text}</Gap>} />;
   return (
-    <>
-      <Gap>{t("rec.motion.noRule")}</Gap>
-      {feature("autoRules") && can("patchUnit") && (
-        <Button small busy={busy} onClick={() => void createRule()}>
-          <Icon name="plus" /> {t("rec.motion.createRule")}
-        </Button>
-      )}
-    </>
+    <Why>
+      {t("rec.motion.rule")} <More items={ruleLinks(rules)} /> {t("acam.motion.starts", { n: used.length })}{" "}
+      <More
+        items={used.map((d) => (
+          <UnitLink key={d.uid} className="lk" uid={d.uid}>
+            «{d.name}»
+          </UnitLink>
+        ))}
+      />{" "}
+      {t("acam.motion.sees", { n: used.length })}
+    </Why>
   );
 }
