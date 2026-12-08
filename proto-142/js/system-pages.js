@@ -969,7 +969,8 @@ function logOpsLoad(){
   return API.get("/operations").then(r=>{logOps=r.items;if(app==="log"&&logFilt==="ops")logUI()});
 }
 function opTitle(op){
-  const names=[...new Set(op.items.map(x=>find(x.targetId)?locName(find(x.targetId).n):i18n("удалён")))];
+  // Шаг команды вида (с 0.72.0): targetId — код вида, не uid; подпись — имя вида, а не «удалён»
+  const names=[...new Set(op.items.map(x=>x.kind?kindText(x.kind):find(x.targetId)?locName(find(x.targetId).n):i18n("удалён")))];
   return`${names.slice(0,3).join(", ")}${names.length>3?` … ${names.length}`:""}`;
 }
 // Откат и повтор — строки истории без своих кнопок: «Отменить» и «Повторить» стоят у исходной правки
@@ -993,7 +994,7 @@ function opRevertToast(id,p){
   if(!p.failed||!can("getOperation")){say("");return}
   API.get(`/operations/${id}`).then(o=>{
     const bad=(o.items||[]).filter(y=>y.state==="fail"),x=bad.find(y=>y.params?.reason==="folders")||bad.find(y=>y.code);
-    say(x?problemText({problem:{code:x.code,params:x.params}},find(x.targetId)?.n):"");
+    say(x?problemText({problem:{code:x.code,params:x.params}},x.kind?null:find(x.targetId)?.n):"");
   }).catch(()=>say(""));
 }
 function opRevert(id){

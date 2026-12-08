@@ -198,7 +198,7 @@ function renderServerAdd(){
 // Последний шаг и есть план: ничего ещё не добавлено, здесь видно всё, что произойдёт
 function srvCheckHtml(did){
   const list=ipPicked(),fail=wizd.ipFail||{};
-  const tr=list.map((r,i)=>`<tr><td class="bk-num">${i+1}</td><td>${escHtml(srvRowName(r))}</td><td>${escHtml(r.ip||"—")}${r.port?`:${r.port}`:""}</td><td>${i18n(r.net?"Из сети":"По адресу")}</td><td>${fail[r.key]?`<span class="dl-warn">${lu("triangle-alert",11)} ${escHtml(fail[r.key])}</span>`:srvRowOffline(r)?i18n("Нет связи: войдёт в домен, когда появится связь"):i18n("будет добавлен")}</td></tr>`).join("");
+  const tr=list.map((r,i)=>`<tr><td class="bk-num">${i+1}</td><td>${escHtml(srvRowName(r))}</td><td>${escHtml(r.ip||"—")}${r.port?`:${r.port}`:""}</td><td>${i18n(r.net?"Из сети":"По адресу")}</td><td>${fail[r.key]?`<span class="dl-warn">${lu("triangle-alert",11)} ${escHtml(fail[r.key])}</span>`:srvRowOffline(r)?(can("feature:moveWaitLink")?i18n("Нет связи: войдёт в домен, когда появится связь"):`${i18n("Нет связи")} · ${i18n("будет добавлен")}`):i18n("будет добавлен")}</td></tr>`).join("");
   return`<p class="dc-total"><b>${list.length}</b> ${i18n(plural(list.length,"сервер|сервера|серверов"))} ${i18n("в домен")} <b>«${escHtml(locName(domainById(did)||{}))}»</b></p>
     <table class="bk-table"><thead><tr><th>#</th><th>${i18n("Сервер")}</th><th>${i18n("Адрес")}</th><th>${i18n("Откуда")}</th><th>${i18n("Что будет")}</th></tr></thead><tbody>${tr}</tbody></table>
     <p class="sub dc-note">${i18n("Перед добавлением консоль покажет отпечатки сертификатов каждого нового сервера для сравнения.")}</p>`;
@@ -207,7 +207,7 @@ function srvCheckHtml(did){
 onReg({ipBulkKey,ipClear,ipTextSet,runIpProbe,toggleIpPick,toggleIpPickAll,toggleIpRow});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {i18n,ic,locName,lu,onEv,onReg} from "./boot.js";
-import {canCreateKind,domains,kindAction,kindToCreate,screenActionKind,screenActionOn,servers,unitRec,
+import {can,canCreateKind,domains,kindAction,kindToCreate,screenActionKind,screenActionOn,servers,unitRec,
   unitsCreate} from "./data-kinds.js";
 import {hwApplyServer,problemText} from "./schema-forms.js";
 import {bridgeT} from "./subsystem-pages.js";
