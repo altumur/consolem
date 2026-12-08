@@ -131,7 +131,7 @@ function Hardware({ uid }: { uid: string | undefined }) {
   const selecting = useSelectionShown();
   const detectors = useDetectorScope(open);
   if (selecting) return <SelectionPage fullScreen={<FullScreenButton />} />;
-  if (detectors) return <DetectorsPage key={open} scope={detectors} fullScreen={<FullScreenButton />} />;
+  if (detectors) return <DetectorsPage key={open} scope={detectors} />;
   if (open === undefined) return null;
   const group = groupPlace(open);
   return group ? <GroupPage key={open} group={group} /> : <UnitPage uid={open} />;

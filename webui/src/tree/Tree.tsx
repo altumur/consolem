@@ -22,8 +22,11 @@ import { AddDialog } from "../form/AddDialog";
 import { ContextMenu } from "../ui/ContextMenu";
 import { useT } from "../core/i18n/I18n";
 import { useNav } from "../core/nav/nav";
+import { useDomains } from "../core/domain/domain";
 import { useWatch } from "../core/units/Live";
 import { Favorites } from "./Favorites";
+import { chooseKind, useKindChoice } from "./detectors/kindChoice";
+import { kindOfRow, kindRowId } from "./detectors/kindRows";
 import { FolderDialog, type FolderTask } from "./FolderDialog";
 import { RemoveDialog } from "./RemoveDialog";
 import { useCutPaste, useRowMenu } from "./rowMenu";
@@ -59,12 +62,16 @@ export function Tree({ note }: { note?: ReactNode }) {
   // Без открытого объекта открыт первый
   const first = rows[0]?.type === "node" ? rows[0] : null;
   const selected = place.node ?? first?.node.id ?? null;
+  const kindChoice = useKindChoice();
+  const domains = useDomains().data;
   const [picked, setPicked] = useState<string | null>(null);
   // Объект бывает в дереве не раз: подсвечена строка, по которой щёлкнули
   const current = useMemo(() => {
-    const own = rows.filter((r): r is NodeRow => r.type === "node" && r.node.id === selected);
-    return own.find((r) => r.key === picked) ?? own[0] ?? null;
-  }, [rows, selected, picked]);
+    const nodes = rows.filter((r) => r.type === "node");
+    const own = nodes.filter((r) => r.node.id === selected);
+    const ofKind = `/${kindRowId(kindChoice)}`;
+    return own.find((r) => r.key === picked) ?? own[0] ?? nodes.find((r) => r.key === ofKind) ?? null;
+  }, [rows, selected, picked, kindChoice]);
   const marked = useSelection((s) => s.ids);
   const checking = useSelection((s) => s.checking);
   const { marks, check, toggle, range, all } = useTreeMarks(rows, shape, found);
@@ -105,7 +112,9 @@ export function Tree({ note }: { note?: ReactNode }) {
   }, [node]);
 
   const watched = useMemo(() => {
-    const open = rows.flatMap((r) => (r.type === "node" && r.open ? [r.node.id] : []));
+    const open = rows.flatMap((r) =>
+      r.type === "node" && r.open && kindOfRow(r.node.id) === undefined ? [r.node.id] : [],
+    );
     return selected && !groupPlace(selected) ? [selected, ...open] : open;
   }, [rows, selected]);
   useWatch(watched);
@@ -113,10 +122,16 @@ export function Tree({ note }: { note?: ReactNode }) {
   const pick = useCallback(
     (row: NodeRow) => {
       setPicked(row.key);
+      const kind = kindOfRow(row.node.id);
+      if (kind !== undefined) {
+        chooseKind(kind);
+        go({ ...keepView(place), app: "hw", ...(domains?.[0] && { node: domains[0].uid }) });
+        return;
+      }
       if (!selection.getState().checking) clearSelection();
       go({ ...(place.app === "hw" ? keepView(place) : {}), app: "hw", node: row.node.id });
     },
-    [go, place],
+    [go, place, domains],
   );
   const fold = found?.fold;
   const flip = useCallback(
@@ -134,7 +149,7 @@ export function Tree({ note }: { note?: ReactNode }) {
       else if (e.ctrlKey || e.metaKey) toggle(row);
       else if (checking) void check(row);
       else if (row.key === current?.key && row.expandable) flip(row);
-      else if (!row.node.group || groupPlace(row.node.id)) pick(row);
+      else if (!row.node.group || groupPlace(row.node.id) || kindOfRow(row.node.id) !== undefined) pick(row);
       else flip(row);
     },
     [flip, pick, check, toggle, range, checking, current],

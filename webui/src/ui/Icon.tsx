@@ -2,6 +2,23 @@ import type { ReactNode } from "react";
 
 // Рисунки те же, что в нынешней консоли (набор Lucide)
 const SHAPES = {
+  "list-tree": (
+    <>
+      <path d="M21 12h-8" />
+      <path d="M21 6H8" />
+      <path d="M21 18h-8" />
+      <path d="M3 6v4c0 1.1.9 2 2 2h3" />
+      <path d="M3 10v6c0 1.1.9 2 2 2h3" />
+    </>
+  ),
+  "minimize-2": (
+    <>
+      <path d="m14 10 7-7" />
+      <path d="M20 10h-6V4" />
+      <path d="m3 21 7-7" />
+      <path d="M4 14h6v6" />
+    </>
+  ),
   "square-check": (
     <>
       <rect width="18" height="18" x="3" y="3" rx="2" />

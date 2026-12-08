@@ -7,6 +7,8 @@ import { useSystem } from "../core/kinds/SystemProvider";
 import { groupsOf, type Grouping, type SliceId } from "../core/kinds/system";
 import { useNav } from "../core/nav/nav";
 import { createBranchReader } from "./branchReader";
+import { kindRows } from "./detectors/kindRows";
+import { useDetectorKind, useDetectors } from "./detectors/useDetectors";
 import { buildRows, type Pinned } from "./rows";
 import { treeShape } from "./shape";
 import { ALL_SLICES, isOpen, treeState } from "./treeState";
@@ -68,10 +70,17 @@ export function useTreeRows({ slice, group, view }: ReturnType<typeof useTreeVie
     [branches],
   );
   const opened = useMemo(() => new Set(saved), [saved]);
-  const { rows, wanted } = useMemo(
+  const usual = useMemo(
     () => buildRows(shape, branches, (id) => opened.has(id) || (domains.has(id) && isOpen(saved, id, true)), pinned),
     [shape, branches, opened, domains, saved, pinned],
   );
+  const node = useNav((s) => s.place.node);
+  const byKind = slice === "det" && group !== "folder";
+  const detectors = useDetectors(byKind ? { of: "all" } : undefined).rows;
+  const kindOf = useDetectorKind();
+  const { rows, wanted } = byKind
+    ? kindRows(detectors ?? [], kindOf, t("det.list.all"), branches, (id) => opened.has(id), node ?? null)
+    : usual;
   useEffect(() => {
     reader.want(wanted);
   }, [reader, wanted]);

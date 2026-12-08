@@ -1,16 +1,18 @@
 import type { Unit } from "../../core/api/gen/contract.schemas";
 
-/** Где ищут детекторы. null — везде. */
+/** Где ищут детекторы. */
 export type Scope =
+  | { of: "all" }
   | { of: "domain" | "nofolder"; domainId: string }
   | { of: "folder"; uid: string }
-  | { of: "server"; uid: string }
-  | null;
+  | { of: "server"; uid: string };
 
-/** Детектор и его камера; у стоящего под сервером камеры нет. */
+/** Детектор и его камера или сервер, на котором он стоит. */
 export interface DetectorRow {
   unit: Unit;
   owner: Unit | undefined;
+  /** Стоит на сервере */
+  onServer: boolean;
   /** Сервер, который разбирает видео; пусто — встроен в камеру */
   serverId: string;
 }
@@ -20,17 +22,21 @@ export function rowsOf(
   owners: ReadonlyMap<string, Unit>,
   folders: readonly Unit[],
   scope: Scope,
+  isServer: (unit: Unit) => boolean = () => false,
 ): DetectorRow[] {
-  const inside = scope?.of === "folder" ? withNested(scope.uid, folders) : null;
+  const inside = scope.of === "folder" ? withNested(scope.uid, folders) : null;
   return detectors.flatMap((unit) => {
     const owner = owners.get(unit.parentId ?? "");
     const at = owner?.folders ?? [];
-    const serverId = [unit.properties["serverId"], owner?.properties["serverId"]].find((v) => typeof v === "string");
+    const onServer = owner !== undefined && isServer(owner);
+    const serverId = onServer
+      ? owner.uid
+      : [unit.properties["serverId"], owner?.properties["serverId"]].find((v) => typeof v === "string");
     const fits =
       (!inside || at.some((f) => inside.has(f))) &&
-      (scope?.of !== "nofolder" || !at.length) &&
-      (scope?.of !== "server" || serverId === scope.uid || unit.parentId === scope.uid);
-    return fits ? [{ unit, owner, serverId: serverId ?? "" }] : [];
+      (scope.of !== "nofolder" || !at.length) &&
+      (scope.of !== "server" || serverId === scope.uid || unit.parentId === scope.uid);
+    return fits ? [{ unit, owner, onServer, serverId: serverId ?? "" }] : [];
   });
 }
 function withNested(uid: string, folders: readonly Unit[]): Set<string> {

@@ -2,6 +2,7 @@ import { memo, useEffect, type CSSProperties, type MouseEvent } from "react";
 import { usePending } from "../core/deletion/deletion";
 import { useDrafts } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
+import { isOf } from "../core/kinds/abilities";
 import { archiveIcon } from "../core/kinds/archiveIcon";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { busyOf, useQueue } from "../core/ops/queue";
@@ -83,7 +84,9 @@ function Node({
   strong,
   onRename,
 }: Omit<Props, "row" | "onMore" | "held"> & { row: NodeRow }) {
-  const { node, level, expandable, open, hollow, count } = row;
+  const { node, level, expandable, open, hollow, count, label } = row;
+  const system = useSystem();
+  const isDetector = isOf(system, node.kind, "vms.detector/1");
   const t = useT();
   const q = useTreeFilter((s) => s.q);
   const draftName = useDrafts((s) => {
@@ -114,6 +117,7 @@ function Node({
       className={cls.filter(Boolean).join(" ")}
       style={indent(level)}
       role="treeitem"
+      title={label?.tip}
       aria-level={level + 1}
       aria-selected={current}
       {...(expandable && { "aria-expanded": open })}
@@ -132,16 +136,31 @@ function Node({
         {expandable && <Chevron open={open} />}
       </span>
       {node.kind !== "svcs" && <Check row={row} mark={mark} onPart={onPart} />}
-      <KindMark row={row} lost={status.lost} />
+      {node.kind !== "detkind" && <KindMark row={row} lost={status.lost} />}
       <span className="nm" style={strong ? STRONG : undefined}>
         {onRename ? (
           <RenameField name={draftName ?? node.name} onDone={onRename} />
         ) : (
-          <Marked text={nodeTitle(draftName === undefined ? node : { ...node, name: draftName })} q={q} />
+          <Marked
+            text={label?.name ?? nodeTitle(draftName === undefined ? node : { ...node, name: draftName })}
+            q={q}
+          />
+        )}
+        {label?.also !== undefined && (
+          <span className="dl-nm-cam">
+            {" · "}
+            <Marked text={label.also} q={q} />
+          </span>
         )}
       </span>
+      {isDetector && count ? (
+        <span className="dw-tsub" title={t("tree.subs", { n: count })}>
+          <Icon name="list-tree" size={12} />
+          {count}
+        </span>
+      ) : null}
       <span className="n-meta">
-        <span className="n-cnt">{!open && count ? count : null}</span>
+        <span className="n-cnt">{(!open || node.kind === "detkind") && !isDetector && count ? count : null}</span>
         {pending && <span className="sub">{t("delete.row", { n: Math.ceil(pending.leftMs / 1000) })}</span>}
         {busy && <span className="busy-chip">{t("tree.busy")}</span>}
         {edited && !pending && (
@@ -176,12 +195,17 @@ function Check({ row, mark, onPart }: Pick<Props, "mark" | "onPart"> & { row: No
   );
 }
 
-function KindMark({ row: { node, open }, lost }: { row: NodeRow; lost: "domain" | "server" | null }) {
+function KindMark({ row: { node, open, label }, lost }: { row: NodeRow; lost: "domain" | "server" | null }) {
   const t = useT();
   const system = useSystem();
   const { kinds } = system;
   const code =
-    archiveIcon(system, node.kind) ?? GROUP_ICON[node.kind] ?? node.icon ?? kinds.get(node.kind)?.icon ?? node.kind;
+    label?.icon ??
+    archiveIcon(system, node.kind) ??
+    GROUP_ICON[node.kind] ??
+    node.icon ??
+    kinds.get(node.kind)?.icon ??
+    node.kind;
   const icon = kindIcon(code);
   const name = icon === "folder" && open ? "folder-open" : icon;
   const image = name ? <Icon name={name} /> : "•";
@@ -208,7 +232,7 @@ function KindMark({ row: { node, open }, lost }: { row: NodeRow; lost: "domain" 
   );
 }
 // Класс значка группы — как у её содержимого
-const GROUP_ICON: Readonly<Record<string, string>> = { asbare: "unalloc", unlinked: "camera" };
+const GROUP_ICON: Readonly<Record<string, string>> = { asbare: "unalloc", unlinked: "camera", detall: "det" };
 const cssName = (code: string) => code.replace(/[^\w-]/g, "_");
 
 const FAULT_ICON: Record<Fault, IconName> = { auth: "lock", conn: "unplug", drv: "cpu" };
