@@ -7660,7 +7660,7 @@
   "rules.trace.ask.answer": "{answer, select, yes {подтвердил} other {отклонил}} {login} в {at}",
   "rules.trace.ask.noAnswer": "нет ответа за {sec} с — засчитано «{counted, select, yes {подтвердил} other {отклонил}}»",
   "rules.trace.ask.waiting": "ждёт ответа оператора",
-  "rules.trace.branch": "ветка «{branch, select, yes {да} other {нет}}»: {test, select, yes {не выполнилась бы} other {пропущена}}",
+  "rules.trace.branch": "ветка «{branch}»: {test, select, yes {не выполнилась бы} other {пропущена}}",
   "rules.trace.busy.queue": "запуск добавлен в очередь после текущего запуска",
   "rules.trace.busy.restart": "предыдущий запуск остановлен, новый запуск начат",
   "rules.trace.busy.skip": "новое событие пропущено",

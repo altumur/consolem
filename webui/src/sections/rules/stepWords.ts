@@ -2,7 +2,7 @@ import type { RuleContent } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
 import { useWord } from "../../core/i18n/useWord";
-import { useIntl } from "react-intl";
+import { localInput } from "../../core/zone";
 import { asFields } from "../../form/schema";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { actionFields, eventOf, systemKey, type EventOption } from "./catalog";
@@ -28,7 +28,6 @@ export function useStepWords({ events, unit, role, rule }: Names) {
   const t = useT();
   const text = useText();
   const word = useWord();
-  const intl = useIntl();
   const { kinds } = useSystem();
   const reference = useReference();
 
@@ -91,7 +90,7 @@ export function useStepWords({ events, unit, role, rule }: Names) {
     return out;
   };
   const replicateFrom = (p: Values): string[] => {
-    const when = (v: unknown) => (v ? intl.formatDate(str(v), { dateStyle: "short", timeStyle: "short" }) : "…");
+    const when = (v: unknown) => (v ? localInput(Date.parse(str(v))).replace("T", " ") : "…");
     const cams = Array.isArray(p["cameraIds"]) ? p["cameraIds"].map(str) : null;
     return [
       ...(p["sourceId"] ? [t("rules.rest.from", { name: unit(str(p["sourceId"])) })] : []),

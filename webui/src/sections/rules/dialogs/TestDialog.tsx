@@ -50,7 +50,7 @@ export function TestDialog({ ruleId, content, drafted, fires, onClose }: Props) 
     content.triggers.map((x) => ({ ...x, match: sampleMatch(eventOf(words.events, x), x.match), device: undefined })),
   );
   const units = useUnits(traceUnits(result ? [...past, result] : past));
-  const text = useTraceText(words, (uid) => units.get(uid)?.name ?? words.unit(uid));
+  const text = useTraceText(words, (uid) => units.get(uid)?.name ?? words.unit(uid), content);
   const fill = useFill(
     fires.find((f) => f.by !== "test"),
     content.name,
@@ -149,7 +149,7 @@ export function TestDialog({ ruleId, content, drafted, fires, onClose }: Props) 
                     {past.map((f, i) => (
                       <label key={f.id} className="rl-pk rl-cand">
                         <input type="radio" name="past" checked={i === picked} onChange={() => setPicked(i)} />
-                        <span>{`${clock(f.at)} · ${text.started(f)}`}</span>
+                        <span>{`${clock(f.at)} · ${text.eventsOf(f)}`}</span>
                         <small>{t("rules.testFrom")}</small>
                       </label>
                     ))}

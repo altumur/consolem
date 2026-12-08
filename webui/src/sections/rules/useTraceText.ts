@@ -3,6 +3,7 @@ import { useWord } from "../../core/i18n/useWord";
 import { isRecord } from "../../core/draft/draft";
 import type {
   RuleCondition,
+  RuleContent,
   RuleFire,
   RuleFireChecksItem,
   RuleFireStepsItem,
@@ -48,7 +49,7 @@ function idsOf(p: Params | undefined): string[] {
 }
 
 /** Трасса запуска словами: сервер шлёт коды и параметры. Текст кода — в словаре «rules.trace.…». */
-export function useTraceText(words: RuleWords, unitName: (uid: string) => string) {
+export function useTraceText(words: RuleWords, unitName: (uid: string) => string, content?: RuleContent) {
   const t = useT();
   const word = useWord();
   const intl = useIntl();
@@ -92,6 +93,8 @@ export function useTraceText(words: RuleWords, unitName: (uid: string) => string
   const phrase = (code: string, params: Params): string => {
     const values: Record<string, PrimitiveType> = {};
     for (const [name, v] of Object.entries(params)) values[name] = say(name, v);
+    if (code === "branch")
+      values["branch"] = word(`rules.branch.${String(values["control"])}.${String(values["branch"])}`, "");
     return word(`rules.trace.${code}`, word(`rules.issue.${code}`, code), {
       more: 0,
       n: 0,
@@ -117,17 +120,22 @@ export function useTraceText(words: RuleWords, unitName: (uid: string) => string
     return phrase(`check.${c.code}`, c.params);
   };
   const step = (s: RuleFireStepsItem): string =>
-    s.action ? words.step(s.action, { deviceId: s.deviceId }) : message(s.label) || "—";
+    [
+      s.action ? words.stepBare(s.action, undefined, content) : message(s.label) || "—",
+      s.deviceId && unitName(s.deviceId),
+    ]
+      .filter(Boolean)
+      .join(" · ");
   /** Шаг без устройства: оно рядом ссылкой */
   const bare = (s: RuleFireStepsItem, fill: (text: string) => string): string =>
-    s.action ? words.stepBare(s.action, fill) : fill(message(s.label) || "—");
+    s.action ? words.stepBare(s.action, fill, content) : fill(message(s.label) || "—");
+  const eventsOf = (f: RuleFire): string =>
+    f.events.map((e) => [words.event(e), e.deviceId && unitName(e.deviceId)].filter(Boolean).join(" · ")).join(" + ");
   const started = (f: RuleFire): string => {
-    const events = f.events
-      .map((e) => [words.event(e), e.deviceId && unitName(e.deviceId)].filter(Boolean).join(" · "))
-      .join(" + ");
+    const events = eventsOf(f);
     const by = t(`rules.by.${f.by}`);
     return f.by === "event" && events ? events : [by, events].filter(Boolean).join(": ");
   };
-  return { message, check, step, bare, started };
+  return { message, check, step, bare, started, eventsOf };
 }
 export type TraceText = ReturnType<typeof useTraceText>;

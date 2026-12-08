@@ -7660,7 +7660,7 @@
   "rules.trace.ask.answer": "{answer, select, yes {confirmed by} other {rejected by}} {login} at {at}",
   "rules.trace.ask.noAnswer": "no answer in {sec} s — counted as “{counted, select, yes {confirmed} other {rejected}}”",
   "rules.trace.ask.waiting": "waiting for the operator's answer",
-  "rules.trace.branch": "branch “{branch, select, yes {yes} other {no}}”: {test, select, yes {would not run} other {skipped}}",
+  "rules.trace.branch": "branch “{branch}”: {test, select, yes {would not run} other {skipped}}",
   "rules.trace.busy.queue": "the run is queued after the current one",
   "rules.trace.busy.restart": "the previous run was stopped, a new one started",
   "rules.trace.busy.skip": "the new event was skipped",
