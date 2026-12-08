@@ -131,7 +131,7 @@ function Tree() {
           ))}
           {state.users.length > shown.length && (
             <Row level={1} node="users" plain>
-              <span className="sub">{t("access.moreUsers", { n: state.users.length - shown.length })}</span>
+              {t("access.moreUsers", { n: state.users.length - shown.length })}
             </Row>
           )}
         </>
@@ -253,7 +253,7 @@ function Row({ node, level = 0, icon, bare, count, off, edited, editedTip, tip, 
         {onToggle && <Chevron open={open === true} />}
       </span>
       {icon && (bare ? <Icon name={icon} /> : <Ici name={icon} />)}
-      <span className="nm">{children}</span>
+      <span className={plain ? "nm sub" : "nm"}>{children}</span>
       {edited && (
         <span className="acc-mod" title={editedTip}>
           ●

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
+import type { MessageKey } from "../../core/i18n/languages";
 import { Button } from "../../ui/Button";
 import { type User } from "./model";
 
@@ -40,7 +41,12 @@ export function useSelection(selectable: Items, me?: string) {
 }
 export type Selection = ReturnType<typeof useSelection>;
 
-export function PickAll({ page, selection }: { page: Items; selection: Selection }) {
+interface PickAllProps {
+  page: Items;
+  selection: Selection;
+  title?: MessageKey;
+}
+export function PickAll({ page, selection, title = "access.pickPage" }: PickAllProps) {
   const t = useT();
   const all = selection.can(page);
   const n = all.filter((x) => selection.ids.has(x.id)).length;
@@ -48,8 +54,8 @@ export function PickAll({ page, selection }: { page: Items; selection: Selection
     <th className="acc-ck">
       <input
         type="checkbox"
-        aria-label={t("access.pickPage")}
-        title={t("access.pickPage")}
+        aria-label={t(title)}
+        title={t(title)}
         checked={n > 0 && n === all.length}
         ref={(el) => {
           if (el) el.indeterminate = n > 0 && n < all.length;

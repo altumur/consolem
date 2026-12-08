@@ -868,6 +868,7 @@
   "access.pickFoundAll": "Select all found ({n})",
   "access.pickNone": "Clear selection",
   "access.pickPage": "Select everyone on the page",
+  "access.pickPageAll": "Select all on the page",
   "access.pickSomeone": "Select groups or users, or “Nobody yet”",
   "access.pickUser": "Select {login}",
   "access.picked": "{n} selected",

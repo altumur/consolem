@@ -868,6 +868,7 @@
   "access.pickFoundAll": "Выбрать все найденные ({n})",
   "access.pickNone": "Снять выделение",
   "access.pickPage": "Выбрать всех на странице",
+  "access.pickPageAll": "Выбрать все на странице",
   "access.pickSomeone": "Выбрать группы или пользователей, или «Пока никому»",
   "access.pickUser": "Выбрать {login}",
   "access.picked": "Выбрано {n}",

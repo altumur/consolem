@@ -146,7 +146,7 @@ function UserTable({ users, selection }: { users: readonly User[]; selection: Re
         unit="access.unit.users"
         head={(page) => (
           <tr>
-            {write && <PickAll page={page} selection={selection} />}
+            {write && <PickAll title="access.pickPageAll" page={page} selection={selection} />}
             <th>{t("access.login")}</th>
             <th>{t("access.name")}</th>
             <th>{t("access.roles")}</th>

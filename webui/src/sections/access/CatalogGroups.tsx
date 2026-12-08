@@ -79,6 +79,7 @@ export function CatalogGroups({ catalog }: { catalog: Catalog }) {
                 <td>{group ? <RoleNames group={group} /> : <span className="sub">—</span>}</td>
                 <td>
                   <Popover
+                    gap={4}
                     className="acc-menu"
                     button={
                       <button type="button" className="lk">
