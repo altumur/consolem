@@ -29,7 +29,7 @@ test("удаление: ввод числа, отсчёт, отмена и уд�
   };
   await ask();
   await expect(page.getByText(/удаление через/)).toBeVisible();
-  await page.getByRole("button", { name: "Отменить" }).click();
+  await page.getByRole("button", { name: "Отменить", exact: true }).click();
   await expect(page.getByText(/удаление через/)).toHaveCount(0);
   expect(await exists(stand.url, "Инвентаризация")).toBe(true);
   await ask();
