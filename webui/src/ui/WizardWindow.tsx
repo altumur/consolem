@@ -38,11 +38,11 @@ export function WizardWindow(props: Props) {
     <Base.Root open>
       <Base.Portal>
         <Base.Backdrop className="confirm open" style={{ padding: 0 }} />
-        <Base.Viewport className="confirm open" style={{ background: "none", placeItems: "start center" }}>
-          <Base.Popup
-            className={`cbox bbox bbox-wide bbox-copy dc-box ${className}`}
-            style={{ marginBlockStart: "2vh" }}
-          >
+        <Base.Viewport
+          className="confirm open"
+          style={{ background: "none", placeItems: "start center", paddingTop: "4vh" }}
+        >
+          <Base.Popup className={`cbox bbox bbox-wide bbox-copy dc-box ${className}`}>
             <div className="chead">
               <Base.Title render={<span />}>{title}</Base.Title>
               <span className="dc-tools">

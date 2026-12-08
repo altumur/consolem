@@ -16,7 +16,11 @@ export function ModeFlags({ rule }: { rule: Rule | null }) {
   const toggle = (m: ObjectMode, id: string) => {
     const off = m.off ?? { all: false, ruleIds: [] };
     const ruleIds = off.ruleIds.includes(id) ? off.ruleIds.filter((x) => x !== id) : [...off.ruleIds, id];
-    void change(m.id, { off: { ...off, ruleIds } });
+    void change(
+      m.id,
+      { off: { ...off, ruleIds } },
+      t("rules.mode.ruleChanged", { name: m.name, rule: rule?.name ?? "" }),
+    );
   };
   return (
     <fieldset className="rl-tags">

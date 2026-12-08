@@ -68,7 +68,7 @@ export function Card({ title, error, actions, children }: CardProps) {
 interface SegmentProps<T extends string> {
   label: string;
   className?: string;
-  options: readonly { id: T; label: ReactNode }[];
+  options: readonly { id: T; label: ReactNode; title?: string }[];
   value: T;
   disabled?: boolean;
   onChange: (value: T) => void;
@@ -85,6 +85,7 @@ export function Segment<T extends string>(props: SegmentProps<T>) {
           role="radio"
           aria-checked={o.id === value}
           className={o.id === value ? "on" : undefined}
+          title={o.title}
           disabled={disabled}
           onClick={() => onChange(o.id)}
         >

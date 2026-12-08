@@ -146,7 +146,7 @@ test("расписание: добавить интервал, сохранит�
   await row(page, "Рабочие дни").click();
   await page.getByRole("button", { name: "сб: добавить интервал" }).click();
   await page.getByRole("button", { name: "Сохранить" }).click();
-  await expect(page.getByText("Расписание «Рабочие дни» сохранено")).toBeVisible();
+  await expect(page.getByText("Расписание «Рабочие дни»: сохранено")).toBeVisible();
   const { items } = await read<{ items: { name: string; week: unknown[][] }[] }>(`${stand.url}/schedules`);
   expect(items.find((s) => s.name === "Рабочие дни")?.week[5]).toHaveLength(1);
 });

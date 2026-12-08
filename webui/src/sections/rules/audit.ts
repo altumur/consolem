@@ -8,7 +8,6 @@ export interface Finding {
   /** Слова: rules.find.<code>.what и .todo */
   code:
     | "err"
-    | "unchecked"
     | "relayLoop"
     | "offLoop"
     | "chainLoop"
@@ -68,7 +67,6 @@ export function findings(rules: readonly Rule[], fired: (id: string) => boolean,
           ]
         : [],
     ),
-    ...rules.filter((r) => r.status?.state === "unchecked").map((r) => add("down", "unchecked", r)),
     ...rules.filter((r) => r.enabled).flatMap((r) => unreachable(r, plant).map(([code, v]) => add("down", code, r, v))),
     ...rules.filter((r) => r.enabled && !fired(r.id)).map((r) => add("idle", "idle", r)),
     ...rules.filter((r) => r.enabled && r.logOnly && days(r) > 7).map((r) => add("watch", "watch", r, { n: days(r) })),

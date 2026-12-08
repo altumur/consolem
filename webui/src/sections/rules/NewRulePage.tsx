@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { createRule } from "../../core/api/gen/contract";
-import type { RuleContent } from "../../core/api/gen/contract.schemas";
+import { createRule, putSchedule } from "../../core/api/gen/contract";
+import type { Rule, RuleContent } from "../../core/api/gen/contract.schemas";
+import { ifMatch } from "../../core/api/request";
 import { useT } from "../../core/i18n/I18n";
 import { nav } from "../../core/nav/nav";
 import { useQueryClient } from "@tanstack/react-query";
@@ -15,6 +16,9 @@ import { emptyRule } from "./model";
 import { PageHead } from "./parts";
 import { PassportTab } from "./PassportTab";
 import { rulesQuery } from "../../core/rules";
+import { schedulesQuery } from "../../core/schedules";
+import { SCHEDULE_KEYS, useAct } from "./queries";
+import { writeOf } from "./schedule/math";
 import { Summary } from "./RulePage";
 import { forUnit, startWith, useTemplates } from "./templates";
 import { pagePlace } from "../../core/nav/rulesPage";
@@ -47,17 +51,28 @@ export function NewRulePage({ start, template, copy, unit }: Props) {
   const [plan, setPlan] = useState(false);
   const [testing, setTesting] = useState(false);
   const { save, error, clearError } = useSave();
+  const act = useAct();
   const { undoCreate } = useRuleActions();
   const words = useRuleWords([content]);
   const edit = (next: RuleContent) => {
     clearError();
     setContent(next);
   };
+  // Расписания «только здесь» завели раньше правила: теперь у них есть владелец
+  const ownSchedules = async ({ id, conditions }: Rule) => {
+    const mine = view.getState().ownSchedules.filter((s) => conditions.some((c) => c.scheduleId === s));
+    for (const s of client.getQueryData(schedulesQuery.queryKey) ?? [])
+      if (mine.includes(s.id))
+        await act(SCHEDULE_KEYS, () =>
+          putSchedule(s.id, { ...writeOf(s), owner: { kind: "rule", id } }, ifMatch(s.version)),
+        );
+  };
   const submit = async () => {
     const saved = await save(() => createRule(content));
     setPlan(false);
     if (!saved) return;
     client.setQueryData(rulesQuery.queryKey, (list) => list && [...list.filter((r) => r.id !== saved.id), saved]);
+    await ownSchedules(saved);
     nav.setState({ guard: null });
     nav.getState().go(pagePlace({ type: "rule", id: saved.id }));
     toast(t("rules.created", { name: saved.name }), {
@@ -65,6 +80,7 @@ export function NewRulePage({ start, template, copy, unit }: Props) {
       run: () => void undoCreate(saved.id),
     });
   };
+  useEffect(() => () => view.setState({ ownSchedules: [] }), []);
   useEffect(() => {
     view.setState({ draft: { id: null, name: content.name, start: content.start } });
     return () => view.setState({ draft: null });

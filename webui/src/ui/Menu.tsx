@@ -21,16 +21,18 @@ interface MenuGap {
 export type MenuEntry = MenuItem | MenuGap;
 interface Props {
   side?: "bottom" | "inline-end" | "top";
+  /** По какому краю кнопки */
+  align?: "start" | "end";
   /** Кнопка, которая открывает меню */
   button: ReactElement;
   items: MenuEntry[];
 }
 /** Меню кнопки. Стрелки, Home/End, первая буква и Esc — сами. */
-export function Menu({ button, items, side = "bottom" }: Props) {
+export function Menu({ button, items, side = "bottom", align = "start" }: Props) {
   return (
     <Base.Root>
       <Base.Trigger render={button} />
-      <MenuPopup items={items} side={side} />
+      <MenuPopup items={items} side={side} align={align} />
     </Base.Root>
   );
 }
@@ -52,12 +54,13 @@ export function MenuAt({ anchor, items, onClose }: { anchor: Element; items: Men
 export function MenuPopup({
   items,
   side = "bottom",
+  align = "start",
   anchor,
   offset = 4,
-}: Pick<Props, "items" | "side"> & { anchor?: Element; offset?: number }) {
+}: Pick<Props, "items" | "side" | "align"> & { anchor?: Element; offset?: number }) {
   return (
     <Base.Portal>
-      <Base.Positioner anchor={anchor} side={side} align="start" sideOffset={offset} style={{ zIndex: 70 }}>
+      <Base.Positioner anchor={anchor} side={side} align={align} sideOffset={offset} style={{ zIndex: 70 }}>
         <Base.Popup className="tctx open" style={{ position: "static" }}>
           {items.map((item) => (
             <Entry key={item.id} item={item} />

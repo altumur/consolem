@@ -10,6 +10,8 @@ interface Props {
   /** Название действия на кнопке */
   action: string;
   danger?: boolean;
+  /** Подпись отказа, если не «Отменить» */
+  cancel?: string;
   /** Почему действие недоступно */
   off?: string | undefined;
   /** Сколько объектов удалят: число надо ввести */
@@ -23,7 +25,8 @@ interface Props {
   children: ReactNode;
 }
 /** Вопрос перед действием. */
-export function Confirm({ asker, title, action, off, count, countText, warn, onConfirm, onClose, children }: Props) {
+export function Confirm(props: Props) {
+  const { asker, title, action, off, count, countText, warn, onConfirm, onClose, children } = props;
   const t = useT();
   const [typed, setTyped] = useState("");
   const cancel = useRef<HTMLButtonElement>(null);
@@ -48,7 +51,7 @@ export function Confirm({ asker, title, action, off, count, countText, warn, onC
       foot={
         <>
           <Button ref={cancel} onClick={onClose}>
-            {t("common.undo")}
+            {props.cancel ?? t("common.undo")}
           </Button>
           <Button primary title={off} disabled={!ready} onClick={go}>
             {action}

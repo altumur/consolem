@@ -22,6 +22,7 @@ export function OffDialog({ mode, onSave, onClose }: Props) {
   );
   const [q, setQ] = useState("");
   const found = rules.filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const every = found.length > 0 && found.every((r) => picked.has(r.id));
   const mark = (ids: readonly string[], on: boolean) => {
     const next = new Set(picked);
     for (const id of ids)
@@ -40,6 +41,7 @@ export function OffDialog({ mode, onSave, onClose }: Props) {
           <Button
             primary
             disabled={!all && !picked.size}
+            title={!all && !picked.size ? t("rules.mode.pickOne") : undefined}
             onClick={() => {
               onClose();
               onSave({ all, ruleIds: [...picked] });
@@ -51,6 +53,7 @@ export function OffDialog({ mode, onSave, onClose }: Props) {
       }
     >
       <fieldset className="msw">
+        <legend className="asst-sr">{t("rules.mode.offWhat")}</legend>
         {([true, false] as const).map((x) => (
           <label key={String(x)} className="msw-o">
             <input type="radio" name="off" checked={all === x} onChange={() => setAll(x)} />
@@ -73,7 +76,10 @@ export function OffDialog({ mode, onSave, onClose }: Props) {
             <label className="um-ck">
               <input
                 type="checkbox"
-                checked={found.length > 0 && found.every((r) => picked.has(r.id))}
+                ref={(el) => {
+                  if (el) el.indeterminate = !every && found.some((r) => picked.has(r.id));
+                }}
+                checked={every}
                 onChange={(e) =>
                   mark(
                     found.map((r) => r.id),
@@ -110,7 +116,7 @@ export function OffDialog({ mode, onSave, onClose }: Props) {
                 )
               );
             })}
-            {!found.length && <p className="sub">{t("common.nothing")}</p>}
+            {!found.length && <p className="sub">{t("rules.mode.noneFound")}</p>}
           </div>
         </>
       )}

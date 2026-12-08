@@ -1,6 +1,6 @@
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
-import type { RuleContent } from "../../core/api/gen/contract.schemas";
+import type { RuleContent, ScheduleWrite } from "../../core/api/gen/contract.schemas";
 import { useNav } from "../../core/nav/nav";
 import type { RuleFilter } from "./model";
 import { pagePlace, parsePage, type Page } from "../../core/nav/rulesPage";
@@ -35,6 +35,14 @@ interface View {
   draft: { id: string | null; name?: string; start?: string } | null;
   /** Выбранное в окне «Новое правило» */
   newRule: Partial<NewRule>;
+  /** Группа особых дней, к которой привела ссылка */
+  dayGroup: string | null;
+  /** Последнее открытое расписание */
+  schedule: string | null;
+  /** Несохранённое новое расписание */
+  newSchedule: ScheduleWrite | null;
+  /** Расписания «только здесь» нового правила: владельца получат, когда правило создадут */
+  ownSchedules: readonly string[];
 }
 export interface NewRule {
   step: "start" | "template";
@@ -51,7 +59,17 @@ export const view = createStore<View>(() => ({
   openFires: new Set(),
   draft: null,
   newRule: {},
+  dayGroup: null,
+  schedule: null,
+  newSchedule: null,
+  ownSchedules: [],
 }));
+const FLASH_MS = 2600;
+/** Показать карточку группы особых дней. */
+export function showGroup(dayGroup: string) {
+  view.setState({ dayGroup });
+  setTimeout(() => view.setState({ dayGroup: null }), FLASH_MS);
+}
 export const editNewRule = (set: Partial<NewRule>) => view.setState((s) => ({ newRule: { ...s.newRule, ...set } }));
 export const useView = <T>(pick: (s: View) => T) => useStore(view, pick);
 export const openDialog = (dialog: RuleDialog | null) => view.setState({ dialog });

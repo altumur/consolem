@@ -1,23 +1,22 @@
+import { useId } from "react";
+import type { ScheduleWrite } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { Card } from "../parts";
 
-interface Props {
-  from: string;
-  to: string;
-  onChange: ((valid: { from: string; to: string }) => void) | null;
-}
+type Valid = ScheduleWrite["valid"];
 /** Срок действия расписания. */
-export function ValidCard({ from, to, onChange }: Props) {
+export function ValidCard({ valid, onChange }: { valid: Valid; onChange: ((valid: Valid) => void) | null }) {
   const t = useT();
+  const id = useId();
   const input = (name: "from" | "to") => (
     <div>
-      <label htmlFor={`rules-valid-${name}`}>{t(`rules.valid.${name}`)}</label>
+      <label htmlFor={id + name}>{t(`rules.valid.${name}`)}</label>
       <input
-        id={`rules-valid-${name}`}
+        id={id + name}
         type="date"
-        value={name === "from" ? from : to}
+        value={valid[name]}
         disabled={!onChange}
-        onChange={(e) => onChange?.({ from, to, [name]: e.target.value })}
+        onChange={(e) => onChange?.({ ...valid, [name]: e.target.value })}
       />
     </div>
   );

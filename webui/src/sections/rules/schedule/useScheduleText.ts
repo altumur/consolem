@@ -1,10 +1,16 @@
 import { useIntl } from "react-intl";
 import { useWord } from "../../../core/i18n/useWord";
-import type { ScheduleWrite } from "../../../core/api/gen/contract.schemas";
+import type { DayGroup, ScheduleWrite } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useLists } from "../queries";
 
-import { DAY_MIN, dateOf, hm, type Interval, type Span } from "./math";
+import { addDays, DAY_MIN, dateOf, dow as dayOf, hm, iso, minuteOf, type Interval, type Span } from "./math";
+
+type DayRule = DayGroup["rules"][number];
+// Неделя, которая начинается с понедельника и с 1-го числа: нужны только названия
+const NAMES = { y: 2024, m: 0 };
+const RULES = 3;
+const NTH = ["1", "2", "3", "4", "last"] as const;
 
 /** Расписание словами. */
 export function useScheduleText() {
@@ -14,8 +20,30 @@ export function useScheduleText() {
   const { groups } = useLists();
 
   const dow = (n: number) => word(`rules.dow.${n}`, "");
-  const shortDate = (d: Date) => intl.formatDate(d, { day: "numeric", month: "short" });
-  const longDate = (text: string) => (text ? intl.formatDate(dateOf(text), { dateStyle: "long" }) : "—");
+  const dayName = (n: number) => intl.formatDate(new Date(NAMES.y, NAMES.m, n), { weekday: "long" });
+  /** «мая» */
+  const monthOf = (n: number) =>
+    intl
+      .formatDateToParts(new Date(NAMES.y, n - 1, 1), { day: "numeric", month: "long" })
+      .find((p) => p.type === "month")?.value ?? "";
+  const shortDate = (d: Date) => t("rules.date.short", { d: d.getDate(), m: String(d.getMonth() + 1) });
+  const dayDate = (text: string) => intl.formatDate(dateOf(text), { day: "numeric", month: "long" });
+  const longDate = (text: string) => {
+    if (!text) return "—";
+    const parts = intl.formatDateToParts(dateOf(text), { dateStyle: "long" });
+    // В русском после года «г.»
+    return parts
+      .filter((p, i) => i < parts.length - 1 || p.type !== "literal")
+      .map((p) => p.value)
+      .join("");
+  };
+  /** Время и, если не сегодня, день */
+  const when = (d: Date) => {
+    const now = new Date();
+    const time = hm(minuteOf(d));
+    if (iso(d) === iso(now)) return time;
+    return iso(d) === iso(addDays(now, 1)) ? t("rules.date.tomorrow", { time }) : `${time} ${shortDate(d)}`;
+  };
   const group = (id: string) => groups.find((g) => g.id === id)?.name ?? t("rules.days.gone");
   const interval = ([from = "", to = ""]: Interval) => {
     if (from !== to) return `${from}–${to}`;
@@ -32,12 +60,30 @@ export function useScheduleText() {
     if (o.mode === "full") return t("rules.sch.allDay");
     return o.mode === "same" ? t("rules.sch.likeDay", { day: dow(o.dow ?? 1) }) : list(o.intervals ?? []);
   };
+  /** «1 января – 8 января, каждый год», «второе воскресенье мая» */
+  const dayRule = (r: DayRule): string => {
+    if (r.type === "ord") {
+      const nth = NTH.find((n) => n === String(r.nth)) ?? "1";
+      const day = r.dow ?? 1;
+      const month = r.month ? monthOf(r.month) : t("rules.days.everyMonth");
+      return `${t(`rules.days.nth.${nth}`, { dow: String(day) })} ${dayName(day)} ${month}`;
+    }
+    if (!r.from) return "—";
+    const date = r.yearly ? dayDate : longDate;
+    const range = [r.from, ...(r.to && r.to > r.from ? [r.to] : [])].map(date).join(" – ");
+    return r.yearly ? `${range}, ${t("rules.days.yearly")}` : range;
+  };
+  const days = (g: Pick<DayGroup, "rules">) =>
+    [
+      ...g.rules.slice(0, RULES).map(dayRule),
+      ...(g.rules.length > RULES ? [t("rules.days.more", { n: g.rules.length - RULES })] : []),
+    ].join("; ") || t("rules.days.empty");
   const weekText = (week: ScheduleWrite["week"]) => {
-    const days = new Map<string, number[]>();
+    const byTime = new Map<string, number[]>();
     week.forEach((l, i) => {
-      if (l.length) days.set(list(l), [...(days.get(list(l)) ?? []), i + 1]);
+      if (l.length) byTime.set(list(l), [...(byTime.get(list(l)) ?? []), i + 1]);
     });
-    return [...days].map(([time, n]) => `${daysText(n)} ${time}`).join("; ") || t("rules.sch.noDay");
+    return [...byTime].map(([time, n]) => `${daysText(n)} ${time}`).join("; ") || t("rules.sch.noDay");
   };
   const daysText = (n: number[]) => {
     const [first, last] = [n[0] ?? 1, n.at(-1) ?? 1];
@@ -45,6 +91,8 @@ export function useScheduleText() {
     const row = last - first === n.length - 1 && n.length > 2;
     return row ? `${dow(first)}–${dow(last)}` : n.map(dow).join(", ");
   };
+  const shift = (min: number) =>
+    min ? ` ${t("rules.sch.shift", { by: `${min > 0 ? "+" : "−"}${String(Math.abs(min))}` })}` : "";
   const base = (s: ScheduleWrite): string => {
     switch (s.kind) {
       case "week":
@@ -55,16 +103,18 @@ export function useScheduleText() {
           start: longDate(s.cycle.start),
           on: s.cycle.days.filter((l) => l.length).length,
         });
-      case "dates":
+      case "dates": {
+        const first = s.dates.slice(0, RULES).map((x) => (x.date ? shortDate(dateOf(x.date)) : "—"));
         return t("rules.sch.datesText", {
           n: s.dates.length,
-          list: s.dates
-            .slice(0, 3)
-            .map((x) => (x.date ? shortDate(dateOf(x.date)) : "—"))
-            .join(", "),
+          list: first.join(", ") + (s.dates.length > RULES ? "…" : ""),
         });
+      }
       case "astro":
-        return t(`rules.sch.astroText.${s.astro.window}`, { from: s.astro.offsetStartMin, to: s.astro.offsetEndMin });
+        return t(`rules.sch.astroText.${s.astro.window}`, {
+          from: shift(s.astro.offsetStartMin),
+          to: shift(s.astro.offsetEndMin),
+        });
       case "always":
         return t("rules.sch.allDay");
       default:
@@ -78,5 +128,13 @@ export function useScheduleText() {
           days: s.overrides.map((o) => `«${group(o.dayGroupId)}» — ${special(o)}`).join(", "),
         })
       : base(s);
-  return { base, full, list, spans, special, group, duration, shortDate, longDate, dow };
+  const weekday = (d: Date) => dayName(dayOf(d));
+  const valid = ({ from, to }: ScheduleWrite["valid"]) =>
+    [from && t("rules.valid.since", { date: longDate(from) }), to && t("rules.valid.till", { date: longDate(to) })]
+      .filter(Boolean)
+      .join(" ") || t("rules.valid.ever");
+  return {
+    ...{ base, full, list, spans, special, group, duration, valid, days, dayRule },
+    ...{ shortDate, dayDate, longDate, when, dow, dayName, monthOf, weekday },
+  };
 }

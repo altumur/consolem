@@ -6,6 +6,7 @@ import { useT } from "../../../core/i18n/I18n";
 import { toast } from "../../../ui/toasts";
 import { modesQuery, useAct, useLists } from "../queries";
 import { isActive } from "../schedule/math";
+import { useScheduleText } from "../schedule/useScheduleText";
 
 const KEYS = ["modes", "modeCurrent", "rules"];
 const HOUR = 3_600_000;
@@ -18,6 +19,7 @@ export function useModes() {
   const t = useT();
   const act = useAct();
   const client = useQueryClient();
+  const { when } = useScheduleText();
   const { modes, current, schedules, groups, rules } = useLists();
   const name = (id: string | null | undefined) =>
     id ? (modes.find((m) => m.id === id)?.name ?? t("rules.mode.gone")) : t("rules.mode.usual");
@@ -28,26 +30,35 @@ export function useModes() {
     });
   const offRules = (m: ObjectMode | undefined) =>
     m ? rules.filter((r) => m.off?.all || m.off?.ruleIds.includes(r.id)) : [];
+  const end = current?.until ? new Date(current.until) : null;
+  /** Конец ручного срока */
+  const until = current?.source === "manual" ? end : null;
+  const nowText = until
+    ? t("rules.mode.manualUntil", { at: until })
+    : end && current?.modeId
+      ? t("rules.mode.scheduleUntil", { when: when(end) })
+      : "";
 
   // Список режимов уходит целиком. Прежний — из кэша: удаление ждёт отсчёт, за это время список мог измениться
-  const save = async (edit: (was: ObjectMode[]) => ObjectMode[], text?: string) => {
+  const save = async (edit: (was: ObjectMode[]) => ObjectMode[], text?: string): Promise<boolean> => {
     const was = client.getQueryData(modesQuery.queryKey);
-    if (!was) return;
+    if (!was) return false;
     const res = await act(KEYS, () => putModes({ items: edit(was.items) }, ifMatch(was.version)));
-    if (res && text !== undefined)
-      toast(text, {
-        label: t("common.undo"),
-        run: () => void act(KEYS, () => putModes({ items: was.items }, ifMatch(res.value.version))),
-      });
+    if (!res) return false;
+    const undo = async () => {
+      if (await act(KEYS, () => putModes({ items: was.items }, ifMatch(res.value.version)))) toast(t("rules.undone"));
+    };
+    if (text !== undefined) toast(text, { label: t("common.undo"), run: () => void undo() });
+    return true;
   };
-  const change = (id: string, set: Partial<ObjectMode>, text?: string) =>
+  const change = (id: string, set: Partial<ObjectMode>, text: string) =>
     save((was) => was.map((m) => (m.id === id ? { ...m, ...set } : m)), text);
 
-  const write = (modeId: string | null, until: string | null) => act(KEYS, () => setModeCurrent({ modeId, until }));
+  const write = (modeId: string | null, to: string | null) => act(KEYS, () => setModeCurrent({ modeId, until: to }));
   const back = (was: ModeCurrent | null) => () =>
     void (was?.source === "manual" ? write(was.modeId, was.until) : write(null, null));
-  const turnOn = async (id: string | null, until: Date) => {
-    const at = new Date(Math.min(until.getTime(), Date.now() + MANUAL_MAX - SPARE));
+  const turnOn = async (id: string | null, to: Date) => {
+    const at = new Date(Math.min(to.getTime(), Date.now() + MANUAL_MAX - SPARE));
     if (await write(id, at.toISOString()))
       toast(t("rules.mode.turnedOn", { name: name(id), at }), { label: t("common.undo"), run: back(current) });
   };
@@ -59,5 +70,5 @@ export function useModes() {
         run: back(current),
       });
   };
-  return { name, bySchedule, offRules, save, change, turnOn, toSchedule };
+  return { name, bySchedule, offRules, until, nowText, save, change, turnOn, toSchedule };
 }

@@ -55,7 +55,7 @@ export function ConditionsCard({ content: c, rule, words, error, onChange }: Pro
             </select>
           </div>
           {x.kind === "time" ? (
-            <TimeFields condition={x} rule={rule} onChange={(next) => set(c.conditions.with(i, next))} />
+            <TimeFields condition={x} rule={rule} name={c.name} onChange={(next) => set(c.conditions.with(i, next))} />
           ) : (
             <TargetButton
               target={x.target ?? null}
@@ -108,10 +108,12 @@ export function ConditionsCard({ content: c, rule, words, error, onChange }: Pro
 interface TimeProps {
   condition: RuleCondition;
   rule: Rule | null;
+  /** Название правила в черновике */
+  name: string;
   onChange: (c: RuleCondition) => void;
 }
 /** Условие «Время»: расписание, его правка и что в нём сейчас. */
-function TimeFields({ condition: c, rule, onChange }: TimeProps) {
+function TimeFields({ condition: c, rule, name, onChange }: TimeProps) {
   const t = useT();
   const now = useNow(30_000);
   const { schedules, groups } = useLists();
@@ -123,10 +125,9 @@ function TimeFields({ condition: c, rule, onChange }: TimeProps) {
     <>
       <div className="rl-f">
         <ScheduleSelect
-          bare
           label={t("rules.cond.time")}
           value={c.scheduleId ?? ""}
-          ruleId={rule?.id ?? null}
+          rule={{ id: rule?.id ?? null, name }}
           onChange={(scheduleId) => onChange({ ...c, scheduleId })}
         />
       </div>
@@ -139,7 +140,13 @@ function TimeFields({ condition: c, rule, onChange }: TimeProps) {
         {schedule ? `${full(schedule)} · ${t(active ? "rules.nowOn" : "rules.nowOff")}` : t("rules.cond.gone")}
       </div>
       <div className="sub rl-cond-sub">{t("rules.cond.timeHint")}</div>
-      {open && schedule && <ScheduleDialog schedule={schedule} onClose={() => setOpen(false)} />}
+      {open && schedule && (
+        <ScheduleDialog
+          schedule={schedule}
+          from={{ type: "rule", id: rule?.id ?? "" }}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   );
 }

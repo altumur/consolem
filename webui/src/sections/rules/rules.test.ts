@@ -168,7 +168,7 @@ test.each<Page>([
   { type: "rule", id: "a" },
   { type: "new", start: "manual", from: "gate" },
   { type: "new", start: "event", from: "mrec", unit: "c1" },
-  { type: "newSchedule", from: "" },
+  { type: "newSchedule" },
 ])("страница в истории: $type", (page) => {
   expect(parsePage(pageOption(page))).toEqual(page);
 });

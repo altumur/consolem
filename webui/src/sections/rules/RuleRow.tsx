@@ -89,10 +89,10 @@ export function useRuleMenu(rule: Rule, now: number): { state: MenuEntry[]; more
 }
 
 /** Подпись пункта с местом под значок, как в меню дерева. */
-function MenuLabel({ children }: { children: ReactNode }) {
+export function MenuLabel({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
   return (
     <>
-      <span className="tctx-ic" />
+      <span className="tctx-ic">{icon}</span>
       <span className="tctx-lbl">{children}</span>
     </>
   );

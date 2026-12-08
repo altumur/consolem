@@ -60,6 +60,6 @@ function PageBody({ page }: { page: Page }) {
       return schedule ? <SchedulePage schedule={schedule} /> : gone;
     }
     case "newSchedule":
-      return <SchedulePage schedule={null} copy={schedules.find((s) => s.id === page.from)} />;
+      return <SchedulePage schedule={null} />;
   }
 }

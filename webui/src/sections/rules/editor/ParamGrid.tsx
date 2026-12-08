@@ -35,7 +35,6 @@ export function ParamGrid({ fields, required, values, words, onChange }: GridPro
                 <ScheduleSelect
                   label={t("rules.cond.time")}
                   value={text(values[name])}
-                  ruleId={null}
                   onChange={(v) => set(name, v)}
                 />
               </div>

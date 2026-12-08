@@ -1,26 +1,34 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ObjectMode } from "../../../core/api/gen/contract.schemas";
 import { scheduleDelete, usePending } from "../../../core/deletion/deletion";
 import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { Confirm } from "../../../ui/Confirm";
+import { toast } from "../../../ui/toasts";
 import { IconButton } from "../parts";
 import { useLists } from "../queries";
-import { ScheduleSelect } from "../schedule/ScheduleSelect";
-import { useScheduleText } from "../schedule/useScheduleText";
+import { ModeSchedule } from "./ModeSchedule";
 import { OffDialog } from "./OffDialog";
 import { useModes } from "./useModes";
 
+interface Props {
+  mode: ObjectMode;
+  now: (disabled: boolean) => ReactNode;
+  /** Только что добавлен: сразу назвать */
+  fresh: boolean;
+}
 /** Строка таблицы режимов: правка — сразу, с «Отменить». */
-export function ModeRow({ mode: m, now }: { mode: ObjectMode; now: ReactNode }) {
+export function ModeRow({ mode: m, now, fresh }: Props) {
   const t = useT();
   const { can } = useSystem();
-  const text = useScheduleText();
-  const { schedules, rules, current } = useLists();
+  const { rules, current } = useLists();
   const { change, save, offRules } = useModes();
-  const pending = usePending(m.id);
+  const pending = !!usePending(m.id);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (fresh) input.current?.select();
+  }, [fresh]);
   const [dialog, setDialog] = useState<"off" | "delete" | null>(null);
-  const schedule = schedules.find((s) => s.id === m.scheduleId);
   const off = m.off ?? { all: false, ruleIds: [] };
   const n = offRules(m).length;
   const pickOff = (all: boolean) => {
@@ -32,6 +40,9 @@ export function ModeRow({ mode: m, now }: { mode: ObjectMode; now: ReactNode }) 
     const name = value.trim();
     if (name && name !== m.name) void change(m.id, { name }, t("rules.mode.renamed", { was: m.name, name }));
   };
+  const remove = async () => {
+    if (await save((was) => was.filter((x) => x.id !== m.id))) toast(t("rules.mode.deleted"));
+  };
   return (
     <tr className={pending ? "pending" : undefined} aria-label={m.name}>
       <td>
@@ -39,36 +50,30 @@ export function ModeRow({ mode: m, now }: { mode: ObjectMode; now: ReactNode }) 
           <span className="sch-sw" style={{ background: m.color ?? "var(--mu)" }} />
           <input
             key={m.name}
+            ref={input}
             type="text"
+            title={t("rules.mode.renameTip", { name: m.name })}
             aria-label={t("rules.mode.name")}
             defaultValue={m.name}
-            disabled={!can("putModes") || !!pending}
+            disabled={!can("putModes") || pending}
             onBlur={(e) => rename(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") e.currentTarget.blur();
             }}
           />
+          <span className="sch-pen" aria-hidden="true">
+            ✎
+          </span>
         </div>
       </td>
       <td>
-        <fieldset disabled={!can("putModes") || !!pending} style={{ display: "contents" }}>
-          <ScheduleSelect
-            label={t("rules.mode.when", { name: m.name })}
-            value={m.scheduleId ?? ""}
-            ruleId={null}
-            none={t("rules.mode.manualOnly")}
-            onChange={(id) =>
-              void change(m.id, { scheduleId: id || null }, t("rules.mode.scheduleChanged", { name: m.name }))
-            }
-          />
-        </fieldset>
-        <div className="sub">{schedule ? text.full(schedule) : t("rules.mode.manualHint")}</div>
+        <ModeSchedule mode={m} disabled={!can("putModes") || pending} />
       </td>
       <td>
         <select
           aria-label={t("rules.mode.offOf", { name: m.name })}
           value={off.all ? "all" : "some"}
-          disabled={!can("putModes") || !!pending}
+          disabled={!can("putModes") || pending}
           onChange={(e) => pickOff(e.target.value === "all")}
         >
           <option value="all">{t("rules.mode.all")}</option>
@@ -78,19 +83,25 @@ export function ModeRow({ mode: m, now }: { mode: ObjectMode; now: ReactNode }) 
           {off.all ? (
             t("rules.mode.allHint")
           ) : (
-            <button type="button" className="lk" onClick={() => setDialog("off")}>
+            <button
+              type="button"
+              className="lk"
+              disabled={!can("putModes") || pending}
+              onClick={() => setDialog("off")}
+            >
               {t("rules.mode.pick", { n })}
             </button>
           )}
         </div>
       </td>
-      <td>{now}</td>
+      <td>{now(pending)}</td>
       <td className="sch-ma">
         {can("putModes") && (
           <IconButton
             icon="x"
-            label={t(m.builtin ? "rules.mode.builtin" : "rules.mode.delete")}
-            disabled={(m.builtin ?? false) || !!pending}
+            label={t("rules.mode.deleteLabel")}
+            tip={t(m.builtin || pending ? "rules.mode.builtin" : "rules.mode.delete")}
+            disabled={(m.builtin ?? false) || pending}
             onClick={() => setDialog("delete")}
           />
         )}
@@ -103,17 +114,10 @@ export function ModeRow({ mode: m, now }: { mode: ObjectMode; now: ReactNode }) 
         )}
         {dialog === "delete" && (
           <Confirm
-            danger
             title={t("rules.mode.deleteTitle")}
             action={t("rules.deleteDo", { n: 1 })}
             count={1}
-            onConfirm={() =>
-              scheduleDelete(
-                [m.id],
-                `«${m.name}»`,
-                () => void save((was) => was.filter((x) => x.id !== m.id), t("rules.mode.deleted")),
-              )
-            }
+            onConfirm={() => scheduleDelete([m.id], `«${m.name}»`, () => void remove())}
             onClose={() => setDialog(null)}
           >
             <p>{t("rules.deleteLoss")}</p>
