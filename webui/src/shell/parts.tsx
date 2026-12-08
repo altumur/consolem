@@ -1,5 +1,6 @@
 import { useAdd } from "../form/add/store";
 import { useWizard } from "../form/detectors/wizard/draft";
+import { useAnyWizard } from "../sections/access/wizardStore";
 import { useAddServers } from "../tree/servers/openAddServers";
 import { lazyPart } from "../ui/lazyPart";
 
@@ -17,17 +18,20 @@ export const RULE_PARTS = {
 const Add = lazyPart(async () => (await import("../form/add/AddWizard")).AddWizard);
 const Detectors = lazyPart(async () => (await import("../form/detectors/wizard/DetectorWizard")).DetectorWizard);
 const Servers = lazyPart(async () => (await import("../tree/servers/AddServers")).AddServers);
+const Access = lazyPart(async () => (await import("../sections/access/Wizards")).Wizards);
 
 /** Мастера открывают отовсюду, поэтому они — у самой консоли. */
 export function Wizards() {
   const adding = useAdd((s) => s.open);
   const detectors = useWizard((s) => s.draft !== null);
   const servers = useAddServers() !== null;
+  const access = useAnyWizard();
   return (
     <>
       {detectors && <Detectors />}
       {adding && <Add />}
       {servers && <Servers />}
+      {access && <Access />}
     </>
   );
 }

@@ -3,7 +3,7 @@ import { Fragment, useEffect, type ReactNode } from "react";
 import { openDialogs } from "./Dialog";
 import { Icon } from "./Icon";
 
-interface WizardStep {
+export interface WizardStep {
   id: string;
   label: string;
   /** До шага можно дойти */
@@ -25,10 +25,40 @@ interface Props {
   foot: ReactNode;
   children: ReactNode;
 }
+/** Полоса шагов. */
+export function StepBar({
+  steps,
+  current,
+  onStep,
+  note,
+}: Pick<Props, "steps" | "current" | "onStep"> & { note?: string }) {
+  const at = steps.findIndex((s) => s.id === current);
+  return (
+    <div className="dc-steps">
+      {steps.map(({ id, label, reach, off }, i) => (
+        <Fragment key={id}>
+          {i > 0 && <span className="dc-st-sep" />}
+          <button
+            type="button"
+            className={["dc-st", id === current && "on", off && "off"].filter(Boolean).join(" ")}
+            disabled={!reach || off !== undefined}
+            title={off}
+            aria-current={id === current ? "step" : false}
+            onClick={() => onStep(id)}
+          >
+            <span className="cp-step">{off ? "–" : i < at ? <Icon name="check" size={11} /> : i + 1}</span>
+            {label}
+          </button>
+        </Fragment>
+      ))}
+      {note && <span className="dc-saved">{note}</span>}
+    </div>
+  );
+}
+
 /** Мастер: окно с полосой шагов. Закрывает только крестик: Esc и щелчок мимо не должны прятать начатое. */
 export function WizardWindow(props: Props) {
   const { title, steps, current, onStep, note, className, closeLabel, onClose, foot, children } = props;
-  const at = steps.findIndex((s) => s.id === current);
   useEffect(() => {
     const add = (n: number) => openDialogs.setState((s) => ({ count: s.count + n }));
     add(1);
@@ -53,25 +83,7 @@ export function WizardWindow(props: Props) {
             </div>
             <div className="cbody">
               <div className="dc-step">
-                <div className="dc-steps">
-                  {steps.map(({ id, label, reach, off }, i) => (
-                    <Fragment key={id}>
-                      {i > 0 && <span className="dc-st-sep" />}
-                      <button
-                        type="button"
-                        className={["dc-st", id === current && "on", off && "off"].filter(Boolean).join(" ")}
-                        disabled={!reach || off !== undefined}
-                        title={off}
-                        aria-current={id === current ? "step" : false}
-                        onClick={() => onStep(id)}
-                      >
-                        <span className="cp-step">{off ? "–" : i < at ? <Icon name="check" /> : i + 1}</span>
-                        {label}
-                      </button>
-                    </Fragment>
-                  ))}
-                  <span className="dc-saved">{note}</span>
-                </div>
+                <StepBar steps={steps} current={current} onStep={onStep} note={note} />
                 <div className="dc-body">{children}</div>
               </div>
             </div>

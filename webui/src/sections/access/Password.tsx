@@ -11,19 +11,24 @@ import { patchUsers } from "./edits";
 import type { User } from "./model";
 import { useAccessReference } from "./useWords";
 
-/** Поле пароля: показать, придумать, правила политики. */
-export function PasswordField({
-  login,
-  value,
-  onChange,
-}: {
+interface FieldProps {
   login: string;
   value: string;
+  error?: string | null;
+  /** Ошибку показать сразу, а не после правки */
+  tried?: boolean;
   onChange: (v: string) => void;
-}) {
+}
+/** Поле пароля: показать, придумать, правила политики. */
+export function PasswordField({ login, value, error, tried = false, onChange }: FieldProps) {
   const t = useT();
   const { passwordPolicy } = useAccessReference();
   const [shown, setShown] = useState(false);
+  const [touched, setTouched] = useState(false);
+  const put = (password: string) => {
+    setTouched(true);
+    onChange(password);
+  };
   return (
     <div className="acc-wz-f" style={{ marginBlockStart: 12 }}>
       <Labeled label={t("access.password.label")}>
@@ -34,7 +39,7 @@ export function PasswordField({
               type={shown ? "text" : "password"}
               autoComplete="new-password"
               value={value}
-              onChange={(e) => onChange(e.target.value)}
+              onChange={(e) => put(e.target.value)}
             />
             <Button small onClick={() => setShown(!shown)}>
               {t(shown ? "common.hide" : "access.password.show")}
@@ -43,7 +48,7 @@ export function PasswordField({
               small
               onClick={() => {
                 setShown(true);
-                onChange(makePassword(Math.max(10, passwordPolicy.minLength)));
+                put(makePassword(Math.max(10, passwordPolicy.minLength)));
               }}
             >
               {t("access.password.make")}
@@ -54,10 +59,12 @@ export function PasswordField({
       <div className="acc-rules">
         {passwordRules(passwordPolicy, value, login).map(([key, ok]) => (
           <span key={key} className={value ? (ok ? "ok" : "bad") : ""}>
-            {ok && value ? <Icon name="check" size={12} /> : "•"} {t(key, { n: passwordPolicy.minLength })}
+            {ok && value && <Icon name="check" size={12} />}
+            {`${ok && value ? "" : "•"} ${t(key, { n: passwordPolicy.minLength })}`}
           </span>
         ))}
       </div>
+      <div className="fld-err">{(touched || tried) && error}</div>
       <p className="acc-hint" style={{ marginBlockStart: 8 }}>
         {t("access.password.note")}
       </p>
@@ -70,6 +77,8 @@ export function PasswordDialog({ user, onClose }: { user: User; onClose: () => v
   const { change } = useAccess();
   const { passwordPolicy } = useAccessReference();
   const [password, setPassword] = useState("");
+  const [tried, setTried] = useState(false);
+  const why = passwordProblem(passwordPolicy, password, user.login);
   return (
     <Dialog
       title={t("access.password.title", { login: user.login })}
@@ -77,17 +86,26 @@ export function PasswordDialog({ user, onClose }: { user: User; onClose: () => v
       foot={
         <Foot
           action={t("access.toDraft")}
-          disabled={!!passwordProblem(passwordPolicy, password, user.login)}
           onClose={onClose}
           onDone={() => {
-            if (!change(patchUsers(user.id, () => ({ password })))) return;
+            setTried(true);
+            if (why || !change(patchUsers(user.id, () => ({ password })))) return;
             onClose();
             toast(t("access.password.drafted"));
           }}
         />
       }
     >
-      <PasswordField login={user.login} value={password} onChange={setPassword} />
+      <PasswordField
+        login={user.login}
+        value={password}
+        error={why && t(why)}
+        tried={tried}
+        onChange={(v) => {
+          setTried(false);
+          setPassword(v);
+        }}
+      />
     </Dialog>
   );
 }

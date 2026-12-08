@@ -3,7 +3,7 @@ import { createStore } from "zustand/vanilla";
 
 // Место, к которому привела ссылка: ячейка, строка, поле
 const store = createStore<{ key: string | null }>(() => ({ key: null }));
-const SHOW_MS = 2600;
+export const SHOW_MS = 2600;
 export function flashAt(key: string) {
   store.setState({ key });
   setTimeout(() => {

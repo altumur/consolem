@@ -5,7 +5,7 @@ import { Button } from "../../ui/Button";
 import { useAccess } from "./AccessProvider";
 import { editedIds } from "./changes";
 import { Filters } from "./Controls";
-import { GroupDialog } from "./GroupDialog";
+import { startGroup } from "./GroupDialog";
 import { List } from "./List";
 import { catalogOf, roleOf, type UserGroup } from "./model";
 import { Card, ListPage } from "./Page";
@@ -31,7 +31,6 @@ export function GroupsPage() {
   const { can, feature } = useSystem();
   const { state, server } = useAccess();
   const [filter, setFilter] = useState<Filter>("all");
-  const [adding, setAdding] = useState(false);
   const catalogs = feature("accessCatalogs");
   const edited = editedIds(server.groups, state.groups);
   return (
@@ -45,7 +44,7 @@ export function GroupsPage() {
             </Button>
           )}
           {can("applyAccess") && (
-            <Button small primary onClick={() => setAdding(true)}>
+            <Button small primary onClick={() => startGroup()}>
               {t("access.newGroup")}
             </Button>
           )}
@@ -116,7 +115,6 @@ export function GroupsPage() {
           )}
         />
       </Card>
-      {adding && <GroupDialog onClose={() => setAdding(false)} />}
     </ListPage>
   );
 }

@@ -1,11 +1,11 @@
-import { Fragment, useEffect, useState, type ReactNode } from "react";
-import { createStore } from "zustand/vanilla";
+import { Fragment, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
 import type { MessageKey } from "../../core/i18n/languages";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
 import { useAccess } from "./AccessProvider";
 import { DraftBar } from "./DraftBar";
+import { useLanded, useLandingTimer } from "./landing";
 import { SpreadNote } from "./SpreadNote";
 import { useIssues } from "./useIssues";
 import { useGo } from "./useGo";
@@ -33,7 +33,9 @@ export function Page({ crumbs = [], title, icon, sub, tabs, under, tab, onTab, a
   const t = useT();
   const go = useGo();
   const { changed } = useAccess();
-  const place = useNav((s) => s.place);
+  const flash = useNav((s) => s.flash);
+  const landed = useLanded();
+  useLandingTimer();
   return (
     <>
       <div className="hd">
@@ -50,9 +52,10 @@ export function Page({ crumbs = [], title, icon, sub, tabs, under, tab, onTab, a
           </div>
         )}
         <div className="hd-act">
-          <Title key={`${place.node ?? ""}|${place.tab ?? ""}`} icon={icon}>
+          <h1 key={flash} className={`hd-ti ${landed}`}>
+            {icon && <span className="hd-ic">{icon}</span>}
             {title}
-          </Title>
+          </h1>
           {changed && <DraftBar />}
           {actions}
         </div>
@@ -66,7 +69,7 @@ export function Page({ crumbs = [], title, icon, sub, tabs, under, tab, onTab, a
                 type="button"
                 role="tab"
                 aria-selected={id === tab}
-                className={id === tab ? "tab on" : "tab"}
+                className={id === tab ? `tab on ${landed}` : "tab"}
                 onClick={() => onTab?.(id)}
               >
                 {label}
@@ -80,22 +83,6 @@ export function Page({ crumbs = [], title, icon, sub, tabs, under, tab, onTab, a
         {children}
       </div>
     </>
-  );
-}
-
-const shownFlash = createStore<{ n: number }>(() => ({ n: 0 }));
-// Пришли по ссылке — заголовок моргает
-function Title({ icon, children }: { icon: ReactNode; children: ReactNode }) {
-  const flash = useNav((s) => s.flash);
-  const [linked] = useState(() => shownFlash.getState().n !== flash);
-  useEffect(() => {
-    shownFlash.setState({ n: flash });
-  }, [flash]);
-  return (
-    <h1 className={linked ? "hd-ti acc-flash" : "hd-ti"}>
-      {icon && <span className="hd-ic">{icon}</span>}
-      {children}
-    </h1>
   );
 }
 

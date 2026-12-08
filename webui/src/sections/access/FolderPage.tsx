@@ -1,6 +1,4 @@
 import { useT } from "../../core/i18n/I18n";
-import { useText } from "../../core/i18n/useText";
-import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
@@ -10,7 +8,9 @@ import { List } from "./List";
 import { Matrix } from "./Matrix";
 import { Card, Page } from "./Page";
 import { useTargets } from "./targets";
+import { TargetIcon } from "./Ici";
 import { useGo } from "./useGo";
+import { useObjectKind } from "./useObjectKind";
 import { useWords } from "./useWords";
 
 const TABS = ["rights", "members"] as const;
@@ -67,10 +67,9 @@ export function FolderPage({ folder }: { folder: Folder }) {
 
 function Contents({ folder }: { folder: Folder }) {
   const t = useT();
-  const text = useText();
   const words = useWords();
   const leave = useNav((s) => s.go);
-  const { kinds } = useSystem();
+  const kindOf = useObjectKind();
   const { world } = useAccess();
   const targets = useTargets();
   const root = folder.parent === null;
@@ -82,7 +81,8 @@ function Contents({ folder }: { folder: Folder }) {
         {targets ? (
           <List
             items={targets.filter((x) => x.folders.some(inside))}
-            text={(x) => [x.name, text(kinds.get(x.kind)?.label)]}
+            text={(x) => [x.name, kindOf(x).name]}
+            unit="access.unit.objects"
             placeholder={t("access.findObject")}
             empty={t("access.folderEmpty")}
             row={(x) => {
@@ -92,12 +92,16 @@ function Contents({ folder }: { folder: Folder }) {
                   key={x.id}
                   type="button"
                   className="it"
+                  style={{ textAlign: "start" }}
                   onClick={() => leave({ app: "hw", node: x.id }, { link: true })}
                 >
                   <span>
+                    <TargetIcon target={x} />
+                  </span>
+                  <span>
                     {x.name}
                     <small>
-                      {text(kinds.get(x.kind)?.label) || words.cls(x.kind)}
+                      {kindOf(x).name}
                       {also.length > 0 && ` · ${t("access.alsoIn", { list: also.map(words.place).join(", ") })}`}
                     </small>
                   </span>

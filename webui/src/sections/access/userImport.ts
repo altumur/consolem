@@ -219,8 +219,14 @@ export function importSummary(before: AccessState, after: AccessState) {
     const was = userOf(before, u.id);
     return was ? [[was, u] as const] : [];
   });
+  const added = after.users.filter((u) => !userOf(before, u.id));
   return {
-    added: after.users.filter((u) => !userOf(before, u.id)),
+    added,
+    accountTerms:
+      added.filter((u) => u.expiresDate).length + both.filter(([a, b]) => a.expiresDate !== b.expiresDate).length,
+    roleTerms:
+      added.filter((u) => Object.keys(u.roleUntil).length).length +
+      both.filter(([a, b]) => !equal(a.roleUntil, b.roleUntil) && Object.keys(b.roleUntil).length).length,
     groups: after.groups.flatMap((g) => {
       const old = new Set(before.groups.find((x) => x.id === g.id)?.memberIds);
       const n = g.memberIds.filter((id) => !old.has(id)).length;

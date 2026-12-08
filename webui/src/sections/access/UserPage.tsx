@@ -7,7 +7,7 @@ import { ButtonChevron } from "../../ui/Chevron";
 import { Icon } from "../../ui/Icon";
 import { Menu, type MenuEntry } from "../../ui/Menu";
 import { useAccess } from "./AccessProvider";
-import { DeleteUsers } from "./Delete";
+import { DeleteUser } from "./Delete";
 import { EffectiveAccess } from "./EffectiveAccess";
 import { History } from "./History";
 import { catalogOf, equal, userOf, type User } from "./model";
@@ -111,7 +111,7 @@ export function useUserActions(user: User) {
   const windows = (
     <>
       {open === "password" && <PasswordDialog user={user} onClose={close} />}
-      {open === "delete" && <DeleteUsers users={[user]} onClose={close} />}
+      {open === "delete" && <DeleteUser user={user} onClose={close} />}
     </>
   );
   return { items, windows };

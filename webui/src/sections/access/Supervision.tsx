@@ -4,8 +4,13 @@ import { Labeled } from "./Controls";
 import { type AccessRole } from "./model";
 import { type Props } from "./RoleFunctions";
 
+interface SupervisionProps extends Props {
+  /** Пока подтверждающей роли нет, галочек тоже нет */
+  short?: boolean;
+  onChange: (s: AccessRole["supervision"]) => void;
+}
 /** Кто подтверждает вход и экспорт. */
-export function Supervision({ role, locked, onChange }: Props & { onChange: (s: AccessRole["supervision"]) => void }) {
+export function Supervision({ role, locked, short = false, onChange }: SupervisionProps) {
   const t = useT();
   const { state } = useAccess();
   const s = role.supervision;
@@ -42,10 +47,12 @@ export function Supervision({ role, locked, onChange }: Props & { onChange: (s: 
                 </option>
               ))}
           </select>
-          <div className="acc-chips" style={{ marginBlockStart: 6 }}>
-            {check("login", t("access.signIn"))}
-            {check("export", t("access.export"))}
-          </div>
+          {(!short || s.roleId) && (
+            <div className="acc-chips" style={{ marginBlockStart: 6 }}>
+              {check("login", t("access.signIn"))}
+              {check("export", t("access.export"))}
+            </div>
+          )}
         </>
       )}
     </Labeled>

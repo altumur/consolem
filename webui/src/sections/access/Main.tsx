@@ -13,13 +13,17 @@ import { KeysPage } from "./KeysPage";
 import { catalogOf, groupOf, roleOf, userOf } from "./model";
 import { RolePage } from "./RolePage";
 import { RolesPage } from "./RolesPage";
+import { PageMenu } from "./TreeMenu";
 import { UserPage } from "./UserPage";
 import { UsersPage } from "./UsersPage";
 
 export function Main() {
+  const node = useNav((s) => s.place.node) ?? "roles";
   return (
     <AccessProvider wait={<div className="sc" aria-busy="true" />}>
-      <Open />
+      <PageMenu node={node}>
+        <Open node={node} />
+      </PageMenu>
     </AccessProvider>
   );
 }
@@ -34,8 +38,7 @@ const LISTS = {
   cats: CatalogsPage,
   cmp: ComparePage,
 };
-function Open() {
-  const node = useNav((s) => s.place.node) ?? "roles";
+function Open({ node }: { node: string }) {
   const { state, world } = useAccess();
   const [what = "", id = ""] = node.split(/:(.*)/s);
   if (what in LISTS) {

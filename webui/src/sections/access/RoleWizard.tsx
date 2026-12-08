@@ -1,96 +1,86 @@
-import { useDomainChoice } from "../../core/domain/domain";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { toast } from "../../ui/toasts";
 import { useAccess } from "./AccessProvider";
 import { nameProblem } from "./checks";
-import { Labeled, TextField } from "./Controls";
+import { Labeled } from "./Controls";
 import { addRole, addUser, assign, patchGroups, toggle, together } from "./edits";
-import { groupOf, type AccessRole } from "./model";
-import { isPast, letsIn } from "./people";
-import { baseRights, wizardFolders } from "./roleBase";
-import { Supervision } from "./Supervision";
+import type { AccessRole } from "./model";
+import { isPast } from "./people";
+import { NO_ONE, receivers, type Who } from "./roleWho";
+import { RoleWizardReview } from "./RoleWizardReview";
 import { RoleWizardRights } from "./RoleWizardRights";
-import { NO_ONE, RoleWizardWho, type Who } from "./RoleWizardWho";
+import { RoleWizardWho } from "./RoleWizardWho";
+import { Supervision } from "./Supervision";
+import { useBaseRights } from "./useBaseRights";
 import { useGo } from "./useGo";
-import { useAccessReference, useLabel, useWords } from "./useWords";
+import { useAccessReference, useLabel } from "./useWords";
 import { userOfForm, useUserProblem } from "./UserWizard";
-import { useKept, Wizard } from "./Wizard";
+import { useProblem, Wizard, WizardField } from "./Wizard";
+import { dropWizard, useForm } from "./wizardStore";
 
 /** «Новая роль»: что роль даёт → кому → проверка. Всё идёт в черновик. */
-export function RoleWizard({ onClose }: { onClose: () => void }) {
+export function RoleWizard() {
   const t = useT();
   const go = useGo();
-  const domain = useDomainChoice();
-  const userProblem = useUserProblem();
-  const reference = useAccessReference();
-  const { state, world, today, change } = useAccess();
-  const shown = new Set(wizardFolders(world.folders, domain).map((f) => f.id));
-  const rightsOf = (base: string) => baseRights(state, reference, base, shown);
-  const form = useKept("role", { step: 0, base: "", role: rightsOf(""), who: NO_ONE });
+  const problem = useProblem();
+  const rightsOf = useBaseRights();
+  const { state, today, change } = useAccess();
+  const form = useForm("role", { step: 0, base: "", role: rightsOf(""), who: NO_ONE });
   const { step, base, role, who } = form.value;
+  const userWhy = useUserProblem(who.user);
   const put = (patch: Partial<AccessRole>) => form.put({ role: { ...role, ...patch } });
-  const problem = nameProblem(state.roles, role.name);
-  const why = problem && t(problem === "access.nameTaken" ? "access.roleTaken" : problem);
+  const named = nameProblem(state.roles, role.name);
+  const why = named === "access.nameTaken" ? "access.roleTaken" : named;
+  const name = role.name.trim();
+  const late = (who.mode === "new" || who.userIds.length > 0) && isPast(who.until, today);
   const whoWhy = () => {
+    if (who.mode === "none") return null;
+    if (who.mode === "new" && userWhy) return userWhy;
     if (who.mode === "pick" && !who.groupIds.length && !who.userIds.length) return t("access.pickSomeone");
-    if (who.mode !== "none" && isPast(who.until, today)) return t("access.datePast");
-    return who.mode === "new" ? userProblem(who.user) : null;
+    return late ? problem("access.roleTermTitle", "access.datePast") : null;
   };
-  const close = () => {
-    form.drop();
-    onClose();
-  };
+  const getters =
+    who.mode === "new"
+      ? who.user.login.trim() && t("access.who.one", { login: who.user.login.trim() })
+      : who.mode === "pick" && t("access.who.many", { n: receivers(state, who) });
   const done = () => {
-    const made = { ...role, name: role.name.trim(), comment: role.comment.trim() };
+    const made = { ...role, name, comment: role.comment.trim() };
     if (!change(together(addRole(made), give(made.id, who, today)))) return;
-    close();
-    toast(t("access.roleAdded", { name: made.name }));
+    dropWizard("role");
+    toast(t("access.roleAdded", { name }));
     go(`role:${made.id}`, "global");
   };
   return (
     <Wizard
+      id="role"
       title={t("access.newRole")}
       at={step}
       onStep={(to) => form.put({ step: to })}
-      sum={role.name && t("access.roleTitle", { name: role.name.trim() })}
-      action={t("access.toDraft")}
-      dirty={form.dirty}
+      sum={[name && t("access.roleTitle", { name }), getters].filter(Boolean).join(" · ")}
       onDone={done}
-      onCancel={close}
-      onClose={() => {
-        // Пароль закрытое окно не хранит
-        if (form.dirty) form.put({ who: { ...who, user: { ...who.user, password: "" } } });
-        onClose();
-      }}
       steps={[
         {
-          id: "role",
-          label: t("access.role"),
-          why,
+          size: "m",
+          why: problem("access.roleName", why),
           body: (
             <RoleStep
               role={role}
               base={base}
-              error={problem === "access.nameTaken" ? why : null}
+              error={why && t(why)}
               onChange={put}
               // Имя, которое уже ввели, остаётся
               onBase={(next) => form.put({ base: next, role: { ...rightsOf(next), id: role.id, name: role.name } })}
             />
           ),
         },
+        { size: "xl tall split", body: <RoleWizardRights role={role} base={base} onChange={put} /> },
         {
-          id: "rights",
-          label: t("access.rights"),
-          body: <RoleWizardRights role={role} fromRole={base.startsWith("role:")} onChange={put} />,
-        },
-        {
-          id: "who",
-          label: t("access.toWhom"),
+          size: who.mode === "pick" ? "xl tall split" : "l",
           why: whoWhy(),
           body: <RoleWizardWho value={who} base={base} onChange={(patch) => form.put({ who: { ...who, ...patch } })} />,
         },
-        { id: "end", label: t("access.review"), body: <Review role={role} who={who} /> },
+        { size: "l", body: <RoleWizardReview role={role} base={base} who={who} /> },
       ]}
     />
   );
@@ -114,6 +104,7 @@ interface StepProps {
   onChange: (patch: Partial<AccessRole>) => void;
   onBase: (base: string) => void;
 }
+const HINT = { marginBlockStart: 6 };
 function RoleStep({ role, base, error, onChange, onBase }: StepProps) {
   const t = useT();
   const label = useLabel();
@@ -122,42 +113,42 @@ function RoleStep({ role, base, error, onChange, onBase }: StepProps) {
   const { state } = useAccess();
   return (
     <>
+      <WizardField
+        label={t("access.roleName")}
+        value={role.name}
+        error={error}
+        placeholder={t("access.roleNameHint")}
+        onChange={(name) => onChange({ name })}
+      />
       <div className="acc-wz-f">
-        <TextField
-          label={t("access.roleName")}
-          value={role.name}
-          error={error}
-          placeholder={t("access.roleNameHint")}
-          onChange={(name) => onChange({ name })}
-        />
+        <Labeled label={t("access.basedOn")}>
+          {(id) => (
+            <select id={id} value={base} onChange={(e) => onBase(e.target.value)}>
+              <option value="">{t("access.blankRole")}</option>
+              <optgroup label={t("access.templates")}>
+                {roleTemplates.map((x) => (
+                  <option key={x.id} value={`tpl:${x.id}`}>
+                    {label("template", x.id)}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label={t("access.existingRoles")}>
+                {state.roles.map((r) => (
+                  <option key={r.id} value={`role:${r.id}`}>
+                    {r.name}
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+          )}
+        </Labeled>
+        <p className="acc-hint" style={HINT}>
+          {t("access.basedOnHint")}
+        </p>
       </div>
-      <Labeled label={t("access.basedOn")}>
-        {(id) => (
-          <select id={id} value={base} onChange={(e) => onBase(e.target.value)}>
-            <option value="">{t("access.blankRole")}</option>
-            <optgroup label={t("access.templates")}>
-              {roleTemplates.map((x) => (
-                <option key={x.id} value={`tpl:${x.id}`}>
-                  {label("template", x.id)}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label={t("access.existingRoles")}>
-              {state.roles.map((r) => (
-                <option key={r.id} value={`role:${r.id}`}>
-                  {r.name}
-                </option>
-              ))}
-            </optgroup>
-          </select>
-        )}
-      </Labeled>
-      <p className="acc-hint">{t("access.basedOnHint")}</p>
-      <div className="acc-wz-f">
-        <TextField label={t("access.comment")} value={role.comment} onChange={(comment) => onChange({ comment })} />
-      </div>
+      <WizardField label={t("access.comment")} value={role.comment} onChange={(comment) => onChange({ comment })} />
       {feature("accessLoginSchedule") && (
-        <>
+        <div className="acc-wz-f">
           <Labeled label={t("access.loginSchedule")}>
             {(id) => (
               <select
@@ -173,56 +164,19 @@ function RoleStep({ role, base, error, onChange, onBase }: StepProps) {
               </select>
             )}
           </Labeled>
-          <p className="acc-hint">{t("access.loginScheduleHint")}</p>
-        </>
+          <p className="acc-hint" style={HINT}>
+            {t("access.loginScheduleHint")}
+          </p>
+        </div>
       )}
       {feature("accessSupervision") && (
-        <>
-          <Supervision role={role} locked={false} onChange={(supervision) => onChange({ supervision })} />
-          <p className="acc-hint">{t("access.supervisionHint")}</p>
-        </>
+        <div className="acc-wz-f">
+          <Supervision role={role} locked={false} short onChange={(supervision) => onChange({ supervision })} />
+          <p className="acc-hint" style={HINT}>
+            {t("access.supervisionHint")}
+          </p>
+        </div>
       )}
-    </>
-  );
-}
-
-function Review({ role, who }: { role: AccessRole; who: Who }) {
-  const t = useT();
-  const words = useWords();
-  const { state } = useAccess();
-  const groups = who.groupIds.map((id) => `«${groupOf(state, id)?.name ?? id}»`).join(", ");
-  const logins = state.users.filter((u) => who.userIds.includes(u.id)).map((u) => u.login);
-  const people =
-    who.mode === "new"
-      ? who.user.login
-      : who.mode === "none"
-        ? t("access.toNobody")
-        : [
-            groups && t("access.toGroups", { list: groups }),
-            logins.length && t("access.toUsers", { list: logins.slice(0, 15).join(", "), n: logins.length }),
-          ]
-            .filter(Boolean)
-            .join("; ");
-  const folders = Object.entries(role.folderAccess).map(
-    ([id, levels]) => `«${words.place(id)}» — ${words.level("cam", levels["cam"] ?? null)}`,
-  );
-  return (
-    <>
-      {!letsIn(role) && <div className="nt err">{t("access.noLoginRight")}</div>}
-      {who.mode === "new" && !who.user.enabled && <div className="nt">{t("access.warn.madeOff")}</div>}
-      <p className="acc-hint">{t("access.toDraftHint")}</p>
-      <ol className="acc-plan">
-        <li>
-          {t("access.roleTitle", { name: role.name.trim() })}
-          {role.comment && ` — ${role.comment}`}
-        </li>
-        <li>
-          {t("access.review.who", { people })}
-          {who.mode !== "none" && who.until && ` · ${t("access.until", { date: words.date(who.until) })}`}
-        </li>
-        <li>{t("access.review.rights", { list: words.rights(role) })}</li>
-        <li>{t("access.review.folders", { list: folders.join(", ") || t("common.no") })}</li>
-      </ol>
     </>
   );
 }

@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Button } from "../../ui/Button";
 import { Confirm } from "../../ui/Confirm";
+import { toast } from "../../ui/toasts";
 import { useAccess } from "./AccessProvider";
-import { EndDate } from "./Controls";
 import { Loss } from "./Delete";
 import { patchGroups, toggle } from "./edits";
 import { roleOf, type UserGroup } from "./model";
@@ -20,15 +20,20 @@ export function GroupRolesTab({ group }: { group: UserGroup }) {
   const { can } = useSystem();
   const { state, change } = useAccess();
   const [taking, setTaking] = useState<string | null>(null);
+  const until = useId();
   const write = can("applyAccess");
-  const put = (id: string, on: boolean) => patchGroups(group.id, (g) => ({ roleIds: toggle(g.roleIds, id, on) }));
+  const edit = (id: string, on: boolean) => patchGroups(group.id, (g) => ({ roleIds: toggle(g.roleIds, id, on) }));
+  const put = (id: string, on: boolean) => {
+    const values = { role: roleOf(state, id)?.name ?? id, group: group.name };
+    if (change(edit(id, on))) toast(t(on ? "access.groupRoleAdded" : "access.groupRoleTaken", values));
+  };
   return (
     <>
       <Warnings group={group} />
       <Card
         title={t("access.groupRolesCount", { n: group.roleIds.length })}
         head={
-          write && <AddRole taken={group.roleIds} label={t("access.addRole")} onPick={(id) => change(put(id, true))} />
+          write && <AddRole taken={group.roleIds} label={t("access.addGroupRole")} onPick={(id) => put(id, true)} />
         }
       >
         {group.roleIds.length ? (
@@ -66,21 +71,33 @@ export function GroupRolesTab({ group }: { group: UserGroup }) {
         )}
       </Card>
       <Card title={t("access.term")}>
-        <label>{t("access.groupUntil")}</label>{" "}
-        <EndDate
-          label={t("access.groupUntil")}
-          value={group.rolesUntil}
-          disabled={!write}
-          onChange={(rolesUntil) => change(patchGroups(group.id, () => ({ rolesUntil })))}
-        />
-        <p className="acc-hint">{t("access.groupTermHint")}</p>
+        <div className="acc-wz-f">
+          <label htmlFor={until}>{t("access.groupUntil")}</label>
+          <div className="acc-pwd">
+            <input
+              id={until}
+              type="date"
+              className="acc-date"
+              style={{ width: 200 }}
+              value={group.rolesUntil ?? ""}
+              disabled={!write}
+              onChange={(e) => change(patchGroups(group.id, () => ({ rolesUntil: e.target.value || null })))}
+            />
+            <span className="sub" style={{ alignSelf: "center" }}>
+              {t("access.emptyIsForever")}
+            </span>
+          </div>
+        </div>
+        <p className="acc-hint" style={{ margin: 0 }}>
+          {t("access.groupTermHint")}
+        </p>
       </Card>
       {taking && (
         <Confirm
           title={t("access.takeFromGroupAsk")}
           action={t("access.take")}
           onClose={() => setTaking(null)}
-          onConfirm={() => change(put(taking, false))}
+          onConfirm={() => put(taking, false)}
         >
           <p>
             {t("access.takeFromGroupNote", {
@@ -89,7 +106,7 @@ export function GroupRolesTab({ group }: { group: UserGroup }) {
               n: group.memberIds.length,
             })}
           </p>
-          <Loss of={put(taking, false)} />
+          <Loss of={edit(taking, false)} />
         </Confirm>
       )}
     </>

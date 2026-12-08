@@ -23,6 +23,8 @@ interface Props<T> {
   className?: string;
   /** Что в списке, словом под число */
   unit?: MessageKey;
+  /** Под строками */
+  extra?: ReactNode;
   /** Своего поиска нет: ищут снаружи */
   search?: boolean;
 }
@@ -38,6 +40,7 @@ export function List<T>({
   bar,
   className = "acc-tbl",
   unit,
+  extra,
   search: searchable = true,
 }: Props<T>) {
   const t = useT();
@@ -82,6 +85,7 @@ export function List<T>({
           )}
         </div>
       )}
+      {extra}
       <Pager {...pages} noun={unit && t(unit, { n: found.length })} />
     </>
   );

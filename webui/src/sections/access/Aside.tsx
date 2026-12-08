@@ -11,16 +11,16 @@ import { AccessProvider, useAccess } from "./AccessProvider";
 import { chain } from "./levels";
 import { editedIds, editedRoles } from "./changes";
 import { keysQuery } from "./data";
-import { GroupDialog } from "./GroupDialog";
+import { startGroup } from "./GroupDialog";
 import { activeHolders, isActive } from "./people";
-import { RoleWizard } from "./RoleWizard";
-import { TreeMenu } from "./TreeMenu";
+import { CreateMenu, TreeMenu } from "./TreeMenu";
 import { Ici } from "./Ici";
 import { catalogOf, roleOf } from "./model";
+import { useLanded } from "./landing";
 import { useGo } from "./useGo";
 import { useIssues } from "./useIssues";
-import { UserWizard } from "./UserWizard";
 import { useAgo, useWords } from "./useWords";
+import { startWizard } from "./wizardStore";
 
 export function Aside() {
   return (
@@ -36,11 +36,9 @@ export function Aside() {
 function Create() {
   const t = useT();
   const { can } = useSystem();
-  const [open, setOpen] = useState<"role" | "user" | "group" | null>(null);
-  const close = () => setOpen(null);
   if (!can("applyAccess")) return null;
-  const button = (what: "role" | "user" | "group", label: string) => (
-    <Button small onClick={() => setOpen(what)}>
+  const button = (label: string, title: string, onClick: () => void) => (
+    <Button small title={title} onClick={onClick}>
       <Icon name="plus" />
       {label}
     </Button>
@@ -48,13 +46,10 @@ function Create() {
   return (
     <div className="box">
       <div className="acc-create" role="toolbar" aria-label={t("access.add")}>
-        {button("role", t("access.role"))}
-        {button("user", t("access.user"))}
-        {button("group", t("access.group"))}
+        {button(t("access.role"), t("access.newRole"), () => startWizard("role"))}
+        {button(t("access.user"), t("access.newUser"), () => startWizard("user"))}
+        {button(t("access.group"), t("access.newGroup"), () => startGroup())}
       </div>
-      {open === "role" && <RoleWizard onClose={close} />}
-      {open === "user" && <UserWizard onClose={close} />}
-      {open === "group" && <GroupDialog onClose={close} />}
     </div>
   );
 }
@@ -100,7 +95,7 @@ function Tree() {
       <b>{label}</b>
     </Row>
   );
-  return (
+  const tree = (
     <div id="tree" className="tree" role="tree" aria-label={t("rail.access")}>
       {section("roles", t("access.roles"), "user", state.roles.length)}
       {!shut.has("roles") &&
@@ -199,6 +194,7 @@ function Tree() {
       </Row>
     </div>
   );
+  return <CreateMenu area={tree} />;
 }
 
 interface RowProps {
@@ -224,6 +220,7 @@ function Row({ node, level = 0, icon, bare, count, off, edited, editedTip, tip, 
   const go = useGo();
   const at = useNav((s) => s.place.node) ?? "roles";
   const current = !plain && (at === node || (node === "cats" && at.startsWith("cat:")));
+  const landed = useLanded();
   useEffect(() => {
     if (current) line.current?.scrollIntoView({ block: "nearest" });
   }, [current]);
@@ -232,7 +229,7 @@ function Row({ node, level = 0, icon, bare, count, off, edited, editedTip, tip, 
     <div
       ref={line}
       title={tip}
-      className={["n", level === 0 && "srv", current && "on", off && "off"].filter(Boolean).join(" ")}
+      className={["n", level === 0 && "srv", current && `on ${landed}`, off && "off"].filter(Boolean).join(" ")}
       style={{ "--l": level } as CSSProperties}
       role="treeitem"
       aria-level={level + 1}

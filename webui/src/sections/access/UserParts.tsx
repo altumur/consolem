@@ -40,7 +40,7 @@ export function LdapChip({ user }: { user: User }) {
   const { state } = useAccess();
   if (!user.catalogId) return null;
   return (
-    <span className="acc-chip sm" title={catalogOf(state, user.catalogId)?.name}>
+    <span className="acc-chip sm" title={`LDAP ${catalogOf(state, user.catalogId)?.name ?? ""}`}>
       {"LDAP"}
     </span>
   );

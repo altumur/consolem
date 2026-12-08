@@ -1,15 +1,14 @@
-import { useState } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Button } from "../../ui/Button";
 import { useAccess } from "./AccessProvider";
-import { CatalogWizard } from "./CatalogWizard";
 import { catalogOf, equal } from "./model";
 import { Card, Page } from "./Page";
 import { SyncState } from "./SyncState";
 import { useGo } from "./useGo";
 import { useMoment } from "./useWords";
 import { useScheduleText } from "./useSchedule";
+import { startWizard } from "./wizardStore";
 
 export function CatalogsPage() {
   const t = useT();
@@ -18,7 +17,6 @@ export function CatalogsPage() {
   const schedule = useScheduleText();
   const { can } = useSystem();
   const { state, server } = useAccess();
-  const [adding, setAdding] = useState(false);
   return (
     <Page
       crumbs={[
@@ -29,7 +27,7 @@ export function CatalogsPage() {
       sub={t("access.intro")}
       actions={
         can("applyAccess") && (
-          <Button small primary onClick={() => setAdding(true)}>
+          <Button small primary onClick={() => startWizard("catalog")}>
             {t("access.addCatalog")}
           </Button>
         )
@@ -72,7 +70,6 @@ export function CatalogsPage() {
           <p className="sub">{t("access.noCatalogs")}</p>
         )}
       </Card>
-      {adding && <CatalogWizard onClose={() => setAdding(false)} />}
     </Page>
   );
 }

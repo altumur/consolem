@@ -62,16 +62,23 @@ export function AccessProvider({ wait, children }: { wait: ReactNode; children: 
       </Ready>
     );
   const error = access.error ?? foldersError;
-  if (!error) return wait;
+  // Об ошибке говорит сама страница, а не дерево и мастера
+  if (!error || !wait) return wait;
   return (
-    <div className="sc">
-      <div className="nt err" role="status">
-        {t("access.unreadable", { reason: problemText(error) })}{" "}
-        <Button small onClick={() => void (access.error ? access.refetch() : readFolders())}>
-          {t("common.retry")}
-        </Button>
+    <>
+      <div className="hd">
+        <h1 className="hd-ti">{t("rail.access")}</h1>
+        <p className="sub">{t("access.intro")}</p>
       </div>
-    </div>
+      <div className="sc">
+        <div className="nt err" role="status">
+          {t("access.unreadable", { reason: problemText(error) })}{" "}
+          <Button small onClick={() => void (access.error ? access.refetch() : readFolders())}>
+            {t("common.retry")}
+          </Button>
+        </div>
+      </div>
+    </>
   );
 }
 

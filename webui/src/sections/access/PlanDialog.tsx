@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import { applyAccess } from "../../core/api/gen/contract";
 import { ApiError } from "../../core/api/problem";
 import { useT } from "../../core/i18n/I18n";
@@ -18,6 +18,7 @@ import { emailProblem } from "./checks";
 import { historyOf } from "./plan";
 import { useTargets } from "./targets";
 import { usePlan } from "./usePlan";
+import { useRich } from "./useRich";
 
 const SHOWN = 8;
 /** План изменений: что запишется и что станет с людьми. Черновик уходит одним запросом. */
@@ -75,26 +76,31 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
       }
     >
       {badEmail && <div className="nt err">{t("access.badEmailOf", { login: badEmail.login })}</div>}
-      <div className="acc-plan-h">{t("access.willWrite")}</div>
-      <ol className="acc-plan">
-        {lines.map(({ text }, i) => (
-          <li key={i}>{text}</li>
-        ))}
-      </ol>
-      {impact ? <Consequences list={impact} /> : <p className="sub">{t("common.loading")}</p>}
+      <div id="confirmMsg">
+        <div className="acc-plan-h">{t("access.willWrite")}</div>
+        <ol className="acc-plan">
+          {lines.map(({ text }, i) => (
+            <li key={i}>{text}</li>
+          ))}
+        </ol>
+        {impact ? <Consequences list={impact} /> : <p className="sub">{t("common.loading")}</p>}
+      </div>
+      <div className="cwarn" />
     </Dialog>
   );
 }
 
 function Consequences({ list }: { list: Impact[] }) {
   const t = useT();
+  const rich = useRich();
   if (!list.length) return <p className="sub">{t("access.noImpact")}</p>;
   const sees = (x: Impact) => x.lose > 0 || x.gain > 0;
-  const counts = [
+  const all = [
     ["access.impactIn", list.filter((x) => x.in).length],
     ["access.impactOut", list.filter((x) => x.out).length],
     ["access.impactSees", list.filter(sees).length],
   ] as const;
+  const counts = all.filter(([, n]) => n > 0);
   const words = (x: Impact) =>
     x.deleted
       ? t("access.willDelete")
@@ -109,12 +115,16 @@ function Consequences({ list }: { list: Impact[] }) {
   return (
     <>
       <div className="acc-plan-h">{t("access.impact")}</div>
-      <p className="acc-impact-sum">
-        {counts
-          .filter(([, n]) => n > 0)
-          .map(([key, n]) => t(key, { n }))
-          .join(" · ")}
-      </p>
+      {counts.length > 0 && (
+        <p className="acc-impact-sum">
+          {counts.map(([key, n], i) => (
+            <Fragment key={key}>
+              {i > 0 && " · "}
+              {rich(key, { n })}
+            </Fragment>
+          ))}
+        </p>
+      )}
       <ul className="acc-impact">
         {list.slice(0, SHOWN).map((x) => (
           <li key={x.user.id} className={x.deleted || x.out || x.lose > 0 ? "bad" : "good"}>

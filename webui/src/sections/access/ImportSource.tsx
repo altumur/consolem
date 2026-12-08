@@ -1,37 +1,43 @@
 import { useRef } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { Button } from "../../ui/Button";
+import { saveCsv } from "../../ui/csv";
 import { toast } from "../../ui/toasts";
 import { useAccess } from "./AccessProvider";
 import { Labeled } from "./Controls";
-import { saveCsv } from "../../ui/csv";
 import { COLUMNS, decode, separatorOf } from "./csv";
-import type { EMPTY_IMPORT } from "./ImportWizard";
 import { dateIn } from "./people";
+import type { Forms } from "./wizardStore";
 
-type Form = typeof EMPTY_IMPORT;
+type Form = Forms["import"];
 interface Props {
   value: Form;
   error: string | null;
   onChange: (patch: Partial<Form>) => void;
 }
-const SEPARATORS = { ";": "semicolon", ",": "comma", "\t": "tab" } as const;
+export const SEPARATORS = { ";": "semicolon", ",": "comma", "\t": "tab" } as const;
 
 export function ImportSource({ value, error, onChange }: Props) {
   const t = useT();
-  const { state, today } = useAccess();
+  const { today } = useAccess();
   const input = useRef<HTMLInputElement>(null);
-  const role = state.roles.find((r) => !r.global.unr)?.name ?? "";
   const read = async (file: File) => {
     try {
       const { encoding, text } = decode(new Uint8Array(await file.arrayBuffer()));
-      onChange({ text: text.replace(/^﻿/, ""), file: t("access.import.file", { name: file.name, encoding }) });
+      onChange({ text: text.replace(/^﻿/, ""), file: file.name, encoding });
     } catch {
       toast(t("access.import.unreadable"));
     }
   };
-  const year = dateIn(365, today);
-  const template = `${COLUMNS.join(";")}\r\nguard21;${t("access.import.sampleName")};guard21@example.com;1;${role};${role}=${year};;${year};1;0;local;`;
+  const until = dateIn(365, today);
+  const term = `${t("access.import.sampleRole")}=${until}`;
+  const sample = t("access.import.sample");
+  const template = [
+    COLUMNS.join(";"),
+    `${sample};local;`,
+    `${t("access.import.sample2", { term, until })};local;`,
+  ].join("\r\n");
+  const hint = [COLUMNS.slice(0, 10).join(";"), sample, t("access.import.sample2", { term: "", until: "" })].join("\n");
   return (
     <>
       <p className="acc-hint">{t("access.import.hint")}</p>
@@ -40,7 +46,7 @@ export function ImportSource({ value, error, onChange }: Props) {
         className="acc-imp-ta"
         spellCheck={false}
         aria-label={t("access.import.text")}
-        placeholder={template}
+        placeholder={hint}
         value={value.text}
         onChange={(e) => onChange({ text: e.target.value, file: "" })}
       />
@@ -59,16 +65,24 @@ export function ImportSource({ value, error, onChange }: Props) {
             if (file) void read(file);
           }}
         />
-        <span className="sub">{value.file || t("access.import.noFile")}</span>
-        <span className="tfoot-gap" />
-        <button type="button" className="lk lk-act" onClick={() => saveCsv("users-template.csv", template)}>
+        <span className="sub" style={{ alignSelf: "center" }}>
+          {value.file
+            ? t("access.import.file", { name: value.file, encoding: value.encoding })
+            : t("access.import.noFile")}
+        </span>
+        <button
+          type="button"
+          className="lk lk-act"
+          style={{ marginInlineStart: "auto" }}
+          onClick={() => saveCsv("users-template.csv", template)}
+        >
           {t("access.import.template")}
         </button>
       </div>
       <div className="g" style={{ marginBlockStart: 12 }}>
         <div>
           <label>{t("access.import.separator")}</label>
-          <div className="sub">
+          <div className="sub" style={{ padding: "6px 0" }}>
             {value.text.trim() ? t(`access.import.${SEPARATORS[separatorOf(value.text)]}`) : "—"}
           </div>
         </div>

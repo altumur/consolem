@@ -3,28 +3,19 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { toast } from "../../ui/toasts";
 import { useAccess } from "./AccessProvider";
 import { emailProblem, loginProblem, passwordProblem } from "./checks";
-import { SwitchLine, TextField } from "./Controls";
+import { SwitchLine } from "./Controls";
 import { addUser, newUser, toggle } from "./edits";
-import { roleOf, type AccessState, type User } from "./model";
+import { roleOf, type User } from "./model";
+import { NEW_USER, type NewUserForm } from "./newUserForm";
 import { isPast } from "./people";
 import { PasswordField } from "./Password";
 import { RolePicks } from "./RolePicks";
 import { sessionCount } from "./UserAccount";
 import { useGo } from "./useGo";
 import { useAccessReference, useDate } from "./useWords";
-import { useKept, Wizard } from "./Wizard";
+import { Summary, TermField, useProblem, Wizard, WizardField } from "./Wizard";
+import { dropWizard, useForm } from "./wizardStore";
 
-export const NEW_USER = {
-  login: "",
-  name: "",
-  email: "",
-  enabled: true,
-  expires: "",
-  web: "0",
-  mobile: "0",
-  password: "",
-};
-type NewUserForm = typeof NEW_USER;
 export const userOfForm = (f: NewUserForm, today: string, rest: Partial<User> = {}) =>
   newUser(f.login.trim(), {
     name: f.name.trim(),
@@ -37,173 +28,171 @@ export const userOfForm = (f: NewUserForm, today: string, rest: Partial<User> = 
     password: f.password,
     ...rest,
   });
-/** Что мешает создать пользователя. */
-export function useUserProblem() {
-  const t = useT();
+/** Что не так в полях нового пользователя. */
+function useUserErrors(f: NewUserForm) {
   const { passwordPolicy } = useAccessReference();
   const { state, today } = useAccess();
-  return (f: NewUserForm, within: AccessState = state): string | null => {
-    const login = loginProblem(f.login, within);
-    const email = emailProblem(f.email);
-    const password = passwordProblem(passwordPolicy, f.password, f.login);
-    if (login) return t("access.fieldProblem", { field: t("access.login"), why: t(login) });
-    if (email) return t(email);
-    if (isPast(f.expires, today)) return t("access.datePast");
-    if (password) return t("access.fieldProblem", { field: t("access.password.label"), why: t(password) });
-    return null;
+  return {
+    login: loginProblem(f.login, state),
+    email: emailProblem(f.email),
+    password: passwordProblem(passwordPolicy, f.password, f.login),
+    expires: isPast(f.expires, today) ? ("access.datePast" as const) : null,
   };
 }
+/** Что мешает создать пользователя. */
+export function useUserProblem(f: NewUserForm): string | null {
+  const problem = useProblem();
+  const bad = useUserErrors(f);
+  return (
+    problem("access.login", bad.login) ??
+    problem("access.email", bad.email) ??
+    problem("access.password.label", bad.password) ??
+    problem("access.accountTermTitle", bad.expires)
+  );
+}
 
-export function UserFields({
-  value,
-  onChange,
-}: {
+interface FieldsProps {
   value: NewUserForm;
+  /** Спросить лимиты подключений */
+  limits?: boolean;
   onChange: (patch: Partial<NewUserForm>) => void;
-}) {
+}
+export function UserFields({ value, limits = false, onChange }: FieldsProps) {
   const t = useT();
   const { feature } = useSystem();
-  const { state, today } = useAccess();
-  const login = value.login ? loginProblem(value.login, state) : null;
-  const email = emailProblem(value.email);
+  const bad = useUserErrors(value);
+  const limit = (key: "web" | "mobile") => (
+    <input
+      type="number"
+      min={0}
+      max={99}
+      aria-label={t(key === "web" ? "access.limitWeb" : "access.limitMobile")}
+      value={value[key]}
+      onChange={(e) => onChange({ [key]: e.target.value })}
+      onBlur={() => onChange({ [key]: String(sessionCount(value[key])) })}
+    />
+  );
   return (
     <>
-      <div className="g">
-        <TextField
+      <div className="g" style={limits ? undefined : { marginBlockStart: 14 }}>
+        <WizardField
+          plain
           label={t("access.login")}
           value={value.login}
-          error={login && t(login)}
-          onChange={(v) => onChange({ login: v })}
+          error={bad.login && t(bad.login)}
+          onChange={(login) => onChange({ login })}
         />
-        <TextField label={t("access.name")} value={value.name} onChange={(name) => onChange({ name })} />
-        <TextField
+        <WizardField plain label={t("access.name")} value={value.name} onChange={(name) => onChange({ name })} />
+        <WizardField
+          plain
           label={t("access.email")}
           value={value.email}
-          error={email && t(email)}
-          onChange={(v) => onChange({ email: v })}
+          error={bad.email && t(bad.email)}
+          onChange={(email) => onChange({ email })}
         />
-        <TextField
+        <div>
+          <label>{t("access.state")}</label>
+          <SwitchLine
+            on={value.enabled}
+            label={t("access.enabled")}
+            style={{ padding: "6px 0" }}
+            onChange={(enabled) => onChange({ enabled })}
+          >
+            {t(value.enabled ? "access.enabled" : "access.disabled")}
+          </SwitchLine>
+        </div>
+        <WizardField
+          plain
           type="date"
-          label={t("access.accountUntilEmpty")}
+          label={t("access.accountUntil")}
           value={value.expires}
-          error={isPast(value.expires, today) ? t("access.datePast") : null}
+          error={bad.expires && t(bad.expires)}
           onChange={(expires) => onChange({ expires })}
         />
-        {feature("accessSessions") && (
-          <>
-            <TextField
-              type="number"
-              min={0}
-              max={99}
-              label={t("access.limitWeb")}
-              value={value.web}
-              onChange={(web) => onChange({ web })}
-            />
-            <TextField
-              type="number"
-              min={0}
-              max={99}
-              label={t("access.limitMobile")}
-              value={value.mobile}
-              onChange={(mobile) => onChange({ mobile })}
-            />
-          </>
+        {limits && feature("accessSessions") && (
+          <div>
+            <label>{t("access.sessionLimits")}</label>
+            <div className="acc-pwd">
+              {limit("web")}
+              {limit("mobile")}
+            </div>
+          </div>
         )}
-        <SwitchLine on={value.enabled} label={t("access.enabled")} onChange={(enabled) => onChange({ enabled })}>
-          {t(value.enabled ? "access.enabled" : "access.disabled")}
-        </SwitchLine>
       </div>
-      <PasswordField login={value.login} value={value.password} onChange={(password) => onChange({ password })} />
+      <PasswordField
+        login={value.login}
+        value={value.password}
+        error={bad.password && t(bad.password)}
+        onChange={(password) => onChange({ password })}
+      />
     </>
   );
 }
 
+const EMPTY = { ...NEW_USER, step: 0, roleIds: [] as string[], until: "" };
 /** «Новый пользователь»: учётная запись → роли → проверка. */
-export function UserWizard({ onClose }: { onClose: () => void }) {
+export function UserWizard() {
   const t = useT();
   const go = useGo();
   const date = useDate();
-  const problem = useUserProblem();
+  const problem = useProblem();
   const { state, today, change } = useAccess();
-  const form = useKept("user", { ...NEW_USER, step: 0, roleIds: [] as string[], until: "" });
-  const { step, roleIds, until, ...fields } = form.value;
+  const { value, put } = useForm("user", EMPTY);
+  const { step, roleIds, until, ...fields } = value;
   const names = roleIds.map((id) => roleOf(state, id)?.name).join(", ");
   const past = isPast(until, today);
-  const close = () => {
-    form.drop();
-    onClose();
-  };
   const done = () => {
     const roleUntil = until ? Object.fromEntries(roleIds.map((id) => [id, until])) : {};
     const user = userOfForm(fields, today, { roleIds, roleUntil });
     if (!change(addUser(user))) return;
-    close();
+    dropWizard("user");
     toast(t("access.userAdded", { login: user.login }));
     go(`user:${user.id}`, "account");
   };
   const summary: [string, string][] = [
-    [t("access.login"), fields.login],
-    [t("access.name"), fields.name],
-    [t("access.email"), fields.email],
+    [t("access.login"), fields.login.trim()],
+    [t("access.name"), fields.name.trim()],
+    [t("access.email"), fields.email.trim()],
     [t("access.state"), t(fields.enabled ? "access.enabled" : "access.disabled")],
     [t("access.accountUntil"), fields.expires && date(fields.expires)],
-    [t("access.roles"), (names || t("common.no")) + (until ? ` · ${t("access.until", { date: date(until) })}` : "")],
+    [t("access.roles"), (names || t("access.none")) + (until ? ` · ${t("access.until", { date: date(until) })}` : "")],
   ];
   return (
     <Wizard
+      id="user"
       title={t("access.newUser")}
       at={step}
-      onStep={(to) => form.put({ step: to })}
-      sum={[fields.login, t("access.rolesCount", { n: roleIds.length })].filter(Boolean).join(" · ")}
-      action={t("access.toDraft")}
-      dirty={form.dirty}
+      onStep={(to) => put({ step: to })}
+      sum={[fields.login.trim(), t("access.roleCount", { n: roleIds.length })].filter(Boolean).join(" · ")}
       onDone={done}
-      onCancel={close}
-      onClose={() => {
-        // Пароль закрытое окно не хранит
-        if (form.dirty) form.put({ password: "" });
-        onClose();
-      }}
       steps={[
         {
-          id: "account",
-          label: t("access.account"),
-          why: problem(fields),
-          body: <UserFields value={fields} onChange={form.put} />,
+          size: "l",
+          why: useUserProblem(fields),
+          body: <UserFields limits value={fields} onChange={put} />,
         },
         {
-          id: "roles",
-          label: t("access.roles"),
-          why: past ? t("access.datePast") : null,
+          size: "m",
+          why: past ? problem("access.roleTermTitle", "access.datePast") : null,
           body: (
             <>
-              <RolePicks value={roleIds} onToggle={(id, on) => form.put({ roleIds: toggle(roleIds, id, on) })} />
-              <TextField
-                type="date"
-                label={t("access.rolesUntilEmpty")}
+              <RolePicks value={roleIds} onToggle={(id, on) => put({ roleIds: toggle(roleIds, id, on) })} />
+              <TermField
+                label={t("access.rolesUntil")}
                 value={until}
-                onChange={(v) => form.put({ until: v })}
+                error={past && t("access.datePast")}
+                onChange={(v) => put({ until: v })}
               />
             </>
           ),
         },
         {
-          id: "end",
-          label: t("access.review"),
+          size: "m",
           body: (
             <>
               {!roleIds.length && <div className="nt">{t("access.warn.noRolesUser")}</div>}
-              <p className="acc-hint">{t("access.toDraftHint")}</p>
-              <dl className="wz-kv">
-                {summary
-                  .filter(([, v]) => v)
-                  .map(([label, value]) => (
-                    <div key={label} style={{ display: "contents" }}>
-                      <dt>{label}</dt>
-                      <dd>{value}</dd>
-                    </div>
-                  ))}
-              </dl>
+              <p className="acc-hint">{t("access.toDraftShort")}</p>
+              <Summary rows={summary.filter(([, v]) => v)} />
             </>
           ),
         },

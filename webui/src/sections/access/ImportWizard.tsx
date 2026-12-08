@@ -1,80 +1,102 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { toast } from "../../ui/toasts";
 import { useAccess } from "./AccessProvider";
 import { Filters } from "./Controls";
-import { ImportSource } from "./ImportSource";
+import { separatorOf } from "./csv";
+import { ImportSource, SEPARATORS } from "./ImportSource";
 import { List } from "./List";
+import { Card } from "./Page";
 import { checkImport, importChange, importSummary, type ImportResult, type ImportRow } from "./userImport";
-import { useKept, Wizard } from "./Wizard";
+import { useRich } from "./useRich";
+import { Wizard } from "./Wizard";
+import { dropWizard, useForm, type Forms } from "./wizardStore";
 
-export const EMPTY_IMPORT = { step: 0, text: "", file: "", header: true, existing: "skip" as "skip" | "update" };
+const EMPTY: Forms["import"] = {
+  step: 0,
+  text: "",
+  file: "",
+  encoding: "",
+  header: true,
+  existing: "skip",
+  tried: false,
+};
+const count = (rows: readonly ImportRow[]) => {
+  const n = (status: ImportRow["status"]) => rows.filter((r) => r.status === status).length;
+  return { made: n("new"), changed: n("upd"), skipped: n("skip"), bad: n("err") };
+};
 
 /** «Импорт CSV»: источник → проверка → что будет сделано. До «В черновик» ничего не меняется. */
-export function ImportWizard({ onClose }: { onClose: () => void }) {
+export function ImportWizard() {
   const t = useT();
   const { feature } = useSystem();
   const { state, today, myId, change } = useAccess();
-  const form = useKept("import", EMPTY_IMPORT);
-  const { step, text, header, existing } = form.value;
+  const { value, put } = useForm("import", EMPTY);
+  const { text, header, existing } = value;
   const result = text.trim()
     ? checkImport(state, text, { header, existing, sessions: feature("accessSessions"), today, myId })
     : null;
-  const rows = result?.rows ?? [];
-  const n = (status: ImportRow["status"]) => rows.filter((r) => r.status === status).length;
   const fatal = result?.fatal && t(result.fatal.text, result.fatal.values);
-  const ready = n("new") + n("upd");
-  const close = () => {
-    form.drop();
-    onClose();
-  };
+  // Пока мастер был свёрнут, файл мог перестать проходить проверку
+  const step = result && !fatal ? value.step : 0;
+  const rows = result?.rows ?? [];
+  const n = count(rows);
+  const off = !n.made && !n.changed;
   const done = () => {
     if (!change(importChange(rows))) return;
-    close();
-    toast(t("access.import.done", { made: n("new"), changed: n("upd") }));
+    dropWizard("import");
+    toast(t("access.import.done", n));
   };
   return (
     <Wizard
+      id="import"
       title={t("access.import.title")}
       at={step}
-      onStep={(to) => form.put({ step: to })}
-      sum={t("access.import.sum", { made: n("new"), changed: n("upd"), skipped: n("skip"), bad: n("err") })}
-      action={t("access.toDraftN", { n: ready })}
-      dirty={form.dirty}
+      onStep={(to) => put({ step: to })}
+      reach={(i) => i <= step}
+      sum={step ? t("access.import.sum", n) : result ? "" : t("access.import.needText")}
       onDone={done}
-      onCancel={close}
-      onClose={onClose}
       steps={[
         {
-          id: "source",
-          label: t("access.import.source"),
-          why: result ? (fatal ?? null) : t("access.import.needText"),
-          body: <ImportSource value={form.value} error={fatal ?? null} onChange={form.put} />,
+          size: "l",
+          off: !result,
+          action: t("access.import.check"),
+          onNext: () => put(fatal ? { tried: true } : { step: 1, tried: false }),
+          body: (
+            <ImportSource
+              value={value}
+              error={(value.tried && fatal) || null}
+              onChange={(patch) => put({ tried: false, ...patch })}
+            />
+          ),
         },
-        {
-          id: "check",
-          label: t("access.review"),
-          why: ready ? null : t("access.import.nothing"),
-          body: result && <Check result={result} />,
-        },
-        { id: "do", label: t("access.import.willDo"), body: <WillDo rows={rows} /> },
+        { size: "xl", off, body: result && <Check result={result} separator={separatorOf(text)} /> },
+        { size: "l", off, action: t("access.import.toDraft", n), body: <WillDo rows={rows} /> },
       ]}
     />
   );
 }
 
 const STATUSES = ["err", "new", "upd", "skip"] as const;
-function Check({ result }: { result: ImportResult }) {
+function Check({ result, separator }: { result: ImportResult; separator: keyof typeof SEPARATORS }) {
   const t = useT();
+  const rich = useRich();
   const [filter, setFilter] = useState<"all" | ImportRow["status"]>("all");
   const { rows, columns, unknown } = result;
+  const used = columns.filter((c) => c !== "source" && c !== "last_login");
+  const about = [
+    t("access.import.columns", { list: used.join(", ") }),
+    unknown.length > 0 && t("access.import.unknown", { list: unknown.join(", ") }),
+    t("access.import.separatorIs", { name: t(`access.import.${SEPARATORS[separator]}`) }),
+  ];
   return (
     <>
-      <p className="sub">
-        {t("access.import.columns", { list: columns.join(", ") })}
-        {unknown.length > 0 && ` ${t("access.import.unknown", { list: unknown.join(", ") })}`}
-      </p>
+      <p className="acc-impact-sum">{rich("access.import.rows", { total: rows.length, ...count(rows) })}</p>
+      <p className="sub">{about.filter(Boolean).join(" ")}</p>
+      <label className="acc-chk" style={{ marginBlockEnd: 8 }}>
+        <input type="checkbox" checked disabled readOnly /> {t("access.import.onlyGood")}
+      </label>
       <Filters
         value={filter}
         onChange={setFilter}
@@ -85,69 +107,93 @@ function Check({ result }: { result: ImportResult }) {
           ),
         ]}
       />
-      <List
-        items={filter === "all" ? rows : rows.filter((r) => r.status === filter)}
-        text={(r) => [r.login, r.name, ...r.notes.map((x) => t(x.text, x.values))]}
-        placeholder={t("access.import.find")}
-        empty={t("common.nothing")}
-        head={() => (
-          <tr>
-            <th>{t("access.import.line")}</th>
-            <th>{t("access.login")}</th>
-            <th>{t("access.state")}</th>
-          </tr>
-        )}
-        row={(r) => (
-          <tr key={r.line} className={r.status === "err" ? "chg" : ""}>
-            <td className="sub">{r.line}</td>
-            <td>
-              {r.login || "—"} <span className="sub">{r.name}</span>
-              {r.notes.map((x, i) => (
-                <div key={i} className={r.status === "err" ? "acc-bad" : "sub"}>
-                  {t(x.text, x.values)}
-                </div>
-              ))}
-            </td>
-            <td>
-              <span className={`acc-chip sm imp-${r.status}`}>{t(`access.import.status.${r.status}`)}</span>
-            </td>
-          </tr>
-        )}
-      />
+      <Card title={t("access.import.table")}>
+        <List
+          items={filter === "all" ? rows : rows.filter((r) => r.status === filter)}
+          text={(r) => [r.login, r.name, ...r.notes.map((x) => t(x.text, x.values))]}
+          placeholder={t("access.import.find")}
+          empty={t("access.import.noLines")}
+          unit="access.unit.lines"
+          head={() => (
+            <tr>
+              <th>{t("access.import.line")}</th>
+              <th>{t("access.login")}</th>
+              <th>{t("access.status")}</th>
+            </tr>
+          )}
+          row={(r) => (
+            <tr key={r.line} className={r.status === "err" ? "chg" : ""}>
+              <td className="sub">{r.line}</td>
+              <td>
+                {r.login || "—"} {r.name && <span className="sub">{r.name}</span>}
+                {r.notes.map((x, i) => (
+                  <div key={i} className={r.status === "err" ? "acc-bad" : "sub"}>
+                    {t(x.text, x.values)}
+                  </div>
+                ))}
+              </td>
+              <td>
+                <span className={`acc-chip sm imp-${r.status}`}>{t(`access.import.status.${r.status}`)}</span>
+              </td>
+            </tr>
+          )}
+        />
+      </Card>
     </>
   );
 }
 
+const GROUPS_SHOWN = 4;
 function WillDo({ rows }: { rows: readonly ImportRow[] }) {
   const t = useT();
+  const rich = useRich();
   const { state } = useAccess();
-  const { added, groups, lostRoles, lostGroups } = importSummary(state, importChange(rows)(state));
-  const n = (status: ImportRow["status"]) => rows.filter((r) => r.status === status).length;
+  const { added, groups, lostRoles, lostGroups, accountTerms, roleTerms } = importSummary(
+    state,
+    importChange(rows)(state),
+  );
+  const { changed, skipped, bad } = count(rows);
   const noRoles = added.filter((u) => !u.roleIds.length).length;
-  const list = [
-    added.length && t("access.import.made", { n: added.length }),
-    added.length && t("access.import.noPassword"),
-    noRoles && t("access.import.madeNoRoles", { n: noRoles }),
-    n("upd") && t("access.import.changed", { n: n("upd") }),
-    lostRoles && t("access.import.lostRoles", { n: lostRoles }),
-    lostGroups && t("access.import.lostGroups", { n: lostGroups }),
-    groups.length && t("access.import.joined", { list: groups.map((g) => `${g.name} — ${g.n}`).join(", ") }),
+  const shown = groups.slice(0, GROUPS_SHOWN).map((g) => `${g.name} — ${g.n}`);
+  const joined =
+    groups.length > GROUPS_SHOWN
+      ? t("access.andMore", { list: shown.join(", "), n: groups.length - GROUPS_SHOWN })
+      : shown.join(", ");
+  const list: ReactNode[] = [
+    added.length > 0 && (
+      <>
+        {rich("access.import.made", { n: added.length })}
+        {noRoles > 0 &&
+          rich("access.import.madeNoRoles", {
+            n: noRoles,
+            have: added.length - noRoles,
+            bad: (x) => <span className="acc-bad">{x}</span>,
+          })}
+      </>
+    ),
+    changed > 0 && (
+      <>
+        {rich("access.import.changed", { n: changed })}
+        {lostRoles > 0 && t("access.import.lostRoles", { n: lostRoles })}
+        {lostGroups > 0 && t("access.import.lostGroups", { n: lostGroups })}
+      </>
+    ),
+    groups.length > 0 && rich("access.import.joined", { n: groups.reduce((sum, g) => sum + g.n, 0), list: joined }),
+    added.length > 0 && t("access.import.noPassword"),
+    accountTerms > 0 && rich("access.import.accountTerms", { n: accountTerms }),
+    roleTerms > 0 && rich("access.import.roleTerms", { n: roleTerms }),
   ];
   return (
     <>
       <ul className="acc-impact">
-        {list
-          .filter((text) => typeof text === "string")
-          .map((text) => (
-            <li key={text} className="good">
-              {text}
-            </li>
-          ))}
+        {list.filter(Boolean).map((text, i) => (
+          <li key={i} className="good">
+            {text}
+          </li>
+        ))}
       </ul>
-      {n("skip") + n("err") > 0 && (
-        <p className="sub">{t("access.import.left", { skipped: n("skip"), bad: n("err") })}</p>
-      )}
-      <p className="acc-hint">{t("access.toDraftHint")}</p>
+      {skipped + bad > 0 && <p className="sub">{t("access.import.left", { skipped, bad })}</p>}
+      <p className="acc-hint">{t("access.import.later")}</p>
     </>
   );
 }

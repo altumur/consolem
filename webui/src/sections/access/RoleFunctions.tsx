@@ -47,14 +47,14 @@ export function RoleFunctions({ role, locked }: Props) {
   );
 }
 
-export function Features({ role, locked, onChange }: Props & { onChange?: (feat: string[]) => void }) {
+function Features({ role, locked }: Props) {
   const t = useT();
   const label = useLabel();
   const note = useNote();
   const { features } = useAccessReference();
   const { change, admin } = useAccess();
   const [asking, setAsking] = useState(false);
-  const put = (feat: string[]) => (onChange ? onChange(feat) : change(patchGlobal(role.id, () => ({ feat }))));
+  const put = (feat: string[]) => change(patchGlobal(role.id, () => ({ feat })));
   return (
     <Card title={t("access.featureAccess")}>
       <div className="acc-feats acc-g2">
@@ -69,7 +69,7 @@ export function Features({ role, locked, onChange }: Props & { onChange?: (feat:
                 disabled={locked || (code === USERS_RIGHT && !admin)}
                 note={note("featureNote", code)}
                 onChange={(on) => {
-                  if (!on && code === LOGIN_RIGHT && !onChange) setAsking(true);
+                  if (!on && code === LOGIN_RIGHT) setAsking(true);
                   else put(toggle(role.global.feat, code, on));
                 }}
               />
@@ -92,32 +92,39 @@ export function Features({ role, locked, onChange }: Props & { onChange?: (feat:
   );
 }
 
-export function Globals({ role, locked, onChange }: Props & { onChange?: (key: string, level: string) => void }) {
+function Globals({ role, locked }: Props) {
   const t = useT();
-  const label = useLabel();
-  const { globals } = useAccessReference();
   const { change } = useAccess();
-  const values = role.global as unknown as Record<string, string>;
-  const put = (key: string, level: string) =>
-    onChange ? onChange(key, level) : change(patchGlobal(role.id, () => ({ [key]: level })));
   return (
     <Card title={t("access.mapsAlerts")}>
-      <div className="g acc-g3">
-        {globals.map(({ key, levels }) => (
-          <Labeled key={key} label={label("global", key)}>
-            {(id) => (
-              <GlobalSelect
-                id={id}
-                cls={levels}
-                value={values[key] ?? ""}
-                disabled={locked}
-                onChange={(v) => put(key, v)}
-              />
-            )}
-          </Labeled>
-        ))}
-      </div>
+      <GlobalLevels
+        role={role}
+        locked={locked}
+        onChange={(key, level) => change(patchGlobal(role.id, () => ({ [key]: level })))}
+      />
     </Card>
+  );
+}
+export function GlobalLevels({ role, locked, onChange }: Props & { onChange: (key: string, level: string) => void }) {
+  const label = useLabel();
+  const { globals } = useAccessReference();
+  const values = role.global as unknown as Record<string, string>;
+  return (
+    <div className="g acc-g3">
+      {globals.map(({ key, levels }) => (
+        <Labeled key={key} label={label("global", key)}>
+          {(id) => (
+            <GlobalSelect
+              id={id}
+              cls={levels}
+              value={values[key] ?? ""}
+              disabled={locked}
+              onChange={(v) => onChange(key, v)}
+            />
+          )}
+        </Labeled>
+      ))}
+    </div>
   );
 }
 function GlobalSelect({

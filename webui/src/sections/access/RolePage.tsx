@@ -6,6 +6,7 @@ import { useNav } from "../../core/nav/nav";
 import { Icon } from "../../ui/Icon";
 import { useAccess } from "./AccessProvider";
 import { History } from "./History";
+import { useLanded } from "./landing";
 import { Matrix, useFolderRows } from "./Matrix";
 import { Members } from "./Members";
 import { equal, roleOf, type AccessRole } from "./model";
@@ -37,6 +38,7 @@ export function RolePage({ role }: { role: AccessRole }) {
   const { can } = useSystem();
   const { state, server, today, admin, isMine } = useAccess();
   const domain = useDomainChoice();
+  const landed = useLanded();
   const at = useNav((s) => s.place.tab) ?? "global";
   const tab = PARTS.includes(at) ? at : "perm";
   const part = RIGHTS.find(([id]) => id === at)?.[0] ?? "global";
@@ -119,7 +121,7 @@ export function RolePage({ role }: { role: AccessRole }) {
                 type="button"
                 role="tab"
                 aria-selected={id === part}
-                className={id === part ? "acc-pill on" : "acc-pill"}
+                className={id === part ? `acc-pill on ${landed}` : "acc-pill"}
                 onClick={() => open(id)}
               >
                 {i > 0 && <span className="acc-pill-n">{i}</span>}

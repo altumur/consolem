@@ -1,40 +1,45 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
-import { Dialog } from "../../ui/Dialog";
+import { MaskWindow } from "../../ui/MaskWindow";
 import { toast } from "../../ui/toasts";
 import { useAccess } from "./AccessProvider";
-import { Foot, Labeled, TextField } from "./Controls";
 import { assign, patchUsers, setRoleEnd, type Change } from "./edits";
 import { roleOf, userOf, type User } from "./model";
 import { allRoleIds, isPast } from "./people";
+import { DraftFoot } from "./PickUsers";
 import { useWords } from "./useWords";
+import { TermField } from "./Wizard";
 
 interface TermProps {
   title: string;
-  label: string;
+  /** Подпись срока; нет — срока не спрашивают */
+  label: string | null;
   count: number;
   ids: readonly string[];
   make: (date: string | null) => Change;
   done: string;
   onClose: () => void;
-  children?: React.ReactNode;
+  /** Над сроком */
+  above?: ReactNode;
+  children?: ReactNode;
 }
-function TermDialog({ title, label, count, ids, make, done, onClose, children }: TermProps) {
+function TermDialog({ title, label, count, ids, make, done, onClose, above, children }: TermProps) {
   const t = useT();
   const { today, change } = useAccess();
   const [date, setDate] = useState("");
   const past = isPast(date, today);
   return (
-    <Dialog
+    <MaskWindow
       title={title}
+      size="m"
+      esc
       onClose={onClose}
       foot={
-        <Foot
-          action={t("access.toDraftN", { n: count })}
-          disabled={!count || past}
+        <DraftFoot
+          n={count}
           onClose={onClose}
           onDone={() => {
-            if (!change(make(date || null))) return;
+            if (past || !change(make(date || null))) return;
             onClose();
             toast(done);
           }}
@@ -42,9 +47,12 @@ function TermDialog({ title, label, count, ids, make, done, onClose, children }:
       }
     >
       <p className="acc-hint">{t("access.pickedUsers", { n: ids.length })}</p>
+      {above}
+      {label !== null && (
+        <TermField label={label} value={date} error={past && t("access.datePast")} onChange={setDate} />
+      )}
       {children}
-      <TextField type="date" label={label} value={date} error={past ? t("access.datePast") : null} onChange={setDate} />
-    </Dialog>
+    </MaskWindow>
   );
 }
 
@@ -65,15 +73,20 @@ export function BulkAssign({ ids, roleId, onClose }: { ids: readonly string[]; r
   if (!role) return null;
   return (
     <TermDialog
-      title={t("access.giveRoleTitle", { name: role.name })}
-      label={t("access.roleUntilEmpty")}
+      title={t("access.giveRoleTitle")}
+      label={t("access.roleUntil")}
       ids={ids}
       count={ids.length}
       make={(date) => assign(ids, roleId, date)}
-      done={t("access.roleGiven", { name: role.name, n: ids.length })}
+      done={t("access.roleGivenTo", { n: ids.length })}
       onClose={onClose}
+      above={
+        <>
+          <div className="wsec">{t("access.roleTitle", { name: role.name })}</div>
+          <p className="sub">{words.rights(role)}</p>
+        </>
+      }
     >
-      <p className="sub">{words.rights(role)}</p>
       {have > 0 && <p className="acc-hint">{t("access.haveRole", { n: have })}</p>}
       {viaGroup > 0 && <p className="acc-hint">{t("access.haveViaGroup", { n: viaGroup })}</p>}
     </TermDialog>
@@ -90,35 +103,41 @@ export function BulkTerm({ ids, roleId, onClose }: { ids: readonly string[]; rol
     .filter(([, n]) => n);
   const [picked, setPicked] = useState(roleId ?? counted[0]?.[0].id ?? "");
   const count = counted.find(([r]) => r.id === picked)?.[1] ?? 0;
+  const viaGroup = users.filter((u) => !u.roleIds.includes(picked) && allRoleIds(state, u).includes(picked)).length;
+  const role = roleId !== undefined && roleOf(state, roleId);
   return (
     <TermDialog
       title={t("access.roleTermTitle")}
-      label={t("access.roleUntilEmpty")}
+      label={counted.length ? t("access.roleUntil") : null}
       ids={ids}
       count={count}
       make={(date) => setRoleEnd(ids, picked, date)}
       done={t("access.roleTermDone", { n: count })}
       onClose={onClose}
+      above={
+        role ? (
+          <div className="wsec">{t("access.roleTitle", { name: role.name })}</div>
+        ) : counted.length ? (
+          <>
+            <div className="wsec">{t("access.role")}</div>
+            <select aria-label={t("access.role")} value={picked} onChange={(e) => setPicked(e.target.value)}>
+              {counted.map(([r, n]) => (
+                <option key={r.id} value={r.id}>
+                  {t("access.roleHeldBy", { name: r.name, n, total: ids.length })}
+                </option>
+              ))}
+            </select>
+          </>
+        ) : (
+          <p className="sub">{t("access.pickedNoRoles")}</p>
+        )
+      }
     >
-      {!counted.length ? (
-        <p className="sub">{t("access.pickedNoRoles")}</p>
-      ) : (
-        <>
-          {!roleId && (
-            <Labeled label={t("access.role")}>
-              {(id) => (
-                <select id={id} value={picked} onChange={(e) => setPicked(e.target.value)}>
-                  {counted.map(([r, n]) => (
-                    <option key={r.id} value={r.id}>
-                      {t("access.roleHeldBy", { name: r.name, n, total: ids.length })}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Labeled>
-          )}
-          <p className="acc-hint">{t("access.roleTermHint", { n: count, total: ids.length })}</p>
-        </>
+      {counted.length > 0 && (
+        <p className="acc-hint">
+          {t("access.roleTermHint", { n: count, total: ids.length }) +
+            (viaGroup ? `. ${t("access.roleTermVia", { n: viaGroup })}` : "")}
+        </p>
       )}
     </TermDialog>
   );
@@ -130,7 +149,7 @@ export function BulkExpires({ ids, onClose }: { ids: readonly string[]; onClose:
   return (
     <TermDialog
       title={t("access.accountTermTitle")}
-      label={t("access.accountUntilEmpty")}
+      label={t("access.accountUntil")}
       ids={ids}
       count={ids.length}
       make={(expiresDate) => patchUsers(ids, () => ({ expiresDate }))}

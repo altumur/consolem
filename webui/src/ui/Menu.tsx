@@ -6,6 +6,8 @@ interface MenuItem {
   label: ReactNode;
   danger?: boolean;
   disabled?: boolean;
+  /** Главный пункт */
+  main?: boolean;
   /** Отмечен: пункт — выбор из нескольких */
   checked?: boolean;
   /** Подсказка */
@@ -60,11 +62,20 @@ export function MenuPopup({
   items,
   side = "bottom",
   look = "tree",
+  gap = 4,
   anchor,
-}: Omit<Props, "button"> & { anchor?: Element }) {
+}: Omit<Props, "button"> & { anchor?: Element; gap?: number }) {
   return (
     <Base.Portal>
-      <Base.Positioner anchor={anchor} side={side} align="start" sideOffset={4} style={{ zIndex: 70 }}>
+      <Base.Positioner
+        anchor={anchor}
+        side={side}
+        align="start"
+        sideOffset={gap}
+        collisionPadding={8}
+        collisionAvoidance={{ side: "flip", align: "shift", fallbackAxisSide: "none" }}
+        style={{ zIndex: 70 }}
+      >
         <Base.Popup className={LOOKS[look].popup} style={{ position: "static" }}>
           {items.map((item) => (
             <Entry key={item.id} item={item} look={look} />
@@ -79,14 +90,16 @@ function Entry({ item, look }: { item: MenuEntry; look: keyof typeof LOOKS }) {
   const css = LOOKS[look];
   if ("gap" in item)
     return item.label ? <div className={css.head}>{item.label}</div> : <Base.Separator className={css.gap} />;
-  const { label, danger, disabled = false, checked, title, onPick } = item;
+  const { label, danger, disabled = false, main, checked, title, onPick } = item;
   const choice = checked !== undefined && { role: "menuitemradio", "aria-checked": checked };
   return (
     <Base.Item
-      className={[css.item, danger && css.danger, checked && "on"].filter(Boolean).join(" ")}
+      className={[css.item, danger && css.danger, main && "tctx-default", checked && "on"].filter(Boolean).join(" ")}
       disabled={disabled}
       render={<button type="button" disabled={disabled} {...choice} />}
       nativeButton
+      // Недоступный пункт держит фокус, поэтому :disabled у него нет
+      {...(disabled && { style: { opacity: 0.45, color: "var(--one-fg-disabled)" } })}
       title={title}
       onClick={onPick}
     >

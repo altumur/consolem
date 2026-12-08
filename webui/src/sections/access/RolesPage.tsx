@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Button } from "../../ui/Button";
@@ -7,9 +6,9 @@ import { editedRoles } from "./changes";
 import type { User } from "./model";
 import { Card, ListPage } from "./Page";
 import { activeHolders, isEmptyRole } from "./people";
-import { RoleWizard } from "./RoleWizard";
 import { useGo } from "./useGo";
 import { useWords } from "./useWords";
+import { startWizard } from "./wizardStore";
 
 export function RolesPage() {
   const t = useT();
@@ -78,18 +77,16 @@ export function RoleActions({ roleId }: { roleId?: string }) {
   const t = useT();
   const go = useGo();
   const { can } = useSystem();
-  const [adding, setAdding] = useState(false);
   return (
     <>
       <Button small onClick={() => go("cmp", roleId)}>
         {t("access.compare")}
       </Button>
       {can("applyAccess") && (
-        <Button small primary onClick={() => setAdding(true)}>
+        <Button small primary onClick={() => startWizard("role")}>
           {t("access.newRole")}
         </Button>
       )}
-      {adding && <RoleWizard onClose={() => setAdding(false)} />}
     </>
   );
 }

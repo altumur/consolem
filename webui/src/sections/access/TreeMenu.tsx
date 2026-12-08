@@ -1,30 +1,39 @@
-import { useState, type ReactElement } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
-import { ContextMenu } from "../../ui/ContextMenu";
+import { useNav } from "../../core/nav/nav";
+import { ContextMenu, PlaceMenu } from "../../ui/ContextMenu";
+import { Icon } from "../../ui/Icon";
 import type { MenuEntry } from "../../ui/Menu";
 import { useAccess } from "./AccessProvider";
 import { DeleteRole } from "./Delete";
+import { startGroup } from "./GroupDialog";
 import { useGroupActions } from "./GroupPage";
 import { groupOf, roleOf, userOf, type AccessRole, type User, type UserGroup } from "./model";
 import { useGo } from "./useGo";
 import { useUserActions } from "./UserPage";
+import { startWizard } from "./wizardStore";
 
-/** Меню правой кнопки у строки дерева: роль, пользователь, группа. */
-export function TreeMenu({ node, area }: { node: string; area: ReactElement }) {
+type Draw = (items: MenuEntry[], windows: ReactNode) => ReactNode;
+interface Props {
+  node: string;
+  /** Что показать с пунктами меню */
+  draw: Draw;
+}
+/** Меню роли, пользователя или группы. */
+function NodeMenu({ node, draw }: Props) {
   const { can } = useSystem();
   const { state } = useAccess();
   const [what, id = ""] = node.split(/:(.*)/s);
   const role = what === "role" && roleOf(state, id);
-  if (role) return <RoleMenu role={role} area={area} />;
+  if (role) return <RoleMenu role={role} draw={draw} />;
   const user = can("applyAccess") && what === "user" && userOf(state, id);
-  if (user) return <UserMenu user={user} area={area} />;
+  if (user) return <UserMenu user={user} draw={draw} />;
   const group = can("applyAccess") && what === "ug" && groupOf(state, id);
-  if (group) return <GroupMenu group={group} area={area} />;
-  return area;
+  if (group) return <GroupMenu group={group} draw={draw} />;
+  return draw([], null);
 }
-
-function RoleMenu({ role, area }: { role: AccessRole; area: ReactElement }) {
+function RoleMenu({ role, draw }: { role: AccessRole; draw: Draw }) {
   const t = useT();
   const go = useGo();
   const { can } = useSystem();
@@ -36,33 +45,103 @@ function RoleMenu({ role, area }: { role: AccessRole; area: ReactElement }) {
           { id: "gap", gap: true },
           { id: "delete", label: t("access.deleteRole"), danger: true, onPick: () => setDeleting(true) },
         ];
-  const items: MenuEntry[] = [
-    { id: "open", label: t("access.open"), onPick: () => go(`role:${role.id}`) },
-    { id: "compare", label: t("access.compare"), onPick: () => go("cmp", role.id) },
-    ...remove,
-  ];
-  return (
-    <>
-      <ContextMenu items={items} area={area} />
-      {deleting && <DeleteRole role={role} onClose={() => setDeleting(false)} />}
-    </>
+  return draw(
+    [{ id: "compare", label: t("access.compare"), onPick: () => go("cmp", role.id) }, ...remove],
+    deleting && <DeleteRole role={role} onClose={() => setDeleting(false)} />,
   );
 }
-function UserMenu({ user, area }: { user: User; area: ReactElement }) {
+function UserMenu({ user, draw }: { user: User; draw: Draw }) {
   const { items, windows } = useUserActions(user);
+  return draw(items, windows);
+}
+function GroupMenu({ group, draw }: { group: UserGroup; draw: Draw }) {
+  const { items, windows } = useGroupActions(group);
+  return draw(items, windows);
+}
+
+/** Меню правой кнопки у строки дерева. */
+export function TreeMenu({ node, area }: { node: string; area: ReactElement }) {
+  const t = useT();
+  const go = useGo();
+  const here = useNav((s) => s.place.node) === node;
+  const open: MenuEntry[] = here
+    ? []
+    : [
+        { id: "open", label: t("access.open"), main: true, onPick: () => go(node) },
+        { id: "openGap", gap: true },
+      ];
   return (
-    <>
-      <ContextMenu items={items} area={area} />
-      {windows}
-    </>
+    <NodeMenu
+      node={node}
+      draw={(items, windows) =>
+        items.length ? (
+          <>
+            <ContextMenu look="wide" items={[...open, ...items]} area={area} />
+            {windows}
+          </>
+        ) : (
+          // Меню пустого места дерева у этих строк нет
+          <div
+            style={{ display: "contents" }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+          >
+            {area}
+          </div>
+        )
+      }
+    />
   );
 }
-function GroupMenu({ group, area }: { group: UserGroup; area: ReactElement }) {
-  const { items, windows } = useGroupActions(group);
+
+/** Правая кнопка по пустому месту страницы: меню того, что открыто. */
+export function PageMenu({ node, children }: { node: string; children: ReactElement }) {
   return (
-    <>
-      <ContextMenu items={items} area={area} />
-      {windows}
-    </>
+    <NodeMenu
+      node={node}
+      draw={(items, windows) =>
+        items.length ? (
+          <>
+            <PlaceMenu look="wide" items={items}>
+              {children}
+            </PlaceMenu>
+            {windows}
+          </>
+        ) : (
+          children
+        )
+      }
+    />
+  );
+}
+
+/** Правая кнопка по пустому месту дерева: что создать. */
+export function CreateMenu({ area }: { area: ReactElement }) {
+  const t = useT();
+  const { can } = useSystem();
+  if (!can("applyAccess")) return area;
+  const item = (id: string, label: string, onPick: () => void): MenuEntry => ({
+    id,
+    label: (
+      <>
+        <span className="tctx-ic tctx-plus">
+          <Icon name="plus" />
+        </span>
+        <span className="tctx-lbl">{label}</span>
+      </>
+    ),
+    onPick,
+  });
+  return (
+    <ContextMenu
+      items={[
+        item("role", t("access.newRole"), () => startWizard("role")),
+        item("user", t("access.newUser"), () => startWizard("user")),
+        item("group", t("access.newGroupShort"), () => startGroup()),
+      ]}
+      area={area}
+    />
   );
 }

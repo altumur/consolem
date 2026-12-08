@@ -34,9 +34,10 @@ interface Props {
   empty: string;
   /** Показать, чей ключ */
   owner?: boolean;
+  /** Под строками */
   children?: ReactNode;
 }
-export function KeyTable({ keys, empty, owner = false }: Props) {
+export function KeyTable({ keys, empty, owner = false, children }: Props) {
   const t = useT();
   const { server } = useAccess();
   const [revoking, setRevoking] = useState<AccessKey | null>(null);
@@ -49,6 +50,7 @@ export function KeyTable({ keys, empty, owner = false }: Props) {
         text={(k) => [k.name, k.id, userOf(server, k.userId)?.login, k.createdBy]}
         placeholder={t(owner ? "access.findKeyUser" : "access.findKey")}
         empty={empty}
+        extra={children}
         head={() => (
           <tr>
             {owner && <th>{t("access.user")}</th>}

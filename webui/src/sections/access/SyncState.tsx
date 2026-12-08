@@ -86,7 +86,7 @@ export function SyncButton({ catalogId, groupId, status }: { catalogId: string; 
   if (!sync.can) return null;
   return (
     <Button small busy={sync.busy} disabled={status === "run"} onClick={sync.run}>
-      {t("access.syncNow")}
+      {t(groupId && status === "run" ? "access.syncBusy" : "access.syncNow")}
     </Button>
   );
 }

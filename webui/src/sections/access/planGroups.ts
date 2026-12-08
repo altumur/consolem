@@ -23,7 +23,8 @@ export function groupPlan(from: AccessState, to: AccessState, w: Words): PlanLin
   return [
     ...groups.added.map((g) => {
       const { name } = g;
-      const values = { name, roles: roles(g), when: until(g.rolesUntil, w), n: g.memberIds.length };
+      const term = g.roleIds.length && g.rolesUntil ? ` ${until(g.rolesUntil, w)}` : "";
+      const values = { name, roles: roles(g), until: term, n: g.memberIds.length };
       if (!g.source)
         return line(g, t("access.plan.newGroup", values), [
           { ids: g.memberIds, text: t("access.plan.joined", { name }) },
@@ -31,7 +32,7 @@ export function groupPlan(from: AccessState, to: AccessState, w: Words): PlanLin
       const made = g.memberIds.filter((id) => !userOf(from, id));
       return line(g, t("access.plan.connected", { ...values, dn: g.source.dn, made: made.length }), [
         { ids: made, text: t("access.plan.madeBySync", { name: catalogOf(to, g.source.catalogId)?.name ?? "" }) },
-        { ids: g.memberIds.filter((id) => userOf(from, id)), text: t("access.plan.joined", { name }) },
+        { ids: g.memberIds.filter((id) => userOf(from, id)), text: t("access.plan.joinedByCatalog", { name }) },
       ]);
     }),
     ...groups.changed.flatMap(({ from: a, to: b }) => {
@@ -67,10 +68,11 @@ export function groupPlan(from: AccessState, to: AccessState, w: Words): PlanLin
     }),
     ...groups.removed.map((g) => {
       const values = { name: g.name, n: g.memberIds.length };
-      const people = [{ ids: g.memberIds, text: t("access.plan.left", { name: g.name }) }];
+      const people = [{ ids: g.memberIds, text: t("access.plan.leftDeleted", { name: g.name }) }];
       if (!g.source) return line(g, t("access.plan.groupDeleted", values), people);
       const gone = from.users.filter((u) => u.syncedGroupId === g.id && !userOf(to, u.id)).length;
-      return line(g, t("access.plan.disconnected", { ...values, dn: g.source.dn, gone }), people);
+      const tail = gone ? t("access.plan.goneBySync", { n: gone }) : "";
+      return line(g, t("access.plan.disconnected", { ...values, dn: g.source.dn, gone: tail }), people);
     }),
     ...catalogPlan(from, to, w),
   ];
@@ -87,7 +89,9 @@ function catalogPlan(from: AccessState, to: AccessState, w: Words): PlanLine[] {
       const connection = JSON.stringify({ ...a, schedule: null }) !== JSON.stringify({ ...b, schedule: null });
       return [
         ...(connection ? [plain(t("access.plan.catalogConnection", { name: b.name }))] : []),
-        ...(schedule ? [plain(t("access.plan.catalogSchedule", { name: b.name }))] : []),
+        ...(schedule
+          ? [plain(t("access.plan.catalogSchedule", { name: b.name, when: w.sync?.(b.schedule) ?? "" }))]
+          : []),
       ];
     }),
     ...removed.map((c) => plain(t("access.plan.catalogDeleted", { name: c.name }))),

@@ -100,6 +100,7 @@ export function useWords(): Words {
         return rest ? t("access.andMore", { list: short.join(", "), n: rest }).trim() : short.join(", ");
       },
       schedule: feature("accessLoginSchedule") ? (code) => label("schedule", String(code)) : undefined,
+      supervised: feature("accessSupervision"),
       label,
     };
   }, [t, label, date, feature, reference, rules, folders]);

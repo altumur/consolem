@@ -36,7 +36,7 @@ function rolePlan(from: AccessState, to: AccessState, w: Words): PlanLine[] {
       const folders = Object.keys(r.folderAccess).length;
       const objects = Object.keys(r.objectAccess).length;
       return [
-        line(r, t("access.plan.newRole", { name, rights: w.rights(r) })),
+        line(r, t("access.plan.newRole", { card: cardText(r, to, w), rights: w.rights(r) })),
         ...(folders ? [line(r, t("access.plan.newRoleFolders", { name, n: folders }))] : []),
         ...(objects ? [line(r, t("access.plan.newRoleObjects", { name, n: objects }))] : []),
       ];
@@ -58,12 +58,12 @@ function rolePlan(from: AccessState, to: AccessState, w: Words): PlanLine[] {
   ];
 }
 /** «Имя» — комментарий; вход: расписание; кто подтверждает. */
-function cardText(r: AccessRole, state: AccessState, w: Words): string {
+export function cardText(r: AccessRole, state: AccessState, w: Words): string {
   const boss = r.supervision.roleId ? roleOf(state, r.supervision.roleId)?.name : undefined;
   return [
     r.comment ? `${quoted(r.name)} — ${r.comment}` : quoted(r.name),
     ...(w.schedule ? [w.t("access.loginWhen", { when: w.schedule(r.loginSchedule).toLowerCase() })] : []),
-    ...(boss ? [supervision(r, boss, w)] : []),
+    ...(w.supervised ? [supervision(r, boss, w)] : []),
   ].join("; ");
 }
 export function supervision({ supervision: s }: AccessRole, boss: string | undefined, { t }: Words): string {
@@ -130,7 +130,11 @@ function userPlan(from: AccessState, to: AccessState, w: Words): PlanLine[] {
           w,
         ),
         ...("roleId" in edit && { name: roleName(edit.roleId), when: until(edit.date, w) }),
-        ...(edit.what === "expires" && { when: until(edit.date, w) }),
+        ...(edit.what === "add" && {
+          until: edit.date ? t("access.plan.termTo", { date: w.date(edit.date) }) : "",
+          when: edit.date ? ` ${until(edit.date, w)}` : "",
+        }),
+        ...(edit.what === "expires" && { when: edit.date ? until(edit.date, w) : t("access.plan.termOff") }),
       };
       const text = t(`access.plan.mass.${edit.what}`, values);
       return {
@@ -146,13 +150,12 @@ function userPlan(from: AccessState, to: AccessState, w: Words): PlanLine[] {
     line(
       u,
       t("access.plan.newUser", {
-        login: u.login,
         card: [
-          u.name,
+          u.name ? `${u.login} (${u.name})` : u.login,
           u.email,
           t(u.enabled ? "access.on" : "access.off"),
           ...(u.expiresDate ? [t("access.plan.accountUntil", { date: w.date(u.expiresDate) })] : []),
-          ...(u.webSessions || u.mobileSessions ? [limits(u)] : []),
+          ...(u.webSessions || u.mobileSessions ? [t("access.plan.newLimits", { limits: limits(u) })] : []),
         ]
           .filter(Boolean)
           .join(", "),
