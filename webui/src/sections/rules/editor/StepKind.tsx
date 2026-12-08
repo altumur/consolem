@@ -1,10 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { useWord } from "../../../core/i18n/useWord";
 import type { RuleContent, RuleStep } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useText } from "../../../core/i18n/useText";
-import { referenceQuery } from "../../../core/kinds/queries";
+import { useWord } from "../../../core/i18n/useWord";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import {
   actionOptions,
@@ -16,8 +14,10 @@ import {
   newUnitStep,
   systemKey,
 } from "../catalog";
-import { DEPTH_MAX, isControl, isUnitStep } from "../model";
-import { type RuleWords } from "../words";
+import { DEPTH_MAX, hasBranches, isControl, isUnitStep } from "../model";
+import { useReference, useRoles } from "../queries";
+import { STEP_GROUPS, STEPS } from "../stepTable";
+import type { RuleWords } from "../words";
 import { GroupedSelect } from "./GroupedSelect";
 
 interface StepOption {
@@ -26,22 +26,41 @@ interface StepOption {
   group: string;
   make: () => RuleStep | null;
 }
+const KNOWN = Object.keys(STEPS);
+const keyOf = (o: StepOption) => o.id.slice(2);
+/** Место пункта в списке: известные — в порядке консоли, потом команды видов */
+function place(o: StepOption): number {
+  const at = KNOWN.indexOf(keyOf(o));
+  const group = STEPS[keyOf(o)]?.group;
+  return at < 0 || !group ? STEP_GROUPS.length * 100 : STEP_GROUPS.indexOf(group) * 100 + at;
+}
+
 /** Что умеет шаг: команды объектов из описаний видов, действия системы и ход выполнения из справочника. */
 export function useStepOptions(content: RuleContent, depth: number): StepOption[] {
   const t = useT();
   const text = useText();
   const word = useWord();
   const { kinds } = useSystem();
-  const reference = useQuery(referenceQuery).data;
+  const reference = useReference();
+  const roles = useRoles();
   const { triggers } = content;
   return useMemo(() => {
     const event = firstEvent(eventOptions(kinds));
-    const system = (reference?.ruleActions ?? []).map((a): StepOption => ({
-      id: `s:${systemKey(a)}`,
-      label: word(`rules.do.${systemKey(a)}`, systemKey(a)),
-      group: word(`rules.source.${a.source}`, a.source),
-      make: () => newSystemStep(a),
-    }));
+    const roleNamed = (name: string) => roles.find((r) => r.name === name)?.id;
+    const ask = {
+      text: t("rules.ask.start"),
+      roles: [roleNamed(t("rules.ask.guard")), roleNamed(t("rules.ask.chief"))],
+    };
+    const system = (reference?.ruleActions ?? []).map((a): StepOption => {
+      const key = systemKey(a);
+      const known = STEPS[key];
+      return {
+        id: `s:${key}`,
+        label: word(`rules.step.${key}`, word(`rules.do.${key}`, key)),
+        group: known ? t(`rules.stepg.${known.group}`) : word(`rules.source.${a.source}`, a.source),
+        make: () => newSystemStep(a),
+      };
+    });
     const units = actionOptions(kinds).map((o): StepOption => ({
       id: `u:${o.id}`,
       label: o.labels.map(text).join(" / "),
@@ -59,10 +78,11 @@ export function useStepOptions(content: RuleContent, depth: number): StepOption[
             c.control,
             event ? newTrigger(event) : { source: "unit", event: "", target: null, match: {} },
             reference?.ruleChecks ?? [],
+            ask,
           ),
       }));
-    return [...units, ...system, ...controls];
-  }, [kinds, reference, triggers, depth, t, text, word]);
+    return [...[...units, ...system].sort((a, b) => place(a) - place(b)), ...controls];
+  }, [kinds, reference, roles, triggers, depth, t, text, word]);
 }
 
 const optionId = (s: RuleStep) =>
@@ -73,18 +93,22 @@ interface Props {
   step: RuleStep;
   words: RuleWords;
   options: readonly StepOption[];
-  onChange: (step: RuleStep) => void;
+  /** keeps — ветки прежнего шага остались */
+  onChange: (step: RuleStep, keeps: boolean) => void;
 }
 export function StepKind({ label, step, words, options, onChange }: Props) {
+  const t = useT();
   return (
     <GroupedSelect
       label={label}
       value={optionId(step)}
-      unknown={words.step(step)}
+      unknown={isControl(step) ? words.step(step) : t("rules.absent", { name: words.actionHead(step) })}
       options={options}
       onChange={(id) => {
         const next = options.find((o) => o.id === id)?.make();
-        if (next) onChange(next);
+        if (!next) return;
+        const keeps = hasBranches(next) && hasBranches(step);
+        onChange(keeps ? { ...next, yes: step.yes, no: step.no } : next, keeps);
       }}
     />
   );

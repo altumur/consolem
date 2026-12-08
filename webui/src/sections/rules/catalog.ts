@@ -10,6 +10,7 @@ import type {
 import { asFields, entries, solve, type Entry } from "../../form/schema";
 import type { ControlStep, UnitStep } from "./model";
 import { FROM_EVENT } from "./model";
+import { STEPS } from "./stepTable";
 
 type Kinds = ReadonlyMap<string, UnitKind>;
 
@@ -28,24 +29,47 @@ interface ActionOption {
   group: Text;
 }
 
+// Порядок групп событий в списке и что в них входит, по коду события
+const EVENT_GROUPS: readonly [string, RegExp][] = [
+  ["det", /^(motion|linecross|lpr|other)$|^(tamper|fire|smoke|face|plate)/],
+  ["io", /^$/],
+  ["alarm", /^alarm/],
+  ["cam", /^(device|silent|arm|ptz)/],
+  ["rec", /^(rec|segment|volume)/],
+  ["server", /^(server|load|license|sched)/],
+];
+// События, которые консоль называет по-своему; в списке они первые
+const EVENTS = ["io.input", "motion", "linecross", "lpr", "other", "text", "unit", "silent", "segment.lost"];
+const eventGroup = (id: string) => EVENT_GROUPS.find(([, re]) => re.test(id.toLowerCase()))?.[0] ?? "io";
+const groupPlace = (o: EventOption) => EVENT_GROUPS.findIndex(([id]) => `rules.evg.${id}` === o.group.key);
+const eventPlace = (o: EventOption) => (EVENTS.includes(o.key) ? EVENTS.indexOf(o.key) : EVENTS.length);
+
 export function eventOptions(kinds: Kinds): EventOption[] {
   const found = new Map<string, EventOption>();
   for (const k of kinds.values())
     for (const event of k.events ?? []) {
       if (event.rule === false) continue;
-      const key = `${event.id}|${event.label.key ?? event.label.text}`;
-      const was = found.get(key);
-      if (was) was.kinds.push(k.kind);
-      else found.set(key, { key, event, kinds: [k.kind], group: k.label });
+      const was = found.get(event.id);
+      if (was) {
+        was.kinds.push(k.kind);
+        continue;
+      }
+      const label = EVENTS.includes(event.id) ? { ...event.label, key: `rules.ev.${event.id}` } : event.label;
+      const group = eventGroup(event.id);
+      found.set(event.id, {
+        key: event.id,
+        event: { ...event, label },
+        kinds: [k.kind],
+        group: { key: `rules.evg.${group}`, text: group },
+      });
     }
-  return [...found.values()];
+  return [...found.values()].sort((a, b) => groupPlace(a) - groupPlace(b) || eventPlace(a) - eventPlace(b));
 }
 
-export function eventOf(options: readonly EventOption[], t: Pick<RuleTrigger, "event" | "kinds">) {
-  const same = options.filter((o) => o.event.id === t.event);
-  return same.find((o) => t.kinds?.some((k) => o.kinds.includes(k))) ?? same[0];
-}
+export const eventOf = (options: readonly EventOption[], t: Pick<RuleTrigger, "event">) =>
+  options.find((o) => o.key === t.event);
 
+/** Команды видов: сначала те, что консоль знает, в её порядке. */
 export function actionOptions(kinds: Kinds): ActionOption[] {
   const found = new Map<string, ActionOption>();
   for (const k of kinds.values())
@@ -58,6 +82,12 @@ export function actionOptions(kinds: Kinds): ActionOption[] {
         if (!was.labels.some((l) => l.text === a.label.text)) was.labels.push(a.label);
       }
     }
+  for (const o of found.values()) {
+    const known = STEPS[o.id];
+    if (!known) continue;
+    o.labels = [{ key: `rules.step.${o.id}`, text: o.id }];
+    o.group = { key: `rules.stepg.${known.group}`, text: known.group };
+  }
   return [...found.values()];
 }
 
@@ -85,6 +115,9 @@ export function actionFields(
   return { fields: [...fields.values()], required: [...required] };
 }
 
+/** Подстановки, которые есть в любом тексте правила */
+export const MAIN_VARS = /^(камера|устройство|событие|время|правило)$/;
+
 type SystemAction = Reference["ruleActions"][number];
 export const systemKey = (a: { source: string; action: string }) => `${a.source}.${a.action}`;
 
@@ -103,7 +136,7 @@ export const newTrigger = (o: EventOption): RuleTrigger => ({
 /** Команда нового шага: у правила по событию — над устройством события, если команда ему подходит. */
 export function newUnitStep(o: ActionOption, triggers: readonly RuleTrigger[], kinds: Kinds): UnitStep {
   const fits = triggers.some((t) => t.kinds?.some((k) => o.kinds.includes(k)));
-  const params = o.id === FIRST.action ? recordParams(triggers, kinds) : {};
+  const params = o.id === FIRST.action ? recordParams(triggers, kinds) : { ...STEPS[o.id]?.start };
   return { type: "unitAction", action: o.id, target: fits ? FROM_EVENT : null, params };
 }
 /** Пока идёт событие; событие без конца — десять минут. */
@@ -116,23 +149,41 @@ function recordParams(triggers: readonly RuleTrigger[], kinds: Kinds): Record<st
 export const firstStep = <T extends { id: string }>(options: readonly T[]) =>
   options.find((o) => o.id === `u:${FIRST.action}`) ?? options[0];
 export function newSystemStep(a: SystemAction): RuleAction {
-  return { source: a.source as "client" | "ntf" | "net" | "rule", action: a.action };
+  const source = a.source as "client" | "ntf" | "net" | "rule";
+  return { source, action: a.action, ...STEPS[systemKey(a)]?.start };
 }
 
-export function newControl(control: string, trigger: RuleTrigger, checks: Reference["ruleChecks"]): ControlStep | null {
+interface Ask {
+  text: string;
+  /** Охрана и старший охраны */
+  roles: readonly (string | undefined)[];
+}
+export function newControl(
+  control: string,
+  trigger: RuleTrigger,
+  checks: Reference["ruleChecks"],
+  ask: Ask,
+): ControlStep | null {
   switch (control) {
     case "wait":
       return { control, sec: 10 };
     case "waitEvent":
       return { control, event: trigger, sec: 30, yes: [], no: [] };
     case "ask":
-      return { control, text: "", roleId: null, sec: 60, default: "no", yes: [], no: [] };
+      return { control, text: ask.text, roleId: ask.roles[0] ?? null, sec: 60, default: "no", yes: [], no: [] };
     case "escalate":
-      return { control, levels: [{ roleId: null, via: "client", waitMin: 5 }], stop: "ack" };
+      return {
+        control,
+        levels: [
+          { roleId: ask.roles[0] ?? null, via: "client", waitMin: 5 },
+          { roleId: ask.roles[1] ?? null, via: "tg", waitMin: 10 },
+        ],
+        stop: "ack",
+      };
     case "check": {
       const first = checks[0];
       if (!first) return null;
-      return { control, what: first.what, target: null, ...(first.depth && { depthSec: 3600 }), yes: [], no: [] };
+      return { control, what: first.what, target: FROM_EVENT, ...(first.depth && { depthSec: 120 }), yes: [], no: [] };
     }
     case "after":
       return { control, sec: 60 };

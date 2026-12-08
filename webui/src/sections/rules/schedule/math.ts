@@ -182,7 +182,7 @@ export const resizeCycle = (c: Plan["cycle"], length: number): Plan["cycle"] => 
   days: [...c.days, ...days(Math.max(0, length - c.days.length))].slice(0, length),
 });
 
-type ScheduleError = "name" | "nameLong" | "interval" | "cycleStart" | "date" | "valid";
+type ScheduleError = "name" | "nameLong" | "interval" | "cycleStart" | "date" | "special" | "valid";
 export const NAME_MAX = 100;
 /** Почему расписание сохранить нельзя. */
 export function scheduleError(s: ScheduleWrite): ScheduleError | null {
@@ -198,7 +198,7 @@ export function scheduleError(s: ScheduleWrite): ScheduleError | null {
     if (s.dates.some((x) => !x.date)) return "date";
     if (s.dates.some((x) => bad(x.intervals))) return "interval";
   }
-  if (s.overrides.some((o) => o.mode === "custom" && bad(o.intervals ?? []))) return "interval";
+  if (s.overrides.some((o) => o.mode === "custom" && bad(o.intervals ?? []))) return "special";
   return s.valid.from && s.valid.to && s.valid.to < s.valid.from ? "valid" : null;
 }
 

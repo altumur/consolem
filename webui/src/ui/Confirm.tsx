@@ -10,8 +10,10 @@ interface Props {
   /** Название действия на кнопке */
   action: string;
   danger?: boolean;
-  /** Подпись отказа вместо «Отменить» */
+  /** Подпись отказа, если не «Отменить» */
   cancel?: string;
+  /** Почему действие недоступно */
+  off?: string | undefined;
   /** Сколько объектов удалят: число надо ввести */
   count?: number;
   /** Подпись поля, если число не объектов */
@@ -24,13 +26,13 @@ interface Props {
 }
 /** Вопрос перед действием. */
 export function Confirm(props: Props) {
-  const { asker, title, action, cancel: stay, count, countText, warn, onConfirm, onClose, children } = props;
+  const { asker, title, action, off, count, countText, warn, onConfirm, onClose, children } = props;
   const t = useT();
   const [typed, setTyped] = useState("");
   const cancel = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
-  const ready = count === undefined || typed.trim() === String(count);
+  const ready = off === undefined && (count === undefined || typed.trim() === String(count));
   const go = () => {
     if (!ready) return;
     onClose();
@@ -49,9 +51,9 @@ export function Confirm(props: Props) {
       foot={
         <>
           <Button ref={cancel} onClick={onClose}>
-            {stay ?? t("common.undo")}
+            {props.cancel ?? t("common.undo")}
           </Button>
-          <Button primary disabled={!ready} onClick={go}>
+          <Button primary title={off} disabled={!ready} onClick={go}>
             {action}
           </Button>
         </>

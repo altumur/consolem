@@ -11,6 +11,7 @@ import type { RoleRow } from "../../core/api/gen/contract.schemas";
 import { useProblemText } from "../../core/i18n/useProblemText";
 import { rulesQuery } from "../../core/rules";
 import { schedulesQuery } from "../../core/schedules";
+import { referenceQuery } from "../../core/kinds/queries";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { toast } from "../../ui/toasts";
 
@@ -55,6 +56,8 @@ export function useLists() {
     current: current.data ?? null,
   };
 }
+
+export const useReference = () => useQuery(referenceQuery).data;
 
 export function useRoles(): RoleRow[] {
   const { can } = useSystem();

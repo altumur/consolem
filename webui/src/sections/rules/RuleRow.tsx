@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useIntl } from "react-intl";
 import type { Rule, RuleFire } from "../../core/api/gen/contract.schemas";
 import { usePending } from "../../core/deletion/deletion";
@@ -5,23 +6,23 @@ import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { ContextMenu } from "../../ui/ContextMenu";
 import { Icon, type IconName } from "../../ui/Icon";
-import { Marked } from "../../ui/Marked";
 import { Menu, type MenuEntry } from "../../ui/Menu";
+import { toast } from "../../ui/toasts";
 import { isBroken, isMuted, modeOf, type RuleMode } from "./model";
+import { useManyMenu } from "./useManyMenu";
+import { useIdleNote, useTill } from "./idle";
 import { useRuleActions } from "./useRuleActions";
 import { openDialog, toggleMark, usePage, useView } from "./view";
-import { useIssueText } from "./words";
+import { useRuleIssue } from "./ruleIssue";
 
 const MODE_ICON: Record<RuleMode, IconName> = { off: "circle-pause", watch: "eye", work: "circle-play" };
 
 /** Состояние правила значком. */
 export function RuleIcon({ rule, size }: { rule: Rule; size?: number }) {
   const t = useT();
-  const issueText = useIssueText();
+  const issueOf = useRuleIssue();
   const bad = isBroken(rule);
-  const label = bad
-    ? t("rules.errorIs", { reason: issueText(rule.status?.reason ?? "") })
-    : t(`rules.mode.${modeOf(rule)}`);
+  const label = bad ? t("rules.errorIs", { reason: issueOf(rule) }) : t(`rules.mode.${modeOf(rule)}`);
   return (
     <span className="rl-ic" role="img" aria-label={label} title={label}>
       <Icon name={bad ? "triangle-alert" : MODE_ICON[modeOf(rule)]} size={size ?? 18} />
@@ -35,15 +36,22 @@ export function useRuleMenu(rule: Rule, now: number): { state: MenuEntry[]; more
   const { can } = useSystem();
   const { setMode, unmute } = useRuleActions();
   const { open } = usePage();
+  const drafted = useView((s) => s.draft?.id === rule.id);
   const mode = modeOf(rule);
   const to = (m: RuleMode, label: string): MenuEntry => ({
     id: m,
     label,
-    onPick: () => void setMode([rule.id], m),
+    onPick: () => {
+      if (drafted) toast(t("rules.draftFirst"));
+      else if (m !== "off" && isBroken(rule)) toast(t("rules.brokenOn"));
+      else if (m === "work") openDialog({ type: "turnOn", id: rule.id });
+      else void setMode([rule.id], m);
+    },
   });
   const state: MenuEntry[] = can("updateRules")
     ? [
-        ...(mode !== "work" ? [to("work", t(mode === "off" ? "rules.turnOn" : "rules.toWork"))] : []),
+        ...(mode === "off" ? [to("work", t("rules.turnOn"))] : []),
+        ...(mode === "watch" ? [to("work", t("rules.toWork"))] : []),
         ...(mode !== "off" ? [to("off", t("rules.turnOff"))] : []),
         ...(mode !== "watch" ? [to("watch", t("rules.toWatch"))] : []),
       ]
@@ -80,37 +88,104 @@ export function useRuleMenu(rule: Rule, now: number): { state: MenuEntry[]; more
   return { state, more };
 }
 
+/** Подпись пункта с местом под значок, как в меню дерева. */
+export function MenuLabel({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
+  return (
+    <>
+      <span className="tctx-ic">{icon}</span>
+      <span className="tctx-lbl">{children}</span>
+    </>
+  );
+}
+
+/** Пункты, выровненные как в меню дерева. */
+export const asTree = (items: readonly MenuEntry[]): MenuEntry[] =>
+  items.map((item) => ("gap" in item ? item : { ...item, label: <MenuLabel>{item.label}</MenuLabel> }));
+
+function DraftChip({ label }: { label: string }) {
+  const t = useT();
+  return (
+    <span className="draft-chip rl-chip" title={t("rules.chip.tip")}>
+      {label}
+    </span>
+  );
+}
+/** Новое правило: на сервере его ещё нет. */
+export function NewRuleRow({ name }: { name: string }) {
+  const t = useT();
+  return (
+    <div className="n on" role="treeitem" aria-selected="true">
+      <span className="tw" />
+      <span className="n-chk rl-chk" />
+      <span className="ici">
+        <span className="rl-ic">
+          <Icon name={MODE_ICON.off} size={18} />
+        </span>
+      </span>
+      <span className="nm">{name}</span>
+      <DraftChip label={t("rules.chip.new")} />
+      <span className="n-meta">
+        <span className="n-cnt">0</span>
+        <span className="n-tail" />
+        <span className="n-fav" />
+        <span className="n-menu" />
+      </span>
+    </div>
+  );
+}
+
 interface Props {
   rule: Rule;
   fires: RuleFire[] | undefined;
   now: number;
-  q: string;
   title: string;
 }
 /** Правило в списке слева. */
-export function RuleRow({ rule, fires, now, q, title }: Props) {
+export function RuleRow({ rule, fires, now, title }: Props) {
   const t = useT();
   const intl = useIntl();
   const { page, open } = usePage();
   const marked = useView((s) => s.marked.has(rule.id));
   const pending = usePending(rule.id);
+  const drafted = useView((s) => s.draft?.id === rule.id);
   const menu = useRuleMenu(rule, now);
+  const issueOf = useRuleIssue();
   const muted = isMuted(rule, now);
-  const idle = muted || (rule.enabled && rule.status?.state === "off");
+  const till = useTill();
+  const idle = useIdleNote(now)(rule);
   const current = page.type === "rule" && page.id === rule.id;
-  const last = fires?.[0];
+  const last = fires?.find((f) => f.by !== "test");
+  const mode = modeOf(rule);
+  const tip = [
+    isBroken(rule) && `⚠ ${issueOf(rule)}`,
+    pending && t("rules.deleting"),
+    mode === "watch" && t("rules.watchTip"),
+    idle,
+    title,
+  ];
   const openRule = () => open({ type: "rule", id: rule.id });
-  const items: MenuEntry[] = [{ id: "open", label: t("rules.open"), onPick: openRule }, ...menu.state, ...menu.more];
+  const many = useManyMenu(rule.id);
+  const items: MenuEntry[] = many ?? [
+    ...(current
+      ? []
+      : [
+          { id: "open", label: t("rules.open"), main: true, onPick: openRule },
+          { id: "gap0", gap: true as const },
+        ]),
+    ...menu.state,
+    ...menu.more,
+  ];
+  const rows = asTree(items);
   const cls = ["n", current && "on", idle && "rl-idle", pending && "pending", marked && "mark"];
   return (
     <ContextMenu
-      items={items}
+      items={rows}
       area={
         <div
           className={cls.filter(Boolean).join(" ")}
           role="treeitem"
           aria-selected={current}
-          title={title}
+          title={tip.filter(Boolean).join("\n")}
           tabIndex={0}
           onClick={openRule}
           onKeyDown={(e) => {
@@ -138,15 +213,19 @@ export function RuleRow({ rule, fires, now, q, title }: Props) {
           <span className={isBroken(rule) ? "ici rl-err" : "ici"}>
             <RuleIcon rule={rule} />
           </span>
-          <span className="nm">
-            <Marked text={rule.name} q={q} />
-          </span>
+          <span className="nm">{rule.name}</span>
           {muted && (
-            <span className="rl-mute" role="img" aria-label={t("rules.filter.muted")}>
+            <span
+              className="rl-mute"
+              role="img"
+              aria-label={t("rules.mutedNow")}
+              title={t("rules.mutedTill", { till: till(rule.mute?.until ?? "") })}
+            >
               <Icon name="bell-off" />
             </span>
           )}
-          {pending && <span className="sub">{t("delete.row", { n: Math.ceil(pending.leftMs / 1000) })}</span>}
+          {pending && <span className="pending-chip">{t("delete.row", { n: Math.ceil(pending.leftMs / 1000) })}</span>}
+          {drafted && <DraftChip label={t("rules.chip.draft")} />}
           <span className="n-meta">
             {last && (
               <span className="rl-last" title={t("rules.lastFire")}>
@@ -163,7 +242,7 @@ export function RuleRow({ rule, fires, now, q, title }: Props) {
               }}
             >
               <Menu
-                items={items}
+                items={rows}
                 button={
                   <button type="button" className="n-menu" aria-label={t("rules.actions", { name: rule.name })}>
                     <Icon name="ellipsis-vertical" size={16} />

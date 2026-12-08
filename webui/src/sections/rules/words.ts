@@ -14,10 +14,12 @@ import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { asFields, entries, type FieldSchema } from "../../form/schema";
-import { useValueText } from "../../form/useValueText";
-import { actionFields, actionOptions, eventOf, eventOptions, systemKey } from "./catalog";
-import { allSteps, hasBranches, isControl, isEmptyTarget, isUnitStep, unitIds } from "./model";
-import { useLists, useRoles } from "./queries";
+import type { Slot } from "./areas";
+import { actionOptions, eventOf, eventOptions, kindsWith } from "./catalog";
+import { allSteps, hasBranches, isControl, isEmptyTarget, isUnitStep, plain, unitIds, type ControlStep } from "./model";
+import { useLists, useReference, useRoles } from "./queries";
+import { useStepWords } from "./stepWords";
+import { isGroup, useTargetWords } from "./targetWords";
 
 export type Word = ReturnType<typeof useWord>;
 
@@ -54,6 +56,7 @@ export function useIssueText() {
 export interface UnitBrief {
   name: string;
   kind: string;
+  parentId: string | null;
 }
 /** Имя и вид объектов, которые называют правила. */
 export function useUnits(ids: readonly string[]): ReadonlyMap<string, UnitBrief> {
@@ -67,7 +70,7 @@ export function useUnits(ids: readonly string[]): ReadonlyMap<string, UnitBrief>
       const found = new Map<string, UnitBrief>();
       for (let i = 0; i < ids.length; i += limits.idsMax) {
         const { items } = await listUnits({ ids: ids.slice(i, i + limits.idsMax).join(",") });
-        for (const { uid, name, kind } of items) found.set(uid, { name, kind });
+        for (const { uid, name, kind, parentId } of items) found.set(uid, { name, kind, parentId });
       }
       return found;
     },
@@ -85,137 +88,201 @@ export function useRuleWords(
   const text = useText();
   const word = useWord();
   const named = useNamed();
-  const valueText = useValueText();
   const { kinds } = useSystem();
   const { rules, schedules } = useLists();
+  const reference = useReference();
   const roles = useRoles();
   const units = useUnits(unitIds(contents));
   const events = useMemo(() => eventOptions(kinds), [kinds]);
   const actions = useMemo(() => actionOptions(kinds), [kinds]);
+  const all = useMemo(() => [...kinds.values()].filter((k) => k.events?.length).map((k) => k.kind), [kinds]);
 
-  const unit = (uid: string) => units.get(uid)?.name ?? uid;
+  const eventKinds = (x: Pick<RuleTrigger, "event">) => eventOf(events, x)?.kinds ?? all;
+  const actionKinds = (id: string) => actions.find((a) => a.id === id)?.kinds ?? all;
+  const conditionKinds = (kind: string) =>
+    kindsWith(kinds, reference?.ruleConditions.find((c) => c.kind === kind)?.implements) ?? all;
+  const checkKinds = (what: string) =>
+    kindsWith(kinds, reference?.ruleChecks.find((c) => c.what === what)?.implements) ?? all;
+  const slots = contents.flatMap((c): Slot[] => [
+    ...c.triggers.map((x) => ({ target: x.target, kinds: eventKinds(x) })),
+    ...c.conditions.map((x) => ({ target: x.target, kinds: conditionKinds(x.kind) })),
+    ...allSteps(c.steps).flatMap((s): Slot[] => {
+      if (isUnitStep(s)) return [{ target: s.target, kinds: actionKinds(s.action) }];
+      if (!isControl(s)) return [];
+      if (s.control === "waitEvent") return [{ target: s.event.target, kinds: eventKinds(s.event) }];
+      return s.control === "check" ? [{ target: s.target, kinds: checkKinds(s.what) }] : [];
+    }),
+  ]);
+  const targets = useTargetWords(units, slots);
+  const { unit, target } = targets;
+
   const role = (id: string | null | undefined) => roles.find((r) => r.id === id)?.name ?? id ?? "—";
   const rule = (id: string) => rules.find((r) => r.id === id)?.name ?? t("rules.goneRule");
   const schedule = (id: string | undefined) =>
     [...newSchedules, ...schedules].find((s) => s.id === id)?.name ?? t("rules.goneSchedule");
-  const area = (code: string, uid: string) => word(`rules.area.${code}`, unit(uid), { name: unit(uid) });
+  const steps = useStepWords({ events, unit, role, rule });
 
-  const target = (x: RuleTarget | null | undefined): string => {
-    if (!x || isEmptyTarget(x)) return t("rules.target.none");
-    const names = x.include.map((i) => (i.area ? area(i.area, i.uid) : unit(i.uid)));
-    const list = [
-      ...(x.fromEvent ? [t("rules.target.fromEvent")] : []),
-      ...(names.length > 1 ? [t("rules.target.many", { n: names.length, names: names.join(", ") })] : names),
-      ...x.gone.map((name) => t("rules.target.gone", { name })),
-    ].join(", ");
-    return x.exclude.length ? t("rules.target.except", { list, names: x.exclude.map(unit).join(", ") }) : list;
-  };
   /** Вид единственного объекта цели: по нему известны поля команды */
   const targetKind = (x: RuleTarget | null): string | undefined => {
     const only = x?.include.length === 1 ? x.include[0] : undefined;
     return only && !only.area ? units.get(only.uid)?.kind : undefined;
   };
-  const params = (fields: readonly (readonly [string, FieldSchema])[], values: Readonly<Record<string, unknown>>) =>
-    fields.flatMap(([name, raw]) => {
-      const v = values[name];
-      if (v === undefined || v === null || v === "" || v === false) return [];
-      const schema = named(name, raw);
-      const label = text(schema["x-label"]);
-      if (v === true) return [label];
-      const shown = raw["x-ref"] && typeof v === "string" ? unit(v) : valueText(schema, v);
-      return [schema.enum ? shown : `${label}: ${shown}`];
-    });
+  const joined = (parts: readonly (string | undefined)[]) => parts.filter(Boolean).join(" · ");
 
-  /** Событие без устройства */
-  const event = (x: Pick<RuleTrigger, "event" | "kinds" | "match">): string => {
+  const eventLabel = (x: Pick<RuleTrigger, "event">) => {
     const option = eventOf(events, x);
-    if (!option) return x.event;
-    const fields = entries(asFields(option.event.params));
-    return [text(option.event.label), ...params(fields, x.match)].join(" · ");
+    return option ? text(option.event.label) : `unit/${x.event}`;
   };
-  const trigger = (x: RuleTrigger) => `${event(x)} · ${target(x.target)}`;
+  /** Уточнения события словами */
+  const matched = (x: Pick<RuleTrigger, "event" | "match">): string =>
+    entries(asFields(eventOf(events, x)?.event.params))
+      .flatMap(([name, raw]) => {
+        const v = plain(x.match[name]);
+        if (!v) return [];
+        if (raw["x-ref"]) return [unit(v)];
+        const schema = named(name, raw);
+        const label = schema["x-enum-labels"]?.[v];
+        return [label ? text(label) : name === "word" ? v : `${text(schema["x-label"])} ${v}`];
+      })
+      .join(" ");
+  /** Событие без устройства */
+  const event = (x: Pick<RuleTrigger, "event" | "match">): string => joined([eventLabel(x), matched(x)]);
+  const trigger = (x: RuleTrigger) => joined([eventLabel(x), target(x.target, eventKinds(x), "when"), matched(x)]);
 
   const condition = (c: RuleCondition): string => {
     if (c.kind === "time") return t("rules.cond.timeText", { name: schedule(c.scheduleId) });
     // Условие режима устарело: в редакторе его нет, в старых запусках и версиях оно встречается
     if (c.kind === "mode") return t("rules.cond.mode");
-    const key = `rules.cond.${c.kind}.${c.value === false ? "no" : "yes"}`;
-    return `${word(key, c.kind)} · ${target(c.target)}`;
+    const own = conditionKinds(c.kind);
+    const values = { dev: conditionTarget(c.target, own), v: c.value === false ? "no" : "yes" };
+    const pl = c.target && isGroup(c.target) ? "yes" : "no";
+    return word(`rules.condT.${c.kind}`, joined([c.kind, values.dev]), { ...values, pl });
+  };
+  const conditionTarget = (x: RuleTarget | null | undefined, own: readonly string[]): string => {
+    const noun = targets.noun(own);
+    if (!x || isEmptyTarget(x)) return t(`rules.noun.one.${noun}`);
+    const [only] = x.include;
+    if (targets.isBroken(x) || !only || x.fromEvent) return target(x, own);
+    if (!isGroup(x)) return t("rules.condT.one", { what: t(`rules.noun.one.${noun}`), name: unit(only.uid) });
+    if (only.area === undefined || x.include.length > 1 || x.exclude.length) return target(x, own);
+    return t("rules.condT.allOf", { what: t(`rules.noun.all.${noun}`), area: targets.areaOf(only.area, only.uid) });
   };
 
-  const actionLabel = (id: string) => {
-    const option = actions.find((a) => a.id === id);
-    return option ? option.labels.map(text).join(" / ") : t("rules.absent", { name: word(`rules.act.${id}`, id) });
-  };
   /** Действия, которых в этой системе нет: правило с ними сервер не включит */
   const absent = (c: RuleContent): string[] =>
     allSteps(c.steps).flatMap((s) =>
-      isUnitStep(s) && !actions.some((a) => a.id === s.action) ? [actionLabel(s.action)] : [],
+      isUnitStep(s) && !actions.some((a) => a.id === s.action) ? [t("rules.absent", { name: steps.head(s) })] : [],
     );
-  const step = (s: RuleStep, deviceId?: string | null): string => {
-    if (isControl(s)) return control(s);
-    if (isUnitStep(s)) {
-      const { fields } = actionFields(kinds, s.action, targetKind(s.target), s.params);
-      const where = deviceId ? (units.get(deviceId)?.name ?? target(s.target)) : target(s.target);
-      return [actionLabel(s.action), where, ...params(fields, s.params)].join(" · ");
-    }
-    const label = word(`rules.do.${systemKey(s)}`, systemKey(s));
-    const what = s.ruleId ? rule(s.ruleId) : s.roleId ? role(s.roleId) : (s.to ?? s.chat ?? s.url);
-    const more = s.subject ?? s.text;
-    return [label, what, more && `«${more}»`].filter(Boolean).join(" · ");
+  interface Said {
+    content?: RuleContent | undefined;
+    /** С вопросом оператору и действиями веток */
+    full?: boolean;
+    /** Устройство одного шага запуска */
+    deviceId?: string | null;
+    /** Подстановки в тексты */
+    fill?: (s: string) => string;
+  }
+  const step = (s: RuleStep, o: Said = {}): string => {
+    if (isControl(s)) return control(s, o);
+    const where = isUnitStep(s)
+      ? ((o.deviceId && units.get(o.deviceId)?.name) ?? target(s.target, actionKinds(s.action)))
+      : "";
+    return joined([steps.head(s), where, ...steps.rest(s, o.content, o.fill)]);
   };
-  const control = (s: Extract<RuleStep, { control: string }>): string => {
+  /** Действие без устройства */
+  const stepBare = (s: RuleStep, fill?: (text: string) => string, content?: RuleContent): string =>
+    isControl(s) ? control(s, fill ? { fill } : {}) : joined([steps.head(s), ...steps.rest(s, content, fill)]);
+  const control = (s: ControlStep, o: Said): string => {
     switch (s.control) {
       case "wait":
         return t("rules.ctl.waitText", { n: s.sec });
       case "waitEvent":
         return t("rules.ctl.waitEventText", { name: trigger(s.event), n: s.sec });
       case "ask":
-        return t("rules.ctl.askText", { text: s.text, role: role(s.roleId) });
+        return o.full === false
+          ? t("rules.ctl.askShort", { role: role(s.roleId), n: s.sec })
+          : t("rules.ctl.askText", { text: o.fill ? o.fill(s.text) : s.text, role: role(s.roleId), n: s.sec });
       case "escalate":
-        return t("rules.ctl.escalateText", { roles: s.levels.map((l) => role(l.roleId)).join(" → ") });
-      case "check":
-        return t("rules.ctl.checkText", { what: word(`rules.check.${s.what}`, s.what), target: target(s.target) });
+        return t("rules.ctl.escalateText", { roles: s.levels.map((l) => role(l.roleId)).join(" → ") || "—" });
+      case "check": {
+        const fields = reference?.ruleChecks.find((c) => c.what === s.what)?.fields ?? [];
+        const more = fields.flatMap((f) => {
+          const v = plain(s.params?.[f.id]);
+          if (!v) return [];
+          const schema = asFields(f.schema);
+          const value = schema["x-ref"] ? unit(v) : v;
+          return [t("rules.ctl.checkParam", { label: text(schema["x-label"]) || f.id, value })];
+        });
+        return joined([
+          t("rules.ctl.checkText", { what: word(`rules.check.${s.what}`, s.what), n: s.depthSec ?? 0 }),
+          ...more,
+        ]);
+      }
       case "after":
         return t("rules.ctl.afterText", { n: s.sec });
       default:
         return t("rules.ctl.abort");
     }
   };
+  /** Шаг вместе с ветками */
+  const stepWithBranches = (s: RuleStep, o: Said): string => {
+    if (!hasBranches(s)) return step(s, o);
+    const branch = (b: "yes" | "no") => {
+      const inside = s[b].map((x) => stepWithBranches(x, o)).join(", ") || t("rules.sum.acts", { n: 0 });
+      return o.full
+        ? `${t(`rules.branch.${s.control}.${b}`)}: ${inside}`
+        : `${t(`rules.br.${s.control}.${b}`)} — ${t("rules.sum.acts", { n: allSteps(s[b]).length })}`;
+    };
+    return `${step(s, o)} (${branch("yes")}${o.full ? ";" : ","} ${branch("no")})`;
+  };
+
+  const days = (list: readonly number[]) => {
+    const sorted = [...list].sort((a, b) => a - b);
+    if (!sorted.length) return "—";
+    if (sorted.length === 7) return t("rules.sum.daily");
+    return sorted.join() === "1,2,3,4,5"
+      ? t("rules.sum.workdays")
+      : sorted.map((d) => word(`rules.dow.${d}`, "")).join(", ");
+  };
   const runAt = ({ runAt: at }: RuleContent): string => {
     if (!at) return "—";
-    const days = at.days.length === 7 ? t("rules.everyDay") : at.days.map((d) => word(`rules.dow.${d}`, "")).join(", ");
-    return [days, at.time, at.everyMin && t("rules.everyMin", { n: at.everyMin })].filter(Boolean).join(" · ");
+    const values = { days: days(at.days), time: at.time || "—" };
+    return at.everyMin
+      ? t("rules.sum.atEvery", { ...values, n: at.everyMin, rnd: at.randomShift ? "yes" : "no" })
+      : t("rules.sum.at", values);
   };
-  const stepWithBranches = (s: RuleStep): string =>
-    hasBranches(s) ? t("rules.sum.branches", { step: step(s), yes: s.yes.length, no: s.no.length }) : step(s);
-  const summary = (c: RuleContent): string => {
-    const join = c.whenLogic === "any" ? "rules.sum.or" : "rules.sum.and";
+  const summary = (c: RuleContent, full = false): string => {
+    const events = c.triggers.map(trigger).join(` ${t(c.whenLogic === "any" ? "rules.sum.or" : "rules.sum.and")} `);
     const when =
       c.start === "event"
-        ? t("rules.sum.event", {
-            events: c.triggers.map(trigger).join(` ${t(join)} `) || t("rules.sum.noEvent"),
-            n: c.windowSec,
+        ? t("rules.sum.whenEvent", {
+            events: events ? events.charAt(0).toLowerCase() + events.slice(1) : t("rules.sum.noEvent"),
+            n: c.triggers.length > 1 && c.whenLogic !== "any" ? c.windowSec : 0,
           })
         : c.start === "schedule"
-          ? t("rules.sum.schedule", { when: runAt(c) })
-          : t("rules.sum.manual");
-    const and = c.condLogic === "any" ? "rules.sum.or" : "rules.sum.and";
-    const cond = c.conditions.map(condition).join(` ${t(and)} `);
-    const then = c.steps.map(stepWithBranches).join(", ") || t("rules.sum.noSteps");
-    return cond ? t("rules.sum.full", { when, cond, then }) : t("rules.sum.short", { when, then });
+          ? t("rules.sum.whenTime", { at: runAt(c) })
+          : t("rules.sum.whenHand");
+    const conditions = c.conditions.filter((x) => x.kind !== "mode").map(condition);
+    const cond = conditions.join(c.condLogic === "any" ? ` ${t("rules.sum.or")} ` : "; ");
+    const then = c.steps.map((s) => stepWithBranches(s, { content: c, full })).join(", ") || t("rules.sum.noSteps");
+    return `${when}${cond && t("rules.sum.cond", { cond })} → ${then}`;
   };
 
   return {
+    ...targets,
     units,
-    unit,
-    target,
     targetKind,
+    eventKinds,
+    actionKinds,
+    conditionKinds,
+    checkKinds,
     event,
     trigger,
     condition,
     step,
-    actionLabel,
+    stepBare,
+    actionHead: steps.head,
+    valueOf: steps.valueOf,
     absent,
     runAt,
     summary,

@@ -33,25 +33,27 @@ export function CycleEditor({ schedule, now, onChange }: EditorProps) {
   const set = (next: typeof cycle) => onChange?.({ ...schedule, cycle: next });
   return (
     <>
-      <fieldset className="g sch-g3" disabled={!onChange}>
-        <div>
-          <label>{t("rules.sch.cycleLength")}</label>
-          <NumberInput
-            label={t("rules.sch.cycleLength")}
-            min={1}
-            max={CYCLE_MAX}
-            value={cycle.length}
-            onChange={(n) => set(resizeCycle(cycle, n))}
-          />
-        </div>
-        <div>
-          <label htmlFor={id}>{t("rules.sch.cycleStart")}</label>
-          <input id={id} type="date" value={cycle.start} onChange={(e) => set({ ...cycle, start: e.target.value })} />
-        </div>
-        <div>
-          <label>{t("rules.sch.today")}</label>
-          <div className="sch-val">
-            {today < 0 ? "—" : t("rules.sch.cycleDay", { n: today + 1, all: cycle.length })}
+      <fieldset disabled={!onChange} style={{ display: "contents" }}>
+        <div className="g sch-g3">
+          <div>
+            <label>{t("rules.sch.cycleLength")}</label>
+            <NumberInput
+              label={t("rules.sch.cycleLength")}
+              min={1}
+              max={CYCLE_MAX}
+              value={cycle.length}
+              onChange={(n) => set(resizeCycle(cycle, n))}
+            />
+          </div>
+          <div>
+            <label htmlFor={id}>{t("rules.sch.cycleStart")}</label>
+            <input id={id} type="date" value={cycle.start} onChange={(e) => set({ ...cycle, start: e.target.value })} />
+          </div>
+          <div>
+            <label>{t("rules.sch.today")}</label>
+            <div className="sch-val">
+              {today < 0 ? "—" : t("rules.sch.cycleDay", { n: today + 1, all: cycle.length })}
+            </div>
           </div>
         </div>
       </fieldset>
@@ -147,38 +149,40 @@ export function SunEditor({ schedule, now, onChange }: EditorProps) {
   const time = (x: Sun) => (typeof x === "number" ? hm(x) : "—");
   return (
     <>
-      <fieldset className="g sch-g3" disabled={!onChange}>
-        <div>
-          <label htmlFor={id}>{t("rules.sch.sun.window")}</label>
-          <select
-            id={id}
-            value={astro.window}
-            onChange={(e) => set({ window: e.target.value === "day" ? "day" : "night" })}
-          >
-            <option value="night">{t("rules.sch.sun.night")}</option>
-            <option value="day">{t("rules.sch.sun.day")}</option>
-          </select>
-        </div>
-        {SUN_NUMBERS.map(([name, step]) => (
-          <div key={name}>
-            <label htmlFor={id + name}>{t(`rules.sch.sun.${name}`)}</label>
-            <input
-              id={id + name}
-              type="number"
-              step={step}
-              value={astro[name]}
-              onChange={(e) => {
-                if (Number.isFinite(e.target.valueAsNumber)) set({ [name]: e.target.valueAsNumber });
-              }}
-            />
+      <fieldset disabled={!onChange} style={{ display: "contents" }}>
+        <div className="g sch-g3">
+          <div>
+            <label htmlFor={id}>{t("rules.sch.sun.window")}</label>
+            <select
+              id={id}
+              value={astro.window}
+              onChange={(e) => set({ window: e.target.value === "day" ? "day" : "night" })}
+            >
+              <option value="night">{t("rules.sch.sun.night")}</option>
+              <option value="day">{t("rules.sch.sun.day")}</option>
+            </select>
           </div>
-        ))}
+          {SUN_NUMBERS.map(([name, step]) => (
+            <div key={name}>
+              <label htmlFor={id + name}>{t(`rules.sch.sun.${name}`)}</label>
+              <input
+                id={id + name}
+                type="number"
+                step={step}
+                value={astro[name]}
+                onChange={(e) => {
+                  if (Number.isFinite(e.target.valueAsNumber)) set({ [name]: e.target.valueAsNumber });
+                }}
+              />
+            </div>
+          ))}
+        </div>
       </fieldset>
       <p className="sub">{t("rules.sch.sun.hint")}</p>
       <div className="sch-rows">
         <Ruler />
         <div className="sch-row today">
-          <div className="sch-lab">{t("rules.sch.today")}</div>
+          <div className="sch-lab">{t("rules.sch.todayRow")}</div>
           <div className="sch-bar ro">
             <Blocks list={spans} carry={[]} now={minuteOf(now)} />
           </div>

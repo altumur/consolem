@@ -26,6 +26,8 @@ interface Props {
   schedule: ScheduleWrite;
   rows: RowSpec[];
   erase?: boolean;
+  /** Линейка часов над полосами */
+  ruler?: boolean;
   onChange: ((s: ScheduleWrite) => void) | null;
 }
 interface Drag {
@@ -54,7 +56,7 @@ export function Ruler() {
 }
 
 /** Полосы дней: выделение мышью добавляет или стирает время, сразу в нескольких днях. */
-export function IntervalRows({ schedule, rows, erase = false, onChange }: Props) {
+export function IntervalRows({ schedule, rows, erase = false, ruler = true, onChange }: Props) {
   const t = useT();
   const bars = useRef<(HTMLDivElement | null)[]>([]);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -104,7 +106,7 @@ export function IntervalRows({ schedule, rows, erase = false, onChange }: Props)
   const hint = onChange ? t(erase ? "rules.sch.dragErase" : "rules.sch.dragAdd") : undefined;
   return (
     <div className="sch-rows">
-      <Ruler />
+      {ruler && <Ruler />}
       {rows.map((row, i) => {
         const list = listAt(schedule, row.at);
         return (

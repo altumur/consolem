@@ -1,14 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { putRule } from "../../core/api/gen/contract";
 import type { Rule, RuleContent, RuleVersion, RuleWrite } from "../../core/api/gen/contract.schemas";
 import { ifMatch } from "../../core/api/request";
 import { usePending } from "../../core/deletion/deletion";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
+import { nav } from "../../core/nav/nav";
 import { Button } from "../../ui/Button";
 import { ButtonChevron } from "../../ui/Chevron";
-import { Confirm } from "../../ui/Confirm";
 import { Menu } from "../../ui/Menu";
 import { toast } from "../../ui/toasts";
 import { RunDialog } from "./dialogs/RunDialog";
@@ -17,16 +17,16 @@ import { ConfigTab } from "./editor/ConfigTab";
 import { RuleFoot } from "./editor/RuleFoot";
 import { FiresTab } from "./FiresTab";
 import { HistoryTab } from "./HistoryTab";
-import { contentOf } from "./model";
-import { LeaveGuard, PageHead } from "./parts";
+import { contentOf, isBroken } from "./model";
+import { PageHead } from "./parts";
 import { PassportTab } from "./PassportTab";
 import { firesQuery, useAct, versionsQuery } from "./queries";
 import { rebase } from "./rebase";
-import { RuleIcon, useRuleMenu } from "./RuleRow";
+import { asTree, RuleIcon, useRuleMenu } from "./RuleRow";
 import { StatusBand } from "./StatusBand";
 import { useNow } from "../../core/now";
 import { useSave } from "./editor/useSave";
-import { usePage } from "./view";
+import { usePage, view } from "./view";
 import { useRuleWords } from "./words";
 
 interface Draft {
@@ -48,13 +48,17 @@ export function RulePage({ rule }: { rule: Rule }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [plan, setPlan] = useState(false);
   const [dialog, setDialog] = useState<"test" | "run" | null>(null);
-  const [restoring, setRestoring] = useState<RuleVersion | null>(null);
   const act = useAct();
   const { save, error, clearError } = useSave();
   // Правка ложится на свежее правило: чужие поля не теряются, а версия для сервера верна
   const was = contentOf(rule);
   const content = draft ? rebase(contentOf(draft.base), draft.content, was) : was;
   const dirty = JSON.stringify(content) !== JSON.stringify(was);
+  useEffect(() => {
+    if (!dirty) return;
+    view.setState({ draft: { id: rule.id } });
+    return () => view.setState({ draft: null });
+  }, [dirty, rule.id]);
   const words = useRuleWords([content, was]);
   const menu = useRuleMenu(rule, now);
   const pending = usePending(rule.id);
@@ -77,12 +81,15 @@ export function RulePage({ rule }: { rule: Rule }) {
     }
     clearError();
     setDraft({ base: rule, content: back, restored: v.number });
+    openTab({ type: "rule", id: rule.id }, "cfg");
     setPlan(true);
   };
-  const undo = (saved: Rule, to: RuleContent) =>
-    act(["rules"], () =>
+  const undo = async (saved: Rule, to: RuleContent) => {
+    const res = await act(["rules"], () =>
       putRule(rule.id, { ...to, historyNote: { code: "undo", params: {} } }, ifMatch(saved.version)),
     );
+    if (res) toast(t("rules.undone"));
+  };
   const submit = async () => {
     const version = versions.data?.find((v) => v.number === draft?.restored);
     const edited = version && JSON.stringify(contentOf(version.rule)) !== JSON.stringify(content);
@@ -94,37 +101,57 @@ export function RulePage({ rule }: { rule: Rule }) {
     setPlan(false);
     if (!saved) return;
     setDraft(null);
-    toast(t("rules.applied"), { label: t("common.undo"), run: () => void undo(saved, was) });
+    toast(t("rules.applied", { name: saved.name }), { label: t("common.undo"), run: () => void undo(saved, was) });
   };
 
-  const counts = { cfg: undefined, pass: undefined, runs: fires.data?.length, hist: versions.data?.length };
   const editable = can("putRule") && !pending;
+  const broken = isBroken(rule);
+  const whyNoTest = pending ? t("rules.why.pending") : broken ? t("rules.why.test") : null;
+  const whyNoRun = pending
+    ? t("rules.why.pending")
+    : broken
+      ? t("rules.why.run")
+      : !rule.enabled
+        ? t("rules.why.off")
+        : dirty
+          ? t("rules.why.dirty")
+          : null;
   return (
     <>
       <PageHead
         title={
-          <span className="rl-h1">
+          <span className="rl-h1" title={rule.name}>
             <RuleIcon rule={rule} size={14} /> {rule.name}
           </span>
         }
-        sub={<Summary text={words.summary(content)} />}
+        sub={<Summary text={words.summary(content)} full={words.summary(content, true)} />}
         actions={
           <>
             {can("testRule") && (
-              <Button small title={t("rules.test.hint")} onClick={() => setDialog("test")}>
+              <Button
+                small
+                title={whyNoTest ?? t("rules.test.hint")}
+                disabled={whyNoTest !== null}
+                onClick={() => setDialog("test")}
+              >
                 {t("rules.test")}
               </Button>
             )}
             {can("runRule") && (
-              <Button small title={t("rules.run.hint")} disabled={!rule.enabled} onClick={() => setDialog("run")}>
+              <Button
+                small
+                title={whyNoRun ?? t("rules.run.hint")}
+                disabled={whyNoRun !== null}
+                onClick={() => setDialog("run")}
+              >
                 {t("rules.run")}
               </Button>
             )}
             {menu.more.length > 0 && (
               <Menu
-                items={menu.more}
+                items={asTree(menu.more.map((m) => ("gap" in m ? m : { ...m, danger: false })))}
                 button={
-                  <button type="button" className="btn s">
+                  <button type="button" className="btn s" disabled={!!pending}>
                     {t("common.more")}
                     <ButtonChevron />
                   </button>
@@ -147,12 +174,22 @@ export function RulePage({ rule }: { rule: Rule }) {
                 onClick={() => openTab({ type: "rule", id: rule.id }, id)}
               >
                 {t(`rules.tab.${id}`)}
-                {!!counts[id] && <span className="acc-tabcnt">{` ${counts[id]}`}</span>}
+                {(id === "runs" || id === "hist") && (
+                  <>
+                    {" "}
+                    <span className="acc-tabcnt">{(id === "runs" ? fires : versions).data?.length ?? 0}</span>
+                  </>
+                )}
               </button>
             ))}
         </div>
       </PageHead>
       <div className="sc">
+        {pending && (
+          <div className="nt" role="status">
+            {t("rules.pendingBand", { n: Math.ceil(pending.leftMs / 1000) })}
+          </div>
+        )}
         <StatusBand rule={rule} now={now} />
         {words.absent(content).length > 0 && (
           <div className="nt err" role="status">
@@ -169,14 +206,26 @@ export function RulePage({ rule }: { rule: Rule }) {
             <ConfigTab content={content} rule={rule} words={words} error={error} onChange={edit} />
           </fieldset>
         )}
-        {tab === "runs" && <FiresTab rule={rule} fires={fires.data ?? []} words={words} />}
+        {tab === "runs" && (
+          <FiresTab
+            rule={rule}
+            fires={fires.data ?? []}
+            words={words}
+            whyNot={whyNoRun ?? (rule.logOnly ? t("rules.why.watch") : null)}
+          />
+        )}
         {tab === "pass" && (
           <fieldset disabled={!editable} style={{ display: "contents" }}>
             <PassportTab content={content} rule={rule} error={error} onChange={edit} />
           </fieldset>
         )}
         {tab === "hist" && (
-          <HistoryTab versions={versions.data ?? []} onRestore={editable ? (dirty ? setRestoring : restore) : null} />
+          <HistoryTab
+            name={rule.name}
+            versions={versions.data ?? []}
+            whyNot={pending ? t("rules.why.pending") : undefined}
+            onRestore={can("putRule") ? (v) => (dirty ? nav.setState({ held: () => restore(v) }) : restore(v)) : null}
+          />
         )}
       </div>
       {dirty && (
@@ -190,20 +239,14 @@ export function RulePage({ rule }: { rule: Rule }) {
           onApply={submit}
         />
       )}
-      <LeaveGuard dirty={dirty} />
       {dialog === "test" && (
-        <TestDialog ruleId={rule.id} content={content} fires={fires.data ?? []} onClose={() => setDialog(null)} />
-      )}
-      {restoring && (
-        <Confirm
-          title={t("rules.leave.title")}
-          action={t("rules.history.resetRestore")}
-          danger
-          onConfirm={() => restore(restoring)}
-          onClose={() => setRestoring(null)}
-        >
-          <p>{t("rules.leave.text")}</p>
-        </Confirm>
+        <TestDialog
+          ruleId={rule.id}
+          content={content}
+          drafted={dirty}
+          fires={fires.data ?? []}
+          onClose={() => setDialog(null)}
+        />
       )}
       {dialog === "run" && <RunDialog rule={rule} words={words} onClose={() => setDialog(null)} />}
     </>
@@ -212,13 +255,13 @@ export function RulePage({ rule }: { rule: Rule }) {
 
 const LONG = 150;
 /** Правило одной фразой: не больше двух строк, остальное — по кнопке. */
-export function Summary({ text }: { text: string }) {
+export function Summary({ text, full = text }: { text: string; full?: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const long = text.length > LONG;
   return (
     <>
-      <span className={long && !open ? "rl-clamp c2" : "rl-clamp"} title={text}>
+      <span className={long && !open ? "rl-clamp c2" : "rl-clamp"} title={full}>
         {text}
       </span>
       {long && (

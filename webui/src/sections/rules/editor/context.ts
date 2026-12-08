@@ -7,4 +7,8 @@ export interface StepContext {
   words: RuleWords;
   /** Само правило: себя оно не запускает */
   selfId: string | null;
+  /** Текст с подстановками последнего запуска */
+  example: (text: string) => string;
+  /** Проверки, в ветках которых лежит шаг: от них свои подстановки */
+  checks: readonly string[];
 }

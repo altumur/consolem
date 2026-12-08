@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { useT } from "../../../core/i18n/I18n";
 import { Button } from "../../../ui/Button";
@@ -6,9 +6,11 @@ import { Dialog } from "../../../ui/Dialog";
 import { useLists } from "../queries";
 import { inputMs, localInput } from "../../../core/zone";
 import { useNow } from "../../../core/now";
+import { useScheduleText } from "../schedule/useScheduleText";
 import { MANUAL_MAX, useModes } from "./useModes";
 
 const TERMS = [30, 60, 120, 240, 480] as const;
+const FIRST = 60;
 const NAMES = 4;
 
 /** Включить режим вручную на срок; null — «Обычная работа». */
@@ -18,10 +20,12 @@ export function TurnOnDialog({ id, onClose }: { id: string | null; onClose: () =
   const now = useNow(1000);
   const { modes, current } = useLists();
   const { name, bySchedule, offRules, turnOn } = useModes();
-  const [term, setTerm] = useState<number>(60);
+  const [term, setTerm] = useState<number>(FIRST);
+  const radio = useRef<HTMLInputElement>(null);
   const [time, setTime] = useState(() =>
     intl.formatDate(Date.now() + 3_600_000, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
   );
+  const { when } = useScheduleText();
   const mode = modes.find((m) => m.id === id);
   const list = offRules(mode);
   const until = term ? new Date(now + term * 60_000) : at(time, now);
@@ -31,6 +35,7 @@ export function TurnOnDialog({ id, onClose }: { id: string | null; onClose: () =
     <Dialog
       title={t("rules.mode.turnOnTitle", { name: name(id) })}
       onClose={onClose}
+      focus={radio}
       foot={
         <>
           <Button onClick={onClose}>{t("common.cancel")}</Button>
@@ -62,7 +67,13 @@ export function TurnOnDialog({ id, onClose }: { id: string | null; onClose: () =
         <legend>{t("rules.mode.howLong")}</legend>
         {[...TERMS, 0].map((min) => (
           <label key={min} className="msw-o">
-            <input type="radio" name="term" checked={term === min} onChange={() => setTerm(min)} />
+            <input
+              ref={min === FIRST ? radio : undefined}
+              type="radio"
+              name="term"
+              checked={term === min}
+              onChange={() => setTerm(min)}
+            />
             {t("rules.mode.term", { min })}
           </label>
         ))}
@@ -81,11 +92,8 @@ export function TurnOnDialog({ id, onClose }: { id: string | null; onClose: () =
         </div>
       ) : (
         <p role="status">
-          {t("rules.mode.willBe", {
-            at: until,
-            name: name(id),
-            next: name(bySchedule(new Date(until.getTime() + 1000))?.id),
-          })}
+          {t("rules.mode.before")} <b>{when(until)}</b>{" "}
+          {t("rules.mode.willBe", { name: name(id), next: name(bySchedule(new Date(until.getTime() + 1000))?.id) })}
         </p>
       )}
       <p className="sub">{t("rules.mode.limitHint")}</p>

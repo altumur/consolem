@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { createDayGroup, deleteDayGroup, putDayGroup } from "../../../core/api/gen/contract";
 import type { DayGroup, DayGroupWrite } from "../../../core/api/gen/contract.schemas";
@@ -13,7 +13,7 @@ import { toast } from "../../../ui/toasts";
 import { PageHead } from "../parts";
 import { dayGroupsQuery, useAct, useLists } from "../queries";
 import { useNow } from "../../../core/now";
-import { usePage } from "../view";
+import { usePage, useView } from "../view";
 import { GroupRule } from "./GroupRule";
 import { iso, nextDays } from "./math";
 import { useScheduleText } from "./useScheduleText";
@@ -27,22 +27,24 @@ export function DaysPage() {
   const { can } = useSystem();
   const { groups } = useLists();
   const act = useAct();
+  const [fresh, setFresh] = useState("");
   const add = async () => {
     const rules: DayGroupWrite["rules"] = [{ type: "range", from: iso(new Date()), to: "", yearly: false }];
     const res = await act(KEYS, () => createDayGroup({ name: t("rules.days.new"), rules }));
     if (!res) return;
     const { id, version, name } = res.value;
-    toast(t("rules.days.added", { name }), {
-      label: t("common.undo"),
-      run: () => void act(KEYS, () => deleteDayGroup(id, ifMatch(version))),
-    });
+    setFresh(id);
+    const undo = async () => {
+      if (await act(KEYS, () => deleteDayGroup(id, ifMatch(version)))) toast(t("rules.undone"));
+    };
+    toast(t("rules.days.added", { name }), { label: t("common.undo"), run: () => void undo() });
   };
   return (
     <>
       <PageHead under={t("rules.schedules")} title={t("rules.days")} sub={t("rules.days.sub")} />
       <div className="sc">
         {groups.map((g) => (
-          <GroupCard key={g.id} group={g} />
+          <GroupCard key={g.id} group={g} fresh={g.id === fresh} />
         ))}
         {can("createDayGroup") && (
           <div className="rl-foot">
@@ -58,7 +60,8 @@ export function DaysPage() {
   );
 }
 
-function GroupCard({ group: g }: { group: DayGroup }) {
+/** fresh — только что добавлена: сразу назвать. */
+function GroupCard({ group: g, fresh }: { group: DayGroup; fresh: boolean }) {
   const t = useT();
   const text = useScheduleText();
   const client = useQueryClient();
@@ -76,31 +79,48 @@ function GroupCard({ group: g }: { group: DayGroup }) {
       .filter((o) => o.dayGroupId === g.id)
       .map(text.special)
       .join(", ");
-  const save = async (next: DayGroupWrite) => {
-    const res = await act(KEYS, () => putDayGroup(g.id, next, ifMatch(g.version)));
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!fresh) return;
+    input.current?.scrollIntoView({ block: "center" });
+    input.current?.select();
+  }, [fresh]);
+  const card = useRef<HTMLDivElement>(null);
+  const shown = useView((s) => s.dayGroup) === g.id;
+  useEffect(() => {
+    if (shown) card.current?.scrollIntoView({ block: "center" });
+  }, [shown]);
+  const save = async (next: Partial<DayGroupWrite>, what: "name" | "add" | "drop" | "dates") => {
+    const res = await act(KEYS, () => putDayGroup(g.id, { ...bodyOf(g), ...next }, ifMatch(g.version)));
     if (!res) return;
-    toast(t("rules.days.saved", { name: res.value.name }), {
-      label: t("common.undo"),
-      run: () => void act(KEYS, () => putDayGroup(g.id, bodyOf(g), ifMatch(res.value.version))),
-    });
+    const undo = async () => {
+      if (await act(KEYS, () => putDayGroup(g.id, bodyOf(g), ifMatch(res.value.version)))) toast(t("rules.undone"));
+    };
+    toast(t("rules.days.saved", { name: res.value.name, what }), { label: t("common.undo"), run: () => void undo() });
   };
   const commit = async () => {
     const fresh = client.getQueryData(dayGroupsQuery.queryKey)?.find((x) => x.id === g.id) ?? g;
     if (await act(KEYS, () => deleteDayGroup(g.id, ifMatch(fresh.version)))) toast(t("rules.days.deleted"));
   };
-  const add = (rule: DayGroupWrite["rules"][number]) => void save({ ...bodyOf(g), rules: [...g.rules, rule] });
+  const add = (rule: DayGroupWrite["rules"][number]) => void save({ rules: [...g.rules, rule] }, "add");
   return (
-    <div className={pending ? "card sch-grp pending" : "card sch-grp"} role="group" aria-label={g.name}>
+    <div
+      ref={card}
+      className={["card sch-grp", pending && "pending", shown && "acc-flash"].filter(Boolean).join(" ")}
+      role="group"
+      aria-label={g.name}
+    >
       <div className="ch sch-gh">
         <input
           key={g.name}
+          ref={input}
           type="text"
           aria-label={t("rules.days.name")}
           defaultValue={g.name}
           disabled={!editable}
           onBlur={(e) => {
             const name = e.target.value.trim();
-            if (name && name !== g.name) void save({ ...bodyOf(g), name });
+            if (name && name !== g.name) void save({ name }, "name");
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter") e.currentTarget.blur();
@@ -117,9 +137,13 @@ function GroupCard({ group: g }: { group: DayGroup }) {
           <GroupRule
             key={`${i}${JSON.stringify(r)}`}
             rule={r}
+            n={i + 1}
             onChange={
               editable
-                ? (next) => void save({ ...bodyOf(g), rules: next ? g.rules.with(i, next) : g.rules.toSpliced(i, 1) })
+                ? (next) =>
+                    void (next
+                      ? save({ rules: g.rules.with(i, next) }, "dates")
+                      : save({ rules: g.rules.toSpliced(i, 1) }, "drop"))
                 : null
             }
           />
@@ -142,20 +166,20 @@ function GroupCard({ group: g }: { group: DayGroup }) {
         </p>
         <p className="sub">
           {t(uses.length ? "rules.days.uses" : "rules.days.noUses")}
-          {uses.map((s) => (
+          {uses.map((s, i) => (
             <span key={s.id}>
-              {" "}
+              {i > 0 ? ", " : " "}
               <button type="button" className="lk" onClick={() => open({ type: "schedule", id: s.id })}>
                 {s.name}
               </button>
               {` (${what(s)})`}
             </span>
           ))}
+          {pending && ` · ${t("rules.days.deleting")}`}
         </p>
       </div>
       {deleting && (
         <Confirm
-          danger
           title={t("rules.days.deleteTitle")}
           action={t("rules.deleteDo", { n: 1 })}
           count={1}
@@ -164,9 +188,9 @@ function GroupCard({ group: g }: { group: DayGroup }) {
         >
           <p>{t("rules.deleteLoss")}</p>
           <ul className="bk-del">
-            <li>{`«${g.name}»`}</li>
+            <li>{`«${g.name}» — ${text.days(g)}`}</li>
           </ul>
-          <p>{t(uses.length ? "rules.days.deleteUses" : "rules.days.noUses")}</p>
+          <p>{t(uses.length ? "rules.days.deleteUses" : "rules.days.unused")}</p>
           {uses.length > 0 && (
             <ul className="bk-del">
               {uses.map((s) => (

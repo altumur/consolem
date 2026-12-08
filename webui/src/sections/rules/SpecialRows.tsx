@@ -1,22 +1,23 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
-import type { Schedule } from "../../core/api/gen/contract.schemas";
+import type { Schedule, ScheduleWrite } from "../../core/api/gen/contract.schemas";
 import { usePending } from "../../core/deletion/deletion";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Chevron } from "../../ui/Chevron";
 import { Icon } from "../../ui/Icon";
-import { Marked } from "../../ui/Marked";
 import { useLists } from "./queries";
 import { isActive } from "./schedule/math";
 import { usesOf } from "./schedule/uses";
 import { useNow } from "../../core/now";
 import { pageOption, type Page } from "../../core/nav/rulesPage";
-import { usePage } from "./view";
+import { useScheduleText } from "./schedule/useScheduleText";
+import { usePage, useView } from "./view";
 
 interface RowProps {
   page: Page;
   icon: ReactNode;
   label: ReactNode;
+  title?: string;
   count?: number | undefined;
   tag?: string | undefined;
   level?: number;
@@ -24,7 +25,7 @@ interface RowProps {
   open?: boolean;
   onToggle?: () => void;
 }
-function Row({ page, icon, label, count, tag, level = 0, pending, open, onToggle }: RowProps) {
+function Row({ page, icon, label, title, count, tag, level = 0, pending, open, onToggle }: RowProps) {
   const at = usePage();
   // Раскрытая строка «Расписания» ведёт на первое расписание: выбрано оно, а не строка
   const current = !open && pageOption(at.page) === pageOption(page);
@@ -33,6 +34,7 @@ function Row({ page, icon, label, count, tag, level = 0, pending, open, onToggle
       className={["n", current && "on", pending && "pending"].filter(Boolean).join(" ")}
       style={{ "--l": level } as CSSProperties}
       role="treeitem"
+      title={title}
       aria-selected={current}
       {...(onToggle && { "aria-expanded": open })}
       tabIndex={0}
@@ -54,8 +56,8 @@ function Row({ page, icon, label, count, tag, level = 0, pending, open, onToggle
       </span>
       <span className="ici">{icon}</span>
       <span className="nm">{label}</span>
+      {tag !== undefined && <span className="sch-tn">{tag}</span>}
       <span className="n-meta">
-        {tag !== undefined && <span className="sch-tn">{tag}</span>}
         <span className="n-cnt">{count === 0 ? null : count}</span>
         <span className="n-tail" />
         <span className="n-fav" />
@@ -66,27 +68,27 @@ function Row({ page, icon, label, count, tag, level = 0, pending, open, onToggle
 }
 
 /** Обзор, режимы, расписания, «Между камерами». */
-export function SpecialRows({ q }: { q: string }) {
+export function SpecialRows() {
   const t = useT();
   const { can } = useSystem();
   const { schedules, groups, modes } = useLists();
   const { page } = usePage();
   const inside = page.type === "schedule" || page.type === "days" || page.type === "newSchedule";
   const [shown, setShown] = useState<boolean | null>(null);
-  const open = shown ?? (inside || q !== "");
-  const first = schedules[0];
-  const list = schedules.filter((s) => s.name.toLowerCase().includes(q));
-  const match = (label: string) => label.toLowerCase().includes(q);
+  const open = shown ?? inside;
+  const last = useView((s) => s.schedule);
+  const first = schedules.find((s) => s.id === last) ?? schedules[0];
+  const fresh = useView((s) => s.newSchedule);
+  const list = [
+    ...schedules.filter((s) => !s.owner && !s.builtin),
+    null,
+    ...schedules.filter((s) => s.owner),
+    ...schedules.filter((s) => s.builtin),
+  ];
   return (
     <>
-      {match(t("rules.overview")) && (
-        <Row
-          page={{ type: "overview" }}
-          icon={<Icon name="layout-dashboard" size={18} />}
-          label={t("rules.overview")}
-        />
-      )}
-      {can("getModes") && match(t("rules.modes")) && (
+      <Row page={{ type: "overview" }} icon={<Icon name="layout-dashboard" size={18} />} label={t("rules.overview")} />
+      {can("getModes") && (
         <Row
           page={{ type: "modes" }}
           icon={<Icon name="clock" size={18} />}
@@ -94,9 +96,9 @@ export function SpecialRows({ q }: { q: string }) {
           count={modes.length}
         />
       )}
-      {can("listSchedules") && (match(t("rules.schedules")) || list.length > 0) && (
+      {can("listSchedules") && (
         <Row
-          page={first ? { type: "schedule", id: first.id } : { type: "newSchedule", from: "" }}
+          page={first ? { type: "schedule", id: first.id } : { type: "newSchedule" }}
           icon={<Icon name="calendar-days" size={18} />}
           label={t("rules.schedules")}
           count={schedules.length}
@@ -104,8 +106,16 @@ export function SpecialRows({ q }: { q: string }) {
           onToggle={() => setShown(!open)}
         />
       )}
-      {can("listSchedules") && open && list.map((s) => <ScheduleRow key={s.id} schedule={s} q={q} />)}
-      {can("listDayGroups") && open && match(t("rules.days")) && (
+      {can("listSchedules") &&
+        open &&
+        list.map((s) =>
+          s ? (
+            <SavedRow key={s.id} schedule={s} />
+          ) : (
+            fresh && <ScheduleRow key="new" page={{ type: "newSchedule" }} plan={fresh} tag={t("rules.sch.new")} />
+          ),
+        )}
+      {can("listDayGroups") && open && (
         <Row
           page={{ type: "days" }}
           icon={<Icon name="wrench" size={18} />}
@@ -114,36 +124,47 @@ export function SpecialRows({ q }: { q: string }) {
           level={1}
         />
       )}
-      {can("getScenarios") && match(t("rules.between")) && (
+      {can("getScenarios") && (
         <Row page={{ type: "between" }} icon={<Icon name="wrench" size={18} />} label={t("rules.between")} />
       )}
     </>
   );
 }
 
-function ScheduleRow({ schedule: s, q }: { schedule: Schedule; q: string }) {
+interface PlanProps {
+  page: Page;
+  plan: ScheduleWrite;
+  tag?: string | undefined;
+  count?: number;
+  pending?: boolean;
+}
+function ScheduleRow({ plan: s, ...row }: PlanProps) {
   const t = useT();
-  const { groups, rules, modes } = useLists();
-  const now = useNow(30_000);
-  const pending = usePending(s.id);
-  const active = isActive(s, groups, new Date(now));
+  const { groups } = useLists();
+  const { full } = useScheduleText();
+  const active = isActive(s, groups, new Date(useNow(30_000)));
   const label = t(active ? "rules.sch.active" : "rules.sch.inactive");
   return (
     <Row
-      page={{ type: "schedule", id: s.id }}
+      {...row}
       level={1}
-      icon={<span className={active ? "sch-dot" : "sch-dot off"} role="img" aria-label={label} title={label} />}
-      label={<Marked text={s.name} q={q} />}
-      pending={pending !== undefined}
-      tag={
-        pending
-          ? t("delete.row", { n: Math.ceil(pending.leftMs / 1000) })
-          : s.builtin
-            ? t("rules.sch.builtin")
-            : s.owner
-              ? t("rules.sch.local")
-              : undefined
-      }
+      icon={<span className={active ? "sch-dot" : "sch-dot off"} role="img" aria-label={label} />}
+      label={s.name}
+      title={[s.name, full(s), label].join("\n")}
+    />
+  );
+}
+function SavedRow({ schedule: s }: { schedule: Schedule }) {
+  const t = useT();
+  const { rules, modes } = useLists();
+  const pending = usePending(s.id) !== undefined;
+  const tag = pending ? "deleting" : s.owner ? "local" : s.builtin ? "builtin" : null;
+  return (
+    <ScheduleRow
+      page={{ type: "schedule", id: s.id }}
+      plan={s}
+      pending={pending}
+      tag={tag ? t(`rules.sch.${tag}`) : undefined}
       count={usesOf(s.id, rules, modes).length}
     />
   );

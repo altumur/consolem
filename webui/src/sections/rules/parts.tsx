@@ -68,7 +68,7 @@ export function Card({ title, error, actions, children }: CardProps) {
 interface SegmentProps<T extends string> {
   label: string;
   className?: string;
-  options: readonly { id: T; label: ReactNode }[];
+  options: readonly { id: T; label: ReactNode; title?: string }[];
   value: T;
   disabled?: boolean;
   onChange: (value: T) => void;
@@ -85,6 +85,7 @@ export function Segment<T extends string>(props: SegmentProps<T>) {
           role="radio"
           aria-checked={o.id === value}
           className={o.id === value ? "on" : undefined}
+          title={o.title}
           disabled={disabled}
           onClick={() => onChange(o.id)}
         >
@@ -92,6 +93,31 @@ export function Segment<T extends string>(props: SegmentProps<T>) {
         </button>
       ))}
     </div>
+  );
+}
+
+type Logic = "any" | "all";
+/** Связка «любое» или «все» — одна на весь блок. */
+export function LogicChips(props: {
+  label: string;
+  value: Logic;
+  names: Record<Logic, string>;
+  onChange: (value: Logic) => void;
+}) {
+  return (
+    <span className="rl-chips rl-logic" role="group" aria-label={props.label}>
+      {(["any", "all"] as const).map((x) => (
+        <button
+          key={x}
+          type="button"
+          aria-pressed={x === props.value}
+          className={x === props.value ? "stchip on" : "stchip"}
+          onClick={() => props.onChange(x)}
+        >
+          <span className="stchip-lab">{props.names[x]}</span>
+        </button>
+      ))}
+    </span>
   );
 }
 
@@ -123,10 +149,11 @@ export function FilterChips<T extends string>(props: {
 interface SwitchLineProps {
   label: string;
   hint: string;
+  title?: string;
   on: boolean;
   onChange: (on: boolean) => void;
 }
-export function SwitchLine({ label, hint, on, onChange }: SwitchLineProps) {
+export function SwitchLine({ label, hint, title, on, onChange }: SwitchLineProps) {
   const id = useId();
   return (
     <div className="ln ln-sw">
@@ -135,7 +162,7 @@ export function SwitchLine({ label, hint, on, onChange }: SwitchLineProps) {
         <br />
         <span className="sub">{hint}</span>
       </div>
-      <Switch on={on} labelId={id} onChange={() => onChange(!on)} />
+      <Switch on={on} labelId={id} {...(title !== undefined && { title })} onChange={() => onChange(!on)} />
     </div>
   );
 }
@@ -143,12 +170,14 @@ export function SwitchLine({ label, hint, on, onChange }: SwitchLineProps) {
 interface IconButtonProps {
   icon: IconName;
   label: string;
+  /** Подсказка, если она короче подписи */
+  tip?: string;
   disabled?: boolean;
   onClick: () => void;
 }
-export function IconButton({ icon, label, disabled, onClick }: IconButtonProps) {
+export function IconButton({ icon, label, tip = label, disabled, onClick }: IconButtonProps) {
   return (
-    <Button small className="btn-icon" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+    <Button small className="btn-icon" aria-label={label} title={tip} disabled={disabled} onClick={onClick}>
       <Icon name={icon} />
     </Button>
   );
@@ -184,8 +213,14 @@ export function NumberInput({ label, value, min, max, onChange }: NumberProps) {
   );
 }
 
+interface LeaveProps {
+  dirty: boolean;
+  title?: string;
+  /** Что пропадёт */
+  children?: ReactNode;
+}
 /** Правка не сохранена: уход со страницы — с вопросом. */
-export function LeaveGuard({ dirty }: { dirty: boolean }) {
+export function LeaveGuard({ dirty, title, children }: LeaveProps) {
   const t = useT();
   const { page } = usePage();
   const option = pageOption(page);
@@ -206,18 +241,24 @@ export function LeaveGuard({ dirty }: { dirty: boolean }) {
   const stay = () => nav.setState({ held: null });
   return (
     <Dialog
-      title={t("rules.leave.title")}
+      title={title ?? t("rules.leave.title")}
       onClose={stay}
       foot={
         <>
           <Button onClick={stay}>{t("rules.leave.stay")}</Button>
-          <Button danger onClick={held}>
+          <Button
+            primary
+            onClick={() => {
+              stay();
+              held();
+            }}
+          >
             {t("rules.leave.go")}
           </Button>
         </>
       }
     >
-      <p>{t("rules.leave.text")}</p>
+      {children ?? <p>{t("rules.leave.text")}</p>}
     </Dialog>
   );
 }

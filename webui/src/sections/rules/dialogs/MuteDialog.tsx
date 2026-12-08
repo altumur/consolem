@@ -7,7 +7,7 @@ import { inputMs, todayIso } from "../../../core/zone";
 import { useNow } from "../../../core/now";
 import { useRuleActions } from "../useRuleActions";
 import { clearMarks } from "../view";
-import { NameList } from "./NameList";
+import { nameItems } from "./NameList";
 import { Option } from "./Options";
 
 const WHEN = ["hour", "day", "until"] as const;
@@ -50,7 +50,12 @@ export function MuteDialog({ ids, onClose }: { ids: readonly string[]; onClose: 
       }
     >
       <p>{t("rules.muteText")}</p>
-      <NameList rules={rules.filter((r) => ids.includes(r.id))} />
+      <ul className="bk-del">
+        {nameItems(
+          rules.filter((r) => ids.includes(r.id)),
+          t,
+        )}
+      </ul>
       <div className="rl-opts" role="radiogroup" aria-label={t("rules.muteDo")}>
         {WHEN.map((w) => (
           <Option
@@ -73,7 +78,7 @@ export function MuteDialog({ ids, onClose }: { ids: readonly string[]; onClose: 
           />
         ))}
       </div>
-      <div className="g">
+      <div className="g" style={{ marginTop: 10 }}>
         <div>
           <label htmlFor={id}>{t("rules.mute.reason")}</label>
           <input
@@ -88,11 +93,12 @@ export function MuteDialog({ ids, onClose }: { ids: readonly string[]; onClose: 
           />
         </div>
       </div>
-      {past && (
+      {!ready && (
         <p className="sub" role="status">
           {t("rules.mute.past")}
         </p>
       )}
+      <p className="sub">{t("rules.muteNote")}</p>
     </Dialog>
   );
 }

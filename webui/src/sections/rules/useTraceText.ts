@@ -21,6 +21,9 @@ const asTrigger = (v: unknown): RuleTrigger | null =>
 const asCondition = (v: unknown): RuleCondition | null =>
   isRecord(v) && typeof v["kind"] === "string" ? (v as unknown as RuleCondition) : null;
 const isCheck = (v: unknown): v is RuleFireChecksItem => isRecord(v) && typeof v["code"] === "string";
+/** Условие режима: консоль его больше не показывает */
+export const isModeCheck = (c: RuleFireChecksItem) =>
+  c.code === "cond" && asCondition((c.params as Params)["condition"])?.kind === "mode";
 
 /** Объекты, которые называет трасса: их имён в правиле может не быть. */
 export function traceUnits(fires: readonly RuleFire[]): string[] {
@@ -104,15 +107,20 @@ export function useTraceText(words: RuleWords, unitName: (uid: string) => string
     if (m.code === "chain.invalid") return issueText(m.code);
     return phrase(m.code, m.params);
   };
-  const check = (c: RuleFireChecksItem): string => phrase(`check.${c.code}`, c.params);
+  const check = (c: RuleFireChecksItem): string =>
+    isModeCheck(c) ? t("rules.trace.modeOff") : phrase(`check.${c.code}`, c.params);
   const step = (s: RuleFireStepsItem): string =>
-    s.action ? words.step(s.action, s.deviceId) : message(s.label) || "—";
+    s.action ? words.step(s.action, { deviceId: s.deviceId }) : message(s.label) || "—";
+  /** Шаг без устройства: оно рядом ссылкой */
+  const bare = (s: RuleFireStepsItem, fill: (text: string) => string): string =>
+    s.action ? words.stepBare(s.action, fill) : fill(message(s.label) || "—");
   const started = (f: RuleFire): string => {
-    const events = f.events.map((e) =>
-      [words.event(e), e.deviceId && unitName(e.deviceId)].filter(Boolean).join(" · "),
-    );
-    return events.join(", ") || t(`rules.by.${f.by}`);
+    const events = f.events
+      .map((e) => [words.event(e), e.deviceId && unitName(e.deviceId)].filter(Boolean).join(" · "))
+      .join(" + ");
+    const by = t(`rules.by.${f.by}`);
+    return f.by === "event" && events ? events : [by, events].filter(Boolean).join(": ");
   };
-  return { message, check, step, started };
+  return { message, check, step, bare, started };
 }
 export type TraceText = ReturnType<typeof useTraceText>;

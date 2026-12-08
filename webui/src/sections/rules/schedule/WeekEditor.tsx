@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useT } from "../../../core/i18n/I18n";
+import { Icon } from "../../../ui/Icon";
 import { Segment } from "../parts";
 import { CopyDay } from "./CopyDay";
 import { DAYS } from "./days";
@@ -23,7 +24,15 @@ export function WeekEditor({ schedule, now, onChange }: EditorProps) {
           className="sch-vseg"
           label={t("rules.sch.view")}
           value={view}
-          options={(["grid", "list"] as const).map((id) => ({ id, label: t(`rules.sch.view.${id}`) }))}
+          options={(["grid", "list"] as const).map((id) => ({
+            id,
+            label: (
+              <>
+                <Icon name={id === "grid" ? "calendar-days" : "list"} />
+                {t(`rules.sch.view.${id}`)}
+              </>
+            ),
+          }))}
           onChange={setView}
         />
         {onChange && view === "grid" && (
@@ -31,7 +40,16 @@ export function WeekEditor({ schedule, now, onChange }: EditorProps) {
             className="sch-mseg"
             label={t("rules.sch.mode")}
             value={mode}
-            options={(["add", "erase"] as const).map((id) => ({ id, label: t(`rules.sch.mode.${id}`) }))}
+            options={(["add", "erase"] as const).map((id) => ({
+              id,
+              title: t(`rules.sch.mode.${id}.tip`),
+              label: (
+                <>
+                  <Icon name={id === "add" ? "plus" : "eraser"} />
+                  {t(`rules.sch.mode.${id}`)}
+                </>
+              ),
+            }))}
             onChange={setMode}
           />
         )}

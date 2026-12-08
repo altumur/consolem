@@ -1,50 +1,59 @@
 import { useQuery } from "@tanstack/react-query";
-import { useId, useRef } from "react";
+import { useRef } from "react";
 import { useT } from "../../../core/i18n/I18n";
 import { useText } from "../../../core/i18n/useText";
 import { referenceQuery } from "../../../core/kinds/queries";
-import type { FieldSchema } from "../../../form/schema";
 import { Menu } from "../../../ui/Menu";
+import { MAIN_VARS } from "../catalog";
 
 interface Props {
-  schema: FieldSchema;
-  required: boolean;
+  label: string;
   value: string;
+  example: (text: string) => string;
+  /** Проверки, в ветках которых лежит шаг: от них свои подстановки */
+  checks?: readonly string[];
   onChange: (value: string) => void;
 }
 /** Текст с подстановками {имя}: список имён даёт система. */
-export function TemplateField({ schema, required, value, onChange }: Props) {
+export function TemplateField({ label, value, example, checks = [], onChange }: Props) {
   const t = useT();
   const text = useText();
-  const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const vars = useQuery(referenceQuery).data?.templateVars ?? [];
+  const shown = vars.filter((v) => (v.checks ? v.checks.some((c) => checks.includes(c)) : MAIN_VARS.test(v.name)));
   const insert = (name: string) => {
     const at = input.current?.selectionStart ?? value.length;
-    onChange(`${value.slice(0, at)}{${name}}${value.slice(at)}`);
+    const to = input.current?.selectionEnd ?? at;
+    onChange(`${value.slice(0, at)}{${name}}${value.slice(to)}`);
   };
   return (
-    <div className="rl-tplf">
-      <label htmlFor={id}>
-        {text(schema["x-label"])}
-        {required && " *"}
-      </label>
+    <div className="rl-f rl-tplf">
       <div className="rl-tpli">
-        <input id={id} ref={input} type="text" value={value} onChange={(e) => onChange(e.target.value)} />
-        {vars.length > 0 && (
+        <input
+          ref={input}
+          type="text"
+          placeholder={label}
+          aria-label={label}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        {shown.length > 0 && (
           <Menu
             button={
               <button type="button" className="rl-vb" aria-label={t("rules.insertVar")} title={t("rules.insertVar")}>
                 {"{…}"}
               </button>
             }
-            items={vars.map((v) => ({
+            items={shown.map((v) => ({
               id: v.name,
-              label: t("rules.var", { name: `{${v.name}}`, label: text(v.label) }),
+              label: <span title={v.checks && text(v.label)}>{`{${v.name}}`}</span>,
               onPick: () => insert(v.name),
             }))}
           />
         )}
+      </div>
+      <div className={/\{[^{}]+\}/.test(value) ? "sub rl-ex on" : "sub rl-ex"}>
+        {t("rules.example", { text: example(value) })}
       </div>
     </div>
   );

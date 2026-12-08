@@ -1,17 +1,17 @@
-import { useQuery } from "@tanstack/react-query";
-import { useWord } from "../../../core/i18n/useWord";
-import type { ObjectMode, Rule, RuleCondition, RuleContent } from "../../../core/api/gen/contract.schemas";
+import { useState } from "react";
+import type { Rule, RuleCondition, RuleContent } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
-import { referenceQuery } from "../../../core/kinds/queries";
-import { useSystem } from "../../../core/kinds/SystemProvider";
+import { useWord } from "../../../core/i18n/useWord";
+import { useNow } from "../../../core/now";
 import { Button } from "../../../ui/Button";
-import { kindsWith } from "../catalog";
-import { useModes } from "../modes/useModes";
-import { Card, IconButton } from "../parts";
-import { useLists } from "../queries";
+import { Card, IconButton, LogicChips } from "../parts";
+import { useLists, useReference } from "../queries";
+import { isActive } from "../schedule/math";
+import { ScheduleDialog } from "../schedule/ScheduleDialog";
 import { ScheduleSelect } from "../schedule/ScheduleSelect";
-import { usePage } from "../view";
-import { type RuleWords } from "../words";
+import { useScheduleText } from "../schedule/useScheduleText";
+import type { RuleWords } from "../words";
+import { ModeFlags } from "./ModeFlags";
 import { TargetButton } from "./TargetButton";
 
 interface Props {
@@ -25,17 +25,18 @@ interface Props {
 export function ConditionsCard({ content: c, rule, words, error, onChange }: Props) {
   const t = useT();
   const word = useWord();
-  const reference = useQuery(referenceQuery).data;
+  const reference = useReference();
   // Условие «режим» устарело: вместо него режим сам выключает правила
   const catalog = (reference?.ruleConditions ?? []).filter((x) => x.kind !== "mode");
-  const any = c.condLogic === "any";
+  const many = c.conditions.length > 1;
+  const any = many && c.condLogic === "any";
   const set = (conditions: RuleCondition[]) => onChange({ ...c, conditions });
   const fresh = (kind: string): RuleCondition =>
     catalog.find((x) => x.kind === kind)?.target ? { kind, target: null, value: true } : { kind };
   return (
     <Card title={t("rules.cond")} error={error}>
       {c.conditions.map((x, i) => (
-        <div className="rl-row" key={i}>
+        <div className="rl-row" key={i} {...(x.kind === "mode" && { style: { display: "none" } })}>
           <div className="rl-n">{t(i === 0 ? "rules.if" : any ? "rules.sum.or" : "rules.sum.and")}</div>
           <div className="rl-f">
             <select
@@ -44,7 +45,7 @@ export function ConditionsCard({ content: c, rule, words, error, onChange }: Pro
               onChange={(e) => set(c.conditions.with(i, fresh(e.target.value)))}
             >
               {!catalog.some((k) => k.kind === x.kind) && (
-                <option value={x.kind}>{word(`rules.cond.${x.kind}`, x.kind)}</option>
+                <option value={x.kind}>{t("rules.absent", { name: word(`rules.cond.${x.kind}`, x.kind) })}</option>
               )}
               {catalog.map(({ kind }) => (
                 <option key={kind} value={kind}>
@@ -53,137 +54,99 @@ export function ConditionsCard({ content: c, rule, words, error, onChange }: Pro
               ))}
             </select>
           </div>
-          <ConditionFields
-            condition={x}
-            rule={rule}
-            words={words}
-            n={i + 1}
-            fromEvent={c.start === "event"}
-            onChange={(next) => set(c.conditions.with(i, next))}
-          />
+          {x.kind === "time" ? (
+            <TimeFields condition={x} rule={rule} name={c.name} onChange={(next) => set(c.conditions.with(i, next))} />
+          ) : (
+            <TargetButton
+              target={x.target ?? null}
+              kinds={words.conditionKinds(x.kind)}
+              words={words}
+              use="then"
+              fromEvent={c.start === "event"}
+              onChange={(target) => set(c.conditions.with(i, { ...x, target }))}
+            />
+          )}
+          {x.kind === "armed" && (
+            <div className="rl-f">
+              <select
+                aria-label={t("rules.condState", { n: i + 1 })}
+                value={x.value === false ? "no" : "yes"}
+                onChange={(e) => set(c.conditions.with(i, { ...x, value: e.target.value === "yes" }))}
+              >
+                <option value="yes">{t("rules.cond.armed.is.yes")}</option>
+                <option value="no">{t("rules.cond.armed.is.no")}</option>
+              </select>
+            </div>
+          )}
           <IconButton icon="x" label={t("rules.remove")} onClick={() => set(c.conditions.toSpliced(i, 1))} />
         </div>
       ))}
+      {!c.conditions.length && <p className="sub">{t("rules.cond.none")}</p>}
       <div className="rl-foot">
         {catalog[0] && (
           <Button small onClick={() => set([...c.conditions, fresh(catalog[0]?.kind ?? "time")])}>
             {t("rules.addCond")}
           </Button>
         )}
-        {c.conditions.length > 1 && reference?.ruleFeatures?.includes("condAny") && (
-          <div className="rl-chips rl-logic" role="radiogroup" aria-label={t("rules.f.condLogic")}>
-            {(["all", "any"] as const).map((x) => (
-              <button
-                key={x}
-                type="button"
-                role="radio"
-                aria-checked={(c.condLogic ?? "all") === x}
-                className={(c.condLogic ?? "all") === x ? "stchip on" : "stchip"}
-                onClick={() => onChange({ ...c, condLogic: x })}
-              >
-                <span className="stchip-lab">{t(`rules.cond.logic.${x}`)}</span>
-              </button>
-            ))}
-          </div>
+        {many && reference?.ruleFeatures?.includes("condAny") && (
+          <LogicChips
+            label={t("rules.f.condLogic")}
+            value={any ? "any" : "all"}
+            names={{ any: t("rules.cond.logic.any"), all: t("rules.cond.logic.all") }}
+            onChange={(condLogic) => onChange({ ...c, condLogic })}
+          />
         )}
       </div>
-      {rule && <ModeFlags rule={rule} />}
-      <p className="sub">{t(any ? "rules.cond.anyHint" : "rules.cond.hint")}</p>
+      <ModeFlags rule={rule} />
+      <p className="sub">
+        {t(any ? "rules.cond.anyHint" : "rules.cond.allHint")} {t("rules.cond.more")}
+      </p>
     </Card>
   );
 }
 
-interface FieldsProps {
+interface TimeProps {
   condition: RuleCondition;
   rule: Rule | null;
-  words: RuleWords;
-  n: number;
-  fromEvent: boolean;
+  /** Название правила в черновике */
+  name: string;
   onChange: (c: RuleCondition) => void;
 }
-function ConditionFields({ condition: c, rule, words, n, fromEvent, onChange }: FieldsProps) {
+/** Условие «Время»: расписание, его правка и что в нём сейчас. */
+function TimeFields({ condition: c, rule, name, onChange }: TimeProps) {
   const t = useT();
-  const word = useWord();
-  const { kinds } = useSystem();
-  const desc = useQuery(referenceQuery).data?.ruleConditions.find((x) => x.kind === c.kind);
-  if (c.kind === "time")
-    return (
+  const now = useNow(30_000);
+  const { schedules, groups } = useLists();
+  const { full } = useScheduleText();
+  const [open, setOpen] = useState(false);
+  const schedule = schedules.find((s) => s.id === c.scheduleId);
+  const active = schedule && isActive(schedule, groups, new Date(now));
+  return (
+    <>
       <div className="rl-f">
         <ScheduleSelect
           label={t("rules.cond.time")}
           value={c.scheduleId ?? ""}
-          ruleId={rule?.id ?? null}
+          rule={{ id: rule?.id ?? null, name }}
           onChange={(scheduleId) => onChange({ ...c, scheduleId })}
         />
       </div>
-    );
-  return (
-    <>
-      <div className="rl-f">
-        <TargetButton
-          target={c.target ?? null}
-          kinds={kindsWith(kinds, desc?.implements)}
-          words={words}
-          fromEvent={fromEvent}
-          onChange={(target) => onChange({ ...c, target })}
+      {schedule && (
+        <Button small onClick={() => setOpen(true)}>
+          {t(schedule.builtin ? "rules.look" : "rules.edit")}
+        </Button>
+      )}
+      <div className="sub rl-cond-sub">
+        {schedule ? `${full(schedule)} · ${t(active ? "rules.nowOn" : "rules.nowOff")}` : t("rules.cond.gone")}
+      </div>
+      <div className="sub rl-cond-sub">{t("rules.cond.timeHint")}</div>
+      {open && schedule && (
+        <ScheduleDialog
+          schedule={schedule}
+          from={{ type: "rule", id: rule?.id ?? "" }}
+          onClose={() => setOpen(false)}
         />
-      </div>
-      <div className="rl-f">
-        <select
-          aria-label={t("rules.condState", { n })}
-          value={c.value === false ? "no" : "yes"}
-          onChange={(e) => onChange({ ...c, value: e.target.value === "yes" })}
-        >
-          {(["yes", "no"] as const).map((x) => (
-            <option key={x} value={x}>
-              {word(`rules.cond.${c.kind}.is.${x}`, t(`common.${x}`))}
-            </option>
-          ))}
-        </select>
-      </div>
+      )}
     </>
-  );
-}
-
-/** Режимы, которые выключают правило. Правит документ режимов, поэтому сразу. */
-function ModeFlags({ rule }: { rule: Rule }) {
-  const t = useT();
-  const { can } = useSystem();
-  const { modes, current } = useLists();
-  const { open } = usePage();
-  const { change } = useModes();
-  if (!modes.length) return null;
-  const toggle = (m: ObjectMode) => {
-    const off = m.off ?? { all: false, ruleIds: [] };
-    const ruleIds = off.ruleIds.includes(rule.id)
-      ? off.ruleIds.filter((id) => id !== rule.id)
-      : [...off.ruleIds, rule.id];
-    void change(m.id, { off: { ...off, ruleIds } });
-  };
-  return (
-    <fieldset className="rl-tags">
-      <legend>{t("rules.offModes")}</legend>
-      {modes.map((m) => (
-        <label className="um-ck" key={m.id}>
-          <input
-            type="checkbox"
-            checked={m.off?.all === true || (m.off?.ruleIds.includes(rule.id) ?? false)}
-            disabled={m.off?.all === true || !can("putModes")}
-            onChange={() => toggle(m)}
-          />
-          <span className="sch-sw" style={{ background: m.color ?? "var(--mu)" }} />
-          <span>
-            {m.name} {m.off?.all && <span className="sub">{t("rules.offModes.all")}</span>}
-            {current?.modeId === m.id && <span className="sub">{t("rules.offModes.now")}</span>}
-          </span>
-        </label>
-      ))}
-      <p className="sub">
-        {t("rules.offModes.hint")}{" "}
-        <button type="button" className="lk" onClick={() => open({ type: "modes" })}>
-          {t("rules.modes")}
-        </button>
-      </p>
-    </fieldset>
   );
 }

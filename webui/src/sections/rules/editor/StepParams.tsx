@@ -1,0 +1,204 @@
+import type { ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useT } from "../../../core/i18n/I18n";
+import { useWord } from "../../../core/i18n/useWord";
+import { useSystem } from "../../../core/kinds/SystemProvider";
+import { unitQuery } from "../../../core/units/queries";
+import type { RuleTarget } from "../../../core/api/gen/contract.schemas";
+import { asFields } from "../../../form/schema";
+import { actionFields, eventOf, systemKey } from "../catalog";
+import { isUnitStep, without } from "../model";
+import { useLists, useReference } from "../queries";
+import { NUMBERS, relayState, STEPS, withRelayState, type RelayState, type StepField } from "../stepTable";
+import { stepKey, type Action } from "../stepWords";
+import { useUnitsOf } from "../useUnitsOf";
+import type { StepContext } from "./context";
+import { EndEvents } from "./EndEvents";
+import { RoleSelect } from "./RoleSelect";
+import { TemplateField } from "./TemplateField";
+
+type Values = Readonly<Record<string, unknown>>;
+interface Props extends StepContext {
+  step: Action;
+  values: Values;
+  onChange: (values: Record<string, unknown>) => void;
+}
+const str = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : "");
+
+/** Поля известного консоли шага — в одной строке с ним. */
+export function StepParams(props: Props) {
+  const { step, values } = props;
+  const { kinds } = useSystem();
+  const reference = useReference();
+  const key = stepKey(step);
+  // Необязательного поля, которого система не объявила, нет и в форме
+  const declared = new Set(
+    isUnitStep(step)
+      ? actionFields(kinds, step.action, undefined, values).fields.map(([id]) => id)
+      : reference?.ruleActions.find((a) => systemKey(a) === key)?.fields.map((f) => f.id),
+  );
+  return (STEPS[key]?.fields ?? [])
+    .filter((f) => !f.on || f.on(values))
+    .filter((f) => !f.optional || declared.has(f.id) || values[f.id] !== undefined)
+    .map((f) => <StepInput key={f.id} field={f} {...props} />);
+}
+
+function StepInput({ field, step, values, onChange, ...ctx }: Props & { field: StepField }) {
+  const { content, words, selfId, example, checks } = ctx;
+  const t = useT();
+  const word = useWord();
+  const { kinds } = useSystem();
+  const reference = useReference();
+  const { rules } = useLists();
+  const key = stepKey(step);
+  const { id } = field;
+  const value = values[id];
+  const name = word(`rules.param.${key}.${id}`, word(`rules.param.${id}`, id));
+  const label = field.optional ? t("rules.optional", { label: name }) : name;
+  const set = (v: unknown) => {
+    const rest = without(values, id);
+    onChange(v === undefined || v === "" ? rest : { ...rest, [id]: v });
+  };
+  const choice = (options: readonly Option[], pickFirst = !field.optional && !value) => (
+    <Choice
+      label={name}
+      value={str(value)}
+      options={pickFirst ? [["", t("rules.pick")], ...options] : options}
+      onChange={set}
+    />
+  );
+  switch (field.type) {
+    case "template":
+      return <TemplateField label={label} value={str(value)} example={example} checks={checks} onChange={set} />;
+    case "role":
+      return <RoleSelect label={name} value={str(value) || null} empty={t("rules.pick")} onChange={set} />;
+    case "rule":
+      return choice(
+        [["", t("rules.pick")], ...rules.filter((r) => r.id !== selfId).map((r): Option => [r.id, r.name])],
+        false,
+      );
+    case "archive":
+      return <ArchiveSelect step={key} value={str(value)} label={name} onChange={set} />;
+    case "preset":
+    case "operation": {
+      const target = isUnitStep(step) ? step.target : null;
+      return <UnitOptions id={field.type} label={label} target={target} value={str(value)} onChange={set} />;
+    }
+    case "endEvents":
+      return <EndEvents value={value} until={values["duration"] === "endEvent"} words={words} onChange={set} />;
+    case "relay":
+      return (
+        <Choice
+          label={name}
+          value={relayState(values)}
+          options={(["pulse", "on", "off"] as const).map((x): Option => [x, t(`rules.value.state.${x}`)])}
+          onChange={(v) => onChange(withRelayState(values, v as RelayState))}
+        />
+      );
+    case "enum":
+    case "detector": {
+      const schema = isUnitStep(step)
+        ? actionFields(kinds, step.action, undefined, values).fields.find(([x]) => x === id)?.[1]
+        : asFields(
+            reference?.ruleActions.find((a) => systemKey(a) === key)?.fields.find((f) => f.id === id)?.schema ?? {},
+          );
+      const all = field.options ?? schema?.enum?.map(String) ?? [];
+      const shown = all.filter((x) => id !== "duration" || x === value || !schema?.enum || schema.enum.includes(x));
+      const ends = content.start === "event" && content.triggers.some((x) => eventOf(words.events, x)?.event.ends);
+      const noEnd = id === "duration" && value !== "event" && !ends;
+      return choice(shown.map((x): Option => [x, words.valueOf(step, id, x), noEnd && x === "event"]));
+    }
+    default:
+      return (
+        <div className="rl-f">
+          <input
+            type="text"
+            placeholder={label}
+            aria-label={label}
+            title={label}
+            value={str(value)}
+            onChange={(e) => {
+              const typed = e.target.value;
+              set(NUMBERS.has(id) && typed.trim() !== "" && !Number.isNaN(Number(typed)) ? Number(typed) : typed);
+            }}
+          />
+        </div>
+      );
+  }
+}
+
+type Option = readonly [id: string, label: ReactNode, disabled?: boolean];
+interface ChoiceProps {
+  label: string;
+  value: string;
+  options: readonly Option[];
+  onChange: (value: string) => void;
+}
+function Choice({ label, value, options, onChange }: ChoiceProps) {
+  return (
+    <div className="rl-f">
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map(([id, text, disabled]) => (
+          <option key={id} value={id} disabled={disabled}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+/** Архив: у записи — свой архив камеры, у проверки — основная запись. */
+function ArchiveSelect({ step, ...props }: Omit<ChoiceProps, "options"> & { step: string }) {
+  const t = useT();
+  const { units } = useUnitsOf({ implements: ["vms.archive/1"] });
+  const own = t(step === "scan" ? "rules.arch.main" : step === "replicate" ? "rules.arch.replica" : "rules.arch.own");
+  const unknown: Option[] =
+    props.value && !units.some((u) => u.uid === props.value) ? [[props.value, props.value]] : [];
+  return <Choice {...props} options={[["", own], ...units.map((u): Option => [u.uid, u.name]), ...unknown]} />;
+}
+
+interface OfUnitProps extends Omit<ChoiceProps, "options"> {
+  id: "preset" | "operation";
+  target: RuleTarget | null;
+}
+/** Что умеет сама цель: её пресеты или команды. Цель не одна — значение набирают. */
+function UnitOptions({ id, target, ...props }: OfUnitProps) {
+  const t = useT();
+  const word = useWord();
+  const only = target?.include.length === 1 && !target.include[0]?.area ? target.include[0]?.uid : undefined;
+  const { data } = useQuery({ ...unitQuery(only ?? ""), enabled: only !== undefined });
+  const own = only === undefined ? undefined : data?.properties;
+  const options =
+    id === "preset"
+      ? presetOptions(own)
+      : strings(own?.["operations"]).map((x): Option => [x, word(`unit.op.${x}`, x)]);
+  if (options.length)
+    return <Choice {...props} options={props.value ? options : [["", t("rules.pick")], ...options]} />;
+  return (
+    <div className="rl-f">
+      <input
+        type="text"
+        placeholder={props.label}
+        aria-label={props.label}
+        title={props.label}
+        value={props.value}
+        onChange={(e) => props.onChange(e.target.value)}
+      />
+    </div>
+  );
+}
+const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
+interface Preset {
+  n: number;
+  name?: string;
+}
+function presetOptions(own: Values | undefined): Option[] {
+  const list = Array.isArray(own?.["presets"]) ? (own["presets"] as Preset[]) : [];
+  const max = own?.["presetMax"];
+  const numbers = typeof max === "number" ? Array.from({ length: max }, (_, i) => i + 1) : list.map((p) => p.n);
+  return numbers.map((n) => {
+    const name = list.find((p) => p.n === n)?.name;
+    return [String(n), name ? `${n} · ${name}` : String(n)];
+  });
+}

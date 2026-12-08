@@ -1,13 +1,12 @@
-import { useId } from "react";
+import { useState } from "react";
 import { useT } from "../../../core/i18n/I18n";
 import { useText } from "../../../core/i18n/useText";
-import { useSystem } from "../../../core/kinds/SystemProvider";
-import { RefField } from "../../../form/RefField";
-import type { FieldSchema } from "../../../form/schema";
 import { Button } from "../../../ui/Button";
-import { eventOptions } from "../catalog";
+import { NO_TARGET } from "../model";
 import { IconButton } from "../parts";
+import { useUnits, type RuleWords } from "../words";
 import { GroupedSelect } from "./GroupedSelect";
+import { TargetDialog } from "./TargetDialog";
 
 interface EndEvent {
   event: string;
@@ -17,55 +16,85 @@ const MAX = 8;
 const isEvent = (v: unknown): v is EndEvent => typeof v === "object" && v !== null && "event" in v;
 
 interface Props {
-  schema: FieldSchema;
   value: unknown;
+  words: RuleWords;
+  /** Действие кончается только на этих событиях */
+  until: boolean;
   onChange: (value: EndEvent[] | undefined) => void;
 }
-/** События, на которых действие кончается. Объект не выбран — сам объект действия. */
-export function EndEvents({ schema, value, onChange }: Props) {
+/** События, на которых действие кончается. Объект не выбран — камера шага. */
+export function EndEvents({ value, words, until, onChange }: Props) {
   const t = useT();
   const text = useText();
-  const id = useId();
-  const { kinds } = useSystem();
-  const options = eventOptions(kinds);
+  const [picking, setPicking] = useState<number | null>(null);
   const list = Array.isArray(value) ? value.filter(isEvent) : [];
+  const names = useUnits(list.flatMap((e) => e.deviceId ?? []));
   const set = (next: EndEvent[]) => onChange(next.length ? next : undefined);
-  const label = (n: number) => t("rules.endEventN", { n });
+  const picked = picking === null ? undefined : list[picking];
+  const full = list.length >= MAX;
+  const objectLabel = (e: EndEvent) => {
+    if (e.deviceId) return names.get(e.deviceId)?.name ?? t("rules.goneShort");
+    return t(needsObject(e) ? "rules.end.pick" : "rules.end.own");
+  };
+  const needsObject = (e: EndEvent) => !e.deviceId && !words.eventKinds(e).some((k) => words.noun([k]) === "camera");
   return (
-    <div className="sf-wide">
-      <label>{text(schema["x-label"])}</label>
-      {list.map((x, i) => (
-        <div className="rl-row" key={i}>
-          <div className="rl-f">
-            <GroupedSelect
-              label={label(i + 1)}
-              value={x.event}
-              unknown={x.event}
-              options={options.map((o) => ({ id: o.event.id, label: text(o.event.label), group: text(o.group) }))}
-              onChange={(event) => set(list.with(i, { ...x, event }))}
+    <div className="rl-f rl-endev">
+      <div className="rl-endh sub">{t("rules.end.title")}</div>
+      {list.map((e, i) => (
+        <div className="rl-end" key={i}>
+          <GroupedSelect
+            className="rl-end-ev"
+            label={t("rules.endEventN", { n: i + 1 })}
+            value={e.event}
+            unknown={e.event}
+            options={words.events.map((o) => ({ id: o.key, label: text(o.event.label), group: text(o.group) }))}
+            onChange={(event) => set(list.with(i, { event }))}
+          />
+          <button
+            type="button"
+            className={
+              needsObject(e) || (e.deviceId && !names.has(e.deviceId))
+                ? "btn s rl-pick rl-end-obj bad"
+                : "btn s rl-pick rl-end-obj"
+            }
+            title={t("rules.end.tip")}
+            onClick={() => setPicking(i)}
+          >
+            {objectLabel(e)}
+          </button>
+          {e.deviceId && (
+            <IconButton
+              icon="rotate-ccw"
+              label={t("rules.end.back")}
+              onClick={() => set(list.with(i, { event: e.event }))}
             />
-          </div>
-          <div className="rl-f">
-            <RefField
-              id={`${id}${i}`}
-              schema={{ "x-ref": { kinds: options.find((o) => o.event.id === x.event)?.kinds ?? [] } }}
-              value={x.deviceId ? [x.deviceId] : []}
-              multiple={false}
-              bad={false}
-              self={null}
-              onChange={([uid]) => set(list.with(i, { event: x.event, ...(uid && { deviceId: uid }) }))}
-            />
-          </div>
-          <IconButton icon="x" label={t("rules.remove")} onClick={() => set(list.toSpliced(i, 1))} />
+          )}
+          <IconButton icon="x" label={t("rules.end.remove")} onClick={() => set(list.toSpliced(i, 1))} />
         </div>
       ))}
-      <Button
-        small
-        disabled={list.length >= MAX || !options[0]}
-        onClick={() => set([...list, { event: options[0]?.event.id ?? "" }])}
-      >
-        {t("rules.addEvent")}
-      </Button>
+      <div className="rl-end-foot">
+        <Button small disabled={full} onClick={() => set([...list, { event: words.events[0]?.key ?? "" }])}>
+          {t("rules.end.add")}
+        </Button>
+        <span className="sub">
+          {t(until ? "rules.end.hint" : "rules.end.hintOr")} {full && t("rules.end.max")}
+        </span>
+      </div>
+      {picked && picking !== null && (
+        <TargetDialog
+          single
+          target={picked.deviceId ? { ...NO_TARGET, include: [{ uid: picked.deviceId }] } : null}
+          kinds={words.eventKinds(picked)}
+          words={words}
+          use="then"
+          fromEvent={false}
+          onClose={() => setPicking(null)}
+          onChange={(x) => {
+            const uid = x?.include[0]?.uid;
+            set(list.with(picking, { event: picked.event, ...(uid && { deviceId: uid }) }));
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -23,10 +23,10 @@ export function RulePreview({ was, now, schedules }: Props) {
   return (
     <>
       {!was && <div className="asst-chg">{words.summary(now)}</div>}
-      {changes.map(({ label, n, before, after }) => (
-        <div key={`${label} ${n ?? 0}`} className={isGone(after) ? "asst-chg bad" : "asst-chg"}>
+      {changes.map(({ label, before, after }, i) => (
+        <div key={i} className={isGone(after) ? "asst-chg bad" : "asst-chg"}>
           {t("rules.preview.change", {
-            label: t(label, { n: n ?? 0 }),
+            label,
             kind: isGone(after) ? "gone" : !was || before === "—" ? "new" : "other",
             before,
             after,

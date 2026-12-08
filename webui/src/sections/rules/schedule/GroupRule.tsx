@@ -1,25 +1,32 @@
-import { useIntl } from "react-intl";
 import type { DayGroupWrite } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { IconButton } from "../parts";
 import { DAYS, MONTHS } from "./days";
+import { useScheduleText } from "./useScheduleText";
 
 type Rule = DayGroupWrite["rules"][number];
 const NTH = ["1", "2", "3", "4", "last"] as const;
-// Любая неделя, которая начинается с понедельника: нужны только названия дней
-const MONDAY = { y: 2024, m: 0 };
 
 interface Props {
   rule: Rule;
+  /** Номер строки */
+  n: number;
   onChange: ((next: Rule | null) => void) | null;
 }
 /** Строка группы особых дней: период или «второе воскресенье мая». */
-export function GroupRule({ rule: r, onChange }: Props) {
+export function GroupRule({ rule: r, n, onChange }: Props) {
   const t = useT();
-  const intl = useIntl();
+  const text = useScheduleText();
   const disabled = !onChange;
   const set = (next: Partial<Rule>) => onChange?.({ ...r, ...next });
-  const drop = onChange && <IconButton icon="x" label={t("rules.days.drop")} onClick={() => onChange(null)} />;
+  const drop = onChange && (
+    <IconButton
+      icon="x"
+      label={t("rules.days.dropN", { n })}
+      tip={t("rules.days.drop")}
+      onClick={() => onChange(null)}
+    />
+  );
   if (r.type === "ord")
     return (
       <div className="rl-row">
@@ -46,7 +53,7 @@ export function GroupRule({ rule: r, onChange }: Props) {
           >
             {DAYS.map((d) => (
               <option key={d} value={d}>
-                {intl.formatDate(new Date(MONDAY.y, MONDAY.m, d), { weekday: "long" })}
+                {text.dayName(d)}
               </option>
             ))}
           </select>
@@ -61,7 +68,7 @@ export function GroupRule({ rule: r, onChange }: Props) {
             <option value={0}>{t("rules.days.everyMonth")}</option>
             {MONTHS.map((m) => (
               <option key={m} value={m}>
-                {intl.formatDate(new Date(MONDAY.y, m - 1, 1), { month: "long" })}
+                {text.monthOf(m)}
               </option>
             ))}
           </select>
@@ -106,6 +113,7 @@ export function GroupRule({ rule: r, onChange }: Props) {
         />{" "}
         {t("rules.days.yearly")}
       </label>
+      <span className="sub sch-rt">{text.dayRule(r)}</span>
       {drop}
     </div>
   );

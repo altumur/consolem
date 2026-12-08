@@ -1,19 +1,20 @@
 import { useT } from "../../../core/i18n/I18n";
 import { Field } from "../../../form/Field";
+import type { RuleWords } from "../words";
 import type { Entry } from "../../../form/schema";
 import { useNamed } from "../words";
 import { ScheduleSelect } from "../schedule/ScheduleSelect";
 import { EndEvents } from "./EndEvents";
-import { TemplateField } from "./TemplateField";
 
 interface GridProps {
   fields: readonly Entry[];
   required: readonly string[];
   values: Readonly<Record<string, unknown>>;
+  words: RuleWords;
   onChange: (values: Record<string, unknown>) => void;
 }
-/** Параметры шага: подпись над полем, под строкой шага. */
-export function ParamGrid({ fields, required, values, onChange }: GridProps) {
+/** Параметры команды, которую консоль не знает: форма по её описанию. */
+export function ParamGrid({ fields, required, values, words, onChange }: GridProps) {
   const named = useNamed();
   const t = useT();
   if (!fields.length) return null;
@@ -22,46 +23,37 @@ export function ParamGrid({ fields, required, values, onChange }: GridProps) {
       Object.fromEntries(Object.entries({ ...values, [name]: value }).filter(([, v]) => v !== undefined && v !== null)),
     );
   return (
-    <div className="g rl-params" style={{ flex: "1 1 100%", order: 1 }}>
-      {fields.map(([name, raw]) => {
-        const schema = named(name, raw);
-        const need = required.includes(name);
-        if (name === "scheduleId")
+    <div className="rl-f rl-params">
+      <div className="g">
+        {fields.map(([name, raw]) => {
+          const schema = named(name, raw);
+          const need = required.includes(name);
+          if (name === "scheduleId")
+            return (
+              <div key={name}>
+                <label>{t("rules.cond.time")}</label>
+                <ScheduleSelect
+                  label={t("rules.cond.time")}
+                  value={text(values[name])}
+                  onChange={(v) => set(name, v)}
+                />
+              </div>
+            );
+          if (name === "endEvents")
+            return <EndEvents key={name} value={values[name]} words={words} until onChange={(v) => set(name, v)} />;
           return (
-            <div key={name}>
-              <label>{t("rules.cond.time")}</label>
-              <ScheduleSelect
-                label={t("rules.cond.time")}
-                value={text(values[name])}
-                ruleId={null}
-                onChange={(v) => set(name, v)}
-              />
-            </div>
-          );
-        if (name === "endEvents")
-          return <EndEvents key={name} schema={schema} value={values[name]} onChange={(v) => set(name, v)} />;
-        if ("x-template" in raw)
-          return (
-            <TemplateField
+            <Field
               key={name}
+              name={name}
               schema={schema}
+              value={values[name]}
               required={need}
-              value={text(values[name])}
-              onChange={(v) => set(name, v || undefined)}
+              readOnly={schema.readOnly ?? false}
+              onChange={(v) => set(name, v)}
             />
           );
-        return (
-          <Field
-            key={name}
-            name={name}
-            schema={schema}
-            value={values[name]}
-            required={need}
-            readOnly={schema.readOnly ?? false}
-            onChange={(v) => set(name, v)}
-          />
-        );
-      })}
+        })}
+      </div>
     </div>
   );
 }
