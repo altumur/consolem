@@ -12,7 +12,7 @@ import { Menu } from "../../ui/Menu";
 import { Facets } from "../contents/Facets";
 import { FolderDialog } from "../FolderDialog";
 import { BulkPlanDialog } from "./BulkPlanDialog";
-import { bulk, changeCount, resetChange, useBulk } from "./draft";
+import { bulk, changeCount, changeSent, resetChange, useBulk } from "./draft";
 import { Members } from "./Members";
 import { NO_CHANGE, planOf, type Change } from "./plan";
 import { ArchiveTab, GeneralTab, VideoTab } from "./Tabs";
@@ -133,7 +133,7 @@ export function SelectionPage({ fullScreen }: { fullScreen: ReactNode }) {
           onClose={() => setPlan(null)}
           onDone={() => {
             setPlan(null);
-            if (plan === change) resetChange();
+            if (plan === change) changeSent();
           }}
         />
       )}

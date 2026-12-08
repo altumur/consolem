@@ -3,6 +3,7 @@ import { useState } from "react";
 import { cancelExport, deleteExport } from "../../core/api/gen/contract";
 import type { Export, ExportReference } from "../../core/api/gen/contract.schemas";
 import { scheduleDelete, usePending } from "../../core/deletion/deletion";
+import { setDraft } from "../../form/export/draft";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
 import { useSystem } from "../../core/kinds/SystemProvider";
@@ -16,7 +17,7 @@ import { Confirm } from "../../ui/Confirm";
 import { Icon } from "../../ui/Icon";
 import { toast } from "../../ui/toasts";
 import { RetryButton } from "./RetryButton";
-import { setDraft, useFileDownload, useJobWords } from "./useExports";
+import { useFileDownload, useJobWords } from "./useExports";
 
 const TONE: Partial<Record<string, string>> = {
   done: "pf-st ok",

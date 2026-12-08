@@ -37,6 +37,7 @@ interface Common {
   name: string;
   label: string;
   said: (value: unknown) => string;
+  secret?: boolean;
 }
 export function BulkSelect({
   options,
@@ -70,7 +71,7 @@ function BulkInput({ schema, ...rest }: Common & { schema: FieldSchema }) {
   const number = widgetOf(schema) === "number";
   const mixed = !secret && spread(rest.units, rest.name).length > 1;
   return (
-    <Box id={id} {...rest} note={secret ? t("bulk.secret") : undefined}>
+    <Box id={id} {...rest} secret={secret} note={secret ? t("bulk.secret") : undefined}>
       <input
         id={id}
         type={secret ? "password" : number ? "number" : "text"}
@@ -93,11 +94,14 @@ function Box({
   name,
   label,
   said,
+  secret,
   note,
   children,
 }: Common & { id: string; note?: ReactNode; children: ReactNode }) {
   const t = useT();
   const set = useBulk((s) => name in s.change.values);
+  const planned = useBulk((s) => s.planned);
+  const byPlan = planned?.values[name];
   const values = spread(units, name);
   const list = values.slice(0, SHOWN).map(({ value, n }) => `${said(value)} ×${n}`);
   if (values.length > SHOWN) list.push(t("bulk.moreValues", { n: values.length - SHOWN }));
@@ -111,6 +115,11 @@ function Box({
         <div className="bk-hint bk-mixed">{t("bulk.differ", { list: list.join(" · ") })}</div>
       ) : (
         <div className="bk-hint">{t("bulk.sameAll", { value: said(values[0]?.value) })}</div>
+      )}
+      {planned && byPlan !== undefined && (
+        <div className="bk-hint bk-plan">
+          {t("bulk.planned", { value: secret ? "••••••••" : said(byPlan), n: planned.n })}
+        </div>
       )}
     </div>
   );

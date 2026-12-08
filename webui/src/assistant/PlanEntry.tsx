@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useIntl } from "react-intl";
 import { listUnits } from "../core/api/gen/contract";
 import type { AssistChange, AssistExport, AssistPlanItem } from "../core/api/gen/contract.schemas";
 import { pointerPath } from "../core/draft/draft";
@@ -10,6 +11,7 @@ import { useFieldText } from "../form/useFieldText";
 import { useValueText } from "../form/useValueText";
 import type { Plan } from "./chat";
 import { useDrafted } from "./planEdits";
+import { useInSelection } from "./planSelection";
 
 interface Props {
   plan: Plan;
@@ -20,6 +22,7 @@ export function PlanEntry({ plan, items }: Props) {
   const t = useT();
   const kinds = useKinds(plan.id, items);
   const drafted = useDrafted(items);
+  const inSelection = useInSelection(items);
   return (
     <div>
       <div className="asst-sum">{plan.summary}</div>
@@ -31,6 +34,7 @@ export function PlanEntry({ plan, items }: Props) {
           ))}
         </div>
       ))}
+      {inSelection && <div className="asst-line">{t("asst.plan.inSelection")}</div>}
       {drafted && <div className="asst-line">{t("asst.plan.drafted")}</div>}
     </div>
   );
@@ -76,6 +80,7 @@ function useKinds(planId: string, items: readonly AssistPlanItem[]): ReadonlyMap
 export function OrderEntry({ plan, order }: { plan: Plan; order: AssistExport }) {
   const t = useT();
   const { can } = useSystem();
+  const intl = useIntl();
   const { mode, source, at, periods, format, cameras } = order;
   const period = periods?.[0];
   const when =
@@ -84,7 +89,7 @@ export function OrderEntry({ plan, order }: { plan: Plan; order: AssistExport })
       : at !== undefined
         ? timeText(Date.parse(at))
         : period
-          ? `${timeText(Date.parse(period.from))} – ${timeText(Date.parse(period.to))}`
+          ? `${timeText(Date.parse(period.from))}–${intl.formatTime(period.to, { timeStyle: "medium" })}`
           : "";
   return (
     <div>

@@ -3,12 +3,13 @@ import type { ExportReference } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
+import { dropSecrets, setDraft, useDraft } from "../../form/export/draft";
 import { newOrder } from "../../form/export/order";
 import { OrderBody, OrderFoot, OrderTabs } from "../../form/export/OrderForm";
 import { useOrder, useReference } from "../../form/export/useOrder";
 import { Icon } from "../../ui/Icon";
 import { Job } from "./Job";
-import { dropSecrets, setDraft, useDraft, useJobWords, useOpenExport } from "./useExports";
+import { useJobWords, useOpenExport } from "./useExports";
 
 export function ExportPage() {
   const { can } = useSystem();

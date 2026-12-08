@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { useT } from "../core/i18n/I18n";
+import { useSystem } from "../core/kinds/SystemProvider";
+import { useNav } from "../core/nav/nav";
 import { Button } from "../ui/Button";
 import { closePlans, isEmpty, lastTurn, type Chat, type Entry } from "./chat";
 import { Flight } from "./Flight";
@@ -40,7 +42,7 @@ export function Thread({ chat }: { chat: Chat }) {
       {!entries.length && chat.secret && <div className="asst-line">{t("asst.notKept")}</div>}
       {(isEmpty(chat) || !entries.length) && !chat.secret && <Examples chat={chat} />}
       {[...past, ...entries.slice(first)].map((entry, i) => (
-        <Line key={i} entry={entry} />
+        <Line key={i} entry={entry} last={!turn && i === entries.length - 1} />
       ))}
       {turn && (
         <div className="asst-line">
@@ -69,7 +71,7 @@ function Examples({ chat }: { chat: Chat }) {
   );
 }
 
-function Line({ entry }: { entry: Entry }) {
+function Line({ entry, last }: { entry: Entry; last: boolean }) {
   const t = useT();
   switch (entry.type) {
     case "user":
@@ -77,7 +79,12 @@ function Line({ entry }: { entry: Entry }) {
     case "info":
       return <div className="asst-line">{entry.text}</div>;
     case "error":
-      return <div className="asst-msg err">{entry.text}</div>;
+      return (
+        <>
+          <div className="asst-msg err">{entry.text}</div>
+          {last && <LearnAlt />}
+        </>
+      );
     case "found":
       return <FoundEntry found={entry.found} />;
     case "learn":
@@ -97,13 +104,29 @@ function Line({ entry }: { entry: Entry }) {
     }
     default:
       return (
-        <div>
+        <>
           {/* Ответ модели, а не данные системы: она бывает уверенно неправа */}
           <div className="asst-who">{t(entry.type === "answer" ? "asst.whoCheck" : "asst.title")}</div>
           <div className="asst-msg asst-answer">{entry.text}</div>
-        </div>
+        </>
       );
   }
+}
+
+/** Модель не ответила: готовые главы работают без неё. */
+function LearnAlt() {
+  const t = useT();
+  const { apps } = useSystem();
+  const go = useNav((s) => s.go);
+  if (!apps.some((a) => a.id === "learn")) return null;
+  return (
+    <div className="asst-line">
+      <span>{t("asst.learnAlt")}</span>
+      <Button small onClick={() => go({ app: "learn" })}>
+        {t("asst.learnOpen")}
+      </Button>
+    </div>
+  );
 }
 
 function LearnEntry({ links }: Pick<Extract<Entry, { type: "learn" }>, "links">) {
