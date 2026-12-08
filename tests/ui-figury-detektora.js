@@ -1,8 +1,8 @@
 /* Фигуры на кадре детектора (прототип 144, пробелы C7, F199, F145, F239, F207, F150 против Axxon One): нивелирные рейки
    у трекеров, рамка размера человека у толпы, прямоугольник с секторами счётчика людей, шкала и линии уровня воды.
    Находка проверки: три рейки по умолчанию стояли основаниями на одной прямой, и сервер отказывал (collinear).
-   Страница: index_144_kalibrovka-schetchik-voda.html. На странице без фигур (index.html до переноса) проверять нечего.
-   Запуск: python3 tools/check_ui.py --page index_144_kalibrovka-schetchik-voda.html tests/ui-figury-detektora.js */
+   Страница: index.html (прототип 144 перенесён). На странице без фигур проверять нечего.
+   Запуск: python3 tools/check_ui.py tests/ui-figury-detektora.js */
 with (appScope) {
 UiCheck(async ({ ok, until, sleep }) => {
   let has = false;
