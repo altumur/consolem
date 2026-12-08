@@ -62,8 +62,8 @@ test("диапазон адресов; план переживает закры�
   await byAddress(page, "10.77.0.1");
   await wizard(page).getByLabel("Последний IP-адрес").fill("10.77.0.3");
   await wizard(page).getByRole("button", { name: "В план", exact: true }).click();
-  await page.getByRole("button", { name: "Закрыть. План останется" }).click();
-  await page.getByRole("button", { name: "В плане: 3" }).click();
+  await page.getByRole("button", { name: "Закрыть: черновик сохранится" }).click();
+  await page.getByRole("button", { name: "Продолжить" }).click();
   await page.getByLabel("Отметить все").check();
   await page.getByRole("button", { name: "Задать для отмеченных" }).click();
   await page.getByLabel("Первый ID").fill("9001");
@@ -93,7 +93,7 @@ test("RTSP: потоки камеры и регистратор с канала�
   await openWizard(page, "По адресу");
   const form = wizard(page);
   await form.getByLabel("Производитель", { exact: true }).fill("RTSP");
-  await page.keyboard.press("Escape");
+  await page.keyboard.press("Enter");
   await form.getByLabel("Адрес RTSP").fill("rtsp://10.79.0.1/a; rtsp://10.79.0.1/b");
   await form.getByLabel("Название").fill("Двойной поток");
   await form.getByRole("button", { name: "В план", exact: true }).click();
@@ -162,7 +162,7 @@ test("одно устройство — сразу в две папки", async 
     await page.getByRole("button", { name: "В план (1)" }).click();
   };
   await put();
-  await page.getByRole("button", { name: "Закрыть. План останется" }).click();
+  await page.getByRole("button", { name: "Закрыть: черновик сохранится" }).click();
   await page.getByRole("treeitem", { name: "Приоритетные" }).click();
   await expect(page.locator(".hd")).toContainText("Приоритетные");
   await put();

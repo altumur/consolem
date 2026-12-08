@@ -65,6 +65,7 @@ export function useDiscovery(domainId: string, where: DiscoveryStart) {
     data: start.isPending ? undefined : read.data,
     busy: start.isPending || read.data?.state === "searching",
     error: start.error ?? read.error,
+    dataUpdatedAt: read.dataUpdatedAt,
     start: () => start.mutate(),
     stop: () => stop.mutate(),
   };

@@ -1,11 +1,11 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useDeferredValue, useRef, useState } from "react";
-import type { DiscoveryCandidateCategory } from "../../core/api/gen/contract.schemas";
+import type { DiscoveryCandidate, DiscoveryCandidateCategory } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { matches as hasWords } from "../../ui/pages";
-import { SearchBox } from "../../ui/SearchBox";
+import { FindBox } from "./FindBox";
 import { FoundCard } from "./FoundCard";
 import { FoundFilter, NO_FILTER, passes, type FoundFilterState } from "./FoundFilter";
 import { SearchState } from "./SearchState";
@@ -25,7 +25,9 @@ export function FoundTab({ facts }: { facts: Facts }) {
   const [server, setServer] = useState(start);
   const [category, setCategory] = useState<DiscoveryCandidateCategory>("ip");
   const search = useDiscovery(facts.domainId, { ...(server && { serverId: server }), category });
-  const { rows, deviceOf, serverOf, put, isFree } = useFound(facts, search.data?.candidates ?? [], server);
+  const candidates = search.data?.candidates ?? [];
+  const { rows, deviceOf, put, isFree } = useFound(facts, candidates, server, true);
+
   const marked = useAdd((s) => s.marked);
   const [typed, setTyped] = useState("");
   const query = useDeferredValue(typed);
@@ -34,13 +36,23 @@ export function FoundTab({ facts }: { facts: Facts }) {
   const [only, setOnly] = useState(false);
   const [view, setView] = useView();
 
-  const worded = rows.filter((c) =>
-    hasWords(query, c.ip, c.vendor, c.model, c.name, c.mac, c.mac.replace(/[^a-f0-9]/gi, "")),
-  );
-  const shown = worded.filter((c) => passes(filter, c) && (!only || !marked.size || marked.has(c.id)));
+  const fits = (words: string, c: DiscoveryCandidate) =>
+    hasWords(words, c.ip, c.vendor, c.model, c.name, c.mac, c.mac.replace(/[^a-f0-9]/gi, ""));
+  const worded = rows.filter((c) => fits(query, c));
+  const onlyOn = only && marked.size > 0;
+  const listed = worded.filter((c) => passes(filter, c));
+  const shown = worded.filter((c) => passes(filter, c) && (!onlyOn || marked.has(c.id)));
   const free = shown.filter(isFree);
   const picked = free.filter((c) => marked.has(c.id));
+  const hot = Object.keys(filter.picked).length > 0 || (filter.from + filter.to).trim() !== "";
   const all = free.length > 0 && picked.length === free.length;
+  // Скрытое отбором в план не уйдёт: отметку с него снимаем
+  const narrow = (words: string, next: FoundFilterState) => {
+    setTyped(words);
+    setFilter(next);
+    const left = rows.filter((c) => fits(words, c) && passes(next, c)).map((c) => c.id);
+    editAdd({ marked: new Set(left.filter((id) => marked.has(id))) });
+  };
   const mark = (ids: readonly string[], on: boolean) =>
     editAdd({ marked: new Set([...[...marked].filter((id) => !ids.includes(id)), ...(on ? ids : [])]) });
 
@@ -89,9 +101,13 @@ export function FoundTab({ facts }: { facts: Facts }) {
               <div className="dev-toolbar-row">
                 <input
                   type="checkbox"
+                  ref={(el) => {
+                    if (el) el.indeterminate = picked.length > 0 && !all;
+                  }}
                   aria-label={t("add.markAll")}
+                  title={onlyOn ? t("add.markAllOff") : undefined}
                   checked={all}
-                  disabled={!free.length}
+                  disabled={!free.length || onlyOn}
                   onChange={() =>
                     mark(
                       free.map((c) => c.id),
@@ -99,35 +115,56 @@ export function FoundTab({ facts }: { facts: Facts }) {
                     )
                   }
                 />
-                <span />
-                <SearchBox value={typed} placeholder={t("add.findFound")} onChange={setTyped} />
-                <div className="dev-toolbar-actions">
-                  {marked.size > 0 && (
-                    <button type="button" className="ch-act" aria-pressed={only} onClick={() => setOnly(!only)}>
-                      {t(only ? "add.showAll" : "add.showMarked", { n: marked.size })}
-                    </button>
-                  )}
+                <span className="dev-list-head-spacer" aria-hidden />
+                <FindBox
+                  value={typed}
+                  placeholder={t("add.findFound")}
+                  title={t("add.findHint")}
+                  onChange={(words) => narrow(words, filter)}
+                  marked={picked.length}
+                  only={only}
+                  onOnly={setOnly}
+                  all={t("add.showAll")}
+                  some={t("add.showMarked", { n: picked.length })}
+                >
                   <button
                     type="button"
-                    className={filtering || filter !== NO_FILTER ? "ch-act on" : "ch-act"}
-                    aria-expanded={filtering}
+                    className={["sq-focus", filtering && "on", hot && "hot"].filter(Boolean).join(" ")}
+                    title={t(hot ? "add.filterOn" : "add.filter")}
+                    aria-label={t(hot ? "add.filterOn" : "add.filter")}
+                    aria-pressed={filtering}
                     onClick={() => setFiltering(!filtering)}
                   >
-                    <Icon name="list" />
-                    {t("add.filter")}
+                    <Icon name="funnel" />
                   </button>
-                  <button type="button" className="ch-act" onClick={search.busy ? search.stop : search.start}>
-                    <Icon name={search.busy ? "x" : "refresh-cw"} />
+                </FindBox>
+                <div className="dev-toolbar-actions">
+                  <button
+                    type="button"
+                    className="ch-act"
+                    title={t(search.busy ? "add.stopHint" : "add.refreshHint")}
+                    onClick={search.busy ? search.stop : search.start}
+                  >
+                    <Icon name={search.busy ? "square" : "refresh-cw"} />
                     {t(search.busy ? "add.stop" : "add.refresh")}
                   </button>
-                  <ViewMenu view={view} onChange={setView} />
+                  {rows.length > 0 && <ViewMenu view={view} onChange={setView} />}
                 </div>
               </div>
-              {filtering && <FoundFilter filter={filter} items={worded} shown={shown.length} onChange={setFilter} />}
-              <SearchState search={search} n={rows.length} />
+              <SearchState search={search} n={candidates.length} />
             </div>
           </div>
           <div className="dev-list-area">
+            {filtering && (
+              <aside className="dev-filt-side dfs-in" aria-label={t("add.filter")}>
+                <FoundFilter
+                  filter={filter}
+                  items={worded}
+                  shown={listed.length}
+                  onChange={(next) => narrow(typed, next)}
+                />
+              </aside>
+            )}
             <div className="dev-results-scroll" ref={scroll}>
               <div className="dev-results" style={{ height: list.getTotalSize(), display: "block" }}>
                 <div style={{ transform: `translateY(${items[0]?.start ?? 0}px)` }}>
@@ -140,7 +177,7 @@ export function FoundTab({ facts }: { facts: Facts }) {
                             candidate={c}
                             device={deviceOf(c)}
                             facts={facts}
-                            serverId={serverOf(c)}
+                            serverId={server}
                             view={view}
                             marked={marked.has(c.id)}
                             onMark={(on) => mark([c.id], on)}
@@ -153,20 +190,48 @@ export function FoundTab({ facts }: { facts: Facts }) {
                   })}
                 </div>
               </div>
-              {!shown.length && (
-                <div className="dev-empty">
-                  {t(search.busy ? "add.searching" : rows.length ? "add.filteredOut" : "add.nothingFound")}
-                </div>
-              )}
+              <Below search={search} shown={shown.length} total={candidates.length} />
             </div>
           </div>
         </div>
       </div>
-      <TabFoot domainId={facts.domainId}>
-        <Button primary disabled={!picked.length} onClick={() => put(picked)}>
+      <TabFoot>
+        <Button
+          primary
+          disabled={!picked.length}
+          title={picked.length ? undefined : t("add.markFirst")}
+          onClick={() => put(picked)}
+        >
           {t("add.toPlanN", { n: picked.length })}
         </Button>
       </TabFoot>
     </>
+  );
+}
+
+/** Под списком: поиск идёт или почему список пуст. */
+function Below({ search, shown, total }: { search: ReturnType<typeof useDiscovery>; shown: number; total: number }) {
+  const t = useT();
+  const progress = search.data?.progress ?? 0;
+  const spin = <span className="dev-spin" aria-hidden />;
+  if (shown)
+    return (
+      search.busy && (
+        <div className="dev-searching-note">
+          {spin} {t("add.searchGoes", { progress })}
+        </div>
+      )
+    );
+  if (search.busy)
+    return (
+      <div className="dev-empty dev-empty-search">
+        {spin}
+        {t("add.searchFirst", { progress })}
+      </div>
+    );
+  return (
+    <div className="dev-empty">
+      {t(search.error ? "add.searchNot" : total ? "add.filteredOut" : "add.nothingFound")}
+    </div>
   );
 }

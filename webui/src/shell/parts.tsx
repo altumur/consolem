@@ -1,5 +1,5 @@
 import { setScheduleParts } from "../core/scheduleParts";
-import { useAdd } from "../form/add/store";
+import { planSize, useAdd } from "../form/add/store";
 import { useWizard } from "../form/detectors/wizard/draft";
 import { useArchiveWizard } from "../form/storage/newArchive/draft";
 import { useAnyWizard } from "../sections/access/wizardStore";
@@ -26,7 +26,7 @@ const Access = lazyPart(async () => (await import("../sections/access/Wizards"))
 
 /** Мастера открывают отовсюду, поэтому они — у самой консоли. */
 export function Wizards() {
-  const adding = useAdd((s) => s.open);
+  const adding = useAdd((s) => s.open || planSize(s) > 0);
   const detectors = useWizard((s) => s.draft !== null);
   const servers = useAddServers() !== null;
   const archive = useArchiveWizard((s) => s.draft !== null);

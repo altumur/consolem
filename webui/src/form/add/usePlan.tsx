@@ -61,7 +61,7 @@ export function usePlan() {
   };
   const send = async (list: readonly PlanRow[]) => {
     const result = await create({
-      items: list.map((r) => toUnit(system, r.device, r, names)),
+      items: list.map((r) => toUnit(system, { ...r.device, folder: r.device.folder || (r.folderId ?? "") }, r, names)),
       rules: system.feature("autoRules"),
     }).catch((e: unknown) => {
       // Ответ был — отказ всему запросу; не было — план прежний, повтор безопасен

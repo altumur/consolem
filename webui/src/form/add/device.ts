@@ -70,7 +70,7 @@ const EMPTY: Device = {
 };
 export const newDevice = (some: Partial<Device>): Device => ({ ...EMPTY, ...some });
 
-export const fromCandidate = (c: DiscoveryCandidate): Partial<Device> => ({
+export const fromCandidate = (c: DiscoveryCandidate) => ({
   kind: c.type,
   vendor: c.vendor,
   model: c.model,

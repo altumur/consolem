@@ -97,7 +97,9 @@ function Drop({ onFiles }: { onFiles: OnFiles }) {
         <Picker onFiles={onFiles} />
       </label>{" "}
       <Button onClick={sample}>{t("add.file.sample")}</Button>
-      <p className="sub">{t("add.file.about")}</p>
+      <p className="sub" style={{ margin: "10px 0 0" }}>
+        {t("add.file.about")}
+      </p>
     </div>
   );
 }

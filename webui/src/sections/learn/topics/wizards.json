@@ -77,13 +77,13 @@
       {
         "ru": "Окно можно закрыть: план останется.",
         "en": "You can close the window: the plan stays.",
-        "at": "dialog > button Закрыть. План останется",
+        "at": "dialog > button Закрыть: черновик сохранится",
         "do": "click"
       },
       {
-        "ru": "Незавершённый план виден в шапке из любого раздела. Нажмём на него.",
-        "en": "The header shows the unfinished plan in every section. Click it.",
-        "at": "css:header > button В плане: 1",
+        "ru": "Незавершённый план виден внизу экрана из любого раздела. Продолжим.",
+        "en": "The bottom of the screen shows the unfinished plan in every section. Continue.",
+        "at": "css:.dc-dock > button Продолжить",
         "do": "click"
       },
       {
@@ -95,7 +95,7 @@
       {
         "ru": "Подтверждаем.",
         "en": "Confirm.",
-        "at": "dialog > button Очистить план",
+        "at": "dialog Отменить создание? > button Удалить черновик",
         "do": "click"
       },
       {

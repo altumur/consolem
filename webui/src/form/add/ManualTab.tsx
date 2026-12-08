@@ -88,7 +88,7 @@ export function ManualTab({ facts }: { facts: Facts }) {
           </div>
         </div>
       </div>
-      <TabFoot domainId={facts.domainId} template={isCamera(system, kind)}>
+      <TabFoot like={{ domainId: facts.domainId, vendor: device.vendor, model: device.model }}>
         <Button primary disabled={typos.length > 0 || (range && !ips)} onClick={put}>
           {t("add.toPlan")}
         </Button>

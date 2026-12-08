@@ -14,6 +14,8 @@ export interface PlanRow {
   serverId: string;
   domainId: string;
   candidateId?: string;
+  /** Папка, если своей у устройства нет */
+  folderId?: string;
   /** Отказ сервера */
   failed?: { code: string; field?: string };
 }
@@ -23,6 +25,8 @@ interface Added {
 }
 interface State {
   open: boolean;
+  /** Только что закрыли: строка внизу моргает */
+  flash: boolean;
   step: "what" | "plan";
   tab: TabId;
   domainId: string;
@@ -31,6 +35,8 @@ interface State {
   /** Пусто — первый сервер со связью */
   server: string;
   config: Device["config"];
+  /** То же у найденных */
+  foundConfig: "current" | "default";
   template: string;
   send: boolean;
   rows: readonly PlanRow[];
@@ -51,12 +57,14 @@ interface State {
 /** Мастер добавления устройств. План живёт, пока открыта вкладка: закрытое окно его не теряет. */
 export const wizard = createStore<State>(() => ({
   open: false,
+  flash: false,
   step: "what",
   tab: "net",
   domainId: "",
   folder: "",
   server: "",
   config: "current",
+  foundConfig: "current",
   template: "",
   send: false,
   rows: [],
@@ -73,6 +81,18 @@ export const planSize = ({ rows, links }: Pick<State, "rows" | "links">) => rows
 
 leaveGuards.add(() => planSize(wizard.getState()) > 0);
 
+/** Набранное, но не попавшее в план: каждое открытие начинает заново. */
+const FRESH = {
+  hand: {},
+  file: null,
+  edits: {},
+  marked: new Set<string>(),
+  config: "current",
+  foundConfig: "current",
+  template: "",
+  send: false,
+} as const;
+
 export interface Place {
   domainId: string;
   serverId?: string;
@@ -87,15 +107,18 @@ export function openAddWizard({ domainId, serverId = "", folderId = "" }: Place)
     server: serverId,
     folder: folderId,
     added: [],
-    marked: new Set(),
+    ...FRESH,
   });
 }
 export const openPlan = () => wizard.setState({ open: true, step: "plan" });
 export const closeAdd = () => wizard.setState({ open: false, added: [] });
 export const editAdd = (change: Partial<State>) => wizard.setState(change);
-/** Закрыть и забыть план. */
-export const dropAdd = () =>
-  wizard.setState({ open: false, rows: [], links: [], added: [], hand: {}, file: null, edits: {}, marked: new Set() });
+/** Забыть план; ответ его вернёт. */
+export function clearPlan(): () => void {
+  const { rows, links } = wizard.getState();
+  wizard.setState({ rows: [], links: [] });
+  return () => wizard.setState({ rows, links });
+}
 
 /** Строки — в план. Тот же адрес дважды не берём; ответ — сколько взяли. */
 export function addRows(rows: readonly Omit<PlanRow, "id">[]): number {
