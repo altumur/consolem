@@ -23,16 +23,18 @@ interface Props {
   mark: Mark;
   onPart: (row: NodeRow, part: Part, e: MouseEvent) => void;
   onMore: (row: MoreRow) => void;
+  /** Ветка выше открытого объекта: читать её дальше — увозить его из окна */
+  held: boolean;
   /** Имя правят в строке */
   onRename?: ((name: string | null) => void) | undefined;
 }
 
 // Строка — тот же объект, пока её ветка не перечитана: прокрутка не перерисовывает стоящие строки
-export const TreeRow = memo(function TreeRow({ row, id, current, mark, onPart, onMore, onRename }: Props) {
+export const TreeRow = memo(function TreeRow({ row, id, current, mark, onPart, onMore, held, onRename }: Props) {
   const t = useT();
   if (row.type === "node")
     return <Node row={row} id={id} current={current} mark={mark} onPart={onPart} onRename={onRename} />;
-  if (row.type === "more") return <More row={row} onMore={onMore} />;
+  if (row.type === "more") return <More row={row} held={held} onMore={onMore} />;
   if (row.type === "note")
     return (
       <div className="n n-more" style={indent(row.level)}>
@@ -52,7 +54,7 @@ export const TreeRow = memo(function TreeRow({ row, id, current, mark, onPart, o
 const DRAFT = { color: "var(--one-warning-icon)", fontSize: 9 };
 const indent = (level: number) => ({ "--l": level }) as CSSProperties;
 
-function Node({ row, id, current, mark, onPart, onRename }: Omit<Props, "row" | "onMore"> & { row: NodeRow }) {
+function Node({ row, id, current, mark, onPart, onRename }: Omit<Props, "row" | "onMore" | "held"> & { row: NodeRow }) {
   const { node, level, expandable, open, count } = row;
   const t = useT();
   const q = useTreeFilter((s) => s.q);
@@ -189,14 +191,14 @@ function License() {
   return <i className="d warn" role="img" aria-label={t("tree.license")} />;
 }
 
-function More({ row, onMore }: { row: MoreRow; onMore: (row: MoreRow) => void }) {
+function More({ row, held, onMore }: Pick<Props, "held" | "onMore"> & { row: MoreRow }) {
   const t = useT();
   const { state } = row;
   // Строка показалась на экране — читаем дальше сами
   useEffect(() => {
-    if (state === "ready") onMore(row);
-  }, [state, row, onMore]);
-  if (state !== "failed")
+    if (state === "ready" && !held) onMore(row);
+  }, [state, held, row, onMore]);
+  if (state === "ready" || state === "busy")
     return (
       <div className="n n-skel" style={indent(row.level)}>
         <span className="tw" />
@@ -216,7 +218,7 @@ function More({ row, onMore }: { row: MoreRow; onMore: (row: MoreRow) => void })
       }}
     >
       <span className="tw" />
-      <span className="nm sub">{t("tree.unread")}</span>
+      <span className="nm sub">{t(state === "asks" ? "contents.readMore" : "tree.unread")}</span>
     </div>
   );
 }

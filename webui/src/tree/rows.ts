@@ -21,7 +21,8 @@ export interface NodeRow extends RowBase {
 export interface MoreRow extends RowBase {
   type: "more";
   ref: BranchRef;
-  state: "ready" | "busy" | "failed";
+  /** asks — читать дальше только по щелчку */
+  state: "ready" | "asks" | "busy" | "failed";
 }
 export interface SkeletonRow extends RowBase {
   type: "skeleton";
@@ -73,9 +74,12 @@ export function buildRows(shape: TreeShape, branches: Branches, isOpen: (id: str
     const nodes = parent ? branch.nodes : shape.sortRoots(branch.nodes);
     const pin = pinned.get(refKey(ref));
     for (const node of nodes) if (shape.shows(node, parent)) addNode(node, ref.layout, parentKey, level);
-    if (pin && branch.more && !nodes.some((n) => n.id === pin.id)) addNode(pin, ref.layout, parentKey, level);
+    const ahead = pin && branch.more && !nodes.some((n) => n.id === pin.id);
+    if (ahead) addNode(pin, ref.layout, parentKey, level);
     if (branch.state === "failed" || branch.more) {
-      const state = branch.state === "failed" || branch.stuck ? "failed" : branch.busy ? "busy" : "ready";
+      // Строка объекта стоит рядом и держит окно здесь: сами мы прочитали бы ветку до его страницы
+      const next = ahead ? "asks" : "ready";
+      const state = branch.state === "failed" || branch.stuck ? "failed" : branch.busy ? "busy" : next;
       rows.push({ type: "more", key: `${at}~more`, level, ref, state });
     }
   }

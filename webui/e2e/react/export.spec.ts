@@ -7,6 +7,9 @@ interface Job {
   state: string;
   request: { format: string; mode: string; cameras: unknown[]; titles?: { fields: string[] }; quality?: object };
 }
+// Записи стенда — по три часа из четырёх: берём время, за которое запись точно есть
+const CELL = 4 * 3_600_000;
+test.beforeEach(({ page }) => page.clock.install({ time: Math.floor(Date.now() / CELL) * CELL - CELL / 2 }));
 const jobs = async (url: string) =>
   ((await (await fetch(`${url}/exports?mine=true`)).json()) as { items: Job[] }).items;
 

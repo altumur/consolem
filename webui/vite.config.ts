@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import react from "@vitejs/plugin-react";
+import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import { apiFiles } from "./tools/vite-api-files.ts";
 import { consoleManifest } from "./tools/vite-manifest.ts";
@@ -11,7 +12,22 @@ const repo = path.resolve(root, "..");
 
 // Две сборки: demo — со встроенным сервером (Pages), console — без него, API на сервере консоли (w2c).
 // e2e — как demo, но с учебным языком: на ней идут сценарии Playwright.
+// Она же — под строгой CSP: строже, чем у консоли VMS (script-src, object-src, base-uri); нарушение валит сценарий.
 // CONSOLEM_PROTO=136 — прототип из protos/136: его файлы вместо общих.
+const CSP = [
+  "default-src 'self'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' blob:",
+  "frame-src http: https:",
+  "object-src 'none'",
+  "base-uri 'none'",
+].join("; ");
+const strictCsp: Plugin = {
+  name: "consolem-csp",
+  transformIndexHtml: (html) =>
+    html.replace("<head>", `<head><meta http-equiv="Content-Security-Policy" content="${CSP}" />`),
+};
+
 export default defineConfig(({ mode }) => {
   const kind = mode === "console" ? "console" : "demo";
   const proto = process.env["CONSOLEM_PROTO"];
@@ -26,6 +42,7 @@ export default defineConfig(({ mode }) => {
       react(),
       apiFiles(repo, kind),
       kind === "console" && consoleManifest(),
+      mode === "e2e" && strictCsp,
     ],
     // Стили и значки — общие с нынешней консолью, они лежат выше webui/
     server: { fs: { allow: [repo] } },

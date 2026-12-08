@@ -82,17 +82,18 @@ export function Tree({ note }: { note?: ReactNode }) {
   const at = current ? rows.indexOf(current) : -1;
   const scrolled = useRef(-1);
   /** Переход, после которого человек сам взялся за дерево: дальше его не двигаем */
-  const taken = useRef(-1);
+  const [taken, setTaken] = useState(-1);
   const take = () => {
-    taken.current = reveal.wish;
+    setTaken(reveal.wish);
   };
+  const following = at >= 0 && taken !== reveal.wish;
   // Переход: строка открытого объекта — в окне. Ветки выше дочитываются и сдвигают её, поэтому не один раз
   useEffect(() => {
-    if (at < 0 || taken.current === reveal.wish) return;
+    if (!following) return;
     const first = scrolled.current !== reveal.wish;
     scrolled.current = reveal.wish;
     list.scrollToIndex(at, { align: first && reveal.wish ? "center" : "auto" });
-  }, [at, reveal.wish, list]);
+  }, [at, following, reveal.wish, list]);
 
   // Пришли по ссылке или «Назад», а строки объекта не видно: раскрыть путь к ней
   const showHidden = useEffectEvent((id: string) => {
@@ -281,6 +282,7 @@ export function Tree({ note }: { note?: ReactNode }) {
                       mark={marks.get(row.key) ?? "off"}
                       onPart={onPart}
                       onMore={onMore}
+                      held={row.type === "more" && following && index < at}
                       onRename={row.type === "node" && row.key === renaming ? onRename(row.node.id) : undefined}
                     />
                   ) : null;

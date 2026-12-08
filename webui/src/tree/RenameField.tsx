@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useT } from "../core/i18n/I18n";
+import { toast } from "../ui/toasts";
 
 interface Props {
   name: string;
@@ -32,7 +33,8 @@ export function RenameField({ name, onDone }: Props) {
       onBlur={done}
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (e.key === "Enter") done();
+        if (e.key === "Enter" && !value.trim()) toast(t("problem.NAME_REQUIRED"));
+        else if (e.key === "Enter") done();
         else if (e.key === "Escape") onDone(null);
       }}
     />

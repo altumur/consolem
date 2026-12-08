@@ -61,7 +61,7 @@ test("объект на непрочитанной странице виден �
   expect(show(build({ "l|": branch([node("a")], { more: true }) }, [], {}, pinned).rows)).toEqual([
     "a",
     "z",
-    "more:ready",
+    "more:asks",
   ]);
   expect(show(build({ "l|": branch([node("a"), node("z")], { more: true }) }, [], {}, pinned).rows)).toEqual([
     "a",

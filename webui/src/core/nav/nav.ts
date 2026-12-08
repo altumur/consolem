@@ -52,6 +52,13 @@ export function createNav(win: Pick<Window, "history" | "location" | "addEventLi
   win.addEventListener("popstate", (e) => {
     const state: unknown = e.state;
     const pos = typeof state === "object" && state && "nav" in state ? Number(state.nav) : NaN;
+    // Ссылку вставили в адрес открытой консоли
+    const link = Number.isNaN(pos) ? parseLink(win.location.hash) : null;
+    if (link) {
+      win.history.replaceState({ nav: store.getState().pos }, "");
+      store.getState().go(link, { link: true });
+      return;
+    }
     const trail = jump(store.getState(), pos);
     const step = trail.steps[trail.pos];
     const { pos: was, guard } = store.getState();

@@ -43,8 +43,8 @@ export async function startStand(args: string[]): Promise<Stand & { stop(): void
 }
 
 interface TestFixtures extends Options {
-  /** Стенд сброшен на набор demo, страница открыта. */
-  openApp: (query?: string) => Promise<void>;
+  /** Стенд сброшен на набор, страница открыта. */
+  openApp: (query?: string, fixture?: string) => Promise<void>;
 }
 export const test = base.extend<TestFixtures, { stand: Stand }>({
   ui: ["new", { option: true }],
@@ -58,15 +58,21 @@ export const test = base.extend<TestFixtures, { stand: Stand }>({
     { scope: "worker" },
   ],
   openApp: async ({ page, stand, ui }, use) => {
-    await use(async (query = "") => {
+    // Политику ставит сборка e2e (vite.config.ts)
+    const violations: string[] = [];
+    if (ui === "new") {
+      page.on("console", (m) => /Content.Security.Policy/i.test(m.text()) && violations.push(m.text()));
+    }
+    await use(async (query = "", fixture = "demo") => {
       const res = await fetch(`${stand.url}/test/reset`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fixture: "demo", freezeClock: false }),
+        body: JSON.stringify({ fixture, freezeClock: false }),
       });
       if (!res.ok) throw new Error(`Стенд не сбросился: ${res.status} ${await res.text()}`);
       await page.goto(`${stand.url}/${ui === "old" ? "index.html" : "webui/dist/e2e/index.html"}${query}`);
     });
+    if (violations.length) throw new Error(`Нарушена CSP:\n${violations.join("\n")}`);
   },
 });
 /** Экран ещё не переведён: на новом сценарий обязан падать. Прошёл — Playwright скажет, и строку снимают. */
