@@ -58,7 +58,7 @@ test("опция домена пишется во все показанные д
 test("опция находится в общем поиске", async ({ page, openApp }) => {
   await openApp();
   await page.getByRole("combobox", { name: "Поиск" }).fill("Сервер времени");
-  await page.getByText("Опции · Время").click();
+  await page.getByRole("option", { name: "Сервер времени Время Настройка" }).first().click();
   await expect(page.getByRole("heading", { name: "Время" })).toBeVisible();
 });
 
