@@ -219,7 +219,7 @@ test("возврат версии поверх неприменённой пра
   await page.getByRole("tab", { name: /История/ }).click();
   const back = page.getByRole("button", { name: "Вернуть эту версию" }).first();
   await back.click();
-  await page.getByRole("dialog").getByRole("button", { name: "Отмена" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Отменить" }).click();
   await expect(page.getByText(/не применен/)).toBeVisible();
   await back.click();
   await page.getByRole("dialog").getByRole("button", { name: "Сбросить и вернуть версию" }).click();

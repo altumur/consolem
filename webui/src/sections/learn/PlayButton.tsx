@@ -24,9 +24,14 @@ export function PlayButton({ topic, chapter, label, primary = false }: PlayProps
         {label}
       </Button>
       {asking && (
-        <Confirm title={t("learn.ask")} action={t("learn.start")} onConfirm={start} onClose={() => setAsking(false)}>
-          <p>{t("learn.ask.safe")}</p>
-          <p>{t("learn.ask.alarms")}</p>
+        <Confirm
+          title={t("learn.ask")}
+          action={t("learn.start")}
+          warn={t("learn.ask.alarms")}
+          onConfirm={start}
+          onClose={() => setAsking(false)}
+        >
+          {t("learn.ask.safe")}
         </Confirm>
       )}
     </>
