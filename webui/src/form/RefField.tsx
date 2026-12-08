@@ -23,6 +23,8 @@ interface Props {
   /** Что написано, пока ничего не выбрано */
   empty?: string;
   className?: string;
+  /** Имя поля без подписи */
+  label?: string;
   /** Пустым поле не бывает */
   required?: boolean;
   self: { uid: string; domainId: string | null } | null;
@@ -42,6 +44,7 @@ export function RefField({
   empty = "—",
   required = false,
   className = "",
+  label,
   self,
   onChange,
 }: Props) {
@@ -96,7 +99,7 @@ export function RefField({
     </Combobox.Portal>
   );
   const trigger = (
-    <Combobox.Trigger id={id} className={bad ? "dev-tpl-btn bad sf-bad" : "dev-tpl-btn"}>
+    <Combobox.Trigger id={id} aria-label={label} className={bad ? "dev-tpl-btn bad sf-bad" : "dev-tpl-btn"}>
       <span className="dev-tpl-val">{chosen.map((c) => c.name).join(", ") || empty}</span>
     </Combobox.Trigger>
   );
@@ -104,6 +107,7 @@ export function RefField({
     return (
       <select
         id={id}
+        aria-label={label}
         className={[className, bad && "bad sf-bad"].filter(Boolean).join(" ") || undefined}
         value={value[0] ?? ""}
         onChange={(e) => onChange(e.target.value ? [e.target.value] : [])}

@@ -59,6 +59,7 @@ export function Preview({ pos, lines }: { pos: Pos; lines: readonly string[] }) 
             <RefField
               id={id}
               className="pos-cam-add"
+              label={t("pos.addCamera")}
               schema={{ "x-ref": { implements: ["vms.camera/1"], scope: "domain" } }}
               value={[]}
               multiple={false}
