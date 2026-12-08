@@ -1,5 +1,5 @@
 import { Menu as Base } from "@base-ui/react/menu";
-import type { ReactElement, ReactNode } from "react";
+import { useRef, type ReactElement, type ReactNode, type RefObject } from "react";
 
 interface MenuItem {
   id: string;
@@ -44,10 +44,11 @@ interface Props {
 }
 /** Меню кнопки. Стрелки, Home/End, первая буква и Esc — сами. */
 export function Menu({ button, ...rest }: Props) {
+  const trigger = useRef<HTMLButtonElement>(null);
   return (
     <Base.Root>
-      <Base.Trigger render={button} />
-      <MenuPopup {...rest} />
+      <Base.Trigger ref={trigger} render={button} />
+      <MenuPopup {...rest} anchor={trigger} />
     </Base.Root>
   );
 }
@@ -80,7 +81,7 @@ export function MenuPopup({
   look = "tree",
   gap = side === "inline-end" && choice ? 12 : 4,
 }: Omit<Props, "button" | "choice"> & {
-  anchor?: Element | undefined;
+  anchor?: Element | RefObject<Element | null> | undefined;
   choice?: string | undefined;
   gap?: number;
 }) {
@@ -90,7 +91,11 @@ export function MenuPopup({
         anchor={anchor}
         side={side}
         align={align}
-        sideOffset={gap}
+        // Меню выше места над кнопкой не уходит за край окна, а закрывает кнопку
+        sideOffset={({ side: at, positioner }) => {
+          const el = anchor && "current" in anchor ? anchor.current : anchor;
+          return at === "top" && el ? Math.min(gap, el.getBoundingClientRect().top - positioner.height - 8) : gap;
+        }}
         collisionPadding={8}
         collisionAvoidance={{ side: "flip", align: "shift", fallbackAxisSide: "none" }}
         style={{ zIndex: 70 }}

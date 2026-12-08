@@ -6,7 +6,7 @@ import { useAccess } from "./AccessProvider";
 import { deleteGroup, deleteRole, deleteUsers, type Change } from "./edits";
 import { lossOf } from "./loss";
 import { roleOf, type AccessRole, type User, type UserGroup } from "./model";
-import { activeHolders } from "./people";
+import { holders } from "./people";
 import { useRich } from "./useRich";
 import { someOf } from "./words";
 import { useWords } from "./useWords";
@@ -14,7 +14,7 @@ import { useWords } from "./useWords";
 /** Удаление в черновик: вопрос с вводом числа, потом отсчёт с «Отменить». */
 export function DeleteRole({ role, onClose }: { role: AccessRole; onClose: () => void }) {
   const t = useT();
-  const { state, today, change } = useAccess();
+  const { state, change } = useAccess();
   return (
     <Confirm
       title={t("access.deleteRoleAsk")}
@@ -28,8 +28,7 @@ export function DeleteRole({ role, onClose }: { role: AccessRole; onClose: () =>
         })
       }
     >
-      <p>{t("access.deleteRoleNote", { name: role.name, n: activeHolders(state, role.id, today).length })}</p>
-      <p className="sub">{t("access.willDraft")}</p>
+      {t("access.deleteRoleNote", { name: role.name, n: holders(state, role.id).length })}
     </Confirm>
   );
 }

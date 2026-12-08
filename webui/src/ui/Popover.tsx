@@ -7,6 +7,12 @@ interface Props {
   className: string;
   children: ReactNode;
 }
+// Панель не входит в окно — сдвигается к его краю
+const INSIDE = {
+  collisionPadding: 8,
+  collisionAvoidance: { side: "flip", align: "shift", fallbackAxisSide: "none" },
+} as const;
+
 /** Кнопка, которая закрывает панель. */
 export function PopoverClose({ button }: { button: ReactElement }) {
   return <Base.Close render={button} />;
@@ -18,7 +24,7 @@ export function Popover({ button, className, gap = 8, children }: Props & { gap?
     <Base.Root>
       <Base.Trigger render={button} />
       <Base.Portal>
-        <Base.Positioner sideOffset={gap} align="start" style={{ zIndex: 60 }}>
+        <Base.Positioner sideOffset={gap} align="start" {...INSIDE} style={{ zIndex: 60 }}>
           <Base.Popup className={`${className} open`} style={{ position: "static" }}>
             {children}
           </Base.Popup>
@@ -39,7 +45,7 @@ export function HoverAt({
   return (
     <PreviewCard.Root open>
       <PreviewCard.Portal>
-        <PreviewCard.Positioner anchor={anchor} sideOffset={4} align="start" style={{ zIndex: 59 }}>
+        <PreviewCard.Positioner anchor={anchor} sideOffset={4} align="start" {...INSIDE} style={{ zIndex: 59 }}>
           <PreviewCard.Popup
             className={className}
             style={{ position: "static" }}
@@ -69,7 +75,7 @@ export function PopoverAt({
       }}
     >
       <Base.Portal>
-        <Base.Positioner anchor={anchor} sideOffset={4} align="start" style={{ zIndex: 60 }}>
+        <Base.Positioner anchor={anchor} sideOffset={4} align="start" {...INSIDE} style={{ zIndex: 60 }}>
           <Base.Popup className={`${className} open`} style={{ position: "static" }}>
             {children}
           </Base.Popup>

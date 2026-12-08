@@ -10,7 +10,7 @@ import { patchCatalog, toggle } from "./edits";
 import { catalogOf, equal, type Catalog } from "./model";
 import { Card, Page } from "./Page";
 import { useGo } from "./useGo";
-import { useScheduleText, useWeekday } from "./useSchedule";
+import { nextRun, useScheduleText, useWeekday } from "./useSchedule";
 import { useAccessReference, useLabel, useMoment } from "./useWords";
 
 const TABS = ["connection", "schedule", "groups"] as const;
@@ -124,8 +124,9 @@ function Schedule({ catalog }: { catalog: Catalog }) {
   const moment = useMoment();
   const locked = !can("applyAccess");
   const { schedule } = catalog;
-  // Когда следующий запуск по новому расписанию, сервер скажет после «Применить»
-  const next = equal(catalogOf(server, catalog.id)?.schedule, schedule) && catalog.nextSyncAt;
+  // Когда следующий запуск по новому расписанию, сервер скажет после «Применить»: пока — по часам
+  const saved = equal(catalogOf(server, catalog.id)?.schedule, schedule);
+  const next = saved ? catalog.nextSyncAt : nextRun(schedule, new Date());
   const patch = (fields: Partial<Catalog["schedule"]>) =>
     change(patchCatalog(catalog.id, (c) => ({ schedule: { ...c.schedule, ...fields } })));
   const { days } = schedule;

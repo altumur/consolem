@@ -13,6 +13,8 @@ interface Extra {
   plugins: readonly (readonly [string, string])[];
   rules: readonly { id: string; name: string }[];
   wall: (server: string) => string;
+  /** Папки по порядку дерева */
+  folders: readonly string[];
 }
 /** Объекты, на которые дают права: объекты системы, видеостены серверов, плагины и правила. */
 export function targetsOf(
@@ -21,6 +23,7 @@ export function targetsOf(
   rules: Rules,
   extra: Extra,
 ): Target[] {
+  const order = new Map(extra.folders.map((id, i) => [id, i]));
   const byId = new Map(units.map((u) => [u.uid, u]));
   const is = (u: UnitBrief, profile: string) => kinds.get(u.kind)?.implements?.includes(profile) === true;
   // Папки объекта — его и всех, под кем он стоит: канал лежит там же, где его устройство
@@ -31,7 +34,8 @@ export function targetsOf(
       seen.add(at.uid);
       for (const f of at.folders ?? []) found.add(f);
     }
-    return found.size ? [...found] : u.domainId ? [u.domainId] : [];
+    if (found.size) return [...found].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
+    return u.domainId ? [u.domainId] : [];
   };
   const known = (list: string[]) => list.filter((c) => rules.classes.has(c));
   const system = units.flatMap((u): Target[] => {
@@ -65,9 +69,10 @@ function useTargetsOf(data: Read | undefined): readonly Target[] | undefined {
       targetsOf(data.units, kinds, world.rules, {
         plugins,
         rules: data.rules,
+        folders: [...world.folders.keys()],
         wall: (name) => t("access.videoWall", { name }),
       }),
-    [data, kinds, world.rules, plugins, t],
+    [data, kinds, world.rules, world.folders, plugins, t],
   );
 }
 /** Все объекты прав — читается вся система; undefined — ещё читаются. */

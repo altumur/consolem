@@ -11,7 +11,7 @@ import { useDrafted } from "./planEdits";
 import { isTaken, useInSelection } from "./planSelection";
 import { editChat, keepChats } from "./store";
 import { totalOf, useArrive } from "./useArrive";
-import { useApplyRules } from "./useRulesPlan";
+import { useApplyRules, useEditName } from "./useRulesPlan";
 import { switchMode, useTurn } from "./useTurn";
 
 interface Props {
@@ -95,8 +95,9 @@ export function FootActions({ chat, onSend, onPlan }: Props) {
 
 function Decline({ id }: { id: string }) {
   const t = useT();
+  const nameOf = useEditName();
   const decline = () => {
-    editChat(id, (c) => ({ entries: closePlans(c.entries) }));
+    editChat(id, (c) => ({ entries: closePlans(c.entries, nameOf) }));
     keepChats();
   };
   return (

@@ -32,32 +32,38 @@ export function Where({ place = false }: { place?: boolean }) {
               .filter(Boolean)
               .join(" ")}
       </span>
-      {all.length > 1 && (
-        <Menu
-          button={
-            <button type="button" className="lk lk-act">
-              {t(one ? "opt.otherDomain" : "opt.pickDomain")}
-            </button>
-          }
-          items={[
-            {
-              id: "all",
-              label: t("rail.allDomains"),
-              checked: choice === null,
-              onPick: () => {
-                chooseDomain(null);
+      {lost ? (
+        <button type="button" className="lk lk-act" onClick={() => chooseDomain(null)}>
+          {t("rail.allDomains")}
+        </button>
+      ) : (
+        all.length > 1 && (
+          <Menu
+            button={
+              <button type="button" className="lk lk-act">
+                {t(one ? "opt.otherDomain" : "opt.pickDomain")}
+              </button>
+            }
+            items={[
+              {
+                id: "all",
+                label: t("rail.allDomains"),
+                checked: choice === null,
+                onPick: () => {
+                  chooseDomain(null);
+                },
               },
-            },
-            ...all.map(({ uid, name }) => ({
-              id: uid,
-              label: name,
-              checked: uid === choice,
-              onPick: () => {
-                chooseDomain(uid);
-              },
-            })),
-          ]}
-        />
+              ...all.map(({ uid, name }) => ({
+                id: uid,
+                label: name,
+                checked: uid === choice,
+                onPick: () => {
+                  chooseDomain(uid);
+                },
+              })),
+            ]}
+          />
+        )
       )}
     </div>
   );

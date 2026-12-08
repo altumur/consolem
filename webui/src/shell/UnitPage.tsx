@@ -30,6 +30,7 @@ import { cardFor } from "./cardFor";
 import { CARDS } from "./cards";
 import { DeleteNote } from "./DeleteNote";
 import { FullScreenButton } from "./fullScreen";
+import { useShowTabs } from "./openTabs";
 import { AllParams, PageTab, useAllParams } from "./PageTab";
 import { StatusNotes } from "./StatusNotes";
 import { STORAGE_CARDS } from "./storages/StoragePlace";
@@ -81,6 +82,8 @@ function UnitView({ unit }: { unit: Unit }) {
   const tabs = paged
     ? [{ id: "gen", label: t("page.tab") }, ...(card ? ownTabs : []).filter((x) => MECHANISM_TABS.has(x.id))]
     : ownTabs;
+  const shownTabs = NO_TABS.some((profile) => isOf(system, unit.kind, profile)) ? [] : tabs;
+  useShowTabs(unit, shownTabs);
   const usual = useUsualTab(unit);
   const tab =
     (place.node && place.tab === undefined
@@ -113,9 +116,9 @@ function UnitView({ unit }: { unit: Unit }) {
           <StarButton unit={unit} />
           <FullScreenButton />
         </div>
-        {tabs.length > 0 && !NO_TABS.some((profile) => isOf(system, unit.kind, profile)) && (
+        {shownTabs.length > 0 && (
           <div className="tabs">
-            {tabs.map(({ id, label }) => (
+            {shownTabs.map(({ id, label }) => (
               <button
                 key={id}
                 type="button"

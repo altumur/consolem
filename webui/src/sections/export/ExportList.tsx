@@ -9,6 +9,7 @@ import { isRunning } from "../../form/export/exports";
 import { newOrder } from "../../form/export/order";
 import { useReference } from "../../form/export/useOrder";
 import { useTreeFilter } from "../../tree/filter";
+import { useFoundHere } from "../../tree/foundCount";
 import { Button } from "../../ui/Button";
 import { Icon, type IconName } from "../../ui/Icon";
 import { Marked } from "../../ui/Marked";
@@ -25,6 +26,7 @@ export function ExportList() {
   const words = useJobWords(jobs ?? []);
   const q = useTreeFilter((s) => s.q);
   const found = jobs?.filter((job) => matches(q, words.title(job)));
+  useFoundHere((found?.length ?? 0) + (can("createExport") ? 1 : 0));
   return (
     <aside id="aside">
       {can("createExport") && (

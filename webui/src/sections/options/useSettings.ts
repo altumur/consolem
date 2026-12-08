@@ -82,6 +82,7 @@ export function useSave() {
         else
           toast(change.done, {
             label: t("common.undo"),
+            secs: 8,
             run: () => {
               save.mutate({ setting: change.setting, values: before });
             },

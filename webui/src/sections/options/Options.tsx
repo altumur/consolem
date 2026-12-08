@@ -4,6 +4,7 @@ import { useNav } from "../../core/nav/nav";
 import { Icon } from "../../ui/Icon";
 import { Licenses, LicensesHead } from "./licenses/Licenses";
 import { useTreeFilter } from "../../tree/filter";
+import { useFoundHere } from "../../tree/foundCount";
 import { Marked } from "../../ui/Marked";
 import { hitsOf, isPageHit } from "./find";
 import { pageLabel, pagesOf, type Page } from "./pages";
@@ -35,6 +36,7 @@ export function OptionsList() {
       t,
     ).length;
   const found = pages.filter((p) => isPageHit(p, q, t) || hits(p) > 0);
+  useFoundHere(found.length);
   return (
     <aside id="aside">
       <div className="tree" id="tree">

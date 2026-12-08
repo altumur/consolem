@@ -223,7 +223,7 @@ test("каталог: синхронизация", async ({ page, openApp }) => 
   await open(page, "Каталоги");
   await page.getByRole("button", { name: "corp.local" }).click();
   await page.getByRole("button", { name: "Синхронизировать сейчас" }).click();
-  await expect(page.getByText("Синхронизация «corp.local» завершена")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Синхронизация corp.local завершена")).toBeVisible({ timeout: 15_000 });
 });
 
 /** Другой администратор меняет пользователя мимо этой страницы. */
