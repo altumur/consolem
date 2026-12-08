@@ -46,6 +46,8 @@ UiCheck(async ({ ok, until, sleep }) => {
   await open(CROWD);
   main().querySelector("[data-dw-hs-on]").click();
   ok(await until(() => stage().querySelector(".dw-hs")), "рамка «Человек» на кадре");
+  ok(dw.sel === "hs" && /угол рамки/.test(main().querySelector("[data-dw-hint]")?.textContent || ""), "новая рамка выбрана, подсказка под кадром — о рамке");
+  ok(await until(() => { const r = stage().getBoundingClientRect(); return r.top >= -1 && r.top < innerHeight; }), "после «Задать на кадре» кадр виден на экране");
   ok(/Размер человека/.test(planText(CROWD)), "план: строка «Размер человека»");
   closePlan();
   await apply(CROWD);

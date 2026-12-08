@@ -1582,7 +1582,7 @@ function dwRodAdd(id){
   const d=detNodeOf(id);if(!d||dwRoRefuse(id))return;const c=dwC(d),n=c.rods.length;if(n>=DW_ROD_MAX)return;
   // Места по умолчанию: основания не на одной прямой (иначе сервер откажет: collinear), дальняя рейка короче
   const at=DW_ROD_AT[n%DW_ROD_AT.length],x=+(at[0]+Math.floor(n/DW_ROD_AT.length)*.03).toFixed(3),y=at[1],hh=+(.12+(y-.75)*.9).toFixed(3);
-  c.rods.push({pts:[[x,y],[x,+(y-hh).toFixed(3)]],h:1.7});dw.sel=`rod:${n}`;gear();
+  c.rods.push({pts:[[x,y],[x,+(y-hh).toFixed(3)]],h:1.7});dw.sel=`rod:${n}`;gear();dwStageShow();
 }
 function dwRodDel(id,i){const d=detNodeOf(id);if(!d||dwRoRefuse(id))return;dwC(d).rods.splice(i,1);dw.sel=null;gear()}
 function dwRodH(id,i,v){
@@ -1596,10 +1596,12 @@ function dwHsSec(d,c){
     ${dwHelp(v?"Средний человек в кадре. По этому размеру детектор считает людей в группе. Чтобы изменить размер, тянуть угол рамки на кадре.":"Размер не задан: детектор считает людей без калибровки. Задать средний размер человека в кадре.")}
     <div class="dw-row">${v?`<button type="button" class="btn s" data-dw-hs-off ${onEv("click",["dwHsSet",id,0])}>${lu("trash",14)}${i18n("Убрать размер")}</button>`:`<button type="button" class="btn s" data-dw-hs-on ${onEv("click",["dwHsSet",id,1])}>${lu("plus",14)}${i18n("Задать на кадре")}</button>`}</div></div>`,"",` data-dw-hs-sec`);
 }
-function dwHsSet(id,on){const d=detNodeOf(id);if(!d||dwRoRefuse(id))return;dwFinePut(d,"humanSize",on?[.05,.28]:null);gear()}
+// Новая фигура выбрана и видна: кадр уходит вверх при прокрутке формы, без этого «Задать на кадре» не даёт видимого отклика
+function dwStageShow(){requestAnimationFrame(()=>document.getElementById("main")?.querySelector(".dw-stage")?.scrollIntoView({block:"nearest"}))}
+function dwHsSet(id,on){const d=detNodeOf(id);if(!d||dwRoRefuse(id))return;dwFinePut(d,"humanSize",on?[.05,.28]:null);dw.sel=on?"hs":null;gear();if(on)dwStageShow()}
 // Нет поля — пояснение и «Задать на кадре»; есть — «Убрать с кадра» под полями
 function dwShapeBtn(id,f,on,what){return`<div class="dw-row">${on?`<button type="button" class="btn s" data-dw-shape-off="${f}" ${onEv("click",["dwShapeSet",id,f,0])}>${lu("trash",14)}${i18n("Убрать с кадра")}</button>`:`<button type="button" class="btn s" data-dw-shape-on="${f}" ${onEv("click",["dwShapeSet",id,f,1])}>${lu("plus",14)}${i18n("Задать на кадре")}</button>`}</div>`}
-function dwShapeSet(id,f,on){const d=detNodeOf(id);if(!d||dwRoRefuse(id))return;const c=dwC(d);c[f]=on?(f==="pc"?dwPcDef():dwWlDef()):null;dw.sel=null;gear()}
+function dwShapeSet(id,f,on){const d=detNodeOf(id);if(!d||dwRoRefuse(id))return;const c=dwC(d);c[f]=on?(f==="pc"?dwPcDef():dwWlDef()):null;dw.sel=on?(f==="pc"?"pc":"wl:s"):null;gear();if(on)dwStageShow()}
 function dwPcHtml(d,c){
   if(!c.pc)return`<p class="sub" data-dw-pc-none>${i18n("Прямоугольника нет: счётчик не считает людей. Задать прямоугольник и сектора на кадре.")}</p>`+dwShapeBtn(d.id,"pc",false);
   const id=d.id,[a0,a1]=c.pc.a,num=(i,v,l)=>`<span class="dw-in"><input type="number" min="0" max="359" value="${v}" aria-label="${i18n(l)}" ${onEv("input",["dwPcA",id,i,onEv.value])}><span>°</span></span>`;
@@ -1923,13 +1925,14 @@ export {camTreeCtx,detAll,detBackCam,detBackSet,detCols,detEnter,detF,detFacet,d
   dwPlan,dwPolyOf,dwPolySvg,dwPrevHtml,dwPropsPatch,dwPtab,dwPtabSet,dwPtsOf,dwPv,dwPwText,dwRange,dwRebase,dwRefresh,
   dwRevert,dwRng,dwRodAdd,dwRodDel,dwRodH,dwRodPick,dwRodsLine,dwRodsOf,dwRodsOn,dwRodsSec,dwRoot,dwRoRefuse,dwRun,
   dwSaved,dwScene,dwSceneCache,dwSceneInner,dwSceneSvg,dwSec,dwSensDef,dwSensUi,dwSet,dwShapeBtn,dwShapeMove,
-  dwShapeRows,dwShapeSet,dwShapesSvg,dwSide,dwSig,dwSilSvg,dwSizeHtml,dwSoon,dwStateHtml,dwSteps,dwStripHtml,
-  dwSubBack,dwSubCreate,dwSubCtx,dwSubDel,dwSubFromUnit,dwSubHost,dwSubMenu,dwSubNew,dwSubOf,dwSubOkKey,dwSubOkLoad,
-  dwSubOkOf,dwSubOn,dwSubPick,dwSubProps,dwSubsEnsure,dwSubsOk,dwSubStep,dwSubToolDrop,dwSubTreeDel,dwSubTreeOn,
-  dwSubUnits,dwSubX,dwSync,dwThumb,dwVcProps,dwVcSec,dwWhenList,dwWhy,dwWlDef,dwWlHtml,dwWlN,dwWlOf,dwXY,facetHit,
-  facetRowsHtml,isSubdetKind,listsTabHtml,LST_COMBO_MS,LST_KINDS,LST_LAT,LST_PL,LST_SRC,LST_T,lstById,lstComboFetch,
-  lstComboRows,lstCount,lstEnsure,lstEnt,lstEntGet,lstEntLast,lstEntNm,lstEntOne,lstEntPath,lstEntriesCard,
-  lstEntriesSrv,lstEntRow,lstEntryOpts,lstEntText,lstKindOfDet,lstKindSet,lstNum,lstOf,lstOn,lstPick,lstPlateKeys,
-  lstRowHtml,lstStore,lstUsers,lstWhen,META_BASE,META_DEF,META_DRAFT,META_LBL,META_UNIT,metaDiffRows,metaDrop,
-  metaPatch,metaQs,metaRebase,metaSaved,metaVal,nn,NN_FILES,NN_PROC,NN_STDK,nnBase,nnCommit,nnD,nnDiffRows,nnFile,
-  nnInit,nnPickText,nnProblem,nnProcName,nnRevert,nnS,nnSlotOf,recExtList,recExtName,scopeBlockHtml,treeDetKinds};
+  dwShapeRows,dwShapeSet,dwShapesSvg,dwSide,dwSig,dwSilSvg,dwSizeHtml,dwSoon,dwStageShow,dwStateHtml,dwSteps,
+  dwStripHtml,dwSubBack,dwSubCreate,dwSubCtx,dwSubDel,dwSubFromUnit,dwSubHost,dwSubMenu,dwSubNew,dwSubOf,dwSubOkKey,
+  dwSubOkLoad,dwSubOkOf,dwSubOn,dwSubPick,dwSubProps,dwSubsEnsure,dwSubsOk,dwSubStep,dwSubToolDrop,dwSubTreeDel,
+  dwSubTreeOn,dwSubUnits,dwSubX,dwSync,dwThumb,dwVcProps,dwVcSec,dwWhenList,dwWhy,dwWlDef,dwWlHtml,dwWlN,dwWlOf,dwXY,
+  facetHit,facetRowsHtml,isSubdetKind,listsTabHtml,LST_COMBO_MS,LST_KINDS,LST_LAT,LST_PL,LST_SRC,LST_T,lstById,
+  lstComboFetch,lstComboRows,lstCount,lstEnsure,lstEnt,lstEntGet,lstEntLast,lstEntNm,lstEntOne,lstEntPath,
+  lstEntriesCard,lstEntriesSrv,lstEntRow,lstEntryOpts,lstEntText,lstKindOfDet,lstKindSet,lstNum,lstOf,lstOn,lstPick,
+  lstPlateKeys,lstRowHtml,lstStore,lstUsers,lstWhen,META_BASE,META_DEF,META_DRAFT,META_LBL,META_UNIT,metaDiffRows,
+  metaDrop,metaPatch,metaQs,metaRebase,metaSaved,metaVal,nn,NN_FILES,NN_PROC,NN_STDK,nnBase,nnCommit,nnD,nnDiffRows,
+  nnFile,nnInit,nnPickText,nnProblem,nnProcName,nnRevert,nnS,nnSlotOf,recExtList,recExtName,scopeBlockHtml,
+  treeDetKinds};
