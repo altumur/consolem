@@ -282,6 +282,7 @@ export function Tree({ note }: { note?: ReactNode }) {
                       mark={marks.get(row.key) ?? "off"}
                       onPart={onPart}
                       onMore={onMore}
+                      strong={row.level === 0 && (tree.slice === "arch" || tree.slice === "det")}
                       held={row.type === "more" && following && index < at}
                       onRename={row.type === "node" && row.key === renaming ? onRename(row.node.id) : undefined}
                     />

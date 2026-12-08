@@ -21,7 +21,9 @@ const shape: TreeShape = {
   holds: () => false,
   takes: () => true,
   noteOf: () => null,
-  sortRoots: (nodes) => nodes,
+  sort: (nodes) => nodes,
+  hollow: () => false,
+  tail: null,
 };
 const show = (rows: Row[]) =>
   rows.map(

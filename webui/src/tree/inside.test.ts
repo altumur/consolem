@@ -14,7 +14,9 @@ const shape: TreeShape = {
   holds: (n) => n.kind === "f" || n.kind === "r",
   takes: (n, parent) => parent.kind !== "r" || n.kind === "c",
   noteOf: () => null,
-  sortRoots: (x) => x,
+  sort: (x) => x,
+  hollow: () => false,
+  tail: null,
 };
 const tree: Record<string, string[][]> = {
   f1: [

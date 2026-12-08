@@ -2,6 +2,7 @@ import { memo, useEffect, type CSSProperties, type MouseEvent } from "react";
 import { usePending } from "../core/deletion/deletion";
 import { useDrafts } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
+import { archiveIcon } from "../core/kinds/archiveIcon";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { busyOf, useQueue } from "../core/ops/queue";
 import { Chevron } from "../ui/Chevron";
@@ -25,16 +26,34 @@ interface Props {
   onMore: (row: MoreRow) => void;
   /** Ветка выше открытого объекта: читать её дальше — увозить его из окна */
   held: boolean;
+  /** Имя — жирным */
+  strong: boolean;
   /** Имя правят в строке */
   onRename?: ((name: string | null) => void) | undefined;
 }
 
 // Строка — тот же объект, пока её ветка не перечитана: прокрутка не перерисовывает стоящие строки
-export const TreeRow = memo(function TreeRow({ row, id, current, mark, onPart, onMore, held, onRename }: Props) {
+export const TreeRow = memo(function TreeRow({
+  row,
+  id,
+  current,
+  mark,
+  onPart,
+  onMore,
+  held,
+  strong,
+  onRename,
+}: Props) {
   const t = useT();
   if (row.type === "node")
-    return <Node row={row} id={id} current={current} mark={mark} onPart={onPart} onRename={onRename} />;
+    return <Node row={row} id={id} current={current} mark={mark} onPart={onPart} strong={strong} onRename={onRename} />;
   if (row.type === "more") return <More row={row} held={held} onMore={onMore} />;
+  if (row.type === "caption")
+    return (
+      <div className="as-cap" style={indent(row.level)}>
+        {row.text}
+      </div>
+    );
   if (row.type === "note")
     return (
       <div className="n n-more" style={indent(row.level)}>
@@ -52,10 +71,19 @@ export const TreeRow = memo(function TreeRow({ row, id, current, mark, onPart, o
 });
 
 const DRAFT = { color: "var(--one-warning-icon)", fontSize: 9 };
+const STRONG = { font: "var(--one-type-label-strong)" };
 const indent = (level: number) => ({ "--l": level }) as CSSProperties;
 
-function Node({ row, id, current, mark, onPart, onRename }: Omit<Props, "row" | "onMore" | "held"> & { row: NodeRow }) {
-  const { node, level, expandable, open, count } = row;
+function Node({
+  row,
+  id,
+  current,
+  mark,
+  onPart,
+  strong,
+  onRename,
+}: Omit<Props, "row" | "onMore" | "held"> & { row: NodeRow }) {
+  const { node, level, expandable, open, hollow, count } = row;
   const t = useT();
   const q = useTreeFilter((s) => s.q);
   const draftName = useDrafts((s) => {
@@ -73,9 +101,11 @@ function Node({ row, id, current, mark, onPart, onRename }: Omit<Props, "row" | 
     "n",
     place && "srv",
     (node.kind === "folder" || node.kind === "nofolder") && "fld",
+    node.kind === "unlinked" && "as-norec-top",
     current && "on",
     mark === "on" && "mark",
     busy && "busy",
+    hollow && "n-slice-empty",
     (off || pending || cut) && "off",
   ];
   return (
@@ -103,7 +133,7 @@ function Node({ row, id, current, mark, onPart, onRename }: Omit<Props, "row" | 
       </span>
       {node.kind !== "svcs" && <Check row={row} mark={mark} onPart={onPart} />}
       <KindMark row={row} lost={status.lost} />
-      <span className="nm">
+      <span className="nm" style={strong ? STRONG : undefined}>
         {onRename ? (
           <RenameField name={draftName ?? node.name} onDone={onRename} />
         ) : (
@@ -148,8 +178,10 @@ function Check({ row, mark, onPart }: Pick<Props, "mark" | "onPart"> & { row: No
 
 function KindMark({ row: { node, open }, lost }: { row: NodeRow; lost: "domain" | "server" | null }) {
   const t = useT();
-  const { kinds } = useSystem();
-  const code = node.icon ?? kinds.get(node.kind)?.icon ?? node.kind;
+  const system = useSystem();
+  const { kinds } = system;
+  const code =
+    archiveIcon(system, node.kind) ?? GROUP_ICON[node.kind] ?? node.icon ?? kinds.get(node.kind)?.icon ?? node.kind;
   const icon = kindIcon(code);
   const name = icon === "folder" && open ? "folder-open" : icon;
   const image = name ? <Icon name={name} /> : "•";
@@ -175,6 +207,8 @@ function KindMark({ row: { node, open }, lost }: { row: NodeRow; lost: "domain" 
     </span>
   );
 }
+// Класс значка группы — как у её содержимого
+const GROUP_ICON: Readonly<Record<string, string>> = { asbare: "unalloc", unlinked: "camera" };
 const cssName = (code: string) => code.replace(/[^\w-]/g, "_");
 
 const FAULT_ICON: Record<Fault, IconName> = { auth: "lock", conn: "unplug", drv: "cpu" };

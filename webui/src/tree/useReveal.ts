@@ -12,7 +12,7 @@ import { groupId, treeShape } from "./shape";
 import { setOpen, treeState } from "./treeState";
 import type { useTreeView } from "./useTree";
 
-const NO_NAMES = { nofolder: "", svcs: "", norec: "" };
+const NO_NAMES = { nofolder: "", svcs: "", norec: "", asnet: "", asbare: "", unlinked: "" };
 
 /** «Показать в дереве»: раскрыть путь к объекту. Нет его в этом срезе — открыть срез, где он есть. */
 export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
@@ -83,6 +83,9 @@ function wayTo(system: System, chain: TreePathStep[], layout: string) {
     const own = i === 1 ? ownGroupOf(system, step, layout) : null;
     const place = own && parent ? groupId(own, parent.id) : (parent?.id ?? null);
     if (own && place) open.push(place);
+    // Сетевое хранилище: страница — домена, а строка — в группе
+    if (parent && i === 1 && layout === "archives" && isOf(system, step.kind, "vms.archive/1"))
+      open.push(groupId("asnet", parent.id));
     pins.set(refKey({ layout, id: place }), node);
   });
   return { open, pins };

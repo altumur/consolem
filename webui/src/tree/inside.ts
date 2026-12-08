@@ -15,18 +15,19 @@ export async function readInside(
 ): Promise<string[]> {
   const out = new Set<string>();
   async function walk(parent: TreeNode | null, all: readonly Section[]) {
-    for (const { ref, group } of all) {
+    const mixed = all.some(({ ref }) => ref.layout !== "archives");
+    for (const { ref, group, only } of all) {
       if (out.size > max) return;
       // Службы и хранилища сервера — не устройства: их отмечают отдельно
-      if (group?.kind === "svcs" || (parent && all.length > 1 && ref.layout === "archives")) continue;
-      await branch(group ?? parent, ref);
+      if (group?.kind === "svcs" || (parent && mixed && ref.layout === "archives")) continue;
+      await branch(group ?? parent, ref, only);
     }
   }
-  async function branch(parent: TreeNode | null, ref: BranchRef) {
+  async function branch(parent: TreeNode | null, ref: BranchRef, only: Section["only"]) {
     let cursor: string | null = null;
     do {
       const page: Awaited<ReturnType<Read>> = await read(ref, cursor);
-      for (const child of page.items.filter((n) => shape.shows(n, parent))) {
+      for (const child of page.items.filter((n) => only?.(n) !== false && shape.shows(n, parent))) {
         if (out.size > max) return;
         if (shape.holds(child)) await walk(child, shape.canOpen(child) ? shape.sectionsOf(child, ref.layout) : []);
         else if (!parent || shape.takes(child, parent)) out.add(child.id);

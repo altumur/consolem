@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useStore } from "zustand";
-import { useDomainChoice } from "../core/domain/domain";
+import { useDomainChoice, useDomains } from "../core/domain/domain";
 import { useT } from "../core/i18n/I18n";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { groupsOf, type Grouping, type SliceId } from "../core/kinds/system";
@@ -9,7 +9,9 @@ import { useNav } from "../core/nav/nav";
 import { createBranchReader } from "./branchReader";
 import { buildRows, type Pinned } from "./rows";
 import { treeShape } from "./shape";
-import { isOpen, treeState } from "./treeState";
+import { ALL_SLICES, isOpen, treeState } from "./treeState";
+import { useServerList, useArchiveList } from "./useSliceCounts";
+import { useSliceFill } from "./useSliceFill";
 
 /** Срез и группировка: из места, затем прежний выбор, затем первая из возможных. */
 export function useTreeView() {
@@ -18,15 +20,14 @@ export function useTreeView() {
   const groupOf = useStore(treeState, (s) => s.groupOf);
   const slice: SliceId = slices.find((s) => s === place.slice) ?? slices[0] ?? "all";
   const groups = useMemo(() => groupsOf(slice, layouts, kinds), [slice, layouts, kinds]);
-  const pick = (g: string | undefined) => groups.find((x) => x === g);
-  // Прежняя консоль открывает «Оборудование» по папкам
-  const byDefault = pick("folder") ?? groups[0] ?? "layout";
+  // «Папки» — одно положение на все срезы
+  const folders = groupOf[ALL_SLICES] !== "off";
   const group: Grouping =
-    pick(place.slice === slice ? place.group : undefined) ??
-    pick(groupOf[slice]) ??
-    (slice === "det" ? groups[0] : byDefault) ??
+    groups.find((g) => place.slice === slice && g === place.group) ??
+    groups.find((g) => (g === "folder") === folders) ??
+    groups[0] ??
     "layout";
-  return { slice, group, groups, view: `${slice}|${group}` };
+  return { slice, group, groups, folders, view: `${slice}|${group}` };
 }
 
 /** Строки дерева среза. */
@@ -38,6 +39,10 @@ export function useTreeRows({ slice, group, view }: ReturnType<typeof useTreeVie
   const branches = useSyncExternalStore(reader.subscribe, reader.get);
   const saved = useStore(treeState, (s) => s.open[view]);
   const domain = useDomainChoice();
+  const areas = useDomains().data;
+  const servers = useServerList();
+  const archives = useArchiveList();
+  const fill = useSliceFill(slice, group);
   const shape = useMemo(
     () =>
       treeShape(
@@ -48,10 +53,14 @@ export function useTreeRows({ slice, group, view }: ReturnType<typeof useTreeVie
           nofolder: t("tree.group.nofolder"),
           svcs: t("tree.group.svcs"),
           norec: t("tree.group.norec"),
+          asnet: t("tree.group.asnet"),
+          asbare: t("tree.group.asbare"),
+          unlinked: t("tree.group.unlinked"),
         },
         domain,
+        { servers: servers?.map((s) => s.uid), archives, domains: areas ?? [], fill },
       ),
-    [system, slice, group, t, domain],
+    [system, slice, group, t, domain, servers, archives, areas, fill],
   );
   // Область по умолчанию раскрыта
   const domains = useMemo(
