@@ -1,0 +1,112 @@
+import { useIntl } from "react-intl";
+import type { RuleTrigger } from "../../core/api/gen/contract.schemas";
+import { isRecord } from "../../core/draft/draft";
+import { useT } from "../../core/i18n/I18n";
+import { useText } from "../../core/i18n/useText";
+import { unitLabel } from "../../form/useValueText";
+import { eventOf, type EventOption } from "./catalog";
+import { eventFields, isLeave, isSet, rangeError, rangeOf, type EventField } from "./eventFields";
+import { plain } from "./model";
+import { useReference } from "./queries";
+import type { useNamed } from "./words";
+
+type Match = RuleTrigger["match"];
+interface Tools {
+  events: readonly EventOption[];
+  named: ReturnType<typeof useNamed>;
+  unit: (uid: string) => string;
+  schedule: (id: string) => string;
+  /** Имена общих и встроенных расписаний: по ним ищут событие расписания */
+  schedules: readonly string[];
+}
+/** Поля события словами. */
+export function useEventWords({ events, named, unit, schedule, schedules }: Tools) {
+  const t = useT();
+  const text = useText();
+  const { messages } = useIntl();
+  const features = useReference()?.ruleFeatures ?? [];
+
+  const label = (f: EventField) => text(named(f.name, f.schema)["x-label"]);
+  const measure = (f: EventField) => {
+    const own = f.schema["x-ui-unit"] ?? (f.load ? "%" : "");
+    return own && unitLabel(messages, own);
+  };
+  /** «Возраст, лет» */
+  const labelUnit = (f: EventField) => [label(f), measure(f)].filter(Boolean).join(", ");
+  /** Значение списком: «мужской»; у «да» и «нет» без подписи — «Лицо живое: да» */
+  const option = (f: EventField, v: unknown): string => {
+    const own = named(f.name, f.schema)["x-enum-labels"]?.[plain(v)];
+    if (own) return text(own);
+    return f.type === "bool" ? t("rules.mf.option", { label: label(f), value: yesNo(v) }) : plain(v);
+  };
+  const yesNo = (v: unknown) => t(v === true ? "common.yes" : "common.no");
+
+  const error = (f: EventField, match: Match): string => {
+    const code = rangeError(f, match);
+    return code ? t(`rules.mf.err.${code}`, { min: f.schema.minimum ?? "", max: f.schema.maximum ?? "" }) : "";
+  };
+  const canLeave = features.includes("matchOutside");
+  const hasRange = (m: Match) => Object.values(m).some((v) => isRecord(v) && ("min" in v || "max" in v));
+  /** Что не так с полями события */
+  const problem = (x: Pick<RuleTrigger, "event" | "match">): string => {
+    const o = eventOf(events, x);
+    if (!features.includes("matchRange") && hasRange(x.match)) return t("rules.mf.noRange");
+    if (!canLeave && Object.values(x.match).some((v) => isRecord(v) && "outside" in v)) return t("rules.mf.noOutside");
+    const bad = eventFields(o, x.match).map((f) => error(f, x.match));
+    const first = bad.find((e) => e !== "");
+    return first && o ? t("rules.mf.bad", { name: text(o.event.label), error: first }) : "";
+  };
+
+  const numbers = (f: EventField, v: unknown): string => {
+    const { min, max, outside } = rangeOf(v);
+    const field = label(f).toLowerCase();
+    const unitWord = measure(f);
+    if (!f.load && typeof v === "number") return [field, v, unitWord].filter(isSet).join(" ");
+    const which = min === undefined ? "max" : max === undefined ? "min" : "both";
+    const values = { field, min: min ?? 0, max: max ?? 0 };
+    if (f.load) return t(`rules.mf.${outside ? "out" : "in"}.${which}`, values);
+    return [t(`rules.mf.range.${which}`, values), unitWord].filter(Boolean).join(" ");
+  };
+  const phrase = (f: EventField, v: unknown): string => {
+    const field = label(f);
+    const own = named(f.name, f.schema)["x-enum-labels"]?.[plain(v)];
+    if (f.schema["x-ref"]) return unit(plain(v));
+    if (own) return text(own);
+    if (f.type === "bool") return t("rules.mf.option", { label: field.toLowerCase(), value: yesNo(v) });
+    if (f.type === "num" || f.type === "range") return numbers(f, v);
+    if (f.type === "sched") return t("rules.mf.schedule", { field: field.toLowerCase(), name: schedule(plain(v)) });
+    if (f.type === "text") return `${field.toLowerCase()} ${plain(v)}`;
+    return f.name === "word" ? plain(v) : plain(v) && `${field} ${plain(v)}`;
+  };
+  /** Уточнения события */
+  const matched = (x: Pick<RuleTrigger, "event" | "match">): string => {
+    const set = eventFields(eventOf(events, x), x.match).filter((f) => isSet(x.match[f.name]));
+    // Порог нагрузки сам говорит направление
+    const load = set.some((f) => f.load);
+    return set
+      .filter((f) => !(load && f.name === "trend"))
+      .map((f) => phrase(f, x.match[f.name]))
+      .filter(Boolean)
+      .join(" ");
+  };
+  /** Что ещё найдёт событие в списке: значения его полей */
+  const find = (o: EventOption): string => {
+    const fields = eventFields(o, {});
+    const names = fields.some((f) => f.type === "sched") ? schedules : [];
+    const listed = o.key === "other" ? [] : fields.filter((f) => f.type === "enum");
+    const words = listed.flatMap((f) => Object.values(named(f.name, f.schema)["x-enum-labels"] ?? {}).map(text));
+    return [...new Set([...words, ...names].filter((w) => w.length > 1))].join("|");
+  };
+  return {
+    label,
+    labelUnit,
+    option,
+    error,
+    problem,
+    matched,
+    find,
+    /** Порог нагрузки «вне диапазона» система не понимает */
+    noLeave: (f: EventField, match: Match) => isLeave(f, match) && !canLeave,
+  };
+}
+export type EventWords = ReturnType<typeof useEventWords>;

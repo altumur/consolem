@@ -92,7 +92,8 @@ function places(read: Read) {
     const folders = chain(u).flatMap((x) => x.folders ?? []);
     const keys = new Set([
       ...folders.flatMap(folderChain).map((id) => `folder:${id}`),
-      ...(server !== null ? [`server:${server}`] : []),
+      // Сам сервер в свою область не входит
+      ...(server !== null && server !== u.uid ? [`server:${server}`] : []),
       ...(u.domainId ? [`domain:${u.domainId}`] : []),
     ]);
     for (const key of keys) areas.set(key, [...(areas.get(key) ?? []), u]);

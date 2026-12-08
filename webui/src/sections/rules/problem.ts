@@ -42,8 +42,11 @@ export function useRuleProblem(words: RuleWords) {
     if (c.start === "event") {
       if (!c.triggers.length) return t("rules.bad.noEvent");
       if (c.triggers.length > 1 && c.whenLogic !== "any" && !c.windowSec) return t("rules.bad.window");
-      const bare = c.triggers.find((x) => isEmptyTarget(x.target));
-      return bare ? noUnit(eventName(bare)) : "";
+      for (const x of c.triggers) {
+        const problem = isEmptyTarget(x.target) ? noUnit(eventName(x)) : words.fields.problem(x);
+        if (problem) return problem;
+      }
+      return "";
     }
     if (c.start !== "schedule") return "";
     if (!c.runAt?.days.length || !/^\d\d:\d\d$/.test(c.runAt.time)) return t("rules.bad.runAt");
@@ -71,6 +74,8 @@ export function useRuleProblem(words: RuleWords) {
       what: "sec" | "text" | "role" | "levels" | "levelRole" | "wait" | "noEnd" | "depth" | "unit" | "source",
     ) => t(`rules.bad.${what}`, { name, max: LEVELS_MAX });
     if (s.control === "waitEvent" && isEmptyTarget(s.event.target)) return bad("unit");
+    const field = s.control === "waitEvent" ? words.fields.problem(s.event) : "";
+    if (field) return field;
     if (s.control === "ask") {
       if (!s.text.trim()) return bad("text");
       if (!roles.some((r) => r.id === s.roleId)) return bad("role");

@@ -3,21 +3,25 @@ import { useT } from "../../../core/i18n/I18n";
 import { useText } from "../../../core/i18n/useText";
 import { eventOf, newTrigger } from "../catalog";
 import { useDevices, useDeviceWords } from "../deviceMap";
+import { EventValues } from "./EventValues";
 import { GroupedSelect } from "../editor/GroupedSelect";
+import { sampleMatch } from "../eventFields";
 import type { RuleWords } from "../words";
 
-/** Событие пробного запуска; device не выбрали — первое из области пункта. */
+/** Событие пробного запуска: в match — значения, а не диапазоны; device не выбрали — первое из области пункта. */
 export type HandEvent = RuleTrigger & { device: string | undefined };
 
 interface Props {
   rows: HandEvent[];
+  /** События правила */
+  triggers: readonly RuleTrigger[];
   any: boolean;
   words: RuleWords;
   deviceOf: (row: HandEvent) => string;
   onChange: (rows: HandEvent[]) => void;
 }
 /** Событие, заданное руками: вид и устройство. */
-export function HandRows({ rows, any, words, deviceOf, onChange }: Props) {
+export function HandRows({ rows, triggers, any, words, deviceOf, onChange }: Props) {
   const t = useT();
   const text = useText();
   return rows.map((row, i) => (
@@ -31,7 +35,9 @@ export function HandRows({ rows, any, words, deviceOf, onChange }: Props) {
           options={words.events.map((o) => ({ id: o.key, label: text(o.event.label), group: text(o.group) }))}
           onChange={(key) => {
             const o = words.events.find((x) => x.key === key);
-            if (o) onChange(rows.with(i, { ...newTrigger(o), target: null, device: undefined }));
+            const own = triggers[i];
+            const match = own?.event === key ? sampleMatch(o, own.match) : {};
+            if (o) onChange(rows.with(i, { ...newTrigger(o), match, target: null, device: undefined }));
           }}
         />
       </div>
@@ -43,6 +49,7 @@ export function HandRows({ rows, any, words, deviceOf, onChange }: Props) {
           onChange={(device) => onChange(rows.with(i, { ...row, device }))}
         />
       </div>
+      <EventValues trigger={row} words={words} onChange={(match) => onChange(rows.with(i, { ...row, match }))} />
     </div>
   ));
 }

@@ -5,10 +5,13 @@ import { Marked } from "./Marked";
 import { matches } from "./pages";
 
 const LONG = 8;
+const HEIGHT = "max(140px, min(380px, var(--available-height)))";
 interface Choice {
   value: string;
   label: string;
   group: string;
+  /** Ещё слова для поиска, через | */
+  find: string;
   disabled: boolean;
 }
 interface Opened {
@@ -67,10 +70,20 @@ function Finder({ select, typed, onClose }: Opened & { onClose: () => void }) {
     .filter((o) => !o.hidden)
     .map((o): Choice => {
       const group = o.parentElement instanceof HTMLOptGroupElement ? o.parentElement.label : "";
-      return { value: o.value, label: o.label, group, disabled: o.disabled };
+      return { value: o.value, label: o.label, group, find: o.dataset["find"] ?? "", disabled: o.disabled };
     });
-  const shown = all.filter((o) => matches(q.trim(), o.label, o.group));
+  const [cat, setCat] = useState("");
+  const hit = all.filter((o) => matches(q.trim(), o.label, o.group, o.find));
+  const shown = cat ? hit.filter((o) => o.group === cat || (o.value === "" && !o.group)) : hit;
   const groups = [...new Set(shown.map((o) => o.group))];
+  const cats = [...new Set(all.filter((o) => o.group && o.value !== "").map((o) => o.group))];
+  const pane = cats.length > 1;
+  const other = cat !== "" && q.trim() !== "" && hit.some((o) => o.value !== "" && o.group !== cat);
+  // Стрелки влево и вправо в пустом поле листают категории
+  const stepCat = (by: number) => {
+    const list = ["", ...cats];
+    setCat(list[(list.indexOf(cat) + by + list.length) % list.length] ?? "");
+  };
   const count = (list: readonly Choice[]) => list.filter((o) => o.value !== "").length;
   const close = () => {
     onClose();
@@ -105,15 +118,26 @@ function Finder({ select, typed, onClose }: Opened & { onClose: () => void }) {
           anchor={select}
           align="start"
           sideOffset={4}
+          collisionPadding={8}
           positionMethod="fixed"
           style={{ zIndex: 20000 }}
         >
           <Combobox.Popup
-            className="cbx"
+            className={pane ? "cbx pane" : "cbx"}
             aria-label={select.ariaLabel ?? select.labels[0]?.textContent}
             finalFocus={false}
-            style={{ position: "static", width: "max(320px, var(--anchor-width))", maxHeight: 380 }}
+            style={{
+              position: "static",
+              width: `min(max(${pane ? 580 : 320}px, var(--anchor-width)), 100vw - 16px)`,
+              maxHeight: HEIGHT,
+              // С категориями окно не меняет высоту при смене категории
+              ...(pane && { height: HEIGHT }),
+            }}
             onKeyDown={(e) => {
+              if (pane && q === "" && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+                e.preventDefault();
+                stepCat(e.key === "ArrowRight" ? 1 : -1);
+              }
               // Esc закрывает список, а не окно под ним
               if (e.key !== "Escape") return;
               e.stopPropagation();
@@ -121,31 +145,47 @@ function Finder({ select, typed, onClose }: Opened & { onClose: () => void }) {
             }}
           >
             <Combobox.Input className="cbx-q" placeholder={t("ui.searchInList")} />
-            <Combobox.List className="cbx-l">
-              {groups.map((group) => (
-                <Combobox.Group key={group}>
-                  {group && (
-                    <Combobox.GroupLabel className="cbx-g">
-                      <Marked text={group} q={q} />
-                    </Combobox.GroupLabel>
-                  )}
-                  {shown
-                    .filter((o) => o.group === group)
-                    .map((o) => (
-                      <Combobox.Item
-                        key={o.value}
-                        value={o}
-                        disabled={o.disabled}
-                        className={({ highlighted }) => (highlighted ? "cbx-o act" : "cbx-o")}
-                      >
-                        <Marked text={o.label} q={q} />
-                      </Combobox.Item>
-                    ))}
-                </Combobox.Group>
-              ))}
-            </Combobox.List>
-            {!shown.length && <div className="cbx-none">{t("common.nothing")}</div>}
-            {q.trim() !== "" && (
+            <div className="cbx-b">
+              {pane && (
+                <Cats
+                  cats={cats}
+                  cat={cat}
+                  count={(g) => count(g ? hit.filter((o) => o.group === g) : hit)}
+                  onPick={setCat}
+                />
+              )}
+              <Combobox.List className="cbx-l">
+                {groups.map((group) => (
+                  <Combobox.Group key={group}>
+                    {group && !cat && (
+                      <Combobox.GroupLabel className="cbx-g">
+                        <Marked text={group} q={q} />
+                      </Combobox.GroupLabel>
+                    )}
+                    {shown
+                      .filter((o) => o.group === group)
+                      .map((o) => (
+                        <Combobox.Item
+                          key={o.value}
+                          value={o}
+                          disabled={o.disabled}
+                          className={({ highlighted }) => (highlighted ? "cbx-o act" : "cbx-o")}
+                        >
+                          <Marked text={o.label} q={q} />
+                          <Why choice={o} q={q} />
+                        </Combobox.Item>
+                      ))}
+                  </Combobox.Group>
+                ))}
+                {!shown.length && (
+                  <div className="cbx-none">
+                    {cat ? t("ui.noneIn", { group: cat }) : t("common.nothing")}
+                    {other && ` — ${t("ui.inOthers")}`}
+                  </div>
+                )}
+              </Combobox.List>
+            </div>
+            {(q.trim() !== "" || cat !== "") && (
               <Combobox.Status className="cbx-n">
                 {t("ui.shownOf", { n: count(shown), total: count(all) })}
               </Combobox.Status>
@@ -154,5 +194,49 @@ function Finder({ select, typed, onClose }: Opened & { onClose: () => void }) {
         </Combobox.Positioner>
       </Combobox.Portal>
     </Combobox.Root>
+  );
+}
+
+/** Пункт нашёлся не по своему имени: каким словом. */
+function Why({ choice: { label, group, find }, q }: { choice: Choice; q: string }) {
+  const t = useT();
+  const word = q.trim() && !matches(q.trim(), label, group) && find.split("|").find((w) => matches(q.trim(), w));
+  if (!word) return null;
+  return (
+    <>
+      {" "}
+      <small className="cbx-why">
+        {t("ui.hasValue")} «<Marked text={word} q={q} />»
+      </small>
+    </>
+  );
+}
+
+interface CatsProps {
+  cats: readonly string[];
+  /** Пусто — все */
+  cat: string;
+  count: (group: string) => number;
+  onPick: (group: string) => void;
+}
+/** Категории — левой панелью. */
+function Cats({ cats, cat, count, onPick }: CatsProps) {
+  const t = useT();
+  return (
+    <div className="cbx-c" role="group" aria-label={t("ui.cats")} onMouseDown={(e) => e.preventDefault()}>
+      {["", ...cats].map((g) => (
+        <button
+          key={g}
+          type="button"
+          tabIndex={-1}
+          className={["cbx-cat", g === cat && "on", !count(g) && "zero"].filter(Boolean).join(" ")}
+          aria-pressed={g === cat}
+          onClick={() => onPick(g)}
+        >
+          {g || t("ui.allCats")}
+          <span>{count(g)}</span>
+        </button>
+      ))}
+    </div>
   );
 }

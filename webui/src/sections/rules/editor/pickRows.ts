@@ -16,6 +16,7 @@ interface Args {
   single: boolean;
   isOpen: (key: string) => boolean;
 }
+const NAMED = 3;
 const shortServer = (name: string) => name.replace(/^(Сервер|Server)\s*[—–-]\s*/i, "");
 const byName = (a: Unit, b: Unit) => a.name.localeCompare(b.name, undefined, { numeric: true });
 interface Branch {
@@ -37,25 +38,52 @@ export function usePickRows({ map, pick, kinds, words, single, isOpen }: Args) {
     row: Omit<PickRowData, "label" | "tok">,
     label: string,
   ) => {
-    const n = map.inArea(code, u.uid).length;
+    const list = map.inArea(code, u.uid);
+    const n = list.length;
     const out: PickRowData = { ...row, label };
     if (single || !allowed.includes(code)) return out;
     const what = words.count(n, kinds);
+    // Домен называет устройства по порядку серверов
+    const place = (x: Unit) => map.servers.findIndex((s) => s.uid === map.serverOf(x)) >>> 0;
+    const first = [...list]
+      .sort((a, b) => place(a) - place(b))
+      .slice(0, NAMED)
+      .map((x) => x.name);
+    const names = first.join(", ") + (n > NAMED ? "…" : "");
     const full = t(`rules.area.${code}`, { name: code === "server" ? shortServer(u.name) : u.name });
     return {
       ...out,
       tok: `${code}:${u.uid}`,
-      count: what,
+      // По первым именам видно, та ли это область
+      count: n > 1 ? `${what}: ${names}` : what,
       zero: n === 0,
       inside: pick.isInside({ area: code, uid: u.uid }),
       title: t("rules.target.areaNote", { area: full, what }),
     };
   };
-  const domainName = (d: Unit) => t("rules.target.domain", { name: d.name });
+  const domainName = (d: Unit) =>
+    t(words.noun(kinds) === "server" ? "rules.target.allServers" : "rules.target.domain", { name: d.name });
   const domainRow = (d: Unit) =>
     area("domain", d, { key: `dom:${d.uid}`, level: 1, open: isOpen(`dom:${d.uid}`) }, domainName(d));
   const serversOf = (d: Unit) => map.servers.filter((s) => s.domainId === d.uid);
   const rootFolders = (d: Unit) => map.folders.filter((f) => f.domainId === d.uid && f.parentId === null);
+
+  // Событие сервера: в окне сервер — сам объект, а не область
+  const isServer = words.noun(kinds) === "server";
+  const serverRow = (s: Unit, level: number): PickRowData => ({
+    key: `dt:${s.uid}`,
+    level,
+    label: shortServer(s.name),
+    ...ownMark(s),
+  });
+  const ownMark = (u: Unit) => {
+    const excluded = pick.value.exclude.includes(u.uid);
+    return {
+      tok: u.uid,
+      inside: !pick.has(u.uid) && !excluded && pick.cover.has(u.uid),
+      note: excluded ? t("rules.target.isExcluded") : "",
+    };
+  };
 
   const folderRows = (list: readonly Unit[], level: number): PickRowData[] =>
     list.flatMap((f) => {
@@ -78,7 +106,9 @@ export function usePickRows({ map, pick, kinds, words, single, isOpen }: Args) {
         head,
         { key: servers, level: 2, label: t("rules.target.servers"), open: isOpen(servers) },
         ...(isOpen(servers)
-          ? serversOf(d).map((s) => area("server", s, { key: `server:${s.uid}`, level: 3 }, shortServer(s.name)))
+          ? serversOf(d).map((s) =>
+              isServer ? serverRow(s, 3) : area("server", s, { key: `server:${s.uid}`, level: 3 }, shortServer(s.name)),
+            )
           : []),
         { key: folders, level: 2, label: t("rules.target.folders"), open: isOpen(folders) },
         ...(isOpen(folders) ? folderRows(rootFolders(d), 3) : []),
@@ -104,15 +134,7 @@ export function usePickRows({ map, pick, kinds, words, single, isOpen }: Args) {
       .flatMap(({ unit: u, kids: below }) => {
         const key = `dt:${u.uid}`;
         const row = { key, level, label: u.name, open: below.size ? isOpen(key) : undefined };
-        const excluded = pick.value.exclude.includes(u.uid);
-        const own: PickRowData = fits.has(u.kind)
-          ? {
-              ...row,
-              tok: u.uid,
-              inside: !pick.has(u.uid) && !excluded && pick.cover.has(u.uid),
-              note: excluded ? t("rules.target.isExcluded") : "",
-            }
-          : { ...row, plain: true, note: kind(u) };
+        const own: PickRowData = fits.has(u.kind) ? { ...row, ...ownMark(u) } : { ...row, plain: true, note: kind(u) };
         return [own, ...(below.size && isOpen(key) ? deviceRows(below, level + 1) : [])];
       });
   /** Домен → серверы → устройства */
@@ -133,6 +155,7 @@ export function usePickRows({ map, pick, kinds, words, single, isOpen }: Args) {
       return [
         head,
         ...serversOf(d).flatMap((s) => {
+          if (isServer) return [serverRow(s, 2)];
           const key = `dt:s:${s.uid}`;
           const units = rest.filter((u) => map.serverOf(u) === s.uid);
           const open = units.length ? isOpen(key) : undefined;
@@ -155,11 +178,11 @@ export function usePickRows({ map, pick, kinds, words, single, isOpen }: Args) {
     single
       ? []
       : map.domains.flatMap((d) => [
-          ...(hit(d.name, t("rules.target.word.domain"))
+          ...(hit(d.name, t("rules.target.word.domain"), domainName(d))
             ? [area("domain", d, { key: `dom:${d.uid}`, level: 1 }, domainName(d))]
             : []),
           ...serversOf(d)
-            .filter((s) => hit(s.name, t("rules.target.word.server")))
+            .filter((s) => !isServer && hit(s.name, t("rules.target.word.server")))
             .map((s) =>
               area(
                 "server",
