@@ -2195,6 +2195,8 @@
     if (!whole.builtin || !opt || opt.profileM !== true) return b2("ruleParams", "notProfileM");
     const sch = (opt.ruleSchema || {}).properties || {}, at = (k) => `/properties/ruleParams/${k}`;
     for (const [k, v] of Object.entries(set.ruleParams)) {
+      // null — сброс настройки к значению устройства (JSON Merge Patch)
+      if (v === null) continue;
       const r = sch[k], bad = (reason, text) => ({ code: "VALIDATION_FAILED", field: at(k), params: { reason }, text });
       if (!r) return bad("unknownRule", "У правила нет такой настройки");
       const num = r.type === "integer" || r.type === "number";
@@ -2328,17 +2330,21 @@
     if (nn) return nn;
     const fam = spec.enabled !== false ? freshClash(spec, cam, fresh, ctx) : [];
     if (fam.length) return { code: "BUSY", field: "analyticsKind", params: akParams(fam) };
+    if (!cam) return null;
+    // Встроенный: сначала то, что отвечало раньше (422 и NOT_SUPPORTED), потом новые отказы 409
+    const own = spec.builtin === true;
+    if (own) {
+      if (!cam.detectorOptions) return { code: "NOT_SUPPORTED", field: "builtin" };
+      if (!detOption(spec, cam, ctx)) return { code: "VALIDATION_FAILED", field: "template" };
+      const s = sensProblem(spec, spec.sensitivity, cam, ctx);
+      if (s) return { code: s.body.code, field: "sensitivity" };
+    }
     // С профиля vms.camera/1 1.17: предел одинаковых детекторов на потоке и встроенный шаблон против серверных; шаги группы идут по очереди
-    const lim = cam ? limitClash(spec, null, cam, ctx) : null;
-    if (lim) return { code: "BUSY", field: spec.builtin ? "template" : "detectorKind", params: limitParams(lim), text: "На потоке камеры уже столько одинаковых детекторов, сколько она допускает" };
-    const sc = cam ? serverClash(spec, null, cam, ctx) : [];
+    const lim = limitClash(spec, null, cam, ctx);
+    if (lim) return { code: "BUSY", field: own ? "template" : "detectorKind", params: limitParams(lim), text: "На потоке камеры уже столько одинаковых детекторов, сколько она допускает" };
+    const sc = serverClash(spec, null, cam, ctx);
     if (sc.length) return { code: "BUSY", field: "enabled", params: akParams(sc), text: "Детектор не работает вместе с включённым детектором этой камеры" };
-    if (!spec.builtin || !cam) return null;
-    if (!cam.detectorOptions) return { code: "NOT_SUPPORTED", field: "builtin" };
-    if (!detOption(spec, cam, ctx)) return { code: "VALIDATION_FAILED", field: "template" };
-    const s = sensProblem(spec, spec.sensitivity, cam, ctx);
-    if (s) return { code: s.body.code, field: "sensitivity" };
-    if (spec.enabled !== false && conflictWith(spec, cam, ctx)) return { code: "BUSY", field: "enabled" };
+    if (own && spec.enabled !== false && conflictWith(spec, cam, ctx)) return { code: "BUSY", field: "enabled" };
     return null;
   }
 

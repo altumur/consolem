@@ -7824,7 +7824,7 @@
        },
        "additionalProperties": false
       },
-      "description": "С профиля vms.camera/1 1.17. Только чтение: сколько одинаковых детекторов можно на одном потоке камеры. Одинаковые серверные — тот же detectorKind и analyticsKind и тот же stream (нет stream — первый поток камеры); одинаковые встроенные — тот же template. Вида нет в списке — сервер не проверяет, клиент считает предел 1; нет поля — предел 1 для всех. Сверх предела — 409 BUSY, params {reason: limit, max, with}",
+      "description": "С профиля vms.camera/1 1.17. Только чтение: сколько одинаковых детекторов можно на одном потоке камеры. Одинаковые серверные — тот же detectorKind и analyticsKind и тот же stream (нет stream — первый поток камеры); одинаковые встроенные — тот же template. Вида нет в списке или нет поля — предела нет, как раньше. Сверх предела — 409 BUSY, params {reason: limit, max, with}",
       "readOnly": true
      }
     },
@@ -16997,7 +16997,7 @@
         "lang": "ru"
        }
       },
-      "description": "С 0.12.0. Для zone.shape line и (с 0.15.0) polyline. A — сторона, где (p1−p0)×(x−p0) < 0 (кадр, y вниз); у ломаной — по каждому отрезку. Нет поля — both, как раньше С профиля 1.16 — и у vehicleRR."
+      "description": "С 0.12.0. Для zone.shape line и (с 0.15.0) polyline. A — сторона, где (p1−p0)×(x−p0) < 0 (кадр, y вниз); у ломаной — по каждому отрезку. Нет поля — both, как раньше. С профиля vms.detector/1 1.16 поле есть и у vehicleRR."
      },
      "enabled": {
       "x-label": {
@@ -17235,7 +17235,7 @@
        "lang": "ru"
       },
       "type": "boolean",
-      "description": "С 0.13.0. motion, трекеры (analyticsKind) и (с 0.15.0) любой серверный детектор, у которого есть треки объектов (поза, драка и другие семейства): сервер пишет треки объектов в метаданные архива; по ним ищет поиск в архиве. Сервер разбирает видео, нагрузка растёт. Нет поля — true. Срок хранения — keep.metaDays домена С профиля 1.16 — и у vehicleRR."
+      "description": "С 0.13.0. motion, трекеры (analyticsKind) и (с 0.15.0) любой серверный детектор, у которого есть треки объектов (поза, драка и другие семейства): сервер пишет треки объектов в метаданные архива; по ним ищет поиск в архиве. Сервер разбирает видео, нагрузка растёт. Нет поля — true. Срок хранения — keep.metaDays домена. С профиля vms.detector/1 1.16 поле есть и у vehicleRR."
      },
      "scanWindow": {
       "x-label": {
@@ -17363,7 +17363,7 @@
         "maximum": 1
        }
       },
-      "description": "С 0.15.0. Распознавание ТС: четырёхугольник на дороге (4 точки [x, y] в долях кадра), по которому сервер оценивает скорость. Нет поля — скорость не оценивается С профиля 1.16 — и у vehicleRR."
+      "description": "С 0.15.0. Распознавание ТС: четырёхугольник на дороге (4 точки [x, y] в долях кадра), по которому сервер оценивает скорость. Нет поля — скорость не оценивается. С профиля vms.detector/1 1.16 поле есть и у vehicleRR."
      },
      "stillSec": {
       "x-label": {
@@ -18050,7 +18050,7 @@
        "type": "string",
        "pattern": "^[A-Z]{2}$"
       },
-      "description": "С профиля vms.detector/1 1.10. Детектор номеров: страны, номера которых сервер ищет, — двухбуквенные коды ISO 3166-1 (RU, BY, KZ). Пустой список или нет поля — все страны. У другого семейства — 422 VALIDATION_FAILED, params.reason: notPlate С профиля 1.16 — и у vehicleRR."
+      "description": "С профиля vms.detector/1 1.10. Детектор номеров: страны, номера которых сервер ищет, — двухбуквенные коды ISO 3166-1 (RU, BY, KZ). Пустой список или нет поля — все страны. С профиля vms.detector/1 1.16 поле есть и у vehicleRR. У другого семейства — 422 VALIDATION_FAILED, params.reason: notPlate"
      },
      "vehicleAttributes": {
       "x-label": {
@@ -33487,6 +33487,10 @@
       "max": 10
      },
      {
+      "detectorKind": "abandoned",
+      "max": 1
+     },
+     {
       "detectorKind": "linecross",
       "max": 10
      },
@@ -34433,6 +34437,10 @@
       "max": 10
      },
      {
+      "detectorKind": "abandoned",
+      "max": 1
+     },
+     {
       "detectorKind": "linecross",
       "max": 10
      },
@@ -34628,6 +34636,10 @@
       "max": 10
      },
      {
+      "detectorKind": "abandoned",
+      "max": 1
+     },
+     {
       "detectorKind": "linecross",
       "max": 10
      },
@@ -34796,40 +34808,6 @@
       ]
      }
     ],
-    "detectorLimits": [
-     {
-      "detectorKind": "motion",
-      "max": 10
-     },
-     {
-      "detectorKind": "linecross",
-      "max": 10
-     },
-     {
-      "detectorKind": "other",
-      "analyticsKind": "tracker",
-      "max": 10
-     },
-     {
-      "detectorKind": "other",
-      "analyticsKind": "neural",
-      "max": 10
-     },
-     {
-      "detectorKind": "other",
-      "analyticsKind": "meta",
-      "max": 0
-     },
-     {
-      "detectorKind": "privacy",
-      "max": 0
-     },
-     {
-      "detectorKind": "motion",
-      "template": "tmpl.motion",
-      "max": 2
-     }
-    ],
     "extraArchives": [
      {
       "archiveId": "50000009-0000-4000-8000-000000000000",
@@ -34952,6 +34930,10 @@
      {
       "detectorKind": "motion",
       "max": 10
+     },
+     {
+      "detectorKind": "abandoned",
+      "max": 1
      },
      {
       "detectorKind": "linecross",
@@ -37007,6 +36989,10 @@
      {
       "detectorKind": "motion",
       "max": 10
+     },
+     {
+      "detectorKind": "abandoned",
+      "max": 1
      },
      {
       "detectorKind": "linecross",
