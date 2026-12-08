@@ -9,12 +9,13 @@ const act = (page: Page, name: string) => page.locator(`[data-show=${name}]`);
 /** Пройти главу до последнего шага. Шаг не нашёл свой элемент — показ прерван. */
 async function play(page: Page) {
   const phase = () => panel(page).getAttribute("data-phase");
+  let now: string | null = null;
   await expect(async () => {
-    const now = await phase();
+    now = await phase();
     if (now === "play") await act(page, "next").click({ timeout: 300 });
     expect(["ended", "broken"]).toContain(now);
   }).toPass({ intervals: [50], timeout: 60_000 });
-  expect(await phase()).toBe("ended");
+  expect(now).toBe("ended");
 }
 
 test.describe("все темы проходят до последнего шага", () => {

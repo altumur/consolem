@@ -118,4 +118,6 @@ test("над объектом идёт операция: плана его ка�
   await expect(showPlan).toBeDisabled();
   await expect(showPlan).toHaveAttribute("title", "Консоль выполняет групповую операцию над объектом");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  // Консоль всё ещё спрашивает об операции
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });

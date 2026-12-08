@@ -177,7 +177,9 @@ test("домен, «Топология»: узел ведут — соседи �
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(from.x + 200, from.y, { steps: 10 });
-  await expect.poll(async () => Math.hypot((await place(domain)).x - was.x, (await place(domain)).y - was.y)).toBeGreaterThan(20);
+  await expect
+    .poll(async () => Math.hypot((await place(domain)).x - was.x, (await place(domain)).y - was.y))
+    .toBeGreaterThan(20);
   await page.mouse.up();
   // Отпущенный узел возвращается к соседям
   await expect.poll(async () => (await place(center)).x).toBeLessThan(from.x + 190);
