@@ -12,6 +12,11 @@ concurrency:
   cancel-in-progress: true
 jobs:
   check:
+    # Три браузера одним заданием не успевают за 30 минут
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Браузеры уже в образе: их установка на GitHub зависала. Версия — как у @playwright/test
@@ -35,4 +40,7 @@ jobs:
         env:
           HUSKY: 0
       - run: pnpm check
-      - run: pnpm exec vite build --mode e2e && pnpm exec playwright test
+        if: matrix.part == 1
+      - run: pnpm build
+        if: matrix.part != 1
+      - run: pnpm exec vite build --mode e2e && pnpm exec playwright test --shard=${{ matrix.part }}/4
