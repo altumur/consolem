@@ -2368,7 +2368,7 @@ function camIdentSw(n,edit){
   if(e)cells.push(camCell("Включён",n.enabled!==false,["camSwEnabled",`${n.id}`,onEv.el],"","",ro));
   // У камеры RTSP и у камеры регистратора своего переключателя нет (csModeLine): консоль не меняет настройки такой камеры,
   // а у камеры регистратора признак ставит регистратор
-  if(drvOn(n)&&handCam(n)&&!camRtsp(n)&&!ipsrvOwnerNode(n))
+  if(drvOn(n)&&handCam(n)&&!camRtsp(n)&&!ipsrvOwnerNode(n)&&camSmHas(n))
     cells.push(camCell("Отправлять настройки устройству",drvSend(n),["camSwSend",`${n.id}`],
       i18n("Включено: консоль передаёт в камеру параметры потоков и изображения. Выключено: консоль показывает настройки так, как их сообщила камера, и не меняет их."),"cm-2",ro));
   const mic=camMainDev(n,"mic"),spk=camMainDev(n,"spk");
@@ -2407,6 +2407,8 @@ function camTimeOpen(id){
   accFlash(()=>[...document.querySelectorAll('#main .op-row[data-set="ntp.devices"], #main .hd h1, #main h1, [data-go="opt:ntp"]')].filter((e,i,a)=>a.indexOf(e)===i));
 }
 // Окно подтверждения открывается после клика: иначе тот же клик закроет его как клик мимо окна
+// Режим «Отправлять настройки устройству» есть, только если система объявила streamsMode у вида (запрос владельца 134653Z, п. 5)
+function camSmHas(n){return!!n&&"streamsMode" in kindProps(nodeKind(n))&&!nodeFieldOff(n,"streamsMode")}
 function drvSendToggle(id){const n=find(id)?.n;if(!n)return;const m=drvSend(n)?"device":"console";setTimeout(()=>cvModeSet(id,m),0)}
 function drvSendKey(id,e){if(e.key===" "||e.key==="Enter"){e.preventDefault();drvSendToggle(id)}}
 // «Отправлять настройки устройству» — одна строка слева над блоками: переключатель и что он сейчас значит. Раньше переключатель
@@ -2420,6 +2422,8 @@ function csModeLine(n,tabId){
   const dev=tabId==="vid"||[...drvGroups(n,tabId).values()].some(flds=>flds.some(([,p])=>p["x-dev"]));
   if(!dev)return"";
   const ips=ipsrvOwnerNode(n);
+  // Система не объявила streamsMode (ни у камеры, ни у регистратора): режима нет — строки режима нет, поля решает схема
+  if(!camSmHas(n)&&!(ips&&camSmHas(ips)))return"";
   if(ips){const on=drvSend(n),late=ipsSendOn(ips)&&!on;
     // Признак включён в черновике регистратора: камера получит его от сервера, когда консоль применит план регистратора
     return`<div class="cs-mode cs-mode-inh ${on?"on":""}">${on?"":lu("lock",13)}<span class="cs-mode-t"><b>${i18n("Отправлять настройки устройству")}</b>: ${i18n(on||late?"включено":"выключено")} ${i18n("у регистратора")} <button type="button" class="lk" ${onEv("click",["pick",`${ips.id}`])}>${escHtml(locName(ips))}</button>. ${on?i18n("Консоль передаёт в камеру параметры потоков и изображения."):late?i18n("Камера получит этот признак, когда консоль применит изменения регистратора."):i18n("Блоки с замком содержат настройки самой камеры. Консоль показывает их так, как их сообщил регистратор, и не меняет их.")} ${i18n("Переключатель находится в окне регистратора и действует на все его камеры.")}</span></div>`}
@@ -2915,7 +2919,7 @@ onReg({accCamOnlySet,accCamWhy,camActAdd,camKey,camLoadOpen,camMainEdge,camMainP
 import {app,dirty,dirtySet,domainFilterSet,i18n,ic,LB,locName,lu,onEv,onFn,onListen,onReg,open,searchMatchCache,sel,
   sysSet,tab,tabSet,treeAnchorSet,treeMatchCache,treeSel,uiLang} from "../js/boot.js";
 import {API,can,canWrite,cardRegister,domains,handCam,handOf,hwApplyUnit,hwStreamsGet,hwVer,isOpReply,isSchemaNode,
-  KINDS,kindToCreate,nodeKind,nodeProps,opSettle,propLabel,sfText,streamRec,unitAction,unitsAll,
+  kindProps,KINDS,kindToCreate,nodeKind,nodeProps,opSettle,propLabel,sfText,streamRec,unitAction,unitsAll,
   unitsCreate} from "../js/data-kinds.js";
 import {hwEnsure,KIND_PROFILES,kindFieldOff,nodeFieldOff,pfa,pfw,problemText,profileVer,profileVerCmp,unitProps,
   xpropsEnsure} from "../js/schema-forms.js";
@@ -2963,9 +2967,9 @@ export {accCamAccessHtml,accCamOnly,accCamOnlySet,accCamWhy,CAM_ACT_CMD,CAM_CV_K
   camCvFill,camDetectorsHtml,camDevFields,camDevRep,camDevReported,camDevStub,camDrvAfter,camForm,camFormBase,
   camGenLayout,camIdentSw,camIdentSwPut,camKey,camKidsAsked,camKidsLoad,camLeave,camLoadOpen,camLoadWhy,camMainDev,
   camMainEdge,camMainPeriph,camModelText,camPlanBase,camPlanCommit,camPlanNote,camPlanRestore,camPlanRows,
-  camPlanTouch,camPm,camPtzHtml,camResetOpen,camResetTarget,camResetWhy,camSendOff,camSrvCv,camSrvRow,camSrvStreams,
-  camStreamKeyRu,camStreamPut,camStreamsDiff,camStreamText,camSwEnabled,camSwSend,camTabs,camTargetRows,camText,
-  camTimeHtml,camTimeOpen,camVideoHtml,camViewHtml,csModeLine,csSwTouch,CV_CODECS,CV_DIRS,CV_KEY_RU,CV_KEYS,
+  camPlanTouch,camPm,camPtzHtml,camResetOpen,camResetTarget,camResetWhy,camSendOff,camSmHas,camSrvCv,camSrvRow,
+  camSrvStreams,camStreamKeyRu,camStreamPut,camStreamsDiff,camStreamText,camSwEnabled,camSwSend,camTabs,camTargetRows,
+  camText,camTimeHtml,camTimeOpen,camVideoHtml,camViewHtml,csModeLine,csSwTouch,CV_CODECS,CV_DIRS,CV_KEY_RU,CV_KEYS,
   CV_PROFILES,CV_QUALITY,CV_SIM,CV_SRV,CV_SRV_DEF,CV_TOUR_KEYS,CV_ZKEYS,cvCalib,cvCfgOf,cvDefOf,cvDirDown,cvDirty,
   cvDur,cvEditCancel,cvEditDone,cvEditStart,cvFromSrv,cvHoldDown,cvHoldEl,cvHoldWatch,cvJoyKey,cvKbpsText,cvKnob,
   cvKnobDown,cvKnobMove,cvLeaseEnd,cvModeSet,cvMove,cvMp,cvName,cvOnVidHtml,cvOnVidWheel,cvParamPut,cvPend,
