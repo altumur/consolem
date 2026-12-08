@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { localInput } from "../../../core/now";
+import { inputMs, localInput } from "../../../core/zone";
 import { createArchiveScan, deleteArchiveScan, listArchiveScans } from "../../../core/api/gen/contract";
 import type { ArchiveScanResult } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
@@ -97,7 +97,7 @@ function ScanDialog({ recording, onClose }: { recording: Recording; onClose: () 
   const [from, setFrom] = useState(() => localInput(Date.now() - 3_600_000));
   const [to, setTo] = useState(() => localInput(Date.now()));
   // Время без миллисекунд
-  const iso = (v: string) => new Date(v).toISOString().replace(/\.\d+Z$/, "Z");
+  const iso = (v: string) => new Date(inputMs(v)).toISOString().replace(/\.\d+Z$/, "Z");
   const create = async () => {
     const { detectorKind } = job;
     const done = await run(() =>

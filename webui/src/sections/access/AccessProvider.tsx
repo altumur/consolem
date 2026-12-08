@@ -1,3 +1,4 @@
+import { todayIso } from "../../core/zone";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
@@ -41,11 +42,6 @@ export function useAccess(): AccessContext {
   const access = use(Context);
   if (!access) throw new Error("useAccess вне AccessProvider");
   return access;
-}
-
-function todayIso() {
-  const d = new Date();
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 }
 
 /** Права и черновик для частей раздела. */

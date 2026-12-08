@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { localInput } from "../../../core/now";
+import { inputMs, localInput } from "../../../core/zone";
 import { runUnitAction } from "../../../core/api/gen/contract";
 import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
@@ -110,7 +110,7 @@ function PullDialog({ recording: { unit, archiveName }, from, to, onClose }: Pul
   const [start, setStart] = useState(() => localInput(Math.floor(Date.now() / HOUR - 1) * HOUR));
   const [busy, setBusy] = useState(false);
   const pull = async () => {
-    if (!(new Date(end) > new Date(start))) {
+    if (!(inputMs(end) > inputMs(start))) {
       toast(t("rec.pull.order"));
       return;
     }
@@ -121,8 +121,8 @@ function PullDialog({ recording: { unit, archiveName }, from, to, onClose }: Pul
         params: {
           sourceId: from,
           cameraIds: [unit.uid],
-          from: new Date(start).toISOString(),
-          to: new Date(end).toISOString(),
+          from: new Date(inputMs(start)).toISOString(),
+          to: new Date(inputMs(end)).toISOString(),
         },
       });
       const { state, reason } = "result" in answer ? (answer.result as { state?: string; reason?: string }) : {};

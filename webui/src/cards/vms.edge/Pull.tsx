@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import { localInput } from "../../core/now";
+import { inputMs, localInput } from "../../core/zone";
 import { fetchUnitArchive } from "../../core/api/gen/contract";
 import { useT } from "../../core/i18n/I18n";
 import { unitKey } from "../../core/units/queries";
@@ -29,7 +29,7 @@ export function Pull({ device, frameSkip }: { device: EdgeDevice; frameSkip: Fra
   const frames = frameSkip !== "none" && t("edge.frames.label", { what: framesText(frameSkip).toLowerCase() });
 
   const pull = async ({ from, to }: { from: string; to: string }) => {
-    if (!(Date.parse(to) > Date.parse(from))) {
+    if (!(inputMs(to) > inputMs(from))) {
       toast(t("rec.pull.order"));
       return;
     }
@@ -44,8 +44,8 @@ export function Pull({ device, frameSkip }: { device: EdgeDevice; frameSkip: Fra
         typeof archiveId === "string"
           ? fetchUnitArchive(uid, {
               archiveId,
-              from: new Date(from).toISOString(),
-              to: new Date(to).toISOString(),
+              from: new Date(inputMs(from)).toISOString(),
+              to: new Date(inputMs(to)).toISOString(),
               edgeOnly: true,
             })
           : Promise.reject(new Error("no archive")),

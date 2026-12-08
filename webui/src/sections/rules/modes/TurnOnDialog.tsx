@@ -4,6 +4,7 @@ import { useT } from "../../../core/i18n/I18n";
 import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
 import { useLists } from "../queries";
+import { inputMs, localInput } from "../../../core/zone";
 import { useNow } from "../../../core/now";
 import { MANUAL_MAX, useModes } from "./useModes";
 
@@ -94,9 +95,6 @@ export function TurnOnDialog({ id, onClose }: { id: string | null; onClose: () =
 
 /** Ближайшее такое время: сегодня или завтра. */
 function at(time: string, now: number): Date {
-  const [h = 0, m = 0] = time.split(":").map(Number);
-  const d = new Date(now);
-  d.setHours(h, m, 0, 0);
-  if (d.getTime() <= now) d.setDate(d.getDate() + 1);
-  return d;
+  const day = (ms: number) => inputMs(`${localInput(ms).slice(0, 10)}T${time}`);
+  return new Date(day(now) > now ? day(now) : day(now + 86_400_000));
 }

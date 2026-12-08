@@ -10,7 +10,3 @@ export function useNow(everyMs = MINUTE): number {
   }, [everyMs]);
   return now;
 }
-
-/** Значение поля datetime-local. */
-export const localInput = (ms: number) =>
-  new Date(ms - new Date(ms).getTimezoneOffset() * MINUTE).toISOString().slice(0, 16);
