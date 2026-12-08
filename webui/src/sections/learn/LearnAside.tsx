@@ -3,6 +3,7 @@ import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
 import { useTreeFilter } from "../../tree/filter";
+import { useFoundHere } from "../../tree/foundCount";
 import { Chevron } from "../../ui/Chevron";
 import { Icon, type IconName } from "../../ui/Icon";
 import { Marked } from "../../ui/Marked";
@@ -22,6 +23,7 @@ export function LearnAside() {
     const shown = topic.chapters.filter((id) => matches(q, t(`learn.t.${id}`), t(`learn.t.${topic.id}`)));
     return shown.length ? [{ topic, shown }] : [];
   });
+  useFoundHere((home ? 1 : 0) + found.reduce((n, f) => n + 1 + f.shown.length, 0));
   return (
     <aside id="aside">
       <div className="tree" id="tree">

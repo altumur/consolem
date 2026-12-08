@@ -23,9 +23,14 @@ export function ChatFoot({ chat, onAttach, onPlan }: Props) {
   const send = useTurn();
   const mode = useMode(chat);
   const mic = useMic(chat);
+  const area = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const { id, files, secrets, draft } = chat;
   const plan = current(chat, "plan")?.plan;
+  // Плана больше нет — снова пишут
+  useEffect(() => {
+    if (!plan) area.current?.focus();
+  }, [plan]);
   // Разговор на экране — ответ прочитан
   useEffect(() => {
     if (!chat.unread || chat.turn) return;
@@ -62,6 +67,7 @@ export function ChatFoot({ chat, onAttach, onPlan }: Props) {
         ))}
       </div>
       <textarea
+        ref={area}
         className="asst-ta"
         autoFocus
         aria-label={hint}

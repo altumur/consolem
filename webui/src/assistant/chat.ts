@@ -124,15 +124,19 @@ export function headState(chats: readonly Chat[]): ChatState {
   return (["wait", "err", "ready", "run"] as const).find((s) => states.includes(s)) ?? "";
 }
 
-const namesOf = ({ items, rules }: Plan) => [
+const bare = ({ body }: AssistRuleEdit) => (typeof body["name"] === "string" ? body["name"] : "");
+const namesOf = ({ items, rules }: Plan, nameOf: typeof bare) => [
   ...(items ?? []).map((i) => i.name),
-  ...(rules ?? []).flatMap((r) => (typeof r.body["name"] === "string" ? r.body["name"] : [])),
+  ...(rules ?? []).map((r) => nameOf(r)).filter(Boolean),
 ];
 /** План становится строкой ленты: применить его уже нельзя. */
-export function closePlans(entries: readonly Entry[]): Entry[] {
+export function closePlans(entries: readonly Entry[], nameOf = bare): Entry[] {
   return entries.map((e) =>
     e.type === "plan"
-      ? { type: "past", text: [e.plan.summary, ...namesOf(e.plan).map((n) => `· ${n}`)].filter(Boolean).join("\n") }
+      ? {
+          type: "past",
+          text: [e.plan.summary, ...namesOf(e.plan, nameOf).map((n) => `· ${n}`)].filter(Boolean).join("\n"),
+        }
       : e,
   );
 }

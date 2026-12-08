@@ -25,6 +25,7 @@ export function PlaceRow({ setting, flash }: { setting: Setting; flash: boolean 
     write(next);
     toast(`${t(setting.label)}: ${textOf(setting, next)} — ${t("opt.thisBrowser")}`, {
       label: t("common.undo"),
+      secs: 8,
       run: () => {
         write(value);
         toast(t("opt.undone"));

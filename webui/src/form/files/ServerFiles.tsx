@@ -1,4 +1,4 @@
-import { useDeferredValue, useState, type KeyboardEvent } from "react";
+import { useDeferredValue, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
 import type { MessageKey } from "../../core/i18n/languages";
 import { Button } from "../../ui/Button";
@@ -29,6 +29,8 @@ export interface FilesProps {
   /** Почему этот путь брать нельзя */
   refuse?: ((path: string) => string | null) | undefined;
   onPick: (path: string, login: Login) => void;
+  /** Над строкой пути */
+  head?: ReactNode;
 }
 /** «Обзор…»: папка или файл на сервере, папка NAS. */
 export function ServerFiles({ onClose, ...props }: FilesProps & { onClose: () => void }) {
@@ -110,6 +112,7 @@ export function ServerFiles({ onClose, ...props }: FilesProps & { onClose: () =>
         </>
       }
     >
+      {props.head}
       <div className="sp-bar">
         <Button
           small

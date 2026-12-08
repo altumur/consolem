@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useIntl } from "react-intl";
 import { LANGUAGES } from "../../core/i18n/languages";
 import { useT } from "../../core/i18n/I18n";
@@ -12,6 +13,8 @@ import { parseList, parsePoint, unitOf, UNITS } from "./values";
 import { useSettingText, ZONES } from "./useSettingText";
 
 interface Props {
+  /** «Обзор…» у поля */
+  browse?: ReactNode;
   setting: Setting;
   value: unknown;
   readOnly: boolean;
@@ -19,7 +22,7 @@ interface Props {
 }
 
 /** Поле опции: пишет, когда правка закончена. */
-export function Control({ setting, value, readOnly, onChange }: Props) {
+export function Control({ setting, value, readOnly, browse, onChange }: Props) {
   const t = useT();
   const intl = useIntl();
   const textOf = useSettingText();
@@ -81,10 +84,18 @@ export function Control({ setting, value, readOnly, onChange }: Props) {
     }
     case "events":
       return <Events label={label} value={value} readOnly={readOnly} onChange={onChange} />;
-    case "text":
-      return (
-        <Input {...common} className="op-in op-txt" value={typeof value === "string" ? value : ""} onDone={onChange} />
+    case "text": {
+      const now = typeof value === "string" ? value : "";
+      const field = <Input {...common} className="op-in op-txt" value={now} onDone={onChange} />;
+      return browse && !readOnly ? (
+        <span className="gb-in">
+          {field}
+          {browse}
+        </span>
+      ) : (
+        field
       );
+    }
     case "secret":
       return (
         <Input

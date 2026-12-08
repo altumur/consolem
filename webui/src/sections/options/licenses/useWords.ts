@@ -59,12 +59,17 @@ export function useWords(now: number) {
           const free = issue.feature.total === null ? 0 : issue.feature.total - issue.feature.used;
           return free > 0 ? `${head}, ${t("lic.poolFree", { n: free })}` : head;
         }
-        case "offline":
-          return [t("lic.issue.offline", { x, domain: issue.domain.name }), seen(card, issue.domain.uid)]
-            .filter(Boolean)
-            .join(" · ");
+        case "offline": {
+          const at = { x, domain: issue.domain.name, seen: seen(card, issue.domain.uid) };
+          return t(at.seen ? "lic.issue.offlineSeen" : "lic.issue.offline", at);
+        }
         case "expiring":
-          return t("lic.issue.expiring", { x, n: card.key ? days(card.key) : 0 });
+          return [
+            t("lic.issue.expiring", { x, n: card.key ? days(card.key) : 0 }),
+            card.domains.length > 1 && t("lic.issue.touches", { n: card.domains.length }),
+          ]
+            .filter(Boolean)
+            .join(", ");
         default:
           return t(`lic.issue.${issue.code}`, { x });
       }

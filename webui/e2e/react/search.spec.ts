@@ -33,3 +33,11 @@ test("фильтр состояния и домена", async ({ page, openApp }
   await expect(page.getByRole("treeitem", { name: "Домен 1" })).toHaveCount(0);
   await expect(page.getByRole("treeitem", { name: "Домен 2" })).toBeVisible();
 });
+
+test("поиск находит вкладку открытого объекта", async ({ page, openApp }) => {
+  await openApp();
+  await expect(page.getByRole("treeitem").first()).toBeVisible();
+  await page.getByRole("combobox", { name: "Поиск" }).fill("топол");
+  await page.getByRole("option", { name: /Топология.*Закладка/ }).click();
+  await expect(page.locator(".tab.on")).toHaveText("Топология");
+});

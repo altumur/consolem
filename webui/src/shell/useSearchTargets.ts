@@ -12,12 +12,15 @@ import { useFoundCount } from "../tree/foundCount";
 import type { IconName } from "../ui/Icon";
 import { kindIcon } from "../ui/kindIcon";
 import { matches } from "../ui/pages";
+import { useOpenTabs } from "./openTabs";
 import { appLabel } from "./Rail";
 import { useObjectTargets } from "./searchObjects";
 import { SECTIONS } from "./sections";
 
 const MOST = 40;
 const FAVORITES = 6;
+/** Порядок разделов в найденном */
+const SOURCES = ["sys", "acc", "rules", "learn", "log"];
 const SECTION_ICON = kindIcon("svcs");
 const SLICE_ICON: Record<string, string> = { all: "svcs", cam: "camera", srv: "server", arch: "archive" };
 
@@ -52,6 +55,7 @@ export function useSearchTargets(q: string, typed: string, open: boolean): { gro
   const exact = useTreeFilter((s) => s.exactNumber);
   const inTree = useFoundCount();
   const favorites = useFavorites();
+  const opened = useOpenTabs();
   const objects = useObjectTargets(q, open);
 
   const sections = system.apps.map((a): Target => ({
@@ -97,7 +101,8 @@ export function useSearchTargets(q: string, typed: string, open: boolean): { gro
       go({ app: "hw", slice: id });
     },
   }));
-  const finds = system.apps.flatMap((a) =>
+  const bySource = system.apps.toSorted((a, b) => SOURCES.indexOf(a.id) - SOURCES.indexOf(b.id));
+  const finds = bySource.flatMap((a) =>
     (SECTIONS[a.id]?.finds?.(system, t, client) ?? [])
       // Это уже стоит в списке слева
       .filter((f) => !(f.inAside && place.app === a.id))
@@ -113,7 +118,17 @@ export function useSearchTargets(q: string, typed: string, open: boolean): { gro
         },
       })),
   );
-  const named = [...sections, ...slices, ...finds, ...stars].filter((x) => matches(q, x.title, x.sub, x.mark));
+  const tabs = opened.tabs.map(({ id, label }): Target => ({
+    id: `tab:${id}`,
+    mark: t("search.mark.tab"),
+    title: label,
+    sub: opened.unit?.name ?? "",
+    icon: kindIcon(system.kinds.get(opened.unit?.kind ?? "")?.icon ?? opened.unit?.kind ?? ""),
+    go: () => {
+      if (opened.unit) go({ ...place, app: "hw", node: opened.unit.uid, tab: id }, { link: true });
+    },
+  }));
+  const named = [...sections, ...slices, ...finds, ...tabs, ...stars].filter((x) => matches(q, x.title, x.sub, x.mark));
   const targets = [...named, ...objects.found.filter((x) => !favorites.some((f) => f.id === x.id))].slice(0, MOST);
   const number: Target[] =
     /^\d+$/.test(q) && !exact
