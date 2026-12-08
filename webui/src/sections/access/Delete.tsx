@@ -7,6 +7,7 @@ import { deleteGroup, deleteRole, deleteUsers, type Change } from "./edits";
 import { lossOf } from "./loss";
 import { roleOf, type AccessRole, type User, type UserGroup } from "./model";
 import { activeHolders } from "./people";
+import { useRich } from "./useRich";
 import { someOf } from "./words";
 import { useWords } from "./useWords";
 
@@ -33,6 +34,26 @@ export function DeleteRole({ role, onClose }: { role: AccessRole; onClose: () =>
   );
 }
 
+export function DeleteUser({ user, onClose }: { user: User; onClose: () => void }) {
+  const t = useT();
+  const { change } = useAccess();
+  return (
+    <Confirm
+      title={t("access.deleteUserAsk")}
+      action={t("delete.action")}
+      danger
+      count={1}
+      onClose={onClose}
+      onConfirm={() =>
+        scheduleDelete([user.id], user.login, () => {
+          change(deleteUsers([user.id]));
+        })
+      }
+    >
+      {t("access.deleteUserNote", { login: user.login, name: user.name })}
+    </Confirm>
+  );
+}
 export function DeleteUsers({ users, onClose }: { users: readonly User[]; onClose: () => void }) {
   const t = useT();
   const words = useWords();
@@ -92,14 +113,16 @@ export function DeleteGroup({ group, onClose }: { group: UserGroup; onClose: () 
 export function Loss({ of }: { of: Change }) {
   const t = useT();
   const { state, today } = useAccess();
-  const { users, roles, noSignIn, removed } = lossOf(state, of(state), today);
+  const rich = useRich();
+  const { users, roles, noSignIn, removed, orphans } = lossOf(state, of(state), today);
   const list = roles.map(([id, n]) => t("access.lossRole", { name: roleOf(state, id)?.name ?? id, n })).join(", ");
-  if (!users && !removed) return <p className="sub">{t("access.lossNone")}</p>;
+  if (!users && !noSignIn && !removed && !orphans) return <p className="sub">{t("access.lossNone")}</p>;
   return (
     <>
       {users > 0 && <p>{t("access.lossRoles", { n: users, list })}</p>}
-      {noSignIn > 0 && <p>{t("access.lossLogin", { n: noSignIn })}</p>}
+      {noSignIn > 0 && <p>{rich("access.lossLogin", { n: noSignIn })}</p>}
       {removed > 0 && <p>{t("access.lossUsers", { n: removed })}</p>}
+      {orphans > 0 && <p>{t("access.lossOrphans", { n: orphans })}</p>}
     </>
   );
 }

@@ -1,4 +1,5 @@
 import { Popover as Base } from "@base-ui/react/popover";
+import { PreviewCard } from "@base-ui/react/preview-card";
 import type { ReactElement, ReactNode } from "react";
 
 interface Props {
@@ -24,6 +25,32 @@ export function Popover({ button, className, gap = 8, children }: Props & { gap?
         </Base.Positioner>
       </Base.Portal>
     </Base.Root>
+  );
+}
+
+/** Панель у места под указателем: фокус не берёт, в неё можно перевести указатель. */
+export function HoverAt({
+  anchor,
+  className,
+  onEnter,
+  onLeave,
+  children,
+}: Omit<Props, "button"> & { anchor: Element; onEnter: () => void; onLeave: () => void }) {
+  return (
+    <PreviewCard.Root open>
+      <PreviewCard.Portal>
+        <PreviewCard.Positioner anchor={anchor} sideOffset={4} align="start" style={{ zIndex: 59 }}>
+          <PreviewCard.Popup
+            className={className}
+            style={{ position: "static" }}
+            onMouseEnter={onEnter}
+            onMouseLeave={onLeave}
+          >
+            {children}
+          </PreviewCard.Popup>
+        </PreviewCard.Positioner>
+      </PreviewCard.Portal>
+    </PreviewCard.Root>
   );
 }
 

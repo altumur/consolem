@@ -3,9 +3,9 @@ import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Button } from "../../ui/Button";
 import { useAccess } from "./AccessProvider";
-import { pairs } from "./changes";
+import { editedIds } from "./changes";
 import { Filters } from "./Controls";
-import { GroupDialog } from "./GroupDialog";
+import { startGroup } from "./GroupDialog";
 import { List } from "./List";
 import { catalogOf, roleOf, type UserGroup } from "./model";
 import { Card, ListPage } from "./Page";
@@ -31,10 +31,8 @@ export function GroupsPage() {
   const { can, feature } = useSystem();
   const { state, server } = useAccess();
   const [filter, setFilter] = useState<Filter>("all");
-  const [adding, setAdding] = useState(false);
   const catalogs = feature("accessCatalogs");
-  const { added, changed } = pairs(server.groups, state.groups);
-  const edited = new Set([...added, ...changed.map((c) => c.to)].map((g) => g.id));
+  const edited = editedIds(server.groups, state.groups);
   return (
     <ListPage
       at="ugroups"
@@ -46,7 +44,7 @@ export function GroupsPage() {
             </Button>
           )}
           {can("applyAccess") && (
-            <Button small primary onClick={() => setAdding(true)}>
+            <Button small primary onClick={() => startGroup()}>
               {t("access.newGroup")}
             </Button>
           )}
@@ -73,6 +71,7 @@ export function GroupsPage() {
           ]}
           placeholder={t("access.findGroup")}
           empty={t(state.groups.length ? "access.noSuchGroups" : "access.noGroups")}
+          unit="access.unit.groups"
           head={() => (
             <tr>
               <th>{t("access.group")}</th>
@@ -116,7 +115,6 @@ export function GroupsPage() {
           )}
         />
       </Card>
-      {adding && <GroupDialog onClose={() => setAdding(false)} />}
     </ListPage>
   );
 }

@@ -11,7 +11,7 @@ import { toast } from "../../ui/toasts";
 import { useAccess } from "./AccessProvider";
 import { DeleteGroup } from "./Delete";
 import { patchGroups, together, type Change } from "./edits";
-import { GroupDialog } from "./GroupDialog";
+import { RenameGroup } from "./GroupDialog";
 import { GroupMembers } from "./GroupMembers";
 import { GroupRolesTab } from "./GroupRolesTab";
 import { History } from "./History";
@@ -41,7 +41,7 @@ export function GroupPage({ group }: { group: UserGroup }) {
       title={
         <>
           {t("access.groupTitle", { name: group.name })}{" "}
-          <span className="acc-own">
+          <span className="acc-own" title={source?.dn}>
             {source
               ? t("access.fromCatalog", { name: catalogOf(state, source.catalogId)?.name ?? source.catalogId })
               : t("access.manual")}
@@ -97,15 +97,25 @@ export function useGroupActions(group: UserGroup) {
         },
       ]
     : [];
+  const detachItem: MenuEntry = {
+    id: "detach",
+    label: (
+      <>
+        {t("access.detach")}
+        <small>{t("access.detachTip")}</small>
+      </>
+    ),
+    onPick: () => setOpen("detach"),
+  };
   const items: MenuEntry[] = [
     { id: "rename", label: t("access.rename"), onPick: () => setOpen("rename") },
-    ...(source ? [...syncItem, { id: "detach", label: t("access.detach"), onPick: () => setOpen("detach") }] : []),
+    ...(source ? [...syncItem, detachItem] : []),
     { id: "gap", gap: true },
     { id: "delete", label: t("access.deleteGroup"), danger: true, onPick: () => setOpen("delete") },
   ];
   const windows = (
     <>
-      {open === "rename" && <GroupDialog group={group} onClose={close} />}
+      {open === "rename" && <RenameGroup group={group} onClose={close} />}
       {open === "delete" && <DeleteGroup group={group} onClose={close} />}
       {open === "detach" && (
         <Confirm
@@ -129,6 +139,7 @@ function GroupActions({ group }: { group: UserGroup }) {
   return (
     <>
       <Menu
+        look="wide"
         button={
           <Button small>
             {t("access.actions")}

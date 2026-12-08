@@ -1,96 +1,87 @@
-import { useState } from "react";
 import { useT } from "../../core/i18n/I18n";
-import { Chevron } from "../../ui/Chevron";
+import { Icon } from "../../ui/Icon";
 import { useAccess } from "./AccessProvider";
-import { EffCells, useTint } from "./EffectiveList";
-import { countLevels, effectiveTree, type EffNode, type EffRow } from "./effRows";
-import { Card } from "./Page";
-import { useWords } from "./useWords";
+import { EffCells, EffHead, useTint } from "./EffectiveList";
+import { countLevels, type EffNode, type EffRow } from "./effRows";
+import { Ici } from "./Ici";
+import { useObjectKind } from "./useObjectKind";
+import { useNote, useWords } from "./useWords";
 
+/** Имя и значок узла: папка, домен, вид вне папок. */
 export function useNodeName() {
   const t = useT();
+  const note = useNote();
   const words = useWords();
+  const kind = useObjectKind();
   const { world } = useAccess();
-  return ({ kind, id }: EffNode) =>
-    kind === "loose" ? t("access.noFolder") : kind === "class" ? words.cls(id) : (world.folders.get(id)?.name ?? id);
+  return ({ kind: of, id, all }: EffNode) => ({
+    name:
+      of === "loose"
+        ? t("access.noFolder")
+        : of === "class"
+          ? (note("eff.group", id) ?? words.cls(id))
+          : (world.folders.get(id)?.name ?? id),
+    icon: of === "class" && all[0] ? kind(all[0].target).icon : null,
+  });
 }
-const keysOf = (nodes: readonly EffNode[]): string[] => nodes.flatMap((n) => [n.key, ...keysOf(n.kids)]);
+export const keysOf = (nodes: readonly EffNode[]): string[] => nodes.flatMap((n) => [n.key, ...keysOf(n.kids)]);
 
+interface TreeProps {
+  many: boolean;
+  /** Найденное: показать только его и всё раскрыть; null — не ищут */
+  found: ReadonlySet<EffRow> | null;
+  open: ReadonlySet<string>;
+  onToggle: (key: string) => void;
+}
 /** Итог по папкам: свёрнутая папка говорит, сколько видно и какой доступ. */
-export function EffectiveTree({ rows, many }: { rows: readonly EffRow[]; many: boolean }) {
+export function EffectiveTree({ nodes, ...rest }: TreeProps & { nodes: readonly EffNode[] }) {
   const t = useT();
-  const { world } = useAccess();
-  const nodes = effectiveTree(world.folders, rows);
-  const [open, setOpen] = useState<ReadonlySet<string>>(
-    () => new Set(nodes.filter((n) => n.kind === "domain").map((n) => n.key)),
-  );
   return (
-    <Card
-      title={t("access.foldersObjects")}
-      head={
-        <span className="eff-treeact">
-          <button type="button" className="lk lk-act" onClick={() => setOpen(new Set(keysOf(nodes)))}>
-            {t("access.openAll")}
-          </button>{" "}
-          ·{" "}
-          <button type="button" className="lk lk-act" onClick={() => setOpen(new Set())}>
-            {t("access.shutAll")}
-          </button>
-        </span>
-      }
-    >
-      <table className="acc-tbl eff-tbl eff-tree">
-        <thead>
-          <tr>
-            <th>{t("access.folderOrObject")}</th>
-            <th>{t("access.level")}</th>
-            <th>{t("access.from")}</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {nodes.map((n) => (
-            <Branch
-              key={n.key}
-              node={n}
-              depth={0}
-              many={many}
-              open={open}
-              onToggle={(key) => {
-                const next = new Set(open);
-                if (!next.delete(key)) next.add(key);
-                setOpen(next);
-              }}
-            />
-          ))}
-        </tbody>
-      </table>
-    </Card>
+    <table className="acc-tbl eff-tbl eff-tree">
+      <thead>
+        <EffHead first={t("access.folderOrObject")} />
+      </thead>
+      <tbody>
+        {nodes.map((n) => (
+          <Branch key={n.key} node={n} depth={0} {...rest} />
+        ))}
+      </tbody>
+    </table>
   );
 }
 
 // Больше строк в папке не рисуем: остальное — поиском
 const MAX = 200;
-interface BranchProps {
-  node: EffNode;
-  depth: number;
-  many: boolean;
-  open: ReadonlySet<string>;
-  onToggle: (key: string) => void;
-}
-function Branch({ node, depth, many, open, onToggle }: BranchProps) {
+function Branch({ node, depth, ...rest }: TreeProps & { node: EffNode; depth: number }) {
   const t = useT();
-  const name = useNodeName()(node);
-  const isOpen = open.has(node.key);
+  const { many, found, open, onToggle } = rest;
+  const { name, icon } = useNodeName()(node);
+  if (found && !node.all.some((r) => found.has(r))) return null;
+  const isOpen = !!found || open.has(node.key);
   const pad = { paddingInlineStart: depth * 18 + 34 };
+  const own = found ? node.own.filter((r) => found.has(r)) : node.own;
   return (
     <>
-      <tr className="eff-node click" onClick={() => onToggle(node.key)}>
+      <tr
+        className={found ? "eff-node" : "eff-node click"}
+        onClick={() => {
+          if (!found) onToggle(node.key);
+        }}
+      >
         <td style={{ paddingInlineStart: depth * 18 + 8 }}>
-          <button type="button" className="eff-chev" aria-expanded={isOpen} aria-label={name}>
-            <Chevron open={isOpen} />
-          </button>{" "}
-          <span className="eff-node-n">{name}</span>
+          <button
+            type="button"
+            className={isOpen ? "eff-chev open" : "eff-chev"}
+            disabled={!!found}
+            aria-expanded={isOpen}
+            aria-label={name}
+          >
+            <Icon name="chevron-right" />
+          </button>
+          {icon && <Ici name={icon} />}{" "}
+          <span className="eff-node-n" title={name}>
+            {name}
+          </span>
         </td>
         <td colSpan={3}>
           <div className="eff-node-r">
@@ -107,17 +98,17 @@ function Branch({ node, depth, many, open, onToggle }: BranchProps) {
       {isOpen && (
         <>
           {node.kids.map((k) => (
-            <Branch key={k.key} node={k} depth={depth + 1} many={many} open={open} onToggle={onToggle} />
+            <Branch key={k.key} node={k} depth={depth + 1} {...rest} />
           ))}
-          {node.own.slice(0, MAX).map((r) => (
+          {own.slice(0, MAX).map((r) => (
             <tr key={r.target.id} className="eff-obj">
               <EffCells row={r} many={many} style={pad} />
             </tr>
           ))}
-          {node.own.length > MAX && (
+          {own.length > MAX && (
             <tr>
               <td colSpan={4} style={pad} className="sub">
-                {t("access.refine", { n: node.own.length - MAX })}
+                {t("access.refine", { n: own.length - MAX })}
               </td>
             </tr>
           )}
@@ -132,12 +123,13 @@ function Bar({ rows }: { rows: readonly EffRow[] }) {
   const words = useWords();
   const { world } = useAccess();
   const counts = countLevels(world.rules, rows, words.level);
-  const label = counts.map((c) => `${words.level(c.cls, c.level)}: ${c.n}`).join(", ");
+  const label = (c: (typeof counts)[number]) => `${words.level(c.cls, c.level)}: ${c.n}`;
   return (
-    <div className="eff-bar" role="img" aria-label={label} title={label}>
+    <div className="eff-bar" role="img" aria-label={counts.map(label).join(", ")}>
       {counts.map((c) => (
         <span
           key={c.cls + c.level}
+          title={label(c)}
           style={{ width: `${(c.n / rows.length) * 100}%`, background: tint(c.cls, c.level) }}
         />
       ))}
@@ -153,17 +145,24 @@ function Levels({ rows }: { rows: readonly EffRow[] }) {
   if (first && counts.length === 1)
     return (
       <>
-        <b>{words.level(first.cls, first.level)}</b> <span className="sub">— {t("access.everything")}</span>
+        <b>{words.level(first.cls, first.level)}</b> <span className="sub">{`— ${t("access.everything")}`}</span>
       </>
     );
   return (
     <>
-      <span className="eff-mix">{t("access.mixed")}:</span>{" "}
-      {counts
-        .slice(0, 3)
-        .map((c) => `${words.level(c.cls, c.level)} ${c.n}`)
-        .join(" · ")}
-      {counts.length > 3 && <span className="sub"> {t("access.more", { n: counts.length - 3 })}</span>}
+      <span className="eff-mix">{`${t("access.mixed")}:`}</span>{" "}
+      {counts.slice(0, 3).map((c, i) => (
+        <span key={c.cls + c.level}>
+          {`${i ? " · " : ""}${words.level(c.cls, c.level)} `}
+          <b>{c.n}</b>
+        </span>
+      ))}
+      {counts.length > 3 && (
+        <>
+          {" "}
+          <span className="sub">{t("access.eff.more", { n: counts.length - 3 })}</span>
+        </>
+      )}
     </>
   );
 }

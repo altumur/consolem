@@ -1,16 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useState } from "react";
 import { useIntl } from "react-intl";
-import { useNav } from "../../../core/nav/nav";
 import { Pager } from "../../../ui/Pager";
 import { usePages } from "../../../ui/usePages";
-import type { ReferenceAccess, Unit } from "../../../core/api/gen/contract.schemas";
+import type { AccessUser, ReferenceAccess, Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
 import { referenceQuery } from "../../../core/kinds/queries";
 import { Popover } from "../../../ui/Popover";
 import { Sections } from "../../../ui/Sections";
-import { rank, sees, type Source, type UserLevel } from "./levels";
+import { rank, sees, type UserLevel } from "./levels";
+import { Go, ROLE_TABS, SourceText, useFolderName, useRich } from "./Source";
 import { useCameraAccess, type CameraAccess } from "./useCameraAccess";
 
 /** Вкладка «Доступ»: кто видит камеру и почему. */
@@ -25,8 +25,13 @@ export function AccTab({ unit }: { unit: Unit }) {
   return <Access access={data} reference={reference} />;
 }
 
-function Access({ access, reference }: { access: CameraAccess; reference: ReferenceAccess }) {
+interface Props {
+  access: CameraAccess;
+  reference: ReferenceAccess;
+}
+function Access({ access, reference }: Props) {
   const t = useT();
+  const rich = useRich();
   const folder = useFolderName(access);
   const { folders, users } = access;
   const seeing = users.filter((u) => u.active && sees(reference, u.level));
@@ -42,7 +47,7 @@ function Access({ access, reference }: { access: CameraAccess; reference: Refere
             </Go>
           </Fragment>
         ))}
-        . {t("cam.acc.seen", { n: seeing.length, total: users.length })}
+        . {rich("cam.acc.seen", { n: seeing.length, total: users.length })}
       </div>
       <Sections
         page="camera.acc"
@@ -55,24 +60,9 @@ function Access({ access, reference }: { access: CameraAccess; reference: Refere
   );
 }
 
-/** Ссылка в раздел «Права». */
-function Go({ node, tab, children }: { node: string; tab?: string; children: ReactNode }) {
-  const go = useNav((s) => s.go);
-  return (
-    <button type="button" className="lk" onClick={() => go({ app: "acc", node, ...(tab && { tab }) }, { link: true })}>
-      {children}
-    </button>
-  );
-}
-
-interface UsersProps {
-  access: CameraAccess;
-  reference: ReferenceAccess;
-  seeing: UserLevel[];
-}
-function Users({ access, reference, seeing }: UsersProps) {
+function Users({ access, reference, seeing }: Props & { seeing: UserLevel[] }) {
   const t = useT();
-  const sourceText = useSourceText(access);
+  const rich = useRich();
   const [only, setOnly] = useState(true);
   const rows = [...(only ? seeing : access.users)].sort(
     (a, b) => rank(reference, b.level) - rank(reference, a.level) || a.user.login.localeCompare(b.user.login),
@@ -80,7 +70,7 @@ function Users({ access, reference, seeing }: UsersProps) {
   const pages = usePages(rows);
   return (
     <>
-      <div className="acc-bar">
+      <div className="acc-bar" style={{ marginBlockEnd: 8 }}>
         <label className="acc-chk">
           <input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} /> {t("cam.acc.onlySeeing")}
         </label>
@@ -102,15 +92,18 @@ function Users({ access, reference, seeing }: UsersProps) {
                   <Go node={`user:${row.user.id}`} tab="access">
                     {row.user.login}
                   </Go>{" "}
-                  <span className="sub">{row.user.name}</span>
+                  <span className="sub">{row.user.name}</span> {!row.active && <Off user={row.user} />}
                 </td>
                 <td>
                   <Level level={row.level} reference={reference} />
                 </td>
                 <td className="sub">
                   {row.best
-                    ? t("cam.acc.roleSource", { role: row.best.role.name, source: sourceText(row.best.source) })
-                    : t(row.active ? "cam.acc.noRoles" : "cam.acc.inactive")}
+                    ? rich("cam.acc.roleSource", {
+                        role: row.best.role.name,
+                        source: <SourceText key="source" at={row.best} access={access} />,
+                      })
+                    : t("cam.acc.noRoles")}
                 </td>
                 <td>
                   <Popover
@@ -121,7 +114,7 @@ function Users({ access, reference, seeing }: UsersProps) {
                       </button>
                     }
                   >
-                    <Why row={row} reference={reference} sourceText={sourceText} />
+                    <Why row={row} access={access} reference={reference} />
                   </Popover>
                 </td>
               </tr>
@@ -136,12 +129,21 @@ function Users({ access, reference, seeing }: UsersProps) {
   );
 }
 
-// Вкладка роли, где это право задано
-const ROLE_TABS = { unrestricted: "global", exception: "objects", default: "defs", folders: "groups" } as const;
-
-function Roles({ access, reference }: { access: CameraAccess; reference: ReferenceAccess }) {
+/** Почему учётная запись не действует. */
+function Off({ user }: { user: AccessUser }) {
   const t = useT();
-  const sourceText = useSourceText(access);
+  const { formatDate } = useIntl();
+  const date = formatDate(user.expiresDate ?? undefined, {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  return <span className="bd off">{user.enabled ? t("cam.acc.expiredOn", { date }) : t("cam.acc.userOff")}</span>;
+}
+
+function Roles({ access, reference }: Props) {
+  const t = useT();
   return (
     <table className="acc-tbl">
       <thead>
@@ -152,17 +154,19 @@ function Roles({ access, reference }: { access: CameraAccess; reference: Referen
         </tr>
       </thead>
       <tbody>
-        {access.roles.map(({ role, level, source }) => (
-          <tr key={role.id}>
+        {access.roles.map((at) => (
+          <tr key={at.role.id}>
             <td>
-              <Go node={`role:${role.id}`} tab={ROLE_TABS[source.from]}>
-                {role.name}
+              <Go node={`role:${at.role.id}`} tab={ROLE_TABS[at.source.from]}>
+                {at.role.name}
               </Go>
             </td>
             <td>
-              <Level level={level} reference={reference} />
+              <Level level={at.level} reference={reference} />
             </td>
-            <td className="sub">{sourceText(source)}</td>
+            <td className="sub">
+              <SourceText at={at} access={access} />
+            </td>
           </tr>
         ))}
       </tbody>
@@ -170,15 +174,11 @@ function Roles({ access, reference }: { access: CameraAccess; reference: Referen
   );
 }
 
-interface WhyProps {
-  row: UserLevel;
-  reference: ReferenceAccess;
-  sourceText: (source: Source) => string;
-}
-function Why({ row, reference, sourceText }: WhyProps) {
+function Why({ row, access, reference }: Props & { row: UserLevel }) {
   const t = useT();
+  const rich = useRich();
   const levelText = useLevelText();
-  const { user, active, roles, level, by } = row;
+  const { user, active, roles, level, best, by } = row;
   const total = { unrestricted: "cam.acc.totalAdmin", join: "cam.acc.totalJoin", max: "cam.acc.totalMax" } as const;
   // Роль не повлияла на итог: другая даёт больше или пользователь — администратор
   const idle = (r: (typeof roles)[number]) =>
@@ -191,7 +191,11 @@ function Why({ row, reference, sourceText }: WhyProps) {
       <ul>
         {roles.map((r) => (
           <li key={r.role.id} className={idle(r) ? "acc-why-off" : undefined}>
-            {t("cam.acc.whyRole", { role: r.role.name, level: levelText(r.level), source: sourceText(r.source) })}{" "}
+            {rich("cam.acc.whyRole", {
+              role: r.role.name,
+              level: levelText(r.level),
+              source: <SourceText key="source" at={r} access={access} />,
+            })}{" "}
             {idle(r) && (
               <span className="sub">({t(by === "unrestricted" ? "cam.acc.overAdmin" : "cam.acc.overMore")})</span>
             )}
@@ -200,7 +204,12 @@ function Why({ row, reference, sourceText }: WhyProps) {
         {!roles.length && <li>{t(active ? "cam.acc.noRoles" : "cam.acc.inactive")}</li>}
       </ul>
       {by !== "none" && (
-        <p>{t(by === "max" && roles.length === 1 ? "cam.acc.totalOne" : total[by], { level: levelText(level) })}</p>
+        <p>
+          {rich(by === "max" && roles.length === 1 ? "cam.acc.totalOne" : total[by], {
+            role: best?.role.name,
+            level: levelText(level),
+          })}
+        </p>
       )}
     </div>
   );
@@ -217,38 +226,5 @@ function useLevelText() {
   return (level: string) => {
     const own = messages[`cam.acc.lv.${level}`];
     return typeof own === "string" ? own : level;
-  };
-}
-
-function useFolderName({ names }: CameraAccess) {
-  const t = useT();
-  return (uid: string) => {
-    const at = names.get(uid);
-    if (!at) return uid;
-    return at.root ? t("cam.acc.root", { name: at.name }) : at.name;
-  };
-}
-
-function useSourceText(access: CameraAccess) {
-  const t = useT();
-  const folder = useFolderName(access);
-  return (source: Source): string => {
-    switch (source.from) {
-      case "unrestricted":
-        return t("cam.acc.unrestricted");
-      case "exception":
-        return t("cam.acc.exception");
-      case "default":
-        return t("cam.acc.default");
-      case "folders": {
-        const [first = "", ...more] = source.folders;
-        if (more.length)
-          return t("cam.acc.joinFolders", { names: source.folders.map((f) => `«${folder(f)}»`).join(", ") });
-        const name = folder(first);
-        return first === source.via
-          ? t("cam.acc.folder", { name })
-          : t("cam.acc.folderVia", { name, via: folder(source.via) });
-      }
-    }
   };
 }

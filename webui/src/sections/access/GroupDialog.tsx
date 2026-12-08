@@ -1,59 +1,145 @@
 import { useState } from "react";
 import { useT } from "../../core/i18n/I18n";
-import { Dialog } from "../../ui/Dialog";
+import { Button } from "../../ui/Button";
+import { MaskWindow } from "../../ui/MaskWindow";
 import { toast } from "../../ui/toasts";
 import { useAccess } from "./AccessProvider";
 import { nameProblem } from "./checks";
-import { Foot, TextField } from "./Controls";
+import { TextField } from "./Controls";
 import { addGroup, newGroup, patchGroups } from "./edits";
 import type { UserGroup } from "./model";
 import { useGo } from "./useGo";
+import { Wizard } from "./Wizard";
+import { dropWizard, startWizard, useForm } from "./wizardStore";
 
-/** Новая группа; с group — переименовать. */
-export function GroupDialog({
-  group,
-  memberIds = [],
-  onClose,
+interface Fields {
+  name: string;
+  comment: string;
+}
+function GroupFields({
+  value,
+  error,
+  hint,
+  onChange,
 }: {
-  group?: UserGroup;
-  /** Кто в новой группе сразу */
-  memberIds?: string[];
-  onClose: () => void;
+  value: Fields;
+  error: string | null;
+  hint: string;
+  onChange: (patch: Partial<Fields>) => void;
 }) {
   const t = useT();
-  const go = useGo();
-  const { state, change } = useAccess();
-  const [name, setName] = useState(group?.name ?? "");
-  const [comment, setComment] = useState(group?.comment ?? "");
-  const problem = nameProblem(
-    state.groups.filter((g) => g.id !== group?.id),
-    name,
+  return (
+    <>
+      <div className="acc-wz-f">
+        <TextField label={t("access.title")} value={value.name} onChange={(name) => onChange({ name })} />
+        <div className="fld-err">{error}</div>
+      </div>
+      <div className="acc-wz-f">
+        <TextField
+          label={t("access.description")}
+          value={value.comment}
+          onChange={(comment) => onChange({ comment })}
+        />
+      </div>
+      <p className="acc-hint">{hint}</p>
+    </>
   );
-  const save = () => {
-    const fields = { name: name.trim(), comment: comment.trim() };
-    const made = newGroup({ ...fields, memberIds });
-    if (!change(group ? patchGroups(group.id, () => fields) : addGroup(made))) return;
-    onClose();
-    toast(t(group ? "access.groupRenamed" : "access.groupMade", { name: fields.name }));
-    if (!group) go(`ug:${made.id}`, "roles");
+}
+/** Что не так с именем группы. */
+function useGroupProblem() {
+  const t = useT();
+  const { state } = useAccess();
+  return (name: string, id?: string) => {
+    const why = nameProblem(
+      state.groups.filter((g) => g.id !== id),
+      name,
+    );
+    return why && t(why === "access.nameTaken" ? "access.groupTaken" : why);
+  };
+}
+
+const EMPTY = { step: 0, name: "", comment: "", memberIds: [] as readonly string[] };
+/** Новая группа; memberIds — кто в ней сразу. */
+export const startGroup = (memberIds: readonly string[] = []) =>
+  startWizard("group", { ...EMPTY, memberIds }, () => !memberIds.length);
+
+export function GroupWizard() {
+  const t = useT();
+  const go = useGo();
+  const { change } = useAccess();
+  const { value, put } = useForm("group", EMPTY);
+  const [tried, setTried] = useState(false);
+  const error = useGroupProblem()(value.name);
+  const n = value.memberIds.length;
+  const done = () => {
+    setTried(true);
+    if (error) return;
+    const group = newGroup({ name: value.name.trim(), comment: value.comment.trim(), memberIds: [...value.memberIds] });
+    if (!change(addGroup(group))) return;
+    dropWizard("group");
+    toast(t("access.groupMade", { name: group.name }));
+    go(`ug:${group.id}`, "roles");
   };
   return (
-    <Dialog
-      title={t(group ? "access.renameGroup" : "access.newGroup")}
+    <Wizard
+      id="group"
+      title={t("access.newGroup")}
+      at={0}
+      onStep={() => undefined}
+      onDone={done}
+      steps={[
+        {
+          size: "s",
+          body: (
+            <GroupFields
+              value={value}
+              error={tried ? error : null}
+              hint={(n ? `${t("access.newGroupWith", { n })} ` : "") + t("access.newGroupHint")}
+              onChange={put}
+            />
+          ),
+        },
+      ]}
+    />
+  );
+}
+
+export function RenameGroup({ group, onClose }: { group: UserGroup; onClose: () => void }) {
+  const t = useT();
+  const { change } = useAccess();
+  const [value, setValue] = useState<Fields>({ name: group.name, comment: group.comment });
+  const [tried, setTried] = useState(false);
+  const error = useGroupProblem()(value.name, group.id);
+  const save = () => {
+    setTried(true);
+    if (error) return;
+    const fields = { name: value.name.trim(), comment: value.comment.trim() };
+    if (!change(patchGroups(group.id, () => fields))) return;
+    onClose();
+    toast(t("access.groupRenamed", { name: fields.name }));
+  };
+  return (
+    <MaskWindow
+      title={t("access.renameGroup")}
+      size="s"
       onClose={onClose}
-      foot={<Foot action={t("access.toDraft")} disabled={!!problem} onClose={onClose} onDone={save} />}
+      foot={
+        <>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
+          <span className="tfoot-gap" />
+          <span className="dc-sum" />
+          <Button primary onClick={save}>
+            {t("access.toDraft")}
+          </Button>
+        </>
+      }
     >
-      <div className="acc-wz-f">
-        {" "}
-        <TextField
-          label={t("access.title")}
-          value={name}
-          error={problem === "access.nameTaken" ? t("access.groupTaken") : null}
-          onChange={setName}
-        />
-      </div>{" "}
-      <TextField label={t("access.comment")} value={comment} onChange={setComment} />
-      <p className="acc-hint">{t(group ? "access.renameHint" : "access.newGroupHint")}</p>
-    </Dialog>
+      <GroupFields
+        value={value}
+        error={tried ? error : null}
+        hint={t("access.renameHint")}
+        onChange={(patch) => setValue({ ...value, ...patch })}
+      />
+    </MaskWindow>
   );
 }

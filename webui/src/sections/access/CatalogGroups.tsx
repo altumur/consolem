@@ -1,24 +1,23 @@
 import { useState } from "react";
-import { useIntl } from "react-intl";
 import { useT } from "../../core/i18n/I18n";
 import type { CatalogEntry } from "../../core/api/gen/contract.schemas";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Popover } from "../../ui/Popover";
 import { useAccess } from "./AccessProvider";
-import { ConnectGroup } from "./ConnectGroup";
+import { startConnect } from "./ConnectGroup";
 import { DeleteGroup } from "./Delete";
 import { List } from "./List";
-import { type Catalog, type UserGroup } from "./model";
+import { roleOf, type Catalog, type UserGroup } from "./model";
 import { Card } from "./Page";
-import { SyncButton, SyncState } from "./SyncState";
-import { GroupRoles, NodeLink } from "./UserParts";
+import { SyncButton, SyncState, useSyncAgo } from "./SyncState";
+import { NodeLink } from "./UserParts";
+import { useMoment } from "./useWords";
 
 /** Каталог, «Группы каталога»: состояние синхронизации и что подключено. */
 export function CatalogGroups({ catalog }: { catalog: Catalog }) {
   const t = useT();
   const { can } = useSystem();
   const { state } = useAccess();
-  const [connecting, setConnecting] = useState<CatalogEntry | null>(null);
   const [leaving, setLeaving] = useState<UserGroup | null>(null);
   const logins = new Set(state.users.map((u) => u.login.toLowerCase()));
   const isNew = (login: string) => !logins.has(login.toLowerCase());
@@ -34,9 +33,10 @@ export function CatalogGroups({ catalog }: { catalog: Catalog }) {
           text={(e) => [e.name, e.dn]}
           placeholder={t("access.findEntry")}
           empty={t("access.noEntries")}
+          unit="access.unit.groups"
           head={() => (
             <tr>
-              <th className="acc-ck" />
+              <th className="acc-ck" title={t("access.connectedTip")} />
               <th>{t("access.entry")}</th>
               <th>{t("access.entryKind")}</th>
               <th>{t("access.membersCount")}</th>
@@ -52,11 +52,12 @@ export function CatalogGroups({ catalog }: { catalog: Catalog }) {
                 <td className="acc-ck">
                   <input
                     type="checkbox"
+                    className="acc-rowchk"
                     aria-label={t("access.connectedOne", { name: e.dn })}
                     checked={!!group}
                     disabled={!can("applyAccess")}
                     // Галочку ставит черновик, когда окно подтвердили
-                    onChange={() => (group ? setLeaving(group) : setConnecting(e))}
+                    onChange={() => (group ? setLeaving(group) : startConnect(catalog, e))}
                   />
                 </td>
                 <td>
@@ -66,7 +67,7 @@ export function CatalogGroups({ catalog }: { catalog: Catalog }) {
                     {group?.source && (
                       <>
                         {" · "}
-                        {t("access.groupNamed", { name: group.name })} ·{" "}
+                        {t("access.groupNamedLower", { name: group.name })} ·{" "}
                         <SyncState status={group.source.status} at={group.source.at} message={group.source.message} />
                       </>
                     )}
@@ -74,8 +75,8 @@ export function CatalogGroups({ catalog }: { catalog: Catalog }) {
                 </td>
                 <td className="sub">{t(e.kind === "ou" ? "access.unitLower" : "access.groupLower")}</td>
                 <td>{e.logins.length}</td>
-                <td>{e.logins.filter(isNew).length}</td>
-                <td>{group ? <GroupRoles group={group} /> : <span className="sub">—</span>}</td>
+                <td className={e.logins.some(isNew) ? undefined : "sub"}>{e.logins.filter(isNew).length}</td>
+                <td>{group ? <RoleNames group={group} /> : <span className="sub">—</span>}</td>
                 <td>
                   <Popover
                     className="acc-menu"
@@ -93,10 +94,20 @@ export function CatalogGroups({ catalog }: { catalog: Catalog }) {
           }}
         />
       </Card>
-      {connecting && <ConnectGroup catalog={catalog} entry={connecting} onClose={() => setConnecting(null)} />}
       {leaving && <DeleteGroup group={leaving} onClose={() => setLeaving(null)} />}
     </>
   );
+}
+
+function RoleNames({ group }: { group: UserGroup }) {
+  const t = useT();
+  const { state } = useAccess();
+  if (!group.roleIds.length) return <span className="acc-bad">{t("access.withoutRoles")}</span>;
+  return group.roleIds.map((id) => (
+    <span key={id} className="acc-chip sm">
+      {roleOf(state, id)?.name ?? id}
+    </span>
+  ));
 }
 
 const SHOWN = 15;
@@ -117,28 +128,38 @@ function Logins({ entry, isNew }: { entry: CatalogEntry; isNew: (login: string) 
   );
 }
 
+const BELOW = { margin: "10px 0 0" };
 function Status({ catalog }: { catalog: Catalog }) {
   const t = useT();
-  const { formatDate } = useIntl();
-  const when = (at: string | null) => (at ? formatDate(at, { dateStyle: "short", timeStyle: "short" }) : "—");
+  const moment = useMoment();
+  const ago = useSyncAgo();
+  const { lastSyncAt, nextSyncAt } = catalog;
   return (
     <Card title={t("access.syncState")} head={<SyncButton catalogId={catalog.id} status={catalog.status} />}>
       <div className="g acc-g3">
         <div>
           <label>{t("access.lastSync")}</label>
-          <div>{catalog.lastSyncAt ? when(catalog.lastSyncAt) : t("access.syncNever")}</div>
+          <div>{lastSyncAt ? `${moment(lastSyncAt)} · ${ago(lastSyncAt)}` : t("access.syncNever")}</div>
         </div>
         <div>
           <label>{t("access.nextSync")}</label>
-          <div>{when(catalog.nextSyncAt)}</div>
+          <div>{nextSyncAt ? moment(nextSyncAt) : "—"}</div>
         </div>
         <div>
           <label>{t("access.duration")}</label>
           <div>{catalog.durationSec ? t("access.seconds", { n: catalog.durationSec }) : "—"}</div>
         </div>
       </div>
-      {catalog.status === "err" && <div className="nt err">{t("access.syncFailed", { reason: catalog.message })}</div>}
-      {catalog.status === "run" && <p className="acc-sync run">{t("access.syncRunning")}</p>}
+      {catalog.status === "err" && (
+        <div className="nt err" style={BELOW}>
+          {t("access.syncFailed", { reason: catalog.message })}
+        </div>
+      )}
+      {catalog.status === "run" && (
+        <p className="acc-sync run" style={BELOW}>
+          {t("access.syncBusy")}
+        </p>
+      )}
     </Card>
   );
 }

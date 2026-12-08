@@ -1,46 +1,63 @@
+import { useEffect, useState } from "react";
 import { useT } from "../../core/i18n/I18n";
 import type { CatalogEntry } from "../../core/api/gen/contract.schemas";
 import { toast } from "../../ui/toasts";
 import { useAccess } from "./AccessProvider";
 import { nameProblem } from "./checks";
-import { TextField } from "./Controls";
 import { connectGroup, newGroup, toggle } from "./edits";
-import { roleOf, type Catalog } from "./model";
+import { catalogOf, roleOf, type Catalog } from "./model";
 import { isPast } from "./people";
 import { RolePicks } from "./RolePicks";
-import { useKept, Wizard } from "./Wizard";
+import { useRich } from "./useRich";
+import { TermField, useProblem, Wizard, WizardField } from "./Wizard";
+import { dropWizard, startWizard, useForm, type Forms } from "./wizardStore";
+
+/** Подключить группу каталога: начать мастер. */
+export function startConnect(catalog: Catalog, { dn, name }: CatalogEntry) {
+  const offered = `${catalog.name.split(".")[0]?.toUpperCase() ?? ""}\\${name}`;
+  startWizard(
+    "connect",
+    { step: 0, catalogId: catalog.id, dn, offered, name: offered, roleIds: [], until: "" },
+    (f) => f.catalogId === catalog.id && f.dn === dn,
+  );
+}
+
+const EMPTY: Forms["connect"] = { step: 0, catalogId: "", dn: "", offered: "", name: "", roleIds: [], until: "" };
+/** «Подключить группу каталога»: кто попадёт и какие роли получит. */
+export function ConnectGroup() {
+  const { state } = useAccess();
+  const { value } = useForm("connect", EMPTY);
+  const catalog = catalogOf(state, value.catalogId);
+  const entry = catalog?.entries.find((e) => e.dn === value.dn);
+  return catalog && entry ? <Connect catalog={catalog} entry={entry} /> : <Gone />;
+}
+function Gone() {
+  const t = useT();
+  useEffect(() => {
+    dropWizard("connect");
+    toast(t("access.wz.entryGone"));
+  }, [t]);
+  return null;
+}
 
 const SHOWN = 10;
-/** «Подключить группу каталога»: кто попадёт и какие роли получит. */
-export function ConnectGroup({
-  catalog,
-  entry,
-  onClose,
-}: {
-  catalog: Catalog;
-  entry: CatalogEntry;
-  onClose: () => void;
-}) {
+function Connect({ catalog, entry }: { catalog: Catalog; entry: CatalogEntry }) {
   const t = useT();
+  const rich = useRich();
+  const problem = useProblem();
   const { state, today, change } = useAccess();
-  const short = catalog.name.split(".")[0]?.toUpperCase() ?? "";
-  const form = useKept(`connect:${catalog.id}:${entry.dn}`, {
-    step: 0,
-    name: `${short}\\${entry.name}`,
-    roleIds: [] as string[],
-    until: "",
-  });
-  const { step, name, roleIds, until } = form.value;
+  const { value, put } = useForm("connect", EMPTY);
+  const { step, name, roleIds, until } = value;
+  const [tried, setTried] = useState(false);
   const known = new Set(state.users.map((u) => u.login.toLowerCase()));
+  const all = entry.logins.length;
   const have = entry.logins.filter((l) => known.has(l.toLowerCase())).length;
-  const problem = nameProblem(state.groups, name);
-  const why = problem && t(problem === "access.nameTaken" ? "access.groupTaken" : problem);
+  const named = nameProblem(state.groups, name);
+  const why = named === "access.nameTaken" ? "access.groupTaken" : named;
   const past = isPast(until, today);
-  const close = () => {
-    form.drop();
-    onClose();
-  };
   const done = () => {
+    setTried(true);
+    if (past) return;
     const group = newGroup({
       name: name.trim(),
       roleIds,
@@ -55,73 +72,70 @@ export function ConnectGroup({
       },
     });
     if (!change(connectGroup(group, entry.logins, today))) return;
-    close();
-    toast(t("access.groupConnected", { name: group.name, n: entry.logins.length }));
+    dropWizard("connect");
+    toast(t("access.groupConnected", { name: group.name, n: all, made: all - have }));
   };
   return (
     <Wizard
+      id="connect"
       title={t("access.connectGroup")}
       at={step}
-      onStep={(to) => form.put({ step: to })}
-      sum={t("access.connectSum", { n: entry.logins.length, roles: roleIds.length })}
-      action={t("access.toDraft")}
-      dirty={form.dirty}
+      onStep={(to) => put({ step: to })}
+      sum={t("access.connectSum", { n: all, roles: roleIds.length })}
       onDone={done}
-      onCancel={close}
-      onClose={onClose}
       steps={[
         {
-          id: "who",
-          label: t("access.whoJoins"),
-          why,
+          size: "m",
+          why: problem("access.groupName", why),
           body: (
             <>
-              <p className="acc-hint">
-                {entry.dn} · {catalog.name}
-              </p>
-              <TextField
+              <p className="acc-hint">{`${entry.dn} · ${catalog.name}`}</p>
+              <WizardField
                 label={t("access.groupName")}
                 value={name}
-                error={why}
-                onChange={(v) => form.put({ name: v })}
+                error={why && t(why)}
+                onChange={(v) => put({ name: v })}
               />
-              <p>{t("access.joinCount", { n: entry.logins.length, have, made: entry.logins.length - have })}</p>
+              <div className="wsec">{t("access.whoJoinsGroup")}</div>
+              <p style={{ margin: "0 0 6px" }}>{rich("access.joinCount", { n: all, have, made: all - have })}</p>
               <div className="acc-ulist">
                 {entry.logins.slice(0, SHOWN).map((login) => {
                   const old = known.has(login.toLowerCase());
                   return (
-                    <div key={login} className="acc-chk">
-                      {login}{" "}
+                    <div key={login} style={{ padding: "5px 0", borderBlockEnd: "1px solid var(--ln)" }}>
+                      {`${login} `}
                       <span className={old ? "acc-chip sm" : "acc-chip sm on"}>
                         {t(old ? "access.existsLower" : "access.newLower")}
                       </span>
                     </div>
                   );
                 })}
-                {entry.logins.length > SHOWN && (
-                  <p className="sub">{t("access.more", { n: entry.logins.length - SHOWN })}</p>
-                )}
+                {all > SHOWN && <p className="sub">{t("access.more", { n: all - SHOWN })}</p>}
               </div>
-              {have < entry.logins.length && <p className="acc-hint">{t("access.madeHint")}</p>}
+              {have < all && (
+                <p className="acc-hint" style={{ marginBlockStart: 6 }}>
+                  {t("access.madeHint")}
+                </p>
+              )}
             </>
           ),
         },
         {
-          id: "roles",
-          label: t("access.groupRoles"),
-          why: past ? t("access.datePast") : null,
+          size: "m",
           body: (
             <>
-              <RolePicks value={roleIds} onToggle={(id, on) => form.put({ roleIds: toggle(roleIds, id, on) })} />
-              {roleIds.some((id) => roleOf(state, id)?.global.unr) && (
-                <div className="nt err">{t("access.warn.groupMakesAdmins")}</div>
-              )}
-              {!roleIds.length && <div className="nt">{t("access.warn.noRolesPicked")}</div>}
-              <TextField
-                type="date"
-                label={t("access.rolesUntilEmpty")}
+              <RolePicks value={roleIds} onToggle={(id, on) => put({ roleIds: toggle(roleIds, id, on) })} />
+              <div style={{ marginBlockStart: 8 }}>
+                {roleIds.some((id) => roleOf(state, id)?.global.unr) && (
+                  <div className="nt err">{t("access.warn.roleMakesAdmins")}</div>
+                )}
+                {!roleIds.length && <div className="nt">{t("access.warn.noRolesPicked")}</div>}
+              </div>
+              <TermField
+                label={t("access.rolesUntil")}
                 value={until}
-                onChange={(v) => form.put({ until: v })}
+                error={tried && past && t("access.datePast")}
+                onChange={(v) => put({ until: v })}
               />
             </>
           ),

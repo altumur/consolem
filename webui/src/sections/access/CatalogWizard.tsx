@@ -3,34 +3,44 @@ import { toast } from "../../ui/toasts";
 import { useAccess } from "./AccessProvider";
 import { portOf } from "./CatalogPage";
 import { nameProblem } from "./checks";
-import { SwitchLine, TextField } from "./Controls";
+import { SwitchLine } from "./Controls";
 import { addCatalog } from "./edits";
 import type { Catalog } from "./model";
 import { useGo } from "./useGo";
-import { useKept, Wizard } from "./Wizard";
+import { Summary, useProblem, Wizard, WizardField } from "./Wizard";
+import { dropWizard, useForm } from "./wizardStore";
 import { useAccessReference } from "./useWords";
 
 const EMPTY = { step: 0, name: "", host: "", port: "636", ssl: true, bindDn: "", baseDn: "" };
 
-export function CatalogWizard({ onClose }: { onClose: () => void }) {
+export function CatalogWizard() {
   const t = useT();
   const go = useGo();
+  const problem = useProblem();
   const { state, change } = useAccess();
   const { syncTimezones } = useAccessReference();
-  const form = useKept("catalog", EMPTY);
-  const { step, ssl, ...text } = form.value;
-  const problem = nameProblem(state.catalogs, text.name);
-  const why = problem === "access.nameTaken" ? t("access.catalogTaken") : problem && t(problem);
-  const empty = (...values: string[]) => (values.every((v) => v.trim()) ? null : t("access.fillAll"));
+  const { value, put } = useForm("catalog", EMPTY);
+  const { step, ssl, ...text } = value;
+  const named = nameProblem(state.catalogs, text.name);
+  const empty = (key: keyof typeof text) => (text[key].trim() ? null : "access.fillIn");
+  const bad = {
+    name: named === "access.nameTaken" ? "access.catalogTaken" : named,
+    host: empty("host"),
+    port: null,
+    bindDn: empty("bindDn"),
+    baseDn: empty("baseDn"),
+  } as const;
+  const address = `${text.host.trim()}:${portOf(text.port)}`;
   const field = (key: keyof typeof text, label: string) => (
-    <div className="acc-wz-f">
-      <TextField label={label} value={text[key]} onChange={(v) => form.put({ [key]: v })} />
-    </div>
+    <WizardField
+      key={key}
+      label={label}
+      value={text[key]}
+      error={bad[key] && t(bad[key])}
+      type={key === "port" ? "number" : "text"}
+      onChange={(v) => put({ [key]: v })}
+    />
   );
-  const close = () => {
-    form.drop();
-    onClose();
-  };
   const done = () => {
     const catalog: Catalog = {
       id: crypto.randomUUID(),
@@ -54,65 +64,56 @@ export function CatalogWizard({ onClose }: { onClose: () => void }) {
       entries: [],
     };
     if (!change(addCatalog(catalog))) return;
-    close();
+    dropWizard("catalog");
     toast(t("access.catalogAdded", { name: catalog.name }));
     go(`cat:${catalog.id}`, "groups");
   };
-  const summary: [string, string][] = [
-    [t("access.title"), text.name],
-    [t("access.server"), `${text.host}:${portOf(text.port)}${ssl ? " · SSL" : ""}`],
-    [t("access.bindDn"), text.bindDn],
-    ["Base DN", text.baseDn],
-  ];
   return (
     <Wizard
+      id="catalog"
       title={t("access.addCatalog")}
       at={step}
-      onStep={(to) => form.put({ step: to })}
-      action={t("access.toDraft")}
-      dirty={form.dirty}
+      onStep={(to) => put({ step: to })}
+      sum={[text.name.trim(), text.host.trim() && address].filter(Boolean).join(" · ")}
       onDone={done}
-      onCancel={close}
-      onClose={onClose}
       steps={[
         {
-          id: "connection",
-          label: t("access.catalogTab.connection"),
-          why: why ?? empty(text.host),
+          size: "m",
+          why: problem("access.title", bad.name) ?? problem("access.server", bad.host),
           body: (
             <>
               {field("name", t("access.title"))}
               {field("host", t("access.server"))}
               {field("port", t("access.port"))}
-              <SwitchLine on={ssl} label="SSL" onChange={(on) => form.put({ ssl: on })} />
+              <div className="acc-wz-f">
+                <SwitchLine on={ssl} label="SSL" onChange={(on) => put({ ssl: on })} />
+              </div>
             </>
           ),
         },
         {
-          id: "read",
-          label: t("access.catalogRead"),
-          why: empty(text.bindDn, text.baseDn),
+          size: "m",
+          why: problem("access.bindAccount", bad.bindDn) ?? problem("access.baseDn", bad.baseDn),
           body: (
             <>
               {field("bindDn", t("access.bindDn"))}
-              {field("baseDn", "Base DN")}
+              {field("baseDn", t("access.baseDn"))}
             </>
           ),
         },
         {
-          id: "end",
-          label: t("access.review"),
+          size: "m",
           body: (
             <>
               <p className="acc-hint">{t("access.catalogLater")}</p>
-              <dl className="wz-kv">
-                {summary.map(([label, value]) => (
-                  <div key={label} style={{ display: "contents" }}>
-                    <dt>{label}</dt>
-                    <dd>{value}</dd>
-                  </div>
-                ))}
-              </dl>
+              <Summary
+                rows={[
+                  [t("access.title"), text.name.trim()],
+                  [t("access.server"), address + (ssl ? " · SSL" : "")],
+                  [t("access.bindDn"), text.bindDn.trim()],
+                  [t("access.baseDn"), text.baseDn.trim()],
+                ]}
+              />
             </>
           ),
         },

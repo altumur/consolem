@@ -1,84 +1,56 @@
-import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
-import { useDeferredValue, useState } from "react";
-import { useIntl } from "react-intl";
+import { useQuery } from "@tanstack/react-query";
 import { listAccessHistory } from "../../core/api/gen/contract";
-import type { ListAccessHistoryParams } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
-import { Button } from "../../ui/Button";
-import { Icon } from "../../ui/Icon";
+import { readAll } from "./data";
+import { List } from "./List";
 import { Card } from "./Page";
+import { useMoment } from "./useWords";
 
 /** История изменений роли, человека или группы. */
 export function History({ about }: { about: { roleId?: string; userId?: string; groupId?: string } }) {
   const t = useT();
-  const { formatDate } = useIntl();
+  const moment = useMoment();
   const { limits } = useSystem();
-  const [typed, setTyped] = useState("");
-  const q = useDeferredValue(typed.trim());
-  const list = useInfiniteQuery({
-    queryKey: ["access", "history", q],
-    placeholderData: keepPreviousData,
-    initialPageParam: "",
-    queryFn: ({ pageParam }) => {
-      const ask: ListAccessHistoryParams = {
-        limit: limits.pageMax,
-        ...(pageParam && { cursor: pageParam }),
-        ...(q && { q }),
-      };
-      return listAccessHistory(ask);
-    },
-    getNextPageParam: (page) => page.nextCursor,
+  const list = useQuery({
+    queryKey: ["access", "history"],
+    queryFn: () => readAll(listAccessHistory, limits.pageMax),
   });
-  const rows = (list.data?.pages ?? [])
-    .flatMap((p) => p.items)
-    .filter((x) =>
-      about.roleId
-        ? x.roleId === about.roleId || x.roleIds?.includes(about.roleId)
-        : about.userId
-          ? x.userId === about.userId
-          : x.groupId === about.groupId,
-    );
+  const rows = (list.data ?? []).filter((x) =>
+    about.roleId
+      ? x.roleId === about.roleId || x.roleIds?.includes(about.roleId)
+      : about.userId
+        ? x.userId === about.userId
+        : x.groupId === about.groupId,
+  );
   return (
     <Card title={t("access.historyTitle")}>
-      <div className="sq lst-sq">
-        <span className="sq-lead">
-          <Icon name="search" />
-        </span>
-        <input
-          type="text"
-          value={typed}
+      {list.isPending ? (
+        <p className="sub">{t("common.loading")}</p>
+      ) : (
+        <List
+          items={rows}
+          unit="access.unit.entries"
+          text={(x) => [moment(x.at), x.actor, x.text]}
           placeholder={t("access.findHistory")}
-          aria-label={t("access.findHistory")}
-          onChange={(e) => setTyped(e.target.value)}
-        />
-      </div>
-      {rows.length > 0 ? (
-        <table className="acc-tbl">
-          <thead>
+          empty={t("access.noHistory")}
+          head={() => (
             <tr>
               <th>{t("access.when")}</th>
               <th>{t("access.who")}</th>
               <th>{t("access.what")}</th>
             </tr>
-          </thead>
-          <tbody>
-            {rows.map((x) => (
-              <tr key={x.id}>
-                <td style={{ whiteSpace: "nowrap" }}>{formatDate(x.at, { dateStyle: "short", timeStyle: "short" })}</td>
-                <td>{x.actor}</td>
-                <td>{x.text}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : (
-        !list.isPending && <p className="sub">{t(q ? "common.nothing" : "access.noHistory")}</p>
-      )}
-      {list.hasNextPage && (
-        <Button small busy={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
-          {t("common.more")}
-        </Button>
+          )}
+          row={(x) => (
+            <tr key={x.id}>
+              <td className="sub acc-num" style={{ width: 140 }}>
+                {moment(x.at)}
+              </td>
+              <td className="sub">{x.actor}</td>
+              <td>{x.text}</td>
+            </tr>
+          )}
+        />
       )}
     </Card>
   );

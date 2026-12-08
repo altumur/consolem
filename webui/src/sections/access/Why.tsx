@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
-import { useIntl } from "react-intl";
+import { Fragment, type ReactNode } from "react";
 import { listAccessCellHistory } from "../../core/api/gen/contract";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
@@ -9,7 +8,8 @@ import { flashAt } from "./flash";
 import { folderLevel, type Level } from "./levels";
 import { roleOf, type AccessRole } from "./model";
 import { useGo } from "./useGo";
-import { useWords } from "./useWords";
+import { useRich } from "./useRich";
+import { useMoment, useWords } from "./useWords";
 
 /** Переход к месту, где задано значение. */
 function useSource() {
@@ -66,33 +66,51 @@ function Link({ onClick, children }: { onClick: () => void; children: ReactNode 
     </button>
   );
 }
+/** Ссылка на папку, где задано значение: «Имя». */
+export function FolderLink({ role, folder, cls, inFolder }: CellAt & { cls: string; inFolder?: boolean }) {
+  const words = useWords();
+  const source = useSource();
+  return <Link onClick={() => source.folder(role.id, folder, cls, inFolder)}>{`«${words.place(folder)}»`}</Link>;
+}
 
 interface SourceProps {
   role: AccessRole;
   cls: string;
   object: string;
   at: Level;
-  /** Без слова «папка»: места мало */
+  /** Одним словом: места мало */
   short?: boolean;
 }
 /** Откуда уровень роли: исключение, папка или умолчание — со ссылкой туда. */
 export function SourceText({ role, cls, object, at, short = false }: SourceProps) {
   const t = useT();
+  const rich = useRich();
   const words = useWords();
   const source = useSource();
   if (at.from === "admin") return t("access.fromAdmin");
   if (at.from === "object") return <Link onClick={() => source.object(role.id, object)}>{t("access.fromObject")}</Link>;
   if (at.from === "default")
-    return <Link onClick={() => source.byDefault(role.id, cls)}>{t("access.fromDefault")}</Link>;
+    return (
+      <Link onClick={() => source.byDefault(role.id, cls)}>
+        {t(short ? "access.fromDefaultShort" : "access.fromDefault")}
+      </Link>
+    );
+  const links = (short ? at.folders.slice(0, 1) : at.folders).map((f, i) => (
+    <Fragment key={f}>
+      {i > 0 && ", "}
+      <FolderLink role={role} folder={f} cls={cls} />
+    </Fragment>
+  ));
+  if (short) return links;
   return (
     <>
-      {!short && t(at.folders.length > 1 ? "access.fromFolders" : "access.fromFolder")}{" "}
-      {at.folders.map((f, i) => (
-        <span key={f}>
-          {i > 0 && ", "}
-          <Link onClick={() => source.folder(role.id, f, cls)}>«{words.place(f)}»</Link>
-        </span>
-      ))}
+      {rich(at.folders.length > 1 ? "access.fromFolders" : "access.fromFolder", { list: links })}
+      {at.folders.length === 1 && at.folders[0] !== at.via && (
+        <>
+          {" "}
+          <span className="sub">({t("access.liesIn", { name: words.place(at.via) })})</span>
+        </>
+      )}
     </>
   );
 }
@@ -100,6 +118,7 @@ export function SourceText({ role, cls, object, at, short = false }: SourceProps
 /** Объяснение ячейки матрицы: своё значение, значение выше или умолчание. */
 export function Why({ role, folder, cls, inFolder }: CellAt & { cls: string; inFolder: boolean }) {
   const t = useT();
+  const rich = useRich();
   const words = useWords();
   const source = useSource();
   const { world } = useAccess();
@@ -107,12 +126,17 @@ export function Why({ role, folder, cls, inFolder }: CellAt & { cls: string; inF
   const up = folderLevel(world.rules, world.folders, role, folder, cls, false);
   const above = up.from === "folder" ? up.folders[0] : undefined;
   const link = above ? (
-    <Link onClick={() => source.folder(role.id, above, cls, inFolder)}>«{words.place(above)}»</Link>
+    <FolderLink role={role} folder={above} cls={cls} inFolder={inFolder} />
   ) : (
     <Link onClick={() => source.byDefault(role.id, cls)}>{t("access.fromDefault")}</Link>
   );
   const name = words.place(folder);
-  const level = words.level(cls, own ?? up.level);
+  const upper = words.level(cls, up.level);
+  const root = world.folders.get(folder)?.parent === null;
+  const over = own && above && up.level !== own;
+  const text = own
+    ? rich(over ? "access.whyOwnOver" : "access.whyOwn", { name, level: words.level(cls, own) })
+    : rich(above ? "access.whyUp" : root ? "access.whyRoot" : "access.whyDefault", { name, level: upper, link });
   return (
     <div className="acc-why">
       <b>{t("access.whereFrom")}</b>
@@ -120,14 +144,8 @@ export function Why({ role, folder, cls, inFolder }: CellAt & { cls: string; inF
         <p>{t("access.whyAdmin")}</p>
       ) : (
         <>
-          <p>
-            {own ? t("access.whyOwn", { name, level }) : t("access.whyUp", { name, level })} {!own && link}
-          </p>
-          {own && above && up.level !== own && (
-            <p>
-              {t("access.whyOver", { name, level: words.level(cls, up.level) })} {link}
-            </p>
-          )}
+          <p>{text}</p>
+          {over && <p>{rich("access.whyOver", { name, level: upper, link })}</p>}
           {own && <OwnMeta role={role} folder={folder} cls={cls} inFolder={inFolder} />}
           <p className="sub">{t("access.whyMany")}</p>
         </>
@@ -139,11 +157,12 @@ export function Why({ role, folder, cls, inFolder }: CellAt & { cls: string; inF
 /** Кто и когда задал своё значение и где его ещё видно. */
 function OwnMeta({ role, folder, cls, inFolder }: CellAt & { cls: string; inFolder: boolean }) {
   const t = useT();
+  const rich = useRich();
   const words = useWords();
-  const { formatDate } = useIntl();
+  const moment = useMoment();
   const { can } = useSystem();
   const { server } = useAccess();
-  const link = useSourceLink(inFolder)({ role, folder }, cls);
+  const { onPick } = useSourceLink(inFolder)({ role, folder }, cls);
   const was = roleOf(server, role.id)?.folderAccess[folder]?.[cls] ?? null;
   const now = role.folderAccess[folder]?.[cls] ?? null;
   const history = useQuery({
@@ -153,21 +172,25 @@ function OwnMeta({ role, folder, cls, inFolder }: CellAt & { cls: string; inFold
   });
   const last = history.data?.items.find((x) => x.roleId === role.id && x.key === folder && x.field === cls);
   const change = (from: string | null, to: string | null) => ({
-    from: words.level(cls, from),
-    to: words.level(cls, to),
+    from: from ? words.level(cls, from) : t("access.notSetLower"),
+    to: to ? words.level(cls, to) : t("access.notSetLower"),
   });
+  const when =
+    was !== now
+      ? t("access.cellInDraft", change(was, now))
+      : last && t("access.cellChanged", { actor: last.actor, at: moment(last.at), ...change(last.from, last.to) });
+  const place = inFolder
+    ? t("access.seenInRole", { name: role.name })
+    : t("access.seenInFolder", { name: words.place(folder) });
   return (
     <p className="sub">
-      <Link onClick={link.onPick}>{link.label}</Link>
-      <br />
-      {was !== now
-        ? t("access.cellInDraft", change(was, now))
-        : last &&
-          t("access.cellChanged", {
-            actor: last.actor,
-            at: formatDate(last.at, { dateStyle: "short", timeStyle: "short" }),
-            ...change(last.from, last.to),
-          })}
+      {rich("access.alsoSeen", { link: <Link onClick={onPick}>{place}</Link> })}
+      {when && (
+        <>
+          <br />
+          {when}
+        </>
+      )}
     </p>
   );
 }

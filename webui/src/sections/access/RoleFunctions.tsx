@@ -4,7 +4,7 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { Button } from "../../ui/Button";
 import { Confirm } from "../../ui/Confirm";
 import { useAccess } from "./AccessProvider";
-import { Labeled, SwitchLine, TextField } from "./Controls";
+import { Labeled, SwitchLine } from "./Controls";
 import { patchGlobal, patchRole, toggle, without } from "./edits";
 import { featureParts } from "./parts";
 import { equal, roleOf, type AccessRole } from "./model";
@@ -47,14 +47,14 @@ export function RoleFunctions({ role, locked }: Props) {
   );
 }
 
-export function Features({ role, locked, onChange }: Props & { onChange?: (feat: string[]) => void }) {
+function Features({ role, locked }: Props) {
   const t = useT();
   const label = useLabel();
   const note = useNote();
   const { features } = useAccessReference();
   const { change, admin } = useAccess();
   const [asking, setAsking] = useState(false);
-  const put = (feat: string[]) => (onChange ? onChange(feat) : change(patchGlobal(role.id, () => ({ feat }))));
+  const put = (feat: string[]) => change(patchGlobal(role.id, () => ({ feat })));
   return (
     <Card title={t("access.featureAccess")}>
       <div className="acc-feats acc-g2">
@@ -69,7 +69,7 @@ export function Features({ role, locked, onChange }: Props & { onChange?: (feat:
                 disabled={locked || (code === USERS_RIGHT && !admin)}
                 note={note("featureNote", code)}
                 onChange={(on) => {
-                  if (!on && code === LOGIN_RIGHT && !onChange) setAsking(true);
+                  if (!on && code === LOGIN_RIGHT) setAsking(true);
                   else put(toggle(role.global.feat, code, on));
                 }}
               />
@@ -92,32 +92,39 @@ export function Features({ role, locked, onChange }: Props & { onChange?: (feat:
   );
 }
 
-export function Globals({ role, locked, onChange }: Props & { onChange?: (key: string, level: string) => void }) {
+function Globals({ role, locked }: Props) {
   const t = useT();
-  const label = useLabel();
-  const { globals } = useAccessReference();
   const { change } = useAccess();
-  const values = role.global as unknown as Record<string, string>;
-  const put = (key: string, level: string) =>
-    onChange ? onChange(key, level) : change(patchGlobal(role.id, () => ({ [key]: level })));
   return (
     <Card title={t("access.mapsAlerts")}>
-      <div className="g acc-g3">
-        {globals.map(({ key, levels }) => (
-          <Labeled key={key} label={label("global", key)}>
-            {(id) => (
-              <GlobalSelect
-                id={id}
-                cls={levels}
-                value={values[key] ?? ""}
-                disabled={locked}
-                onChange={(v) => put(key, v)}
-              />
-            )}
-          </Labeled>
-        ))}
-      </div>
+      <GlobalLevels
+        role={role}
+        locked={locked}
+        onChange={(key, level) => change(patchGlobal(role.id, () => ({ [key]: level })))}
+      />
     </Card>
+  );
+}
+export function GlobalLevels({ role, locked, onChange }: Props & { onChange: (key: string, level: string) => void }) {
+  const label = useLabel();
+  const { globals } = useAccessReference();
+  const values = role.global as unknown as Record<string, string>;
+  return (
+    <div className="g acc-g3">
+      {globals.map(({ key, levels }) => (
+        <Labeled key={key} label={label("global", key)}>
+          {(id) => (
+            <GlobalSelect
+              id={id}
+              cls={levels}
+              value={values[key] ?? ""}
+              disabled={locked}
+              onChange={(v) => onChange(key, v)}
+            />
+          )}
+        </Labeled>
+      ))}
+    </div>
   );
 }
 function GlobalSelect({
@@ -153,7 +160,7 @@ function UserRights({ role, locked }: Props) {
   return (
     <Card title={t("access.userRights")}>
       <div className="g">
-        <Labeled label={t("access.level")}>
+        <Labeled label={t("access.ur")}>
           {(id) => (
             <select
               id={id}
@@ -171,7 +178,9 @@ function UserRights({ role, locked }: Props) {
             </select>
           )}
         </Labeled>
-        <p className="sub">{t("access.userRightsNote")}</p>
+        <p className="sub" style={{ margin: "22px 0 0" }}>
+          {t("access.userRightsNote")}
+        </p>
       </div>
     </Card>
   );
@@ -191,18 +200,30 @@ function Limits({ role, locked }: Props) {
     <Card title={t("access.limits")}>
       <div className="g">
         {feature("accessDepth") && (
-          <TextField
-            type="number"
-            min={0}
-            label={t("access.depth")}
-            value={String(Math.round(depth / 24))}
-            disabled={locked}
-            onChange={(days) =>
-              change(patchGlobal(role.id, () => ({ depth: Math.max(0, Math.round(Number(days))) * 24 })))
-            }
-          />
+          <Labeled label={t("access.depth")}>
+            {(id) => (
+              <div className="acc-pwd">
+                <input
+                  id={id}
+                  type="number"
+                  min={0}
+                  style={{ maxWidth: 120 }}
+                  value={Math.round(depth / 24)}
+                  disabled={locked}
+                  onChange={(e) =>
+                    change(
+                      patchGlobal(role.id, () => ({ depth: Math.max(0, Math.round(Number(e.target.value))) * 24 })),
+                    )
+                  }
+                />
+                <span className="sub" style={{ alignSelf: "center" }}>
+                  {t("access.depthUnit")}
+                </span>
+              </div>
+            )}
+          </Labeled>
         )}
-        {feature("accessSupervision") && (
+        {feature("accessSupervision") && (role.supervision.roleId || !locked) && (
           <Supervision
             role={role}
             locked={locked}

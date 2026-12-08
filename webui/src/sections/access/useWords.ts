@@ -30,6 +30,12 @@ export function useNote() {
     return id in messages ? formatMessage({ id }) : undefined;
   };
 }
+/** Класс доступа у одного объекта: «Видеостена», а не «Видеостены». */
+export function useOneClass() {
+  const note = useNote();
+  const words = useWords();
+  return (cls: string) => note("one", cls) ?? words.cls(cls);
+}
 export const useAccessReference = () => useSuspenseQuery(referenceQuery).data.access;
 
 export function usePluginNames() {
@@ -51,6 +57,13 @@ export function useDate() {
       }),
     [formatDate],
   );
+}
+
+/** День и время: «08.12.2026 09:45». */
+export function useMoment() {
+  const { formatTime } = useIntl();
+  const date = useDate();
+  return (at: string) => `${date(at)} ${formatTime(at, { hour: "2-digit", minute: "2-digit" })}`;
 }
 
 /** Слова раздела: классы, уровни, папки, сводка прав роли. */
@@ -87,6 +100,7 @@ export function useWords(): Words {
         return rest ? t("access.andMore", { list: short.join(", "), n: rest }).trim() : short.join(", ");
       },
       schedule: feature("accessLoginSchedule") ? (code) => label("schedule", String(code)) : undefined,
+      supervised: feature("accessSupervision"),
       label,
     };
   }, [t, label, date, feature, reference, rules, folders]);

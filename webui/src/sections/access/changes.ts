@@ -1,5 +1,5 @@
 import type { AccessCellWrite, AccessChange } from "../../core/api/gen/contract.schemas";
-import { USERS_RIGHT } from "./people";
+import { holders, roleEnd, USERS_RIGHT } from "./people";
 import { equal, omit, type AccessRole, type AccessState, type User } from "./model";
 
 /** Пары «было — стало» одного перечня. */
@@ -14,6 +14,19 @@ export function pairs<T extends { id: string }>(from: readonly T[], to: readonly
     }),
     removed: from.filter((x) => !now.has(x.id)),
   };
+}
+/** Добавленные и изменённые. */
+export function editedIds(from: readonly { id: string }[], to: readonly { id: string }[]): ReadonlySet<string> {
+  const { added, changed } = pairs(from, to);
+  return new Set([...added, ...changed.map((c) => c.to)].map((x) => x.id));
+}
+/** Роли, у которых изменились права или те, кому они назначены. */
+export function editedRoles(from: AccessState, to: AccessState): ReadonlySet<string> {
+  const ids = new Set(editedIds(from.roles, to.roles));
+  if (from.users === to.users && from.groups === to.groups) return ids;
+  const who = (state: AccessState, id: string) => holders(state, id).map((u) => [u.id, roleEnd(state, u, id)]);
+  for (const { id } of to.roles) if (!equal(who(from, id), who(to, id))) ids.add(id);
+  return ids;
 }
 export const isChanged = (from: AccessState, to: AccessState) =>
   from !== to &&

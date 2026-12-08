@@ -34,7 +34,7 @@ export function ComparePage() {
       value={role?.id}
       onChange={(e) => setPicked(at ? [a?.id ?? "", e.target.value] : [e.target.value, b?.id ?? ""])}
     >
-      {(at ? free : state.roles).map((r) => (
+      {state.roles.map((r) => (
         <option key={r.id} value={r.id}>
           {r.name}
         </option>
@@ -48,12 +48,14 @@ export function ComparePage() {
         ["roles", t("access.roles")],
       ]}
       title={t("access.comparison")}
+      under={
+        <div className="acc-cmp-sel">
+          {choice(a, 0)}
+          <span className="sub">{t("access.and")}</span>
+          {choice(b, 1)}
+        </div>
+      }
     >
-      <div className="acc-cmp-sel">
-        {choice(a, 0)}
-        <span className="sub">{t("access.and")}</span>
-        {choice(b, 1)}
-      </div>
       {a && b ? <Compare a={a} b={b} only={only} onOnly={setOnly} /> : <div className="nt">{t("access.needTwo")}</div>}
     </Page>
   );
@@ -140,8 +142,8 @@ function useLines(a: AccessRole, b: AccessRole): Line[] {
       .join(" · ") || "—";
   const common = t("access.cmp.common");
   const level = (r: AccessRole, key: string) => (r.global as unknown as Record<string, string>)[key] ?? "";
-  const depth = (r: AccessRole) =>
-    r.global.depth ? t("access.days", { n: Math.round(r.global.depth / 24) }) : t("access.noLimit");
+  const depth = ({ global: { depth: h } }: AccessRole) =>
+    !h ? t("access.noLimit") : h % 24 ? t("access.hours", { n: h }) : t("access.days", { n: h / 24 });
   const boss = (r: AccessRole) => supervision(r, roleOf(state, r.supervision.roleId ?? "")?.name ?? "", words);
   const used = (ids: (r: AccessRole) => object, id: string) => id in ids(a) || id in ids(b);
   return [
@@ -152,11 +154,11 @@ function useLines(a: AccessRole, b: AccessRole): Line[] {
     ...globals.map(({ key, levels }) =>
       line(common, label("global", key), (r) => label(`level.${levels}`, level(r, key))),
     ),
-    ...(feature("accessDepth") ? [line(common, t("access.depth"), depth)] : []),
+    ...(feature("accessDepth") ? [line(common, t("access.cmp.depth"), depth)] : []),
     ...(words.schedule
       ? [line(common, t("access.loginSchedule"), (r) => words.schedule?.(r.loginSchedule) ?? "")]
       : []),
-    ...(feature("accessSupervision") ? [line(common, t("access.supervision"), boss)] : []),
+    ...(feature("accessSupervision") ? [line(common, t("access.cmp.boss"), boss)] : []),
     ...features.map((f) => line(t("access.featureAccess"), label("feature", f), (r) => yes(r.global.feat.includes(f)))),
     ...(feature("accessRestrictions") ? restrictions : []).map((x) =>
       line(t("access.limits"), label("restriction", x), (r) => yes(r.global.restr[x] === true)),
@@ -168,7 +170,7 @@ function useLines(a: AccessRole, b: AccessRole): Line[] {
       .filter((f) => (!domain || f.domain === domain) && used((r) => r.folderAccess, f.id))
       .map((f) => {
         const part = t("access.cmp.folders", { domain: folders.get(f.domain)?.name ?? "" });
-        const name = chainName(f.id, folders, words.place);
+        const name = "\u00a0".repeat(f.parent === null ? 0 : f.depth * 4) + words.place(f.id);
         return line(part, name, (r) => cells(r.folderAccess[f.id]));
       }),
     ...(targets ?? [])
@@ -183,9 +185,4 @@ function useLines(a: AccessRole, b: AccessRole): Line[] {
           .join(", ") || "—",
     ),
   ];
-}
-// Папки с одним именем различает папка над ними
-function chainName(id: string, folders: ReadonlyMap<string, { parent: string | null }>, place: (id: string) => string) {
-  const up = folders.get(id)?.parent;
-  return up && folders.get(up)?.parent ? `${place(up)} / ${place(id)}` : place(id);
 }

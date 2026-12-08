@@ -37,8 +37,9 @@ export function UserKeys({ user }: { user: User }) {
         title={t("access.keys")}
         head={max !== undefined && <span className="sub">{t("access.keysCount", { n: keys.length, max })}</span>}
       >
-        <KeyTable keys={keys} empty={t("access.noUserKeys")} />
-        {can("createAccessKey") && <Issue user={user} count={keys.length} max={max} />}
+        <KeyTable keys={keys} empty={t("access.noUserKeys")}>
+          {can("createAccessKey") && <Issue user={user} count={keys.length} max={max} />}
+        </KeyTable>
       </Card>
     </>
   );
@@ -66,8 +67,13 @@ function Issue({ user, count, max }: { user: User; count: number; max: number | 
       return client.invalidateQueries({ queryKey: ["accessKeys"] });
     },
     onError: (e) => {
-      const code = e instanceof ApiError ? e.problem?.code : undefined;
+      const problem = e instanceof ApiError ? e.problem : undefined;
+      const code = problem?.code;
+      const field = code === "VALIDATION_FAILED" && (problem?.field ?? problem?.params?.field);
       if (code === "NAME_TAKEN") toast(t("access.keyNameTaken"));
+      else if (field === "expiresAt") toast(t("access.keyBadDate"));
+      else if (field === "name") toast(t("access.keyLongName"));
+      else if (code === "PERMISSION_DENIED") toast(t("access.keyDenied"));
       else if (code === "LIMIT_EXCEEDED" && max !== undefined) toast(t("access.keyLimit", { n: max }));
       else toast(problemText(e));
     },
@@ -100,7 +106,17 @@ function Issue({ user, count, max }: { user: User; count: number; max: number | 
             onChange={(e) => setUntil(e.target.value)}
           />
         </label>
-        <Button small primary busy={issue.isPending} disabled={!!why || !name.trim()} onClick={() => issue.mutate()}>
+        <Button
+          small
+          primary
+          busy={issue.isPending}
+          disabled={!!why}
+          title={why ?? undefined}
+          onClick={() => {
+            if (name.trim()) issue.mutate();
+            else toast(t("access.keyNoName"));
+          }}
+        >
           {t("access.issueKey")}
         </Button>
       </div>

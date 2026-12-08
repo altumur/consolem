@@ -1,8 +1,5 @@
 import { useState } from "react";
 import { useT } from "../../core/i18n/I18n";
-import { useDomains } from "../../core/domain/domain";
-import { useText } from "../../core/i18n/useText";
-import { useSystem } from "../../core/kinds/SystemProvider";
 import { Button } from "../../ui/Button";
 import { Popover } from "../../ui/Popover";
 import { useAccess } from "./AccessProvider";
@@ -10,12 +7,15 @@ import { LevelSelect } from "./Controls";
 import { dropException, setObjectLevel } from "./edits";
 import { reveal, useFlashKey } from "./flash";
 import { notStopped, stopped } from "./issues";
-import { effective, rank, roleLevel, type Target } from "./levels";
+import { TargetIcon } from "./Ici";
+import { effective, matters, rank, roleLevel, type Effective, type Target } from "./levels";
 import { List } from "./List";
 import { equal, roleOf, type AccessRole, type User } from "./model";
 import { Card } from "./Page";
 import { useDomainTargets } from "./targets";
-import { useWords } from "./useWords";
+import { useDomainName } from "./useDomainName";
+import { useObjectKind } from "./useObjectKind";
+import { useOneClass, useWords } from "./useWords";
 import { SourceText } from "./Why";
 
 interface Props {
@@ -25,7 +25,8 @@ interface Props {
 /** Роль, «Исключения»: значение для одного объекта вместо значения его папок. */
 export function RoleExceptions({ role, locked }: Props) {
   const t = useT();
-  const kindName = useKindName();
+  const kind = useObjectKind();
+  const domain = useDomainName();
   const targets = useDomainTargets();
   const [added, setAdded] = useState<readonly string[]>([]);
   const { change } = useAccess();
@@ -34,6 +35,7 @@ export function RoleExceptions({ role, locked }: Props) {
   const items = targets?.filter(has) ?? [];
   const add = !locked && targets && (
     <Popover
+      gap={4}
       className="acc-menu"
       button={
         <Button small primary>
@@ -57,14 +59,16 @@ export function RoleExceptions({ role, locked }: Props) {
           </div>
         </div>
       ) : (
-        <Card title={t("access.exceptions")} head={add}>
+        <Card title={t("access.titleIn", { title: t("access.exceptions"), domain })} head={add}>
           <List
             items={items}
-            text={(x) => [x.name, kindName(x)]}
-            placeholder={t("access.findObject")}
+            unit="access.unit.exceptions"
+            text={(x) => [x.short, x.name, kind(x).name]}
+            placeholder={t("access.searchObject")}
             empty={t("common.nothing")}
             head={() => (
               <tr>
+                <th>№</th>
                 <th>{t("access.object")}</th>
                 <th>{t("access.exceptionHead")}</th>
                 <th />
@@ -89,22 +93,16 @@ export function RoleExceptions({ role, locked }: Props) {
   );
 }
 
-function useKindName() {
-  const text = useText();
-  const words = useWords();
-  const { kinds } = useSystem();
-  return (x: Target) => text(kinds.get(x.kind)?.label) || words.cls(x.kind);
-}
-
 const FOUND = 40;
 function Finder({ targets, onPick }: { targets: readonly Target[]; onPick: (id: string) => void }) {
   const t = useT();
   const words = useWords();
-  const kindName = useKindName();
-  const domains = useDomains();
+  const kind = useObjectKind();
   const [q, setQ] = useState("");
   const word = q.trim().toLowerCase();
-  const found = targets.filter((x) => !word || `${x.name}\n${kindName(x)}`.toLowerCase().includes(word));
+  const found = targets.filter(
+    (x) => !word || `${x.name}\n${x.short ?? ""}\n${kind(x).name}`.toLowerCase().includes(word),
+  );
   return (
     <div className="acc-expick">
       <input
@@ -117,11 +115,10 @@ function Finder({ targets, onPick }: { targets: readonly Target[]; onPick: (id: 
       <div>
         {found.slice(0, FOUND).map((x) => (
           <button key={x.id} type="button" className="mi" onClick={() => onPick(x.id)}>
-            {x.name}
+            {x.short ? `${x.short}. ${x.name}` : x.name}
             <small>
-              {[kindName(x), ...x.folders.map(words.place), domains.data?.find((d) => d.uid === x.domain)?.name]
-                .filter((s, i, all) => s && all.indexOf(s) === i)
-                .join(" · ")}
+              {kind(x).name}
+              {x.folders.length > 0 && ` · ${x.folders.map(words.place).join(", ")}`}
             </small>
           </button>
         ))}
@@ -134,15 +131,17 @@ function Finder({ targets, onPick }: { targets: readonly Target[]; onPick: (id: 
 
 function ExceptionRow({ role, target, locked, onDrop }: Props & { target: Target; onDrop: () => void }) {
   const t = useT();
-  const kindName = useKindName();
+  const { name } = useObjectKind()(target);
   const flash = useFlashKey() === `obj|${role.id}|${target.id}`;
   const { server } = useAccess();
   const edited = !equal(roleOf(server, role.id)?.objectAccess[target.id], role.objectAccess[target.id]);
   return (
     <tr className={[edited && "chg", flash && "acc-flash"].filter(Boolean).join(" ")} ref={flash ? reveal : undefined}>
+      <td className="acc-num">{target.short}</td>
       <td className="acc-cam">
-        {target.name}
-        <small className="acc-cmt">{kindName(target)}</small>
+        <TargetIcon target={target} />
+        {` ${target.name}`}
+        <small className="acc-cmt">{name}</small>
       </td>
       <td className="acc-ex">
         {target.classes.map((cls) => (
@@ -162,6 +161,7 @@ function ExceptionRow({ role, target, locked, onDrop }: Props & { target: Target
 
 function ExceptionCell({ role, target, cls, locked }: Props & { target: Target; cls: string }) {
   const t = useT();
+  const one = useOneClass();
   const words = useWords();
   const { world, state, change } = useAccess();
   const { rules, folders } = world;
@@ -172,12 +172,24 @@ function ExceptionCell({ role, target, cls, locked }: Props & { target: Target; 
   const cut = own ? stopped(world, state, role, target, cls) : [];
   const level = (u: User, plainRole?: string) =>
     words.level(cls, effective(world, state, u, target, cls, plainRole).level);
+  const over = (u: User, e: Effective) => {
+    const best = e.parts.find((p) => matters(rules, cls, e, p))?.role.name ?? "";
+    return t("access.overBy", { login: u.login, level: words.level(cls, e.level), role: best });
+  };
   const lines = (list: readonly User[], line: (u: User) => string) => list.slice(0, 8).map(line).join("\n");
   return (
     <>
       <div className="acc-exrow">
-        <span className="acc-exf">{words.cls(cls)}</span>
-        <span className="sub acc-exwo">
+        <span className="acc-exf">{one(cls)}</span>
+        <span
+          className="sub acc-exwo"
+          title={t("access.withoutHint", {
+            place:
+              plain.from === "folder"
+                ? t("access.folderNamed", { name: words.place(plain.folders[0] ?? "") })
+                : t("access.fromDefault"),
+          })}
+        >
           {words.level(cls, plain.level)}{" "}
           <small>
             · <SourceText role={role} cls={cls} object={target.id} at={plain} short />
@@ -209,7 +221,7 @@ function ExceptionCell({ role, target, cls, locked }: Props & { target: Target; 
         )}
       </div>
       {weak.length > 0 && (
-        <div className="acc-exov" title={lines(weak, (u) => `${u.login}: ${level(u)}`)}>
+        <div className="acc-exov" title={lines(weak, (u) => over(u, effective(world, state, u, target, cls)))}>
           {t("access.notStopped", { n: weak.length })}
         </div>
       )}

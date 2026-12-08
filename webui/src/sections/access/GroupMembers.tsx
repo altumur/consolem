@@ -53,11 +53,16 @@ export function GroupMembers({ group }: { group: UserGroup }) {
           text={(u) => [u.login, u.name]}
           placeholder={t("access.findUser")}
           empty={t("access.groupEmptyList")}
+          unit="access.unit.users"
           bar={
             write && others(people).length
               ? (found) => (
                   <PickBar found={others(found)} selection={selection}>
-                    <Button small onClick={() => saveCsv(fileName("group", group.name), usersCsv(state, people))}>
+                    <Button
+                      small
+                      title={t("access.exportMembers", { n: people.length })}
+                      onClick={() => saveCsv(fileName("group", group.name), usersCsv(state, people))}
+                    >
                       {t("access.exportCsv")}
                     </Button>
                     <Button
@@ -66,7 +71,7 @@ export function GroupMembers({ group }: { group: UserGroup }) {
                       onClick={() => {
                         const ids = [...selection.ids];
                         if (change(removeMembers(group.id, ids)))
-                          toast(t("access.groupLeft", { name: group.name, n: ids.length }));
+                          toast(t("access.excluded", { name: group.name, n: ids.length }));
                       }}
                     >
                       {t("access.excludeFrom")}
@@ -86,11 +91,15 @@ export function GroupMembers({ group }: { group: UserGroup }) {
             </tr>
           )}
           row={(u) => (
-            <tr key={u.id} className={rowClass(u, today, selection, was && !was.memberIds.includes(u.id) ? "chg" : "")}>
-              {write && <PickOne user={u} selection={selection} disabled={u.id === myId} />}
+            <tr key={u.id} className={rowClass(u, today, selection, !was || was.memberIds.includes(u.id) ? "" : "chg")}>
+              {write && (u.id === myId ? <td className="acc-ck" /> : <PickOne user={u} selection={selection} />)}
               <td>
                 <NodeLink node={`user:${u.id}`}>{u.login}</NodeLink> <LdapChip user={u} />{" "}
-                {u.syncedGroupId && <span className="acc-chip sm">{t("access.madeBySync")}</span>}
+                {u.syncedGroupId && (
+                  <span className="acc-chip sm" title={t("access.madeBySyncTip")}>
+                    {t("access.madeBySync")}
+                  </span>
+                )}
               </td>
               <td>{u.name}</td>
               <td className="sub">{t(source ? "access.fromCatalogShort" : "access.manual")}</td>
@@ -145,7 +154,10 @@ function AddMembers({ group, onClose }: { group: UserGroup; onClose: () => void 
       empty={t("access.allInGroup")}
       note={
         roles
-          ? t("access.willGetRoles", { list: roles, until: until(group.rolesUntil, words) })
+          ? t("access.willGetRoles", {
+              list: roles,
+              until: group.rolesUntil ? ` ${until(group.rolesUntil, words)}` : "",
+            })
           : t("access.groupGivesNothing")
       }
       onClose={onClose}

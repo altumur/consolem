@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
+import { useDomainChoice } from "../../core/domain/domain";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
 import { Icon } from "../../ui/Icon";
 import { useAccess } from "./AccessProvider";
 import { History } from "./History";
+import { useLanded } from "./landing";
 import { Matrix, useFolderRows } from "./Matrix";
 import { Members } from "./Members";
 import { equal, roleOf, type AccessRole } from "./model";
@@ -15,7 +17,10 @@ import { RoleDefaults } from "./RoleDefaults";
 import { RoleExceptions } from "./RoleExceptions";
 import { RoleFunctions } from "./RoleFunctions";
 import { RoleActions } from "./RolesPage";
+import { useExceptions } from "./targets";
+import { useDomainName } from "./useDomainName";
 import { useGo } from "./useGo";
+import { useRich } from "./useRich";
 import { useWords } from "./useWords";
 
 const RIGHTS = [
@@ -32,6 +37,8 @@ export function RolePage({ role }: { role: AccessRole }) {
   const words = useWords();
   const { can } = useSystem();
   const { state, server, today, admin, isMine } = useAccess();
+  const domain = useDomainChoice();
+  const landed = useLanded();
   const at = useNav((s) => s.place.tab) ?? "global";
   const tab = PARTS.includes(at) ? at : "perm";
   const part = RIGHTS.find(([id]) => id === at)?.[0] ?? "global";
@@ -51,7 +58,15 @@ export function RolePage({ role }: { role: AccessRole }) {
     groups: !equal(was?.folderAccess, role.folderAccess),
     objects: !equal(was?.objectAccess, role.objectAccess),
   };
-  const mark = <span className="acc-mod"> ●</span>;
+  const exceptions = (useExceptions() ?? []).filter(
+    (x) => role.objectAccess[x.id] && (!domain || !x.domain || x.domain === domain),
+  ).length;
+  const mark = (
+    <span className="acc-mod" title={t("access.draftMark")}>
+      {" "}
+      ●
+    </span>
+  );
   return (
     <Page
       crumbs={[
@@ -106,12 +121,17 @@ export function RolePage({ role }: { role: AccessRole }) {
                 type="button"
                 role="tab"
                 aria-selected={id === part}
-                className={id === part ? "acc-pill on" : "acc-pill"}
+                className={id === part ? `acc-pill on ${landed}` : "acc-pill"}
                 onClick={() => open(id)}
               >
                 {i > 0 && <span className="acc-pill-n">{i}</span>}
                 {t(label)}
-                {id === "objects" && <span className="acc-tabcnt"> {Object.keys(role.objectAccess).length}</span>}
+                {id === "objects" && exceptions > 0 && (
+                  <>
+                    {" "}
+                    <span className="acc-tabcnt">{exceptions}</span>
+                  </>
+                )}
                 {edited[id] && mark}
               </button>
               {i > 0 && i < RIGHTS.length - 1 && (
@@ -150,11 +170,19 @@ function Step({ first, children }: { first: boolean; children: ReactNode }) {
 
 function RoleFolders({ role, locked }: { role: AccessRole; locked: boolean }) {
   const t = useT();
+  const rich = useRich();
+  const domain = useDomainName();
   const rows = useFolderRows(role, locked);
   const set = rows.filter((r) => role.folderAccess[r.folder]).length;
   return (
-    <Card title={t("access.roleFolders")} head={<span className="ch-cams-cnt">{t("access.setFor", { n: set })}</span>}>
-      <Matrix rows={rows} first={t("access.folder")} />
-    </Card>
+    <>
+      {role.global.unr && <div className="nt">{t("access.adminFolders")}</div>}
+      <Card
+        title={t("access.titleIn", { title: t("access.roleFolders"), domain })}
+        head={<span className="ch-cams-cnt">{rich("access.setFor", { n: set })}</span>}
+      >
+        <Matrix rows={rows} first={t("access.folder")} />
+      </Card>
+    </>
   );
 }

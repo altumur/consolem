@@ -2,6 +2,7 @@ import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
 import { Icon } from "../../ui/Icon";
+import { toast } from "../../ui/toasts";
 import { useAccess } from "./AccessProvider";
 import { CatalogGroups } from "./CatalogGroups";
 import { Labeled, SwitchLine, TextField } from "./Controls";
@@ -10,7 +11,7 @@ import { catalogOf, equal, type Catalog } from "./model";
 import { Card, Page } from "./Page";
 import { useGo } from "./useGo";
 import { useScheduleText, useWeekday } from "./useSchedule";
-import { useAccessReference, useLabel } from "./useWords";
+import { useAccessReference, useLabel, useMoment } from "./useWords";
 
 const TABS = ["connection", "schedule", "groups"] as const;
 
@@ -32,7 +33,9 @@ export function CatalogPage({ catalog }: { catalog: Catalog }) {
       title={
         <>
           {t("access.catalogTitle", { name: catalog.name })}{" "}
-          {!equal(catalog, catalogOf(server, catalog.id)) && <span className="acc-own">{t("access.edited")}</span>}
+          {!equal(catalog, catalogOf(server, catalog.id)) && (
+            <span className="acc-own">{t("access.catalogEdited")}</span>
+          )}
         </>
       }
       sub={t("access.catalogSub", { host: `${catalog.host}:${catalog.port}`, n: count })}
@@ -78,7 +81,18 @@ function Connection({ catalog }: { catalog: Catalog }) {
           disabled={locked}
           onChange={(v) => patch({ port: portOf(v) })}
         />
-        <SwitchLine on={catalog.ssl} label="SSL" disabled={locked} onChange={(ssl) => patch({ ssl })} />
+        <div>
+          <label>{"SSL"}</label>
+          <SwitchLine
+            on={catalog.ssl}
+            label="SSL"
+            style={{ padding: "6px 0" }}
+            disabled={locked}
+            onChange={(ssl) => patch({ ssl })}
+          >
+            {t(catalog.ssl ? "access.enabled" : "access.disabled")}
+          </SwitchLine>
+        </div>
         {field("bindDn", t("access.bindDn"))}
         {field("baseDn", "Base DN")}
         {field("filter", t("access.userFilter"))}
@@ -86,6 +100,7 @@ function Connection({ catalog }: { catalog: Catalog }) {
         {field("nameAttr", t("access.nameAttr"))}
       </div>
       <SwitchLine
+        style={{ marginBlockStart: 12 }}
         on={catalog.importOthers}
         label={t("access.importOthers")}
         note={t("access.importOthersNote")}
@@ -105,9 +120,12 @@ function Schedule({ catalog }: { catalog: Catalog }) {
   const label = useLabel();
   const { can } = useSystem();
   const { syncTimezones } = useAccessReference();
-  const { change } = useAccess();
+  const { server, change } = useAccess();
+  const moment = useMoment();
   const locked = !can("applyAccess");
   const { schedule } = catalog;
+  // Когда следующий запуск по новому расписанию, сервер скажет после «Применить»
+  const next = equal(catalogOf(server, catalog.id)?.schedule, schedule) && catalog.nextSyncAt;
   const patch = (fields: Partial<Catalog["schedule"]>) =>
     change(patchCatalog(catalog.id, (c) => ({ schedule: { ...c.schedule, ...fields } })));
   const { days } = schedule;
@@ -151,24 +169,31 @@ function Schedule({ catalog }: { catalog: Catalog }) {
         </Labeled>
       </div>
       {schedule.every === "week" && (
-        <div className="acc-chips" role="group" aria-label={t("access.weekdays")}>
-          {WEEK.map((d) => (
-            <label key={d} className={days.includes(d) ? "acc-chip pick on" : "acc-chip pick"}>
-              <input
-                type="checkbox"
-                checked={days.includes(d)}
-                // Без единого дня расписания нет
-                disabled={locked || (days.length === 1 && days.includes(d))}
-                onChange={(e) =>
-                  patch({ days: toggle(days.map(String), String(d), e.target.checked).map(Number).sort() })
-                }
-              />{" "}
-              {weekday(d)}
-            </label>
-          ))}
+        <div className="acc-wz-f">
+          <label>{t("access.weekdays")}</label>
+          <div className="acc-chips" role="group" aria-label={t("access.weekdays")}>
+            {WEEK.map((d) => (
+              <label key={d} className={days.includes(d) ? "acc-chip pick on" : "acc-chip pick"}>
+                <input
+                  type="checkbox"
+                  checked={days.includes(d)}
+                  disabled={locked}
+                  onChange={(e) => {
+                    const next = toggle(days.map(String), String(d), e.target.checked).map(Number).sort();
+                    if (next.length) patch({ days: next });
+                    else toast(t("access.pickDay"));
+                  }}
+                />{" "}
+                {weekday(d)}
+              </label>
+            ))}
+          </div>
         </div>
       )}
-      <div className="nt">{t("access.syncRuns", { when: text(schedule) })}</div>
+      <div className="nt" style={{ margin: "12px 0 0" }}>
+        {t("access.syncRuns", { when: text(schedule) })}
+        {next && ` ${t("access.syncNext", { when: moment(next) })}`}
+      </div>
     </Card>
   );
 }

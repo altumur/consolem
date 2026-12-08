@@ -17,7 +17,7 @@ export function Pager({
   children,
 }: Omit<Pages<unknown>, "rows"> & {
   /** Что в списке: слово в числе total */
-  noun?: string;
+  noun?: string | undefined;
   /** Своя подпись «Показано: 1–10 из 16 запусков» */
   shown?: (values: { from: number; to: number; total: number }) => string;
   /** У правого края */

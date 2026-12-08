@@ -1,22 +1,13 @@
 import { useT } from "../../core/i18n/I18n";
 import { Button } from "../../ui/Button";
+import { Icon } from "../../ui/Icon";
 import { useAccess } from "./AccessProvider";
-import { TextField } from "./Controls";
-import { toggle } from "./edits";
 import { roleOf } from "./model";
-import { UserPicker } from "./PickUsers";
-import { NEW_USER, UserFields } from "./UserWizard";
-
-const MODES = ["none", "pick", "new"] as const;
-/** Кому назначить новую роль. */
-export interface Who {
-  mode: (typeof MODES)[number];
-  groupIds: readonly string[];
-  userIds: readonly string[];
-  user: typeof NEW_USER;
-  until: string;
-}
-export const NO_ONE: Who = { mode: "none", groupIds: [], userIds: [], user: NEW_USER, until: "" };
+import { holders, isPast } from "./people";
+import { MODES, type Who } from "./roleWho";
+import { RoleWizardPick } from "./RoleWizardPick";
+import { UserFields } from "./UserWizard";
+import { TermField } from "./Wizard";
 
 interface Props {
   value: Who;
@@ -25,6 +16,15 @@ interface Props {
 }
 export function RoleWizardWho({ value, base, onChange }: Props) {
   const t = useT();
+  const { today } = useAccess();
+  const term = (label: string) => (
+    <TermField
+      label={label}
+      value={value.until}
+      error={isPast(value.until, today) && t("access.datePast")}
+      onChange={(until) => onChange({ until })}
+    />
+  );
   return (
     <>
       <SameAs value={value} base={base} onChange={onChange} />
@@ -41,63 +41,25 @@ export function RoleWizardWho({ value, base, onChange }: Props) {
           </button>
         ))}
       </div>
-      {value.mode === "none" && <p className="acc-hint">{t("access.who.noneHint")}</p>}
-      {value.mode === "new" && (
-        <UserFields value={value.user} onChange={(patch) => onChange({ user: { ...value.user, ...patch } })} />
+      {value.mode === "none" && (
+        <p className="acc-hint" style={{ marginBlockStart: 12 }}>
+          {t("access.who.noneHint")}
+        </p>
       )}
-      {value.mode === "pick" && <Pick value={value} onChange={onChange} />}
-      {value.mode !== "none" && (
+      {value.mode === "new" && (
         <>
-          <TextField
-            type="date"
-            label={t("access.roleUntilEmpty")}
-            value={value.until}
-            onChange={(until) => onChange({ until })}
-          />
-          {value.groupIds.length > 0 && <p className="acc-hint">{t("access.who.groupTerm")}</p>}
+          <UserFields value={value.user} onChange={(patch) => onChange({ user: { ...value.user, ...patch } })} />
+          {term(t("access.roleUntil"))}
         </>
       )}
-    </>
-  );
-}
-
-function Pick({ value, onChange }: Omit<Props, "base">) {
-  const t = useT();
-  const { state, myId } = useAccess();
-  const total = new Set([
-    ...value.userIds,
-    ...state.groups.filter((g) => value.groupIds.includes(g.id)).flatMap((g) => g.memberIds),
-  ]).size;
-  return (
-    <>
-      <div className="wsec">{t("access.groups")}</div>
-      <div className="acc-ulist">
-        {state.groups.map((g) => (
-          <label key={g.id} className="acc-chk">
-            <input
-              type="checkbox"
-              checked={value.groupIds.includes(g.id)}
-              onChange={(e) => onChange({ groupIds: toggle(value.groupIds, g.id, e.target.checked) })}
-            />
-            <span>
-              {g.name}{" "}
-              <span className="sub">
-                — {t("access.nUsers", { n: g.memberIds.length })}
-                {g.roleIds.length > 0 && ` · ${g.roleIds.map((id) => roleOf(state, id)?.name).join(", ")}`}
-              </span>
-            </span>
-          </label>
-        ))}
-        {!state.groups.length && <p className="sub">{t("access.noGroups")}</p>}
-      </div>
-      <div className="wsec">{t("access.users")}</div>
-      <UserPicker
-        pool={state.users.filter((u) => u.id !== myId)}
-        picked={new Set(value.userIds)}
-        onPick={(ids) => onChange({ userIds: [...ids] })}
-        empty={t("access.noUsers")}
-      />
-      <p className="acc-hint">{t("access.who.total", { n: total })}</p>
+      {value.mode === "pick" && (
+        <RoleWizardPick value={value} onChange={onChange}>
+          {term(t("access.who.term"))}
+          <p className="acc-hint" style={{ marginBlockStart: 6 }}>
+            {t("access.who.groupTerm")}
+          </p>
+        </RoleWizardPick>
+      )}
     </>
   );
 }
@@ -108,15 +70,33 @@ function SameAs({ value, base, onChange }: Props) {
   const { state, myId } = useAccess();
   const role = base.startsWith("role:") ? roleOf(state, base.slice(5)) : undefined;
   if (!role) return null;
-  const groupIds = state.groups.filter((g) => g.roleIds.includes(role.id)).map((g) => g.id);
+  const groups = state.groups.filter((g) => g.roleIds.includes(role.id));
+  const groupIds = groups.map((g) => g.id);
   const userIds = state.users.filter((u) => u.id !== myId && u.roleIds.includes(role.id)).map((u) => u.id);
   if (!groupIds.length && !userIds.length) return null;
-  const done = groupIds.every((id) => value.groupIds.includes(id)) && userIds.every((id) => value.userIds.includes(id));
+  const done =
+    value.mode === "pick" &&
+    groupIds.every((id) => value.groupIds.includes(id)) &&
+    userIds.every((id) => value.userIds.includes(id));
+  const parts = [
+    groups.length &&
+      t("access.who.sameGroups", { n: groups.length, list: groups.map((g) => `«${g.name}»`).join(", ") }),
+    userIds.length && t("access.who.personally", { n: userIds.length }),
+  ];
   return (
     <div className="nt acc-pk-same">
-      <div>{t("access.who.same", { name: role.name, groups: groupIds.length, users: userIds.length })}</div>
+      <div>
+        {t("access.who.same", {
+          name: role.name,
+          n: holders(state, role.id).filter((u) => u.id !== myId).length,
+          list: parts.filter(Boolean).join("; "),
+        })}
+      </div>
       {done ? (
-        <span className="sub">{t("access.who.sameDone")}</span>
+        <span className="sub" style={{ whiteSpace: "nowrap" }}>
+          <Icon name="check" size={12} />
+          {` ${t("access.who.sameDone")}`}
+        </span>
       ) : (
         <Button
           small

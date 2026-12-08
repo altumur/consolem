@@ -38,7 +38,8 @@ export function targetsOf(
     const classes = known(kindClasses(kinds.get(u.kind)).map((c) => c.class));
     if (!classes.length) return [];
     const folders = is(u, "vms.archive/1") ? [] : foldersOf(u);
-    return [{ id: u.uid, name: u.name, kind: u.kind, classes, folders, domain: u.domainId ?? null }];
+    const short = typeof u.short === "number" || typeof u.short === "string" ? String(u.short) : "";
+    return [{ id: u.uid, name: u.name, short, kind: u.kind, classes, folders, domain: u.domainId ?? null }];
   });
   const other = (id: string, name: string, cls: string, domain: string | null = null): Target[] =>
     rules.classes.has(cls) ? [{ id, name, kind: cls, classes: [cls], folders: [], domain }] : [];

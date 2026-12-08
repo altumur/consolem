@@ -3,9 +3,8 @@ import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Button } from "../../ui/Button";
 import { useAccess } from "./AccessProvider";
-import { pairs } from "./changes";
+import { editedIds } from "./changes";
 import { Filters } from "./Controls";
-import { ImportWizard } from "./ImportWizard";
 import { List } from "./List";
 import { groupsOf, roleOf, type User } from "./model";
 import { Card, ListPage } from "./Page";
@@ -14,8 +13,8 @@ import { useGo } from "./useGo";
 import { LdapChip, RoleChips, rowClass, UserState } from "./UserParts";
 import { PickAll, PickOne, useSelection } from "./Picks";
 import { UsersBar } from "./UsersBar";
-import { UserWizard } from "./UserWizard";
 import { useAccessReference, useAgo } from "./useWords";
+import { startWizard } from "./wizardStore";
 
 const FILTERS = ["all", "noRoles", "off", "stale", "expired", "soon", "ldap", "many"] as const;
 type Filter = (typeof FILTERS)[number];
@@ -29,8 +28,6 @@ export function UsersPage() {
   const [roleId, setRoleId] = useState("");
   const [source, setSource] = useState("");
   const [groupId, setGroupId] = useState("");
-  const [open, setOpen] = useState<"add" | "import" | null>(null);
-  const close = () => setOpen(null);
   const ends = (u: User) => [u.expiresDate, ...allRoleIds(state, u).map((id) => roleEnd(state, u, id))];
   const tests: Record<Filter, (u: User) => boolean> = {
     all: () => true,
@@ -48,7 +45,10 @@ export function UsersPage() {
       (!source || (source === "ldap") === !!u.catalogId) &&
       (!groupId || groupsOf(state, u.id).some((g) => g.id === groupId)),
   );
-  const selection = useSelection(state.users.filter((u) => u.id !== myId));
+  const selection = useSelection(
+    state.users.filter((u) => u.id !== myId),
+    myId,
+  );
   // Отбор сменили — выбранное сбрасывается: действие не заденет тех, кого уже не видно
   const pick = (set: () => void) => {
     set();
@@ -60,10 +60,10 @@ export function UsersPage() {
       actions={
         can("applyAccess") && (
           <>
-            <Button small onClick={() => setOpen("import")}>
+            <Button small onClick={() => startWizard("import")}>
               {t("access.importCsv")}
             </Button>
-            <Button small primary onClick={() => setOpen("add")}>
+            <Button small primary onClick={() => startWizard("user")}>
               {t("access.newUser")}
             </Button>
           </>
@@ -117,8 +117,6 @@ export function UsersPage() {
         </select>
       </Filters>
       <UserTable users={base.filter(tests[filter])} selection={selection} />
-      {open === "add" && <UserWizard onClose={close} />}
-      {open === "import" && <ImportWizard onClose={close} />}
     </ListPage>
   );
 }
@@ -130,10 +128,8 @@ function UserTable({ users, selection }: { users: readonly User[]; selection: Re
   const { can } = useSystem();
   const { state, server, today, myId } = useAccess();
   const { staleDays } = useAccessReference();
-  const { added, changed } = pairs(server.users, state.users);
-  const edited = new Set([...added, ...changed.map((c) => c.to)].map((u) => u.id));
+  const edited = editedIds(server.users, state.users);
   const write = can("applyAccess");
-  const others = (list: readonly User[]) => list.filter((u) => u.id !== myId);
   return (
     <Card title={t("access.users")}>
       <List
@@ -146,10 +142,11 @@ function UserTable({ users, selection }: { users: readonly User[]; selection: Re
         ]}
         placeholder={t("access.findUserRole")}
         empty={t(state.users.length ? "access.noSuchUsers" : "access.noUsers")}
-        bar={write ? (found) => <UsersBar found={others(found)} selection={selection} /> : undefined}
+        bar={write ? (found) => <UsersBar found={found} selection={selection} /> : undefined}
+        unit="access.unit.users"
         head={(page) => (
           <tr>
-            {write && <PickAll page={others(page)} selection={selection} />}
+            {write && <PickAll page={page} selection={selection} />}
             <th>{t("access.login")}</th>
             <th>{t("access.name")}</th>
             <th>{t("access.roles")}</th>
@@ -164,7 +161,12 @@ function UserTable({ users, selection }: { users: readonly User[]; selection: Re
               <button type="button" className="lk">
                 {u.login}
               </button>{" "}
-              {u.id === myId && <span className="sub">· {t("access.you")}</span>} <LdapChip user={u} />
+              {u.id === myId && (
+                <>
+                  · <span className="sub">{t("access.you")}</span>
+                </>
+              )}{" "}
+              <LdapChip user={u} />
               {edited.has(u.id) && <span className="acc-mod"> ●</span>}
             </td>
             <td>{u.name}</td>

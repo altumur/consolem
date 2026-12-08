@@ -21,8 +21,9 @@ export function passwordRules(policy: Policy, password: string, login: string): 
   const digit = /\d/.test(password);
   const name = login.trim().toLowerCase();
   const rules: [MessageKey, boolean][] = [["access.password.length", password.length >= policy.minLength]];
-  if (policy.letter) rules.push(["access.password.letter", letter]);
-  if (policy.digit) rules.push(["access.password.digit", digit]);
+  if (policy.letter && policy.digit) rules.push(["access.password.letterDigit", letter && digit]);
+  else if (policy.letter) rules.push(["access.password.letter", letter]);
+  else if (policy.digit) rules.push(["access.password.digit", digit]);
   if (policy.notLogin) rules.push(["access.password.notLogin", !name || !password.toLowerCase().includes(name)]);
   return rules;
 }

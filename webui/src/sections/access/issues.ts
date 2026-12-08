@@ -3,18 +3,7 @@ import type { MessageKey } from "../../core/i18n/languages";
 import { lastingAdmins } from "./guard";
 import { effective, rank, roleLevel, type Target, type World } from "./levels";
 import { roleOf, userOf, type AccessRole, type AccessState } from "./model";
-import {
-  activeHolders,
-  activeRoles,
-  daysTo,
-  holders,
-  isActive,
-  isEmptyRole,
-  isPast,
-  isSoon,
-  isStale,
-  letsIn,
-} from "./people";
+import { activeHolders, activeRoles, holders, isActive, isEmptyRole, isPast, isSoon, isStale, letsIn } from "./people";
 
 export interface Issue {
   key: string;
@@ -210,13 +199,7 @@ function userIssues(today: string, state: AccessState, { staleDays, soonDays, my
         issue(`roleSoon:${id}`, 0, "access.issue.userRoleSoon", { role, date: end });
     }
     if (hasRoles && u.id !== myId && isStale(u, today, staleDays))
-      issue(
-        "stale",
-        1,
-        "access.issue.userStale",
-        { days: u.lastLoginDate ? -daysTo(u.lastLoginDate, today) : -1 },
-        off,
-      );
+      issue("stale", 1, "access.issue.userStale", { since: u.lastLoginDate ?? "" }, off);
   }
   return list;
 }

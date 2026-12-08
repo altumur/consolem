@@ -1,5 +1,5 @@
 import type { useT } from "../../core/i18n/I18n";
-import type { AccessRole } from "./model";
+import type { AccessRole, Catalog } from "./model";
 
 /** Слова для плана: подписи ролей, уровней, папок. */
 export interface Words {
@@ -13,6 +13,10 @@ export interface Words {
   rights: (role: AccessRole) => string;
   /** Нет — расписания входа система не ведёт */
   schedule?: ((code: number) => string) | undefined;
+  /** Расписание синхронизации каталога */
+  sync?: (schedule: Catalog["schedule"]) => string;
+  /** Вход и экспорт может подтверждать другая роль */
+  supervised?: boolean;
   /** Подпись кода: функции, уровня, ограничения */
   label: (key: string, code: string) => string;
 }

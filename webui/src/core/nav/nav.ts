@@ -7,6 +7,8 @@ interface NavState extends Trail {
   place: Place;
   /** Номер перехода по ссылке: сменился — место, куда пришли, моргает */
   flash: number;
+  /** Место последнего перехода по ссылке */
+  linked: Place | null;
   /** Правка не сохранена: уйти в это место — сначала спросить */
   guard: ((to: Place) => boolean) | null;
   /** Переход, который ждёт ответа человека */
@@ -25,6 +27,7 @@ function createNav(win: Pick<Window, "history" | "location" | "addEventListener"
     ...visit({ steps: [], pos: -1 }, start),
     place: start,
     flash: 0,
+    linked: null,
     guard: null,
     held: null,
     go(place, how) {
@@ -39,7 +42,7 @@ function createNav(win: Pick<Window, "history" | "location" | "addEventListener"
         return;
       }
       const trail = visit(before, place, how?.link);
-      set({ ...trail, place, ...(how?.link && { flash: before.flash + 1 }) });
+      set({ ...trail, place, ...(how?.link && { flash: before.flash + 1, linked: place }) });
       if (trail.steps.length !== before.steps.length || trail.pos !== before.pos)
         win.history.pushState({ nav: trail.pos }, "");
     },

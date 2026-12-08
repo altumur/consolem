@@ -46,7 +46,7 @@ test("черновик: новый пользователь и правка ст
   await page.getByRole("button", { name: "Пользователь", exact: true }).click();
   const wizard = page.getByRole("dialog");
   await wizard.getByLabel("Логин").fill("tester");
-  await wizard.getByRole("button", { name: "Придумать" }).click();
+  await wizard.getByRole("button", { name: "Сгенерировать" }).click();
   await wizard.getByRole("button", { name: "Далее" }).click();
   await wizard.getByRole("checkbox", { name: /^Оператор/ }).check();
   await wizard.getByRole("button", { name: "Далее" }).click();
@@ -148,7 +148,8 @@ test("пароль: слабый не пройдёт, сильный — без 
   await page.getByRole("menuitem", { name: /пароль/ }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Пароль", { exact: true }).fill("123");
-  await expect(dialog.getByRole("button", { name: "В черновик" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "В черновик" }).click();
+  await expect(dialog).toContainText("Пароль не соответствует политике паролей");
   await dialog.getByLabel("Пароль", { exact: true }).fill("Strong12345");
   await dialog.getByRole("button", { name: "В черновик" }).click();
   await page.getByRole("button", { name: "Применить…" }).click();
@@ -195,10 +196,10 @@ test("импорт CSV: ошибочные строки не идут в чер�
   await page.getByRole("button", { name: "Импорт CSV" }).click();
   const wizard = page.getByRole("dialog");
   await wizard.getByRole("textbox").fill("login;name;roles\nnew1;Новый;Охрана\nolga;Ольга;\nbad;x;Нет такой");
-  await wizard.getByRole("button", { name: "Далее" }).click();
+  await wizard.getByRole("button", { name: "Проверить" }).click();
   await expect(wizard).toContainText("Неизвестная роль «Нет такой»");
   await wizard.getByRole("button", { name: "Далее" }).click();
-  await wizard.getByRole("button", { name: "В черновик (1)" }).click();
+  await wizard.getByRole("button", { name: "В черновик (1+0)" }).click();
   await expect(page.getByText("Черновик: 2 изменения")).toBeVisible();
 });
 
@@ -209,7 +210,7 @@ test("итоговый доступ: исключение своей роли н
   await page.getByPlaceholder("Проверить объект").fill("Главный вход");
   const row = page
     .getByRole("row")
-    .filter({ hasText: /^Главный входКамера/ })
+    .filter({ hasText: /Главный вход/ })
     .first();
   await expect(row).toContainText("Просмотр и архив");
   await row.getByRole("button", { name: "Почему так" }).click();
@@ -300,10 +301,12 @@ test("мастер закрыли: введённое ждёт, кроме па�
   await wizard.getByLabel("Пароль", { exact: true }).fill("Strong12345");
   await wizard.getByRole("button", { name: "Далее" }).click();
   await wizard.getByRole("button", { name: "Далее" }).click();
-  await page.keyboard.press("Escape");
-  await wizard.getByRole("button", { name: "Закрыть: введённое сохранится" }).click();
+  await wizard.getByRole("button", { name: "Закрыть", exact: true }).click();
   await expect(wizard).toHaveCount(0);
-  await start();
+  // Свёрнутый мастер ждёт внизу экрана в любом разделе, и после перезагрузки
+  await expect(page.locator(".dc-dock")).toContainText("Шаг 3 из 3: Проверка · tester");
+  await page.reload();
+  await page.getByRole("button", { name: "Продолжить" }).click();
   await expect(wizard.getByRole("button", { name: "В черновик" })).toBeDisabled();
   await wizard.getByRole("button", { name: "Учётная запись" }).click();
   await expect(wizard.getByLabel("Логин")).toHaveValue("tester");
@@ -312,6 +315,7 @@ test("мастер закрыли: введённое ждёт, кроме па�
   await expect(page.getByText("Отменить создание?")).toBeVisible();
   await page.getByRole("button", { name: "Не создавать" }).click();
   await expect(wizard).toHaveCount(0);
+  await open(page);
   await start();
   await expect(wizard.getByLabel("Логин")).toHaveValue("");
 });
@@ -324,7 +328,7 @@ test("исключения роли: кого и чего лишает пони�
   await page.getByRole("searchbox", { name: "Найти объект" }).last().fill("Главный вход");
   await page
     .locator(".acc-expick .mi")
-    .filter({ hasText: /^Главный вход.*Камера/ })
+    .filter({ hasText: /Главный вход.*Камера/ })
     .first()
     .click();
   await page.keyboard.press("Escape");
@@ -386,7 +390,7 @@ test("группа из выбранных пользователей: сост�
   await page.getByRole("menuitem", { name: "Новая группа пользователей" }).click();
   await page.getByRole("dialog").getByLabel("Название").fill("Патруль");
   await page.getByRole("dialog").getByRole("button", { name: "В черновик" }).click();
-  await page.getByLabel("Назначить роль…").selectOption({ label: "Оператор" });
+  await page.getByLabel("Добавить роль…").selectOption({ label: "Оператор" });
   await apply(page);
   await noDraft(page);
   const { items } = (await (await fetch(`${stand.url}/access/groups?limit=1000`)).json()) as {

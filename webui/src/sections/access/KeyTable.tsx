@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { useIntl } from "react-intl";
 import { revokeAccessKey } from "../../core/api/gen/contract";
 import type { AccessKey } from "../../core/api/gen/contract.schemas";
 import { scheduleDelete, useDeletions } from "../../core/deletion/deletion";
@@ -17,9 +16,9 @@ import { keyEndsSoon } from "./issues";
 import { canRevoke } from "./keyRights";
 import { List } from "./List";
 import { userOf } from "./model";
-import { isAdmin } from "./people";
+import { daysTo, isAdmin } from "./people";
 import { NodeLink } from "./UserParts";
-import { useDate } from "./useWords";
+import { useDate, useMoment } from "./useWords";
 
 const pendingId = (key: AccessKey) => `akey:${key.id}`;
 /** Ключи без тех, что ждут отзыва. */
@@ -35,9 +34,10 @@ interface Props {
   empty: string;
   /** Показать, чей ключ */
   owner?: boolean;
+  /** Под строками */
   children?: ReactNode;
 }
-export function KeyTable({ keys, empty, owner = false }: Props) {
+export function KeyTable({ keys, empty, owner = false, children }: Props) {
   const t = useT();
   const { server } = useAccess();
   const [revoking, setRevoking] = useState<AccessKey | null>(null);
@@ -45,10 +45,12 @@ export function KeyTable({ keys, empty, owner = false }: Props) {
     <>
       <List
         className="ca-tbl acc-key-tbl"
+        unit="access.unit.keys"
         items={keys}
         text={(k) => [k.name, k.id, userOf(server, k.userId)?.login, k.createdBy]}
         placeholder={t(owner ? "access.findKeyUser" : "access.findKey")}
         empty={empty}
+        extra={children}
         head={() => (
           <tr>
             {owner && <th>{t("access.user")}</th>}
@@ -68,7 +70,7 @@ export function KeyTable({ keys, empty, owner = false }: Props) {
 function KeyRow({ item, owner, onRevoke }: { item: AccessKey; owner: boolean; onRevoke: () => void }) {
   const t = useT();
   const date = useDate();
-  const { formatDate } = useIntl();
+  const moment = useMoment();
   const { can } = useSystem();
   const access = useAccess();
   const { server, today } = access;
@@ -98,8 +100,7 @@ function KeyRow({ item, owner, onRevoke }: { item: AccessKey; owner: boolean; on
         <b>{item.name}</b>
         <small className="sub acc-key-id">{item.id}</small>
         <small className="sub">
-          {t("access.keyIssued", { date: date(item.createdAt) })}
-          {item.createdBy && `, ${item.createdBy}`}
+          {[t("access.keyIssued", { date: date(item.createdAt) }), item.createdBy].filter(Boolean).join(", ")}
         </small>
       </td>
       <td>
@@ -109,24 +110,20 @@ function KeyRow({ item, owner, onRevoke }: { item: AccessKey; owner: boolean; on
         >
           {text}
         </span>
-        <small className={soon ? "acc-key-soon" : "sub"}>
-          {item.expiresAt ? t("access.until", { date: date(item.expiresAt) }) : t("access.keyForever")}
+        <small>
+          <span className={soon ? "acc-key-soon" : "sub"}>
+            <KeyEnd item={item} soon={soon} />
+          </span>
         </small>
       </td>
-      <td>
-        {item.lastUsedAt ? (
-          formatDate(item.lastUsedAt, { dateStyle: "short", timeStyle: "short" })
-        ) : (
-          <span className="sub">{t("access.never")}</span>
-        )}
-      </td>
+      <td>{item.lastUsedAt ? moment(item.lastUsedAt) : <span className="sub">{t("access.never")}</span>}</td>
       <td className="ca-x">
         {mayRevoke && (
           <Button
             small
             className="btn-icon"
             aria-label={t("access.revokeKey", { name: item.name })}
-            title={t("access.revokeKey", { name: item.name })}
+            title={t("access.revokeTip")}
             onClick={onRevoke}
           >
             <Icon name="trash" />
@@ -135,6 +132,18 @@ function KeyRow({ item, owner, onRevoke }: { item: AccessKey; owner: boolean; on
       </td>
     </tr>
   );
+}
+
+function KeyEnd({ item, soon }: { item: AccessKey; soon: boolean }) {
+  const t = useT();
+  const day = useDate();
+  const { today } = useAccess();
+  if (!item.expiresAt) return t("access.keyForever");
+  const date = day(item.expiresAt);
+  if (item.state === "expired") return date;
+  const n = daysTo(item.expiresAt, today);
+  if (!soon) return t("access.until", { date });
+  return n ? t("access.keySoonDays", { date, n }) : t("access.keySoonToday", { date });
 }
 
 function Revoke({ item, onClose }: { item: AccessKey; onClose: () => void }) {
