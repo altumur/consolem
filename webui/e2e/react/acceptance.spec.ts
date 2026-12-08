@@ -189,7 +189,7 @@ test.describe("правила", () => {
   test("А-11: вернуть прежнюю версию правила", async ({ page }) => {
     await page.getByRole("treeitem", { name: "Охрана входа ночью" }).click();
     await page.getByRole("tab", { name: /История/ }).click();
-    await page.getByRole("button", { name: "Вернуть", exact: true }).last().click();
+    await page.getByRole("button", { name: "Вернуть эту версию" }).last().click();
     // План открывается сам
     const plan = page.getByRole("dialog");
     await plan.getByRole("button", { name: /^Применить/ }).click();
