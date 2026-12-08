@@ -203,6 +203,8 @@ export const VmsCamera1PropertiesDetectorOptionsItemKind = {
   other: 'other',
 } as const;
 
+export type VmsCamera1PropertiesDetectorOptionsItemRuleSchema = { [key: string]: unknown };
+
 export type VmsCamera1PropertiesDetectorOptionsItem = {
   template: string;
   name: string;
@@ -210,6 +212,9 @@ export type VmsCamera1PropertiesDetectorOptionsItem = {
   sensitivityMin?: number;
   sensitivityMax?: number;
   conflicts?: string[];
+  profileM?: boolean;
+  ruleSchema?: VmsCamera1PropertiesDetectorOptionsItemRuleSchema;
+  serverConflicts?: string[];
 };
 
 /**
@@ -463,6 +468,14 @@ export type VmsCamera1PropertiesUnitOptionsItem = {
   operations?: string[];
 };
 
+export type VmsCamera1PropertiesDetectorLimitsItem = {
+  detectorKind: string;
+  analyticsKind?: string;
+  template?: string;
+  /** @minimum 0 */
+  max: number;
+};
+
 /**
  * Камера: vms.camera/1
  */
@@ -498,7 +511,7 @@ export interface VmsCamera1Properties {
      * @nullable
      */
   decimation?: VmsCamera1PropertiesDecimation;
-  /** Встроенные детекторы камеры. Нет поля — встроенный детектор не предлагать (только чтение) */
+  /** Встроенные детекторы камеры. Нет поля — встроенный детектор не предлагать (только чтение). С профиля 1.17 у элемента три необязательных поля. profileM: шаблон — правило ONVIF Profile M (в Axxon One имена начинаются с «Rule»); нет поля — false. ruleSchema: JSON-схема настроек правила, которую сообщило устройство (type object; свойства integer, number, string, boolean; enum, minimum, maximum, default, title, description); поле есть только при profileM: true, настройки правила задаёт ruleParams детектора (vms.detector/1 1.16). serverConflicts: значения detectorKind или analyticsKind серверных детекторов, с которыми встроенный детектор этого шаблона на этой камере не работает; включить такой детектор рядом с включённым серверным из списка (и наоборот) — 409 BUSY, params.reason: incompatible, params.with — uid мешающих, как у conflicts */
   readonly detectorOptions?: readonly VmsCamera1PropertiesDetectorOptionsItem[];
   /** «Включено» */
   enabled?: boolean;
@@ -613,6 +626,8 @@ export interface VmsCamera1Properties {
   vendor?: string;
   /** Видеоканал камеры регистратора, с 1 */
   videoChannel?: number;
+  /** С профиля 1.17. Только чтение: сколько одинаковых детекторов можно на одном потоке камеры. Строка — {detectorKind, analyticsKind?, template?, max}; max — целое от 0, 0 — без предела. Одинаковые серверные — тот же detectorKind и analyticsKind (analyticsKind только при detectorKind: other) и тот же stream детектора (нет stream — первый поток камеры); в строке нет template. Одинаковые встроенные — тот же template (потока у встроенного нет); в строке template и detectorKind шаблона. Включённые и выключенные считаются вместе. Вида нет в списке или нет поля — предела нет, как раньше: сервер не проверяет, клиент тоже не ограничивает. Создание или правка (stream, detectorKind, analyticsKind) сверх предела — 409 BUSY, params {reason: "limit", max, with: [uid одинаковых детекторов]}. В групповой операции шаги считаются по очереди: шаг сверх предела — fail BUSY */
+  readonly detectorLimits?: readonly VmsCamera1PropertiesDetectorLimitsItem[];
 }
 
 /**
@@ -676,7 +691,7 @@ export interface VmsCamera1Status {
 }
 
 /**
- * С 0.12.0. Вид детектора вне перечня `detectorKind`; действует только при `detectorKind: other`. С 0.17.0: `meta` — мета-детектор, `faceVA`, `faceVL`, `faceTV` — детекторы лиц из пакетов распознавания лиц; `faceTV` — старый DetectorPack, с 3.11.1 его заменил детектор лиц VA. С 0.30.0 (версия профиля 1.1): несовместимые на одном сервере значения — расширение `x-conflicts {значение: [значения]}` у этого свойства в схеме вида; связь двусторонняя, достаточно строки у одного из значений. Клиент, который не знает `x-conflicts`, его пропускает. Прежнее место — `reference.analyticsConflicts` — снято в 0.32.0: несовместимые значения есть только в `x-conflicts` у `analyticsKind`. С 0.40.0: серверные семейства Axxon One — neuralCounter, pose, ppe, fight, fireSmoke, audio, queue, waterLevel, barcode, heatmap, sceneChange, unattendedMoney, floatingObjects, operatorControl. Какие события камеры поднимает детектор этого вида сверх other — расширение `x-events {значение: [коды событий камеры]}` у этого свойства; значения нет в x-events — только other. operatorControl принимает поддетекторы dwell, enter, line (vms.subdetector/1). С профиля 1.7: humanTracker — трекер людей (в Axxon One — Human tracker VL): ведёт только людей и принимает поддетекторы (vms.subdetector/1 1.3); событий сверх other не поднимает. С профиля 1.8: visitorsCounter — счётчик посетителей (секторы zone и zoneTo, события visitor.in, visitor.out, indoor.over) С профиля 1.10 x-events у neural, meta, faceTV, faceVA, faceVL, pose, ppe, audio получили события из каталога Axxon One. С профиля 1.15: peopleCounter — счётчик людей (прямоугольник с секторами peopleZone, события visitor.in, visitor.out).
+ * С 0.12.0. Вид детектора вне перечня `detectorKind`; действует только при `detectorKind: other`. С 0.17.0: `meta` — мета-детектор, `faceVA`, `faceVL`, `faceTV` — детекторы лиц из пакетов распознавания лиц; `faceTV` — старый DetectorPack, с 3.11.1 его заменил детектор лиц VA. С 0.30.0 (версия профиля 1.1): несовместимые на одном сервере значения — расширение `x-conflicts {значение: [значения]}` у этого свойства в схеме вида; связь двусторонняя, достаточно строки у одного из значений. Клиент, который не знает `x-conflicts`, его пропускает. Прежнее место — `reference.analyticsConflicts` — снято в 0.32.0: несовместимые значения есть только в `x-conflicts` у `analyticsKind`. С 0.40.0: серверные семейства Axxon One — neuralCounter, pose, ppe, fight, fireSmoke, audio, queue, waterLevel, barcode, heatmap, sceneChange, unattendedMoney, floatingObjects, operatorControl. Какие события камеры поднимает детектор этого вида сверх other — расширение `x-events {значение: [коды событий камеры]}` у этого свойства; значения нет в x-events — только other. operatorControl принимает поддетекторы dwell, enter, line (vms.subdetector/1). С профиля 1.7: humanTracker — трекер людей (в Axxon One — Human tracker VL): ведёт только людей и принимает поддетекторы (vms.subdetector/1 1.3); событий сверх other не поднимает. С профиля 1.8: visitorsCounter — счётчик посетителей (секторы zone и zoneTo, события visitor.in, visitor.out, indoor.over) С профиля 1.10 x-events у neural, meta, faceTV, faceVA, faceVL, pose, ppe, audio получили события из каталога Axxon One. С профиля 1.15: peopleCounter — счётчик людей (прямоугольник с секторами peopleZone, события visitor.in, visitor.out). С профиля 1.16: vehicleRR — распознавание ТС RR (в Axxon One — Vehicle recognition RR, категория Vehicle; поток основной или второй, «Записывать треки объектов»): поля stream, recordTracks, direction, countries, speedCalibArea; событие vehicle.recognized.
  */
 export type VmsDetector1PropertiesAnalyticsKind = typeof VmsDetector1PropertiesAnalyticsKind[keyof typeof VmsDetector1PropertiesAnalyticsKind];
 
@@ -705,6 +720,7 @@ export const VmsDetector1PropertiesAnalyticsKind = {
   humanTracker: 'humanTracker',
   visitorsCounter: 'visitorsCounter',
   peopleCounter: 'peopleCounter',
+  vehicleRR: 'vehicleRR',
 } as const;
 
 /**
@@ -745,7 +761,7 @@ export const VmsDetector1PropertiesDetectorKind = {
 } as const;
 
 /**
- * С 0.12.0. Для линии. Нет поля — `both`
+ * С 0.12.0. Для линии. Нет поля — `both`. С профиля 1.16 поле есть и у vehicleRR.
  */
 export type VmsDetector1PropertiesDirection = typeof VmsDetector1PropertiesDirection[keyof typeof VmsDetector1PropertiesDirection];
 
@@ -1179,6 +1195,11 @@ export type VmsDetector1PropertiesWaterGauge = {
 };
 
 /**
+ * «Настройки правила»: С профиля 1.16. Настройки правила ONVIF Profile M — значения по ruleSchema шаблона камеры (vms.camera/1 1.17, detectorOptions[]). Только у встроенного детектора (builtin: true) с шаблоном profileM: true; у другого — 422 VALIDATION_FAILED, field /properties/ruleParams, params.reason: notProfileM. Значение вне схемы (тип, enum, minimum, maximum, неизвестный ключ) — 422 VALIDATION_FAILED, field /properties/ruleParams/<ключ>. Нет поля — настройки по умолчанию, как их сообщило устройство
+ */
+export type VmsDetector1PropertiesRuleParams = { [key: string]: unknown };
+
+/**
  * Детектор: vms.detector/1
  */
 export interface VmsDetector1Properties {
@@ -1202,7 +1223,7 @@ export interface VmsDetector1Properties {
      * @maximum 100
      */
   analysisFps?: number;
-  /** С 0.12.0. Вид детектора вне перечня `detectorKind`; действует только при `detectorKind: other`. С 0.17.0: `meta` — мета-детектор, `faceVA`, `faceVL`, `faceTV` — детекторы лиц из пакетов распознавания лиц; `faceTV` — старый DetectorPack, с 3.11.1 его заменил детектор лиц VA. С 0.30.0 (версия профиля 1.1): несовместимые на одном сервере значения — расширение `x-conflicts {значение: [значения]}` у этого свойства в схеме вида; связь двусторонняя, достаточно строки у одного из значений. Клиент, который не знает `x-conflicts`, его пропускает. Прежнее место — `reference.analyticsConflicts` — снято в 0.32.0: несовместимые значения есть только в `x-conflicts` у `analyticsKind`. С 0.40.0: серверные семейства Axxon One — neuralCounter, pose, ppe, fight, fireSmoke, audio, queue, waterLevel, barcode, heatmap, sceneChange, unattendedMoney, floatingObjects, operatorControl. Какие события камеры поднимает детектор этого вида сверх other — расширение `x-events {значение: [коды событий камеры]}` у этого свойства; значения нет в x-events — только other. operatorControl принимает поддетекторы dwell, enter, line (vms.subdetector/1). С профиля 1.7: humanTracker — трекер людей (в Axxon One — Human tracker VL): ведёт только людей и принимает поддетекторы (vms.subdetector/1 1.3); событий сверх other не поднимает. С профиля 1.8: visitorsCounter — счётчик посетителей (секторы zone и zoneTo, события visitor.in, visitor.out, indoor.over) С профиля 1.10 x-events у neural, meta, faceTV, faceVA, faceVL, pose, ppe, audio получили события из каталога Axxon One. С профиля 1.15: peopleCounter — счётчик людей (прямоугольник с секторами peopleZone, события visitor.in, visitor.out). */
+  /** С 0.12.0. Вид детектора вне перечня `detectorKind`; действует только при `detectorKind: other`. С 0.17.0: `meta` — мета-детектор, `faceVA`, `faceVL`, `faceTV` — детекторы лиц из пакетов распознавания лиц; `faceTV` — старый DetectorPack, с 3.11.1 его заменил детектор лиц VA. С 0.30.0 (версия профиля 1.1): несовместимые на одном сервере значения — расширение `x-conflicts {значение: [значения]}` у этого свойства в схеме вида; связь двусторонняя, достаточно строки у одного из значений. Клиент, который не знает `x-conflicts`, его пропускает. Прежнее место — `reference.analyticsConflicts` — снято в 0.32.0: несовместимые значения есть только в `x-conflicts` у `analyticsKind`. С 0.40.0: серверные семейства Axxon One — neuralCounter, pose, ppe, fight, fireSmoke, audio, queue, waterLevel, barcode, heatmap, sceneChange, unattendedMoney, floatingObjects, operatorControl. Какие события камеры поднимает детектор этого вида сверх other — расширение `x-events {значение: [коды событий камеры]}` у этого свойства; значения нет в x-events — только other. operatorControl принимает поддетекторы dwell, enter, line (vms.subdetector/1). С профиля 1.7: humanTracker — трекер людей (в Axxon One — Human tracker VL): ведёт только людей и принимает поддетекторы (vms.subdetector/1 1.3); событий сверх other не поднимает. С профиля 1.8: visitorsCounter — счётчик посетителей (секторы zone и zoneTo, события visitor.in, visitor.out, indoor.over) С профиля 1.10 x-events у neural, meta, faceTV, faceVA, faceVL, pose, ppe, audio получили события из каталога Axxon One. С профиля 1.15: peopleCounter — счётчик людей (прямоугольник с секторами peopleZone, события visitor.in, visitor.out). С профиля 1.16: vehicleRR — распознавание ТС RR (в Axxon One — Vehicle recognition RR, категория Vehicle; поток основной или второй, «Записывать треки объектов»): поля stream, recordTracks, direction, countries, speedCalibArea; событие vehicle.recognized. */
   analyticsKind?: VmsDetector1PropertiesAnalyticsKind;
   /** Детектор работает на камере. Заводит оператор, потока на сервер не требует */
   builtin?: boolean;
@@ -1237,7 +1258,7 @@ export interface VmsDetector1Properties {
   detectorKind?: VmsDetector1PropertiesDetectorKind;
   /** С 0.15.0. Трекер: искать оставленные предметы для поддетекторов `abandoned`. Нет поля — поиск идёт, если есть поддетектор `abandoned`; `false` — выключен */
   detectUnattendedObjects?: boolean;
-  /** С 0.12.0. Для линии. Нет поля — `both` */
+  /** С 0.12.0. Для линии. Нет поля — `both`. С профиля 1.16 поле есть и у vehicleRR. */
   direction?: VmsDetector1PropertiesDirection;
   /** «Включено» */
   enabled?: boolean;
@@ -1329,7 +1350,7 @@ export interface VmsDetector1Properties {
   plateWidth?: VmsDetector1PropertiesPlateWidth;
   /** С 0.13.0. Движение: писать маску движения в архив: клиент показывает её на кадре архива; поиск в архиве ищет по трекам, не по маске. Нет поля — `true` С профиля 1.10 поле действует и у маскирования по людям (detectorKind: privacy): маска попадает в архив. */
   recordMask?: boolean;
-  /** С 0.13.0. Движение и трекеры: писать треки объектов в метаданные архива (поиск в архиве). Сервер разбирает видео: нагрузка растёт. Нет поля — `true`. Срок — `keep.metaDays` домена */
+  /** С 0.13.0. Движение и трекеры: писать треки объектов в метаданные архива (поиск в архиве). Сервер разбирает видео: нагрузка растёт. Нет поля — `true`. Срок — `keep.metaDays` домена. С профиля 1.16 поле есть и у vehicleRR. */
   recordTracks?: boolean;
   /** С 0.15.0. Сканирующее окно нейросетевых детекторов. Шаг больше окна — `422 VALIDATION_FAILED`, `field: /properties/scanWindow/stepWidth` (`stepHeight`), `params.reason: "stepAboveWindow"`. Нет шага — шаг равен окну, нет поля — режим выключен */
   scanWindow?: VmsDetector1PropertiesScanWindow;
@@ -1352,7 +1373,7 @@ export interface VmsDetector1Properties {
      */
   similarTrackSec?: number;
   /**
-     * С 0.15.0. Распознавание ТС: четырёхугольник калибровки скорости. Нет поля — скорость не оценивается
+     * С 0.15.0. Распознавание ТС: четырёхугольник калибровки скорости. Нет поля — скорость не оценивается. С профиля 1.16 поле есть и у vehicleRR.
      * @minItems 4
      * @maxItems 4
      * @items.minItems 2
@@ -1408,7 +1429,7 @@ export interface VmsDetector1Properties {
   /** «Атрибуты лица»: С профиля 1.10. Детектор лиц: ageGender — сохранять возраст и пол каждого лица (средняя ошибка возраста около 5 лет); algorithm — распознавание атрибутов лица: none, fast «Быстрое», accurate «Точное». Событие face.list несёт age и gender, только когда включён ageGender или algorithm не none. У другого семейства — 422 VALIDATION_FAILED, params.reason: notFace. Нет поля — атрибутов нет */
   faceAttributes?: VmsDetector1PropertiesFaceAttributes;
   /**
-     * «Страны номеров»: С профиля 1.10. Детектор номеров: страны, номера которых сервер ищет, — двухбуквенные коды ISO 3166-1 (RU, BY, KZ). Пустой список или нет поля — все страны. У другого семейства — 422 VALIDATION_FAILED, params.reason: notPlate
+     * «Страны номеров»: С профиля 1.10. Детектор номеров: страны, номера которых сервер ищет, — двухбуквенные коды ISO 3166-1 (RU, BY, KZ). Пустой список или нет поля — все страны. С профиля 1.16 поле есть и у vehicleRR. У другого семейства — 422 VALIDATION_FAILED, params.reason: notPlate
      * @maxItems 250
      * @items.pattern ^[A-Z]{2}$
      */
@@ -1431,6 +1452,8 @@ export interface VmsDetector1Properties {
   peopleZone?: VmsDetector1PropertiesPeopleZone;
   /** «Шкала и линии уровня воды»: Детектор уровня воды (analyticsKind: waterLevel), в Axxon One — Water level detector: scale — четыре угла мерной шкалы в кадре [x, y] в долях кадра; eventLine — верхняя линия (вода выше — событие water), warningLine — нижняя линия (вода выше — предупреждение); max и min — наибольшее и наименьшее значение шкалы (от −1000 до 1000, нет — 20 и 0); step — цена деления (от 0,001 до 1000, нет — 1); visibleMin и visibleMax — значения шкалы, которые видно в кадре при обычном уровне воды (нет — 0 и 1). У другого семейства — 422 VALIDATION_FAILED, field /properties/waterGauge, params.reason: notWater; min не меньше max — field /properties/waterGauge/min, params.reason: minAboveMax; visibleMin больше visibleMax — field /properties/waterGauge/visibleMin, params.reason: visibleAboveMax. Нет поля — шкалы нет, детектор не меряет */
   waterGauge?: VmsDetector1PropertiesWaterGauge;
+  /** «Настройки правила»: С профиля 1.16. Настройки правила ONVIF Profile M — значения по ruleSchema шаблона камеры (vms.camera/1 1.17, detectorOptions[]). Только у встроенного детектора (builtin: true) с шаблоном profileM: true; у другого — 422 VALIDATION_FAILED, field /properties/ruleParams, params.reason: notProfileM. Значение вне схемы (тип, enum, minimum, maximum, неизвестный ключ) — 422 VALIDATION_FAILED, field /properties/ruleParams/<ключ>. Нет поля — настройки по умолчанию, как их сообщило устройство */
+  ruleParams?: VmsDetector1PropertiesRuleParams;
 }
 
 export interface VmsDetector1Status { [key: string]: unknown }
