@@ -3617,6 +3617,8 @@
   "det.wz.dim.model": "модели",
   "det.wz.dim.server": "серверы",
   "det.wz.dock": "Добавление детекторов",
+  "det.wz.dockCameras": "камер: {n}",
+  "det.wz.dockKinds": "Видов: {n}",
   "det.wz.dockStep": "Шаг {n} из {total}: {step}",
   "det.wz.drawDrag": "Проведите мышью по кадру.",
   "det.wz.drawPoints": "Нажимать на кадр, чтобы поставить точки. Чтобы замкнуть контур, нажать на первую точку или на кнопку.",

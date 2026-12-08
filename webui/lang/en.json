@@ -3617,6 +3617,8 @@
   "det.wz.dim.model": "models",
   "det.wz.dim.server": "servers",
   "det.wz.dock": "Add detectors",
+  "det.wz.dockCameras": "cameras: {n}",
+  "det.wz.dockKinds": "Kinds: {n}",
   "det.wz.dockStep": "Step {n} of {total}: {step}",
   "det.wz.drawDrag": "Drag the mouse across the frame.",
   "det.wz.drawPoints": "Click the frame to put points. To close the outline, click the first point or the button.",
