@@ -26,11 +26,15 @@ function ipsModeLine(o,tabId){
   if(!["gen","chan"].includes(tabId))return"";
   const k=ipsrvCameras(o).length;if(!k)return"";
   if(isRtspVendor(o.vendor||""))return`<div class="cs-mode">${lu("lock",14)}<span>${i18n("Регистратор RTSP: консоль не меняет настройки его камер. Их меняют в веб-интерфейсе регистратора.")}</span></div>`;
+  // Система не объявила streamsMode у вида регистратора: переключателя нет, «только для чтения» решает схема (запрос владельца 134653Z, п. 5)
+  if(!ipsSmHas(o))return"";
   const on=ipsSendOn(o),t=i18n("Включено: консоль передаёт в регистратор и его камеры параметры потоков и изображения. Выключено: консоль показывает настройки так, как их сообщил регистратор, и не меняет их.");
   const sw=`<span class="cs-send" data-tip="${escHtml(t)}" ${onEv("click",["ipsSendToggle",`${o.id}`])}><span class="sw ${on?"on":""}" role="switch" tabindex="0" aria-checked="${on}" aria-label="${i18n("Отправлять настройки устройству")}" ${onEv("keydown",["ipsSendKey",`${o.id}`,onEv.event])}></span><b>${i18n("Отправлять настройки устройству")}</b></span>`;
   const txt=on?`${i18n("Консоль передаёт настройки в регистратор и во все его камеры")} (${k}).`:`${lu("lock",13)} ${i18n("Консоль показывает настройки регистратора и его камер")} (${k}) ${i18n("так, как их сообщил регистратор, и не меняет их.")}`;
   return`<div class="cs-mode cs-mode-sw ${on?"on":""}">${sw}<span class="cs-mode-t">${txt} ${i18n("Камеры регистратора берут этот признак от него.")}</span></div>`;
 }
+// Режим «Отправлять настройки устройству» у регистратора — только если система объявила streamsMode у его вида
+function ipsSmHas(o){return!!o&&"streamsMode" in kindProps(nodeKind(o))&&!nodeFieldOff(o,"streamsMode")}
 function ipsKids(o,t){return(o.devices||[]).filter(d=>typeIn(d,[].concat(t)))}
 function ipsIoCount(o){let i=0,r=0;walk(x=>{if(handOf(x,"sensor"))i++;else if(handOf(x,"relay"))r++},o.devices||[],o);return{i,r}}
 // Вкладка «Подключение» регистратора: блоки как у камеры — значения текстом, поля по «Изменить»
@@ -381,7 +385,8 @@ onReg({ipsChanEnable,ipsConnSet,ipsFacet,ipsFacetClear,ipsFacetMore,ipsInputAdd,
   ipsIoPoll,ipsRgEdit,ipsRowSw,ipsSendKey,ipsSendToggle,setNvrArch,setNvrRec});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {i18n,IPSUB,locName,lu,onEv,onReg,searchMatchCache,sel,tab,treeMatchCache,treeSel} from "../js/boot.js";
-import {cardRegister,devFld,handOf,kindCan,KINDS,nodeKind,NORM_RU,propLabel,typeIn} from "../js/data-kinds.js";
+import {cardRegister,devFld,handOf,kindCan,kindProps,KINDS,nodeKind,NORM_RU,propLabel,
+  typeIn} from "../js/data-kinds.js";
 import {hwFull,nodeFieldOff,pfa,xpropsEnsure,xpropsVals} from "../js/schema-forms.js";
 import {arch,bindArchServer,folderPathName,foldersOfDevice,isRecording,pinCamServer} from "../js/system-model.js";
 import {find,hwIdxDrop,ipsrvCameraVideoChannel,walk} from "../js/automation-server.js";
@@ -413,5 +418,5 @@ export {archChoicesForAll,IPS_DIMS,IPS_IO_KEY,ipsAddrText,ipsChanEnable,ipsChanE
   ipsConnSet,ipsEvsHtml,ipsEvsOn,ipsF,ipsFacet,ipsFacetClear,ipsFacetMore,ipsFOf,ipsForm,ipsFormBase,ipsGenHtml,
   ipsInputAdd,ipsInputDrop,ipsInputReset,ipsInputsAllowed,ipsInputsHtml,ipsIoAll,ipsIoCount,ipsIoHtml,ipsIoPoll,
   ipsIoProp,ipsIoProps,ipsKids,ipsLoading,ipsModeLine,ipsModelNameRow,ipsMore,ipsNewSeq,ipsRgDims,ipsRgEdit,ipsRgErr,
-  ipsRgList,ipsRgPair,ipsRgRaw,ipsRgSeen,ipsRowSw,ipsSendKey,ipsSendToggle,ipsTabs,mixedOf,nvrCanReplicate,
+  ipsRgList,ipsRgPair,ipsRgRaw,ipsRgSeen,ipsRowSw,ipsSendKey,ipsSendToggle,ipsSmHas,ipsTabs,mixedOf,nvrCanReplicate,
   nvrRecCardHtml,setNvrArch,setNvrRec};

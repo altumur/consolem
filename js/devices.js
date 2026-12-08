@@ -977,8 +977,17 @@ function streamsModeWrite(n,mode){
   if(mode===(sv==="console"?"console":"device"))delete x.streamsMode;else x.streamsMode=mode;
   setD(true);
 }
+// Система не объявила streamsMode у вида (нет в схеме вида или в её списке профиля): режима нет, консоль не прячет поля за
+// замком — «только для чтения» решает схема объекта (readOnly, writable). Запрос владельца 134653Z, п. 5: у w2c поля нет,
+// разрешение и частоту она передаёт в устройство
+function streamsModeHas(n){return!!n&&"streamsMode" in kindProps(nodeKind(n))&&!nodeFieldOff(n,"streamsMode")}
 // Камера регистратора: признак у регистратора, а «только для чтения» сервер решает по streamsMode камеры — нужны оба
-function drvSend(n){const o=handCam(n)&&ipsrvOwnerNode(n);if(o)return ipsSendOn(o)&&streamsModeOf(n)==="console";return!camRtsp(n)&&streamsModeOf(n)==="console"}
+function drvSend(n){
+  if(camRtsp(n))return false;
+  const o=handCam(n)&&ipsrvOwnerNode(n);
+  if(o)return(streamsModeHas(o)?ipsSendOn(o):!isRtspVendor(o.vendor||""))&&(!streamsModeHas(n)||streamsModeOf(n)==="console");
+  return!streamsModeHas(n)||streamsModeOf(n)==="console";
+}
 // Замок в заголовке блока: настройки самой камеры, консоль их не меняет, пока «Отправлять настройки устройству» выключено
 function csLockHtml(){const t=i18n("Настройки самой камеры. Изменить их можно, когда включено «Отправлять настройки устройству».");return`<span class="cs-lock" role="img" data-tip="${escHtml(t)}" aria-label="${escHtml(t)}">${lu("lock",13)}</span>`}
 // Несохранённые правки блоков драйвера и «Параметров потоков» камеры: подписи блоков
@@ -1288,8 +1297,8 @@ onReg({addAllUnalloc,addDeviceToFolderPick,addPickedUnalloc,camConnDetect,camCon
 import {app,DEVICE_STATUS_LABELS,i18n,ic,LB,locName,lu,onEv,onReg,open,searchMatchCache,sel,tab,tblFilt,
   treeMatchCache,tview,uiLang} from "./boot.js";
 import {API,can,canWrite,cardFn,cardFns,cardFor,cardHas,domains,handCam,handOf,hwApplyUnit,hwVer,inFolders,isOpReply,
-  isSchemaNode,kindAction,kindActionOn,KINDS,LIM,nodeKind,opSettle,partTableHtml,propLabel,screenActionKind,servers,
-  SF_GROUP,sfEntries,sfEnumText,sfFieldHtml,sfReadOnly,sfText,textOf,unitRec,unitsAll,
+  isSchemaNode,kindAction,kindActionOn,kindProps,KINDS,LIM,nodeKind,opSettle,partTableHtml,propLabel,screenActionKind,
+  servers,SF_GROUP,sfEntries,sfEnumText,sfFieldHtml,sfReadOnly,sfText,textOf,unitRec,unitsAll,
   unitsByIds} from "./data-kinds.js";
 import {handScreenFields,hwAddUnits,hwEnsure,nodeFieldOff,pfa,pfw,problemText,profHideSet,unitProps,xpropsServer,
   xpropsVals} from "./schema-forms.js";
@@ -1344,6 +1353,6 @@ export {acfaTableHtml,addAllUnalloc,addDeviceToFolder,addDeviceToFolderPick,addP
   ipsSrvErr,ipsSrvErrSet,LAN_BIND_LAB,LAN_DOM_PAGE,LAN_REC_LAB,lanDevEnsure,lanDevRead,lanDims,lanDomDone,lanDomMore,
   lanDomMoreHtml,lanDomNoteHtml,lanDomPage,lanDomRead,lanDomState,lanFacetClear,lanFacetMore,lanFacetOn,lanFacetSet,
   lanFacetTab,lanFacetVals,lanIpsrvs,lanNoCamHtml,lanPrime,lanReset,lanSrvTab,micTypeFieldHtml,micTypeProp,micTypeSrv,
-  micTypeVal,redrawUnalloc,removeDeviceFromFolder,streamsModeOf,streamsModeWrite,swCol,swGroups,tctxWhy,
-  toggleUnallocAll,toggleUnallocPick,unallocAddable,unallocBulkBar,unallocIpBtn,unallocIpFoot,unallocKey,unallocPick,
-  unallocPicked,unallocSel,unallocServersHtml,unallocShown};
+  micTypeVal,redrawUnalloc,removeDeviceFromFolder,streamsModeHas,streamsModeOf,streamsModeWrite,swCol,swGroups,
+  tctxWhy,toggleUnallocAll,toggleUnallocPick,unallocAddable,unallocBulkBar,unallocIpBtn,unallocIpFoot,unallocKey,
+  unallocPick,unallocPicked,unallocSel,unallocServersHtml,unallocShown};
