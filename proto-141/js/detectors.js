@@ -708,7 +708,9 @@ function dwCmpHtml(d,C){
   const sw=n=>i18n(plural(n,"сработка|сработки|сработок"));
   const dl=fc==null?null:fc-nb;
   // Плитки: цвет полосы слева — тот же, что у ряда на шкале
-  const tile=(cls,l,n,s,x="")=>`<div class="dw-k ${cls}"><span class="dw-k-l">${l}</span><span class="dw-k-v"><b>${n}</b>${x}</span><span class="dw-k-s">${s}</span></div>`;
+  // Подпись под числом лежит поверх невидимой самой длинной подписи прогноза: плитки одной высоты в любом состоянии
+  const gh=[i18n("столько же, сколько с прежними настройками"),i18n("больше, чем с прежними настройками"),i18n("Появится после «Применить»"),`${i18n("Появится через")} 30 ${i18n("с")}`,i18n("Применить настройки через план")].map(s=>`<span class="dw-k-gh" aria-hidden="true">${s}</span>`).join("");
+  const tile=(cls,l,n,s,x="")=>`<div class="dw-k ${cls}"><span class="dw-k-l">${l}</span><span class="dw-k-v"><b>${n}</b>${x||`<span class="dw-dl dw-k-gh" aria-hidden="true">±0</span>`}</span><span class="dw-k-s"><span>${s}</span>${gh}</span></div>`;
   const kpi=`<div class="dw-kpi">
     ${tile("b0",i18n(ap?"Прежние настройки":"Текущие настройки"),nb,`${sw(nb)} ${i18n("за")} ${per} ${i18n("мин")}`)}
     ${ap?tile("b1",i18n("Новые настройки"),after.length,`${sw(after.length)} ${i18n("за")} ${dwDur(el)}`):tile("b1 off",i18n("Новые настройки"),"—",i18n("Применить настройки через план"))}

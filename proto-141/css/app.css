@@ -4020,6 +4020,14 @@ body.dw-resizing,body.dw-resizing *{cursor:col-resize!important;user-select:none
 .dw-kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:2px 0 12px}
 .dw-k{display:flex;flex-direction:column;gap:2px;padding:8px 12px;border:1px solid var(--ln);border-left:4px solid var(--c);border-radius:var(--one-radius-container);background:var(--p2);min-width:0}
 .dw-k.b0{--c:var(--mu)}.dw-k.b1{--c:var(--rd)}.dw-k.fc{--c:var(--rd);border-left-style:dashed}
+/* Плитки сравнения сработок — одной высоты и без сдвига: общий .fc (окно «Кадр») не даёт отступ сверху; подпись под числом
+   занимает место самой длинной подписи плитки прогноза — смена «Появится через N с» → «Прогноз» → «Итог» высоту не меняет */
+.dw-kpi>.dw-k{margin:0}
+.dw-k-s{display:grid}.dw-k-s>*{grid-area:1/1}.dw-k-gh{visibility:hidden}
+.dw-k-s{font-variant-numeric:tabular-nums}
+/* Узкая панель (меньше 360 px): плитки столбиком, слова в подписях не рвутся по буквам */
+[data-dw-cmp]{container-type:inline-size}
+@container (max-width:360px){.dw-kpi{grid-template-columns:1fr}}
 .dw-k.off{opacity:.6}
 .dw-k-l{font-size:12px;color:var(--mu);overflow-wrap:anywhere;text-wrap:balance}
 .dw-k-v{display:flex;align-items:center;gap:8px}
