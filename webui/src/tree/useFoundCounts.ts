@@ -6,7 +6,7 @@ import { isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { unitNode } from "../core/units/queries";
 import { hasStatus } from "./nodeStatus";
-import { searchKinds, useTreeFilter } from "./filter";
+import { searchKinds, statusKinds, useTreeFilter } from "./filter";
 
 const PAGE = 100;
 const PAGES = 5;
@@ -50,8 +50,13 @@ export function useFoundCounts() {
   return (slice: string) => {
     // Состояние хранилищ и детекторов их числа не меняет
     if (q === "" && (slice === "arch" || slice === "det")) return null;
-    const own = new Set(searchKinds(system.kinds, slice));
-    const n = data.kinds.filter((k) => own.has(k) && (slice !== "srv" || isOf(system, k, "vms.server/1"))).length;
+    const own = new Set(status ? statusKinds(system.kinds, slice) : searchKinds(system.kinds, slice));
+    const n = data.kinds.filter(
+      (k) =>
+        own.has(k) &&
+        !(status && slice !== "det" && isOf(system, k, "vms.detector/1")) &&
+        (slice !== "srv" || isOf(system, k, "vms.server/1")),
+    ).length;
     return { n, more: data.more };
   };
 }

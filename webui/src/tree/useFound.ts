@@ -3,12 +3,15 @@ import { useCallback, useMemo, useState } from "react";
 import { getTreePaths, listUnits } from "../core/api/gen/contract";
 import type { GetTreeChildren200, TreeNode, TreePathStep, Unit } from "../core/api/gen/contract.schemas";
 import { useDomainChoice } from "../core/domain/domain";
+import { useT } from "../core/i18n/I18n";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { layoutOf } from "../core/kinds/system";
 import { unitNode } from "../core/units/queries";
-import { searchKinds, useTreeFilter, type Picked } from "./filter";
+import { searchKinds, statusKinds, useTreeFilter, type Picked } from "./filter";
 import { hasStatus } from "./nodeStatus";
 import { foundRows } from "./found";
+import { groupId } from "./shape";
+import { ownGroupOf } from "./useReveal";
 import type { useTreeView } from "./useTree";
 
 const PAGE = 100;
@@ -35,11 +38,17 @@ function treeOrder(client: QueryClient, layout: string): Map<string, TreeNode> {
 
 /** Найденное в срезе. null — дерево не сужено. */
 export function useFound({ slice, group }: ReturnType<typeof useTreeView>) {
-  const { kinds, can } = useSystem();
+  const t = useT();
+  const system = useSystem();
+  const { kinds, can } = system;
   const client = useQueryClient();
   const domainId = useDomainChoice();
   const filter = useTreeFilter((s) => s);
   const { q, exactNumber, status, picked } = filter;
+  const detectorKinds = new Set([...kinds.keys()].filter((k) => kinds.get(k)?.implements?.includes("vms.detector/1")));
+  const isAcs = (s: TreePathStep) => kinds.get(s.kind)?.implements?.includes("vms.acs/1") === true;
+  // Отбор по состоянию: встроенный детектор — строка под камерой, в число найденного не входит
+  const ownDetectors = status !== null && (slice === "all" || slice === "cam");
   const on = q !== "" || status !== null || picked !== null;
   const layout = layoutOf(slice, group);
   const found = useInfiniteQuery({
@@ -51,10 +60,8 @@ export function useFound({ slice, group }: ReturnType<typeof useTreeView>) {
     // Пока ищется новый текст, на месте прежнее найденное
     placeholderData: (before) => before,
     queryFn: async ({ pageParam }): Promise<Page> => {
-      const own = searchKinds(kinds, slice);
-      // По состоянию в «Оборудовании» ищут устройства
-      const parts = status && slice === "all" ? ["vms.detector/1", "vms.stream/1"] : [];
-      const kind = own.filter((k) => !parts.some((p) => kinds.get(k)?.implements?.includes(p))).join(",");
+      const own = status ? statusKinds(kinds, slice) : searchKinds(kinds, slice);
+      const kind = [...new Set(status && slice === "cam" ? [...own, ...detectorKinds] : own)].join(",");
       if (!kind && !picked) return { nodes: [], chains: [], next: null };
       const asNode = (u: Unit): TreeNode => {
         const profiles = kinds.get(u.kind)?.implements;
@@ -71,14 +78,21 @@ export function useFound({ slice, group }: ReturnType<typeof useTreeView>) {
           ...(domainId !== null && { domainId }),
           ...(cursor !== null && { cursor }),
         });
-        return { ...rest, items: status ? items.filter((u) => hasStatus(asNode(u), status)) : items };
+        const fits = (u: Unit) =>
+          (!ownDetectors || u.properties["builtin"] === true || !detectorKinds.has(u.kind)) &&
+          hasStatus(asNode(u), status ?? "");
+        return { ...rest, items: status ? items.filter(fits) : items };
       };
       let page = await read(pageParam);
       while (!page.items.length && page.nextCursor) page = await read(page.nextCursor);
       const ids = page.items.map((u) => u.uid).join(",");
       const paths = ids && can("getTreePaths") ? (await getTreePaths({ layout, ids })).items : [];
+      // Что стоит под СКУД, в «Оборудовании» и «Камерах» не показывают
+      const acs = new Set(
+        ownDetectors ? paths.filter((p) => p.chains.some((c) => c.some(isAcs))).map((p) => p.id) : [],
+      );
       return {
-        nodes: page.items.map(asNode),
+        nodes: page.items.filter((u) => !acs.has(u.uid)).map(asNode),
         chains: paths.map(({ id, chains }): [string, TreePathStep[][]] => [id, chains]),
         next: page.nextCursor ?? null,
       };
@@ -96,8 +110,27 @@ export function useFound({ slice, group }: ReturnType<typeof useTreeView>) {
   const pages = found.data?.pages;
   const { hits, rows } = useMemo(() => {
     const nodes = pages?.flatMap((p) => p.nodes) ?? [];
-    const chains = new Map(pages?.flatMap((p) => p.chains));
-    return { hits: new Set(nodes.map((n) => n.id)), rows: foundRows(nodes, chains, closed, treeOrder(client, layout)) };
-  }, [pages, closed, client, layout]);
+    const isPlace = (s: TreePathStep) =>
+      ["vms.server/1", "vms.archive/1"].some((p) => system.kinds.get(s.kind)?.implements?.includes(p));
+    // Объект без папки и служба — в своей группе под доменом; сервера службы по папкам не видно
+    const inGroup = (chain: TreePathStep[]): TreePathStep[] => {
+      const [domain, ...own] = chain;
+      if (!domain || !own[0]) return chain;
+      const rest = isPlace(own[0]) ? own.slice(1) : own;
+      const [top] = rest;
+      const group = top && !isPlace(top) && ownGroupOf(system, top, layout);
+      if (group !== "nofolder" && group !== "svcs") return chain;
+      return [domain, { id: groupId(group, domain.id), kind: group, name: t(`tree.group.${group}`) }, ...rest];
+    };
+    const grouped = slice === "all" || slice === "cam" || slice === "acfa";
+    const chains = new Map(
+      pages?.flatMap((p) => p.chains.map(([id, c]): [string, TreePathStep[][]] => [id, grouped ? c.map(inGroup) : c])),
+    );
+    const counted = nodes.filter((n) => !ownDetectors || !n.implements?.includes("vms.detector/1"));
+    return {
+      hits: new Set(counted.map((n) => n.id)),
+      rows: foundRows(nodes, chains, closed, treeOrder(client, layout)),
+    };
+  }, [pages, closed, client, layout, system, slice, ownDetectors, t]);
   return on ? { rows, hits, fold, found } : null;
 }

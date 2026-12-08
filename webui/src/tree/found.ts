@@ -33,8 +33,11 @@ export function foundRows(
     }
   }
   const order = new Map([...tree.keys()].map((id, i) => [id, i]));
+  const last = ({ node }: Place) => GROUPS.indexOf(node.kind);
   const sorted = ({ inside }: Place) =>
-    [...inside.values()].sort((a, b) => (order.get(a.node.id) ?? tree.size) - (order.get(b.node.id) ?? tree.size));
+    [...inside.values()].sort(
+      (a, b) => last(a) - last(b) || (order.get(a.node.id) ?? tree.size) - (order.get(b.node.id) ?? tree.size),
+    );
   const rows: NodeRow[] = [];
   const add = (place: Place, parentKey: string | null, level: number) => {
     const { key, node, inside } = place;
@@ -50,4 +53,13 @@ export function foundRows(
   return rows;
 }
 
-const step = ({ id, kind, name }: TreePathStep): TreeNode => ({ id, kind, name, parentId: null, hasChildren: true });
+/** Группы консоли: в конце домена, в этом порядке. */
+const GROUPS = ["nofolder", "svcs"];
+const step = ({ id, kind, name }: TreePathStep): TreeNode => ({
+  id,
+  kind,
+  name,
+  parentId: null,
+  hasChildren: true,
+  ...(GROUPS.includes(kind) && { group: true }),
+});
