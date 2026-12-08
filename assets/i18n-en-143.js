@@ -22,5 +22,7 @@ Object.assign(window.I18N_EN,{
 "нагрузка вне диапазона от {min} до {max} %":"load outside the range from {min} to {max} %",
 "настоящее лицо":"real face",
 "подмена (фото, маска, экран)":"fake (photo, mask, screen)",
-"Диск":"Disk"
+"Диск":"Disk",
+"Границы входят в диапазон.":"The range includes both bounds.",
+"Граница входит в диапазон. Правило сработает, когда значение выйдет за границу.":"The range includes its bounds. The rule starts when the value goes past a bound."
 });

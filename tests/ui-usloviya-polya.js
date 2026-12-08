@@ -68,6 +68,17 @@ UiCheck(async ({ ok, until }) => {
   ok(mt().vehicleMake === "Toyota" && byLabel("Марка автомобиля").value === "Toyota", "марка записана и видна");
   ok(/марка автомобиля Toyota/.test(phrase()), "итог: " + phrase());
   ok(!!byLabel("Цвет автомобиля"), "цвет — тоже текстовое поле");
+  ok(make.closest(".rl-ft")?.querySelector(".rl-lb")?.textContent === "Марка автомобиля" && byLabel("Марка автомобиля").placeholder === "Audi",
+    "подпись поля видна всегда, в поле — пример из схемы");
+  // Проход за человека: после выбора списка поле записи (.rl-ent) сжималось и закрывало поле марки
+  lstOf("platelist"); await until(() => selWith("Список: любой")?.options.length > 1, 3000);
+  const lsel = selWith("Список: любой"), lst = lsel && [...lsel.options].find((o) => o.value);
+  if (lst) {
+    fire(lsel, lst.value); paint();
+    const ent = main().querySelector(".rl-ent .combo"), mk = byLabel("Марка автомобиля");
+    const a = ent?.getBoundingClientRect(), b = mk?.getBoundingClientRect();
+    ok(a && b && (a.right <= b.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1), "поле записи списка не закрывает поле марки");
+  } else ok(false, "в наборе нет списка номеров");
   close();
 
   // D8: расписание начала и конца — выбор из библиотеки с «любое» первым

@@ -3234,7 +3234,8 @@ function evFieldHtml(k,m,match,on){
   if(m.ft==="bool")return`<div class="rl-f">${selHtml([["",any],["true",evBoolName(m,true)],["false",evBoolName(m,false)]],v==null?"":String(v),on(m.id),m.label)}</div>`;
   if(m.ft==="text"){
     const ex=m.sch.examples||[],id=`evdl${++evDlN}`;
-    return`<div class="rl-f rl-ft"><input type="text" ${ex.length?`list="${id}"`:""} ${m.sch.maxLength?`maxlength="${m.sch.maxLength}"`:""} placeholder="${escHtml(lb)}" aria-label="${escHtml(lb)}" value="${escHtml(evSet(v)?String(v):"")}" ${onEv("change",on(m.id))}>${ex.length?`<datalist id="${id}">${ex.map(x=>`<option value="${escHtml(x)}">`).join("")}</datalist>`:""}</div>`;
+    // Подпись видна всегда (значение не прячет, о каком поле речь), подсказка в поле — первый пример из схемы
+    return`<div class="rl-f rl-ft"><span class="rl-lb">${escHtml(lb)}</span><input type="text" ${ex.length?`list="${id}"`:""} ${m.sch.maxLength?`maxlength="${m.sch.maxLength}"`:""} placeholder="${escHtml(ex[0]??"")}" aria-label="${escHtml(lb)}" value="${escHtml(evSet(v)?String(v):"")}" ${onEv("change",on(m.id))}>${ex.length?`<datalist id="${id}">${ex.map(x=>`<option value="${escHtml(x)}">`).join("")}</datalist>`:""}</div>`;
   }
   if(m.ft==="sched"){
     const s=v?schById(v):null,r=curRule();
@@ -3243,7 +3244,9 @@ function evFieldHtml(k,m,match,on){
   }
   const bd=evBounds(m,match),r=evRangeOf(v),err=evErr(m,match);
   const inp=([b,l])=>`${l?`<span class="rl-lb">${escHtml(l)}</span>`:""}<input type="number" step="${m.sch.type==="integer"?1:"any"}" ${m.sch.minimum!=null?`min="${m.sch.minimum}"`:""} ${m.sch.maximum!=null?`max="${m.sch.maximum}"`:""} aria-label="${escHtml([bd.pre,l].filter(Boolean).join(": "))}" value="${evSet(b==="="?v:r[b])&&typeof(b==="="?v:r[b])==="number"?b==="="?v:r[b]:""}" ${onEv("change",on(m.id,b))}>`;
-  return`<div class="rl-fn">${bd.pre?`<span class="rl-lb">${escHtml(bd.pre)}</span>`:""}${bd.list.map(inp).join("")}${err?`<div class="sub rl-err" role="alert">${escHtml(err)}</div>`:""}</div>`;
+  // Две границы: подсказка говорит, что границы входят в диапазон (сервер сравнивает «больше или равно» и «меньше или равно»)
+  const tip=bd.list.length>1?` data-tip="${escHtml(i18n(r.outside?"Граница входит в диапазон. Правило сработает, когда значение выйдет за границу.":"Границы входят в диапазон."))}"`:"";
+  return`<div class="rl-fn"${tip}>${bd.pre?`<span class="rl-lb">${escHtml(bd.pre)}</span>`:""}${bd.list.map(inp).join("")}${err?`<div class="sub rl-err" role="alert">${escHtml(err)}</div>`:""}</div>`;
 }
 function evSchedView(id){const r=curRule();if(schById(id))schDlgOpen(id,{from:r?{k:"rule",id:r.id}:null})}
 

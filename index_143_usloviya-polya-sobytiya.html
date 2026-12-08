@@ -13,7 +13,12 @@
 .rl-fn>.rl-lb{color:var(--mu);font-size:12px;white-space:nowrap}
 .rl-fn input[type=number]{width:auto;field-sizing:content;min-width:56px;max-width:96px}
 .rl-fn>.rl-err{flex:1 1 100%;margin:0;color:var(--one-danger-text);font-size:12px}
-.rl-f.rl-ft{flex:1 1 160px;max-width:320px}
+/* Текстовое поле не растёт и не сжимает соседей: иначе поле поиска записи списка (.rl-ent) уже своего текста
+   и закрывает соседнее поле. Не влезло — поле уходит на следующую строку целиком */
+.rl-f.rl-ft{flex:0 0 auto;display:flex;align-items:center;gap:8px}
+.rl-f.rl-ft>.rl-lb{color:var(--mu);font-size:12px;white-space:nowrap}
+.rl-f.rl-ft>input{width:auto;field-sizing:content;min-width:120px;max-width:240px}
+.rl-row>.rl-ent{flex-shrink:0}
 </style>
 <!-- ONE PSIM: мост по ONE.PSIM.PrototypeKit, подключён после стилей прототипа -->
 <link rel="stylesheet" href="assets/one-psim/bridge.css">
