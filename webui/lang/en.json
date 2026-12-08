@@ -3463,7 +3463,7 @@
   "learn.t.assistant.check": "Checking the plan",
   "learn.t.assistant.check.why": "The console retells the plan in the words of the form. A person checks what will change and decides whether to apply the plan.",
   "learn.t.assistant.conflict": "The rule changed while the plan waited",
-  "learn.t.assistant.conflict.why": "The console reads the rule again and does not lose the change of another person.",
+  "learn.t.assistant.conflict.why": "The console does not write an old plan over another person's change.",
   "learn.t.assistant.question": "A request and a question",
   "learn.t.assistant.question.why": "You write a request in plain words. If the data is not enough, the assistant asks a question. The answer continues the same conversation.",
   "learn.t.assistant.refused": "Refusal",
