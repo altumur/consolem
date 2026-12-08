@@ -24,12 +24,12 @@ UiCheck(async ({ ok, until }) => {
 
   // D4: лицо — пол пишется числом, возраст и температура — диапазоном, живость — да/нет
   open("face.list");
-  const gender = selWith("мужской");
-  ok(!!gender, "пол: выбор из значений с подписями");
+  const gender = selWith("Пол: мужской");
+  ok(!!gender, "пол: значения с подписью поля («Пол: мужской»)");
   fire(gender, "2");
   ok(mt().gender === 2, "пол «мужской» пишется числом 2, не строкой: " + JSON.stringify(mt().gender));
   paint();
-  ok(selWith("мужской").value === "2", "после перерисовки пол виден");
+  ok(selWith("Пол: мужской").value === "2", "после перерисовки пол виден");
   const from = byLabel("Возраст, лет: от"), to = byLabel("Возраст, лет: до");
   ok(from && to, "возраст: два поля «от» и «до»");
   fire(from, "18"); paint();
@@ -98,13 +98,13 @@ UiCheck(async ({ ok, until }) => {
   // D6: диск — только у метрики «диск»; прежний percent (строки в enum) остаётся выбором
   open("load.high");
   ok(!byLabel("Диск"), "метрика не выбрана — поля диска нет");
-  fire(selWith("диск"), "disk"); paint();
+  fire(selWith("Что: диск"), "disk"); paint();
   ok(!!byLabel("Диск"), "метрика «диск» — поле диска есть");
   fire(byLabel("Диск"), "D:\\"); paint();
   ok(mt().disk === "D:\\", "диск записан: " + JSON.stringify(mt().disk));
-  fire(selWith("процессор"), "cpu"); paint();
+  fire(selWith("Что: процессор"), "cpu"); paint();
   ok(!byLabel("Диск") && !("disk" in mt()), "метрика сменилась — поле диска и его значение сняты");
-  const pc = selWith("80%");
+  const pc = selWith("Порог: 80%");
   ok(!!pc, "процент в данных строкой — выбор, как раньше");
   fire(pc, "80");
   ok(mt().percent === "80", "значение — строка того же типа, что в enum");
@@ -126,10 +126,10 @@ UiCheck(async ({ ok, until }) => {
     fire(byLabel("Мин, %"), "90"); paint();
     ok(/Мин больше Макс/.test(err()), "Мин больше Макс: " + err());
     fire(byLabel("Мин, %"), "20"); paint();
-    fire(selWith("растёт"), "up"); paint();
+    fire(selWith("Как меняется: растёт"), "up"); paint();
     ok(byLabel("Значение, %") && !byLabel("Мин, %") && JSON.stringify(mt().percent) === '{"min":20}', "рост: одно значение, пишет {min} без outside: " + JSON.stringify(mt().percent));
     ok(/нагрузка выше 20 %/.test(phrase()), "итог при росте: " + phrase());
-    fire(selWith("падает"), "down"); paint();
+    fire(selWith("Как меняется: падает"), "down"); paint();
     ok(JSON.stringify(mt().percent) === '{"max":20}' && /нагрузка ниже 20 %/.test(phrase()), "спад: {max}, «ниже»: " + JSON.stringify(mt().percent) + " " + phrase());
     fire(byLabel("Значение, %"), "150"); paint();
     ok(err() === "Введите число от 0 до 100.", "предел из схемы: " + err());
@@ -156,7 +156,7 @@ UiCheck(async ({ ok, until }) => {
     open("device.lost");
     const wk = TRIGGER_KINDS.find((x) => x.kind === "face.list");
     ruleEdit((x) => { x.then = [{ ctl: "waitev", ev: { sub: wk.sub, kind: wk.kind, ref: CAM, match: {} }, sec: 30, yes: [], no: [] }, ...x.then]; }); paint();
-    fire(selWith("мужской"), "2"); paint();
+    fire(selWith("Пол: мужской"), "2"); paint();
     const wa = byLabel("Возраст, лет: от");
     ok(!!wa, "«Ждать событие»: те же поля");
     fire(wa, "18"); paint(); fire(byLabel("Возраст, лет: до"), "30"); paint();
@@ -180,5 +180,58 @@ UiCheck(async ({ ok, until }) => {
     srv.events = srvWas; cam.events = camWas;
     ruleCatFromKinds();
   }
+
+  // ── По проходу за человека: шаблон «Лицо в списке», новое правило работает, поиск события, «Все серверы», пробный запуск ──
+  const ft = RULE_TPL.find((t) => t.id === "face");
+  ok(ft && ruleTplDeclared(ft), "шаблон «Лицо в списке — тревога» есть в мастере");
+  ruleNewOpen(); rnw.tpl = "face"; ruleNewCreate();
+  ok(curRule().on === true, "новое правило создано в состоянии «Работает»");
+  ok(curRule().when[0].kind === "face.list" && curRule().then[0].action === "alarm" && curRule().then[0].ref === "$src", "шаблон: событие лица, тревога на камере события");
+  ruleEdit((x) => { x.name = "Лицо 50–70"; x.when[0].ref = CAM; x.when[0].match = { presence: "yes", age: { min: 50, max: 70 }, gender: 2 }; });
+  ruleApply();
+  ok(await until(() => rules.some((x) => x.name === "Лицо 50–70" && autoVer.has(x.id))), "правило по шаблону сохранено");
+  const fr = rules.find((x) => x.name === "Лицо 50–70");
+  ok((await API.get("/rules/" + fr.id)).enabled === true, "на сервере правило включено");
+
+  // Пробный запуск вручную: поля события — значения, при которых правило сработает
+  ruleOpen(fr.id); paint();
+  ruleCheckOpen();
+  ok(rck && rck.src === "hand" && rck.rows[0].ev.age === 60 && rck.rows[0].ev.gender === 2, "пробный запуск: возраст 60 (середина диапазона), пол 2: " + JSON.stringify(rck?.rows[0].ev));
+  ok(!!document.querySelector('#bmodal input[aria-label="Возраст"]') && [...document.querySelectorAll("#bmodal select")].some((x) => [...x.options].some((o) => o.textContent === "Пол: мужской")), "в окне — поля возраста и пола");
+  ruleCheckRun();
+  ok(await until(() => rck?.rec), "проверка посчитана");
+  const hit = rck.rec.res;
+  ruleCheckEdit();
+  ruleCheckEv(0, "age", "30");
+  ok(rck.rows[0].ev.age === 30, "возраст 30 — число");
+  ruleCheckRun();
+  ok(await until(() => rck?.rec), "вторая проверка посчитана");
+  ok(hit === "watch" && rck.rec.res === "skip", `возраст 60 — «выполнилось бы», возраст 30 — «пропущено»: ${hit} → ${rck.rec.res}`);
+  closeBulkModal();
+  ok(evSample({ ft: "range" }, { min: 20, max: 80, outside: true }) === 81 && evSample({ ft: "range" }, { min: 80 }) === 80, "выход из диапазона — значение за границей");
+
+  // «Добавить событие…»: список с поиском, «диск» находит нагрузку сервера
+  const add = [...main().querySelectorAll("select")].find((x) => x.options[0]?.textContent === "Добавить событие…");
+  ok(!!add, "«Добавить событие…» — список, а не кнопка");
+  const lh = [...add.options].find((o) => o.value === String(TRIGGER_KINDS.findIndex((k) => k.kind === "load.high")));
+  ok(lh && lh.dataset.find.split("|").includes("диск"), "у нагрузки сервера в словах поиска — «диск»");
+  const n0 = curRule().when.length;
+  fire(add, lh.value); paint();
+  ok(curRule().when.length === n0 + 1 && curRule().when[n0].kind === "load.high", "выбор в списке добавил это событие, а не движение");
+  const add2 = [...main().querySelectorAll("select")].find((x) => x.options[0]?.textContent === "Добавить событие…");   // после перерисовки — новый элемент
+  ok(add2?.value === "", "после добавления список снова «Добавить событие…»");
+  add2.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+  const q = document.querySelector(".cbx-q");
+  if (q) {
+    q.value = "диск"; q.dispatchEvent(new Event("input", { bubbles: true }));
+    ok(await until(() => [...document.querySelectorAll(".cbx-o")].some((o) => /нагрузка выше порога/.test(o.textContent) && o.querySelector(".cbx-why"))), "поиск «диск»: нагрузка сервера с пояснением «есть значение «диск»»");
+    q.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  } else ok(false, "список событий открывается с поиском");
+
+  // События сервера: «Выбрать сервер», «Все серверы домена»; у области — первые устройства
+  ok(ruleRefNoun(["server"]) === "сервер" && /^Все серверы домена/.test(rulePkDomLabel(domains[0], ["server"])), "события сервера: «сервер» и «Все серверы домена»");
+  const fol = domainFolders(domains[0].id).find((f) => ruleTokNodes("folder:" + f.id, ["camera"]).length);
+  ok(!fol || rulePkAreaNames("folder:" + fol.id, ["camera"]).length > 0, "у папки в окне выбора — имена первых камер");
+  ruleRestore(); paint();
 });
 }
