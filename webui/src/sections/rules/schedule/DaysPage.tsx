@@ -12,7 +12,7 @@ import { Confirm } from "../../../ui/Confirm";
 import { Icon } from "../../../ui/Icon";
 import { toast } from "../../../ui/toasts";
 import { PageHead } from "../parts";
-import { dayGroupsQuery, useAct, useLists } from "../queries";
+import { dayGroupsQuery, useAct, useInTurn, useLists } from "../queries";
 import { useNow } from "../../../core/now";
 import { usePage, useView } from "../view";
 import { GroupRule } from "./GroupRule";
@@ -69,6 +69,7 @@ function GroupCard({ group: g, fresh }: { group: DayGroup; fresh: boolean }) {
   const { can } = useSystem();
   const { schedules } = useLists();
   const { open } = usePage();
+  const inTurn = useInTurn();
   const act = useAct();
   const pending = usePending(g.id);
   const now = useNow(30_000);
@@ -91,19 +92,22 @@ function GroupCard({ group: g, fresh }: { group: DayGroup; fresh: boolean }) {
   useEffect(() => {
     if (shown) card.current?.scrollIntoView({ block: "center" });
   }, [shown]);
-  const save = async (next: Partial<DayGroupWrite>, what: "name" | "add" | "drop" | "dates") => {
-    const res = await act(KEYS, () => putDayGroup(g.id, { ...bodyOf(g), ...next }, ifMatch(g.version)));
+  const latest = () => client.getQueryData(dayGroupsQuery.queryKey)?.find((x) => x.id === g.id) ?? g;
+  type Edit = (was: DayGroup) => Partial<DayGroupWrite>;
+  const save = (edit: Edit, what: "name" | "add" | "drop" | "dates") => inTurn(() => put(edit, what));
+  const put = async (edit: Edit, what: "name" | "add" | "drop" | "dates") => {
+    const was = latest();
+    const res = await act(KEYS, () => putDayGroup(g.id, { ...bodyOf(was), ...edit(was) }, ifMatch(was.version)));
     if (!res) return;
     const undo = async () => {
-      if (await act(KEYS, () => putDayGroup(g.id, bodyOf(g), ifMatch(res.value.version)))) toast(t("rules.undone"));
+      if (await act(KEYS, () => putDayGroup(g.id, bodyOf(was), ifMatch(res.value.version)))) toast(t("rules.undone"));
     };
     toast(t("rules.days.saved", { name: res.value.name, what }), { label: t("common.undo"), run: () => void undo() });
   };
   const commit = async () => {
-    const fresh = client.getQueryData(dayGroupsQuery.queryKey)?.find((x) => x.id === g.id) ?? g;
-    if (await act(KEYS, () => deleteDayGroup(g.id, ifMatch(fresh.version)))) toast(t("rules.days.deleted"));
+    if (await act(KEYS, () => deleteDayGroup(g.id, ifMatch(latest().version)))) toast(t("rules.days.deleted"));
   };
-  const add = (rule: DayGroupWrite["rules"][number]) => void save({ rules: [...g.rules, rule] }, "add");
+  const add = (rule: DayGroupWrite["rules"][number]) => void save((was) => ({ rules: [...was.rules, rule] }), "add");
   return (
     <div
       ref={card}
@@ -121,7 +125,8 @@ function GroupCard({ group: g, fresh }: { group: DayGroup; fresh: boolean }) {
           disabled={!editable}
           onBlur={(e) => {
             const name = e.target.value.trim();
-            if (name && name !== g.name) void save({ name }, "name");
+            if (!name) e.target.value = g.name;
+            else if (name !== g.name) void save(() => ({ name }), "name");
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter") e.currentTarget.blur();
@@ -143,8 +148,8 @@ function GroupCard({ group: g, fresh }: { group: DayGroup; fresh: boolean }) {
               editable
                 ? (next) =>
                     void (next
-                      ? save({ rules: g.rules.with(i, next) }, "dates")
-                      : save({ rules: g.rules.toSpliced(i, 1) }, "drop"))
+                      ? save((was) => ({ rules: was.rules.with(i, next) }), "dates")
+                      : save((was) => ({ rules: was.rules.toSpliced(i, 1) }), "drop"))
                 : null
             }
           />

@@ -176,7 +176,7 @@ export function SchedulePage({ schedule }: { schedule: Schedule | null }) {
           {pending && <div className="nt err">{t("rules.sch.pending")}</div>}
           {owner && (
             <div className="nt">
-              {t("rules.sch.localNote", { name: owner })}
+              {s.owner?.kind === "rule" ? t("rules.sch.localNote", { name: owner }) : t("rules.sch.localWindow")}
               {canShare && (
                 <>
                   {" "}

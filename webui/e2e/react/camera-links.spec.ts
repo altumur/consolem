@@ -16,7 +16,7 @@ test("камера, «Просмотр»: область кадра — в за�
   await page.mouse.move(box.x + 300, box.y + 200, { steps: 4 });
   await page.mouse.up();
   await go.click();
-  const order = page.getByRole("dialog");
+  const order = page.getByRole("main");
   await expect(order).toContainText("живое видео · область кадра «Главный вход»");
   await expect(order).toContainText("Область кадра выделена");
 });
@@ -57,7 +57,7 @@ test("камера, «Просмотр»: добавить к правилу и 
 test("камера: новое правило — черновик, где камера уже стоит", async ({ page, openApp }) => {
   await openApp(`#node=${CAMERA}&tab=view`);
   await page.getByRole("button", { name: "Создать правило" }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("main");
   await expect(dialog).toContainText("Как запускается");
   await dialog.getByRole("button", { name: "Далее" }).click();
   await dialog.getByRole("button", { name: "Создать правило" }).click();

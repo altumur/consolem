@@ -1,11 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { putModes, setModeCurrent } from "../../../core/api/gen/contract";
 import type { ModeCurrent, ObjectMode } from "../../../core/api/gen/contract.schemas";
+import { ApiError } from "../../../core/api/problem";
 import { ifMatch } from "../../../core/api/request";
 import { useT } from "../../../core/i18n/I18n";
 import { wallDate } from "../../../core/zone";
 import { toast } from "../../../ui/toasts";
-import { modesQuery, useAct, useLists } from "../queries";
+import { modesQuery, useAct, useInTurn, useLists } from "../queries";
 import { isActive } from "../schedule/math";
 import { useScheduleText } from "../schedule/useScheduleText";
 
@@ -19,8 +20,9 @@ const SPARE = 30_000;
 export function useModes() {
   const t = useT();
   const act = useAct();
+  const inTurn = useInTurn();
   const client = useQueryClient();
-  const { when } = useScheduleText();
+  const { when, shortDate } = useScheduleText();
   const { modes, current, schedules, groups, rules } = useLists();
   const name = (id: string | null | undefined) =>
     id ? (modes.find((m) => m.id === id)?.name ?? t("rules.mode.gone")) : t("rules.mode.usual");
@@ -40,11 +42,28 @@ export function useModes() {
       ? t("rules.mode.scheduleUntil", { when: when(end) })
       : "";
 
+  const overlaps = (e: unknown) => {
+    const problem = e instanceof ApiError ? e.problem : null;
+    const { modeId, from, to } = problem?.params ?? {};
+    if (
+      problem?.code !== "SCHEDULE_OVERLAP" ||
+      typeof modeId !== "string" ||
+      typeof from !== "string" ||
+      typeof to !== "string"
+    )
+      return undefined;
+    const at = new Date(from);
+    return t("rules.mode.overlapNo", {
+      ...{ name: name(modeId), date: shortDate(wallDate(at.getTime())), at, to: new Date(to) },
+    });
+  };
+
   // Список режимов уходит целиком. Прежний — из кэша: удаление ждёт отсчёт, за это время список мог измениться
-  const save = async (edit: (was: ObjectMode[]) => ObjectMode[], text?: string): Promise<boolean> => {
+  const save = (edit: (was: ObjectMode[]) => ObjectMode[], text?: string) => inTurn(() => put(edit, text));
+  const put = async (edit: (was: ObjectMode[]) => ObjectMode[], text?: string): Promise<boolean> => {
     const was = client.getQueryData(modesQuery.queryKey);
     if (!was) return false;
-    const res = await act(KEYS, () => putModes({ items: edit(was.items) }, ifMatch(was.version)));
+    const res = await act(KEYS, () => putModes({ items: edit(was.items) }, ifMatch(was.version)), overlaps);
     if (!res) return false;
     const undo = async () => {
       if (await act(KEYS, () => putModes({ items: was.items }, ifMatch(res.value.version)))) toast(t("rules.undone"));

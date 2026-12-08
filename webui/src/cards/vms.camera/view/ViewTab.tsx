@@ -95,7 +95,6 @@ export function ViewTab({ unit }: { unit: Unit }) {
         <ViewPanel unit={unit} player={player} timeline={timeline} relays={relays} tab={tab} onTab={setTab} />
       </div>
       <RulesCard unit={unit} />
-      {exporting.dialog}
     </div>
   );
 }

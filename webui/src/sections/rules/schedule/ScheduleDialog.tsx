@@ -113,9 +113,11 @@ export function ScheduleDialog(props: Props) {
           {pending && <div className="nt err">{t("rules.sch.pending")}</div>}
           {s.owner && (
             <div className="nt">
-              {t("rules.sch.localNote", {
-                name: rules.find((r) => r.id === s.owner?.id)?.name ?? t("rules.goneRule"),
-              })}
+              {s.owner.kind === "rule"
+                ? t("rules.sch.localNote", {
+                    name: rules.find((r) => r.id === s.owner?.id)?.name ?? t("rules.goneRule"),
+                  })
+                : t("rules.sch.localWindow")}
             </div>
           )}
           <MainCard schedule={s} now={now} steps={draft} builtin={builtin} focusName={!schedule} onChange={onChange} />

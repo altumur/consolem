@@ -163,7 +163,20 @@ export function RulePage({ rule }: { rule: Rule }) {
           </>
         }
       >
-        <div className="tabs" role="tablist">
+        <div
+          className="tabs"
+          role="tablist"
+          onKeyDown={(e) => {
+            const by = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+            if (!by || !(e.target instanceof HTMLElement)) return;
+            e.preventDefault();
+            const tabs = [...e.currentTarget.children];
+            const next = tabs.at((tabs.findIndex((x) => x === e.target) + by) % tabs.length);
+            if (!(next instanceof HTMLElement)) return;
+            next.focus();
+            next.click();
+          }}
+        >
           {TABS.filter((x) => x !== "runs" || can("listRuleFires"))
             .filter((x) => x !== "hist" || can("listRuleVersions"))
             .map((id) => (
