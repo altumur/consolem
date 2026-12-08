@@ -7,6 +7,7 @@ import { isWhole, sizeOf } from "../../form/detectors/rows";
 import { hasSize } from "../../form/detectors/sections";
 import { detectorShapes, subShapes, swapAreas } from "../../form/detectors/shapes";
 import { useFrame, type Frame } from "../../form/detectors/useFrame";
+import { useMarks } from "../../form/detectors/useMarks";
 import { ZoneFrame } from "../../form/detectors/ZoneFrame";
 import type { FieldSchema } from "../../form/schema";
 import { DeleteDialog } from "../../tree/DeleteDialog";
@@ -60,6 +61,7 @@ export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Pro
     active.flatMap((d) => d.draws),
   );
   // Щёлкнули зону поддетектора в общем списке — открыт он
+  const marks = useMarks(settings);
   const picked = onSub && !open ? frame.shapes.find((s) => s.key === frame.selected)?.owner : undefined;
   const current = open ?? list.subs.find((s) => s.id === picked) ?? null;
 
@@ -67,6 +69,7 @@ export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Pro
     setTab(next);
     setSub(id);
     frame.select(null);
+    marks.select(null);
   };
   const resize = (next: number | null) => {
     setShare(next);
@@ -115,6 +118,7 @@ export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Pro
             frozen={frozen}
             hovered={hovered}
             hidden={!zones}
+            marks={{ drawn: marks, settings }}
             locked={settings.locked}
             onTap={(key) => {
               if (settings.family !== "visitors" || !key.startsWith("visit:") || own.shapes.length < 2) return;
@@ -122,7 +126,7 @@ export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Pro
               toast(t("det.visit.swapped"));
             }}
           />
-          <p className="sub dw-hint">{t(hintOf(settings, frame))}</p>
+          <p className="sub dw-hint">{t(hintOf(settings, frame, marks.selected))}</p>
           {camera && camera.status?.link !== "offline" && <PlayLine frozen={frozen} />}
         </div>
         <ColumnGrip
@@ -138,6 +142,7 @@ export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Pro
             camera={camera}
             settings={settings}
             frame={frame}
+            marks={marks}
             shapes={own.shapes}
             list={list}
             tab={tab}
@@ -162,13 +167,17 @@ export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Pro
   );
 }
 
-function hintOf({ family }: Settings, { draw, areas, selected }: Frame): MessageKey {
+function hintOf({ family }: Settings, { draw, areas, selected }: Frame, mark: string | null): MessageKey {
   if (draw?.tool === "quad") return "det.hint.quad";
-  if (draw?.tool === "line") return "det.hint.line";
-  if (draw && areas.started.length && !areas.drag) return "det.hint.poly";
+  const clicking = areas.started.length > 0 && !areas.drag;
+  if (draw?.tool === "polyline") return clicking ? "det.hint.polyline" : "det.hint.line";
+  if (draw && clicking) return "det.hint.poly";
   if (draw?.key.endsWith("/x")) return "det.hint.subEx";
   if (draw?.key.startsWith("visit:")) return "det.hint.visitDraw";
   if (draw) return draw.key === "ex" ? "det.hint.ex" : "det.hint.in";
+  if (mark?.startsWith("rod")) return "det.hint.rod";
+  if (mark === "human" || mark === "people") return `det.hint.${mark}`;
+  if (mark) return "det.hint.water";
   if (family === "visitors") return "det.hint.visitors";
   if (selected) return "det.hint.selected";
   if (family === "other") return "det.hint.other";

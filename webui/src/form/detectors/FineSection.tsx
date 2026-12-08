@@ -8,6 +8,7 @@ import { fineFields, type FineField, type Settings } from "./family";
 import { Help, NumberInput, NumberRow, SwitchRow } from "./rows";
 import { DrawButton } from "./ShapeRows";
 import type { Frame } from "./useFrame";
+import { useHalf, type PairValue } from "./useHalf";
 import { pointsOf } from "./zones";
 
 const OPEN = "cfg.dwFineOpen";
@@ -26,7 +27,6 @@ const HELP: Record<string, MessageKey> = {
   minTriggers: "det.fine.minTriggers",
   scanWindow: "det.fine.scanWindow",
   similarSearch: "det.fine.similarSearch",
-  humanSize: "det.fine.humanSize",
   speedCalibArea: "det.fine.speedCalib",
 };
 const UNIT: Record<string, MessageKey> = {
@@ -139,22 +139,16 @@ function Choice({ field: { name, type, byDefault }, settings }: Omit<FineProps, 
   );
 }
 
-/** Пара чисел: диапазон, окно в точках, доля кадра. Уходит целиком; обе части пусты — поля нет. */
+/** Пара чисел: диапазон, окно в точках. Уходит целиком; обе части пусты — поля нет. */
 function Pair({ field: { name, type, min = 0, max = 500 }, settings }: Omit<FineProps, "frame">) {
   const t = useT();
   const { values, set, locked, label } = settings;
-  const [half, setHalf] = useState<readonly [number | undefined, number | undefined] | null>(null);
-  const pair = readPair(type, values[name], max);
-  const shown = half ?? pair;
-  const change = (i: 0 | 1, n: number | undefined) => {
-    const next = i ? ([shown[0], n] as const) : ([n, shown[1]] as const);
-    const [a, b] = next;
-    const ready = a === undefined ? b === undefined : b !== undefined && (type !== "range" || a <= b);
-    setHalf(ready ? null : next);
-    if (ready) set(name, a === undefined || b === undefined ? undefined : writePair(type, a, b, values[name]));
-  };
-  const limits =
-    type === "range" ? { min, max } : type === "size" ? { min: 1, max: 10_000 } : { min: 0.5, max: 100, step: 0.5 };
+  const { shown, change } = useHalf(
+    readPair(type, values[name], max),
+    (pair) => set(name, pair && writePair(type, ...pair, values[name])),
+    ([a, b]) => type !== "range" || a <= b,
+  );
+  const limits = type === "range" ? { min, max } : { min: 1, max: 10_000 };
   const texts: readonly [MessageKey, MessageKey] =
     type === "range" ? ["det.size.min", "det.size.max"] : ["det.width", "det.height"];
   return (
@@ -174,30 +168,23 @@ function Pair({ field: { name, type, min = 0, max = 500 }, settings }: Omit<Fine
             />
           </span>
         ))}
-        <span>{t(type === "range" ? "det.speedUnit" : type === "size" ? "det.pixels" : "det.ofFrame")}</span>
+        <span>{t(type === "range" ? "det.speedUnit" : "det.pixels")}</span>
       </span>
       {HELP[name] && <Help>{t(HELP[name])}</Help>}
     </div>
   );
 }
-type PairValue = readonly [number | undefined, number | undefined];
 function readPair(type: FineField["type"], value: unknown, max: number): PairValue {
   if (type === "range") {
     const v = (value ?? {}) as { min?: number; max?: number };
     return [v.min ?? 0, v.max ?? max];
   }
-  if (type === "size") {
-    const v = (value ?? {}) as { width?: number; height?: number };
-    return [v.width, v.height];
-  }
-  const [w, h] = Array.isArray(value) ? (value as number[]) : [];
-  const percent = (n: number | undefined) => (n === undefined ? n : Math.round(n * 1000) / 10);
-  return [percent(w), percent(h)];
+  const v = (value ?? {}) as { width?: number; height?: number };
+  return [v.width, v.height];
 }
 function writePair(type: FineField["type"], a: number, b: number, was: unknown) {
   if (type === "range") return { min: a, max: b };
-  if (type === "size") return { ...(was as object | undefined), width: a, height: b };
-  return [a / 100, b / 100];
+  return { ...(was as object | undefined), width: a, height: b };
 }
 
 function Calibration({ settings: { values, set, locked, label }, frame }: { settings: Settings; frame: Frame }) {

@@ -1,3 +1,4 @@
+import { FormattedMessage } from "react-intl";
 import { useTypeText } from "../../form/detectors/useTypeText";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { editUnit, useDrafts } from "../../core/draft/drafts";
@@ -11,6 +12,9 @@ import { ArchiveSection, ClassSection, SizeSection } from "../../form/detectors/
 import { MetaSections } from "../../form/detectors/MetaSections";
 import { ListSection } from "../../form/detectors/ListSection";
 import type { Sub } from "../../form/detectors/shapes";
+import { HumanSection, PeopleSection, WaterSection } from "../../form/detectors/MarkSections";
+import { RodSection } from "../../form/detectors/RodSection";
+import type { Marks } from "../../form/detectors/useMarks";
 import type { Frame, Shape } from "../../form/detectors/useFrame";
 import { ZoneSection } from "../../form/detectors/ZoneSection";
 import { Switch } from "../../form/Field";
@@ -34,6 +38,7 @@ interface Props {
   camera: Unit | null;
   settings: Settings;
   frame: Frame;
+  marks: Marks;
   /** Фигуры самого детектора */
   shapes: readonly Shape[];
   list: Subs;
@@ -121,7 +126,9 @@ function Head({ unit, camera, settings, list, blocked }: HeadProps) {
       <div className="dw-state">
         {license && <LicenseNote license={license} />}
         {edits ? (
-          <span className="dw-dirty">{t("card.unapplied", { n: edits })}</span>
+          <span className="dw-dirty">
+            <FormattedMessage id="card.unapplied" values={{ n: edits, b: (x) => x }} />
+          </span>
         ) : (
           !license?.lacks && <span className="sub">{t("det.works")}</span>
         )}
@@ -131,7 +138,7 @@ function Head({ unit, camera, settings, list, blocked }: HeadProps) {
 }
 
 function DetectorTab(props: Props) {
-  const { unit, schema, camera, settings, frame, shapes, sizes, onSizes, onAll } = props;
+  const { unit, schema, camera, settings, frame, marks, shapes, sizes, onSizes, onAll } = props;
   const t = useT();
   const type = useTypeText()(unit);
   const { family, builtin } = settings;
@@ -161,6 +168,18 @@ function DetectorTab(props: Props) {
         {all}
       </>
     );
+  if (family === "people" || family === "water") {
+    const Mark = family === "people" ? PeopleSection : WaterSection;
+    return (
+      <>
+        <Mark settings={settings} marks={marks} />
+        <Section title={t("det.main")}>
+          <MainFields {...fields} noSensitivity />
+        </Section>
+        {all}
+      </>
+    );
+  }
   const more = (
     <details className="dw-adv">
       <summary>{t("det.advanced")}</summary>
@@ -194,6 +213,8 @@ function DetectorTab(props: Props) {
       {zones}
       {family === "visitors" && <IndoorCount settings={settings} />}
       <SizeSection settings={settings} shown={sizes} onShow={onSizes} />
+      <RodSection settings={settings} marks={marks} />
+      <HumanSection settings={settings} marks={marks} />
       <Conditions settings={settings} />
       <ListSection settings={settings} />
       <ArchiveSection settings={settings} />

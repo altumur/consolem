@@ -62,7 +62,7 @@ export function MainFields(props: Props) {
       <div className="g">
         <NameField unit={unit} />
         <Fixed label="det.place" value={t(builtin ? "det.place.camera" : "det.place.server")} />
-        {builtin ? (
+        {builtin || values["detectorKind"] === "other" ? (
           <Fixed label="det.type" value={values["detectorKind"] === "other" ? (option?.name ?? type) : type} />
         ) : (
           <Choice

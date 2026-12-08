@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import type { Text, Unit, UnitKind } from "../api/gen/contract.schemas";
 import type { Path, PlanRow } from "../draft/draft";
+import type { useT } from "../i18n/I18n";
 import type { MessageKey } from "../i18n/languages";
 import type { System } from "./system";
 
@@ -29,6 +30,8 @@ export interface ProfileCard {
   menu?: (kind: UnitKind) => readonly CardMenuItem[];
   /** Значения свойств в плане, которые по схеме не прочитать */
   planValues?: Readonly<Record<string, ComponentType<{ value: unknown }>>>;
+  /** То же, когда хватает текста */
+  planWords?: Readonly<Record<string, (value: unknown, t: ReturnType<typeof useT>) => string>>;
   /** Под таблицей плана: чем грозят правки объекта */
   PlanNote?: ComponentType<{ unit: Unit; rows: readonly PlanRow[] }>;
   /** Слова плана о месте правки и его значениях, если схема их не даёт */

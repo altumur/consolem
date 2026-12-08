@@ -3,7 +3,7 @@ import type { Unit, UnitCreate } from "../../../core/api/gen/contract.schemas";
 import type { FieldSchema } from "../../schema";
 import type { DetectorEvent } from "../events";
 import { optionsOf, rivals, type DetectorOption, type Values } from "../family";
-import { lineOf } from "../zones";
+import { polylineOf } from "../zones";
 import type { Drawn, WizardDraft } from "./draft";
 
 /** Что можно создать: вид сервера, вид аналитики или шаблон камеры. */
@@ -137,7 +137,7 @@ export function bodyOf(choice: Choice, kind: string, camera: Unit, draft: Wizard
 }
 
 export const needsLine = ({ values }: Choice, drawn: Drawn | undefined) =>
-  values["detectorKind"] === "linecross" && lineOf(drawn?.values["zone"]) === null;
+  values["detectorKind"] === "linecross" && polylineOf(drawn?.values["zone"]) === null;
 
 /** Событие с камерами словами контракта. */
 export const sameEvent = (a: DetectorEvent, b: { event: string; match: object }) =>

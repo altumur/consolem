@@ -1,4 +1,4 @@
-import { isPoint } from "../frame/geometry";
+import { distance, isPoint } from "../frame/geometry";
 import { isRecord } from "../../core/draft/draft";
 import type { Point } from "../frame/geometry";
 import type { Values } from "./family";
@@ -30,9 +30,54 @@ export function polygonOf(zone: unknown): Point[] | null {
   return points.length > 2 ? points : null;
 }
 export function lineOf(zone: unknown): Point[] | null {
-  if (!isRecord(zone) || zone["shape"] !== "line") return null;
+  const points = polylineOf(zone);
+  return points?.length === 2 ? points : null;
+}
+/** Линия детектора: две точки или ломаная. */
+export function polylineOf(zone: unknown): Point[] | null {
+  if (!isRecord(zone) || (zone["shape"] !== "line" && zone["shape"] !== "polyline")) return null;
   const points = pointsOf(zone["points"]);
-  return points.length === 2 ? points : null;
+  return points.length > 1 ? points : null;
+}
+/** Новые точки линии; название и описание прежние. */
+export const lineZone = (zone: unknown, points: Points) => ({
+  ...(isRecord(zone) && polylineOf(zone) ? named(zone) : {}),
+  shape: points.length > 2 ? "polyline" : "line",
+  points,
+});
+
+/** Название, описание, передняя сторона и пересечение границы. */
+export interface ZoneMeta {
+  name: string;
+  description: string;
+  /** Первая точка передней стороны */
+  frontEdge: number | null;
+  crossing: string;
+}
+export function metaOf(raw: unknown): ZoneMeta {
+  const at = isRecord(raw) ? raw : {};
+  const text = (v: unknown) => (typeof v === "string" ? v : "");
+  return {
+    name: text(at["name"]),
+    description: text(at["description"]),
+    frontEdge: typeof at["frontEdge"] === "number" ? at["frontEdge"] : null,
+    crossing: text(at["crossing"]),
+  };
+}
+/** Одно поле зоны: пустое значение снимает его. */
+export function withMeta(raw: Record<string, unknown>, name: keyof ZoneMeta, value: unknown): Record<string, unknown> {
+  const rest = Object.fromEntries(Object.entries(raw).filter(([key]) => key !== name));
+  return value === "" || value === null ? rest : { ...rest, [name]: value };
+}
+
+/** Та же передняя сторона после новой или удалённой точки; null — её точку удалили. */
+export function frontAfter(was: Points, next: Points, front: number): number | null {
+  if (was.length === next.length) return front;
+  const [longer, shorter] = next.length > was.length ? [next, was] : [was, next];
+  const at = longer.findIndex((p, i) => !shorter[i] || distance(p, shorter[i]) > 0);
+  if (longer === next) return at <= front ? front + 1 : front;
+  if (at === front || at === (front + 1) % was.length) return null;
+  return at < front ? front - 1 : front;
 }
 
 /** Области детектора: первая зона хранится в zone, остальные и исключения — в extraZones. */
@@ -59,7 +104,10 @@ export function zonesOf(areas: readonly Area[], { zone }: Values): { zone: unkno
 }
 function mainZone({ points, raw }: Area) {
   // Прямоугольник, который не трогали, остаётся прямоугольником
-  if (raw["shape"] !== undefined && JSON.stringify(polygonOf(raw)) === JSON.stringify(points)) return raw;
+  const { frontEdge, crossing } = metaOf(raw);
+  // Передняя сторона и пересечение бывают только у многоугольника
+  const plain = frontEdge === null && !crossing;
+  if (raw["shape"] !== undefined && plain && JSON.stringify(polygonOf(raw)) === JSON.stringify(points)) return raw;
   return { ...named(raw), shape: "polygon", points };
 }
 const named = (raw: Record<string, unknown>) =>
