@@ -45,7 +45,7 @@ export function FoundBar({ found: { rows, hits, found }, current, onStep, onShow
   }, [n]);
   const text = picked
     ? t("tree.picked", { n })
-    : found.isPending
+    : found.isPending || found.isPlaceholderData
       ? t("tree.found.busy")
       : found.hasNextPage
         ? t("tree.found.more", { n })
@@ -76,7 +76,7 @@ export function FoundBar({ found: { rows, hits, found }, current, onStep, onShow
             {q ? (
               <>
                 <span className="filt-hint-t">
-                  {at >= 0 ? t("tree.found.at", { i: at + 1, n: list.length }) : text}
+                  {at >= 0 && !found.isPlaceholderData ? t("tree.found.at", { i: at + 1, n: list.length }) : text}
                 </span>
                 <span className="filt-steps">
                   {button(-1)}

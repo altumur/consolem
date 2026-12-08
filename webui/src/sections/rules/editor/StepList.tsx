@@ -22,13 +22,33 @@ interface Asking {
   n: number;
   run: () => void;
 }
+/** Куда встаёт фокус: к новому пункту и за пунктом, который двигают. take новый на каждый раз. */
+interface Focus {
+  index: number;
+  part: "kind" | "up" | "down";
+  take: (el: HTMLElement | null) => void;
+}
 /** Шаги правила или ветки, по порядку. */
 export function StepList({ steps, prefix = "", depth = 0, onChange, ...ctx }: Props) {
   const t = useT();
   const options = useStepOptions(ctx.content, depth);
   const addStep = () => {
     const step = firstStep(options)?.make();
-    if (step) onChange([...steps, step]);
+    if (!step) return;
+    focusOn(steps.length, "kind");
+    onChange([...steps, step]);
+  };
+  const [focus, setFocus] = useState<Focus | null>(null);
+  const focusOn = (index: number, part: Focus["part"]) =>
+    setFocus({ index, part, take: (el) => el?.focus({ preventScroll: part !== "kind" }) });
+  const taker = (index: number, part: Focus["part"]) =>
+    focus?.index === index && focus.part === part ? focus.take : undefined;
+  const move = (i: number, by: 1 | -1) => {
+    const to = i + by;
+    // Пункт встал с краю: на прежней кнопке фокусу места нет
+    const edge = to === 0 || to === steps.length - 1;
+    focusOn(to, by > 0 === edge ? "up" : "down");
+    onChange(moved(steps, i, by));
   };
   // Шаг с ветками убирают или меняют с вопросом: вместе с ним пропадёт вложенное
   const [asking, setAsking] = useState<Asking | null>(null);
@@ -53,6 +73,7 @@ export function StepList({ steps, prefix = "", depth = 0, onChange, ...ctx }: Pr
                   step={step}
                   words={ctx.words}
                   options={options}
+                  ref={taker(i, "kind")}
                   onChange={(next, keeps) => {
                     if (keeps) set(next);
                     else withQuestion("dropBranches", step, () => set(next));
@@ -70,14 +91,16 @@ export function StepList({ steps, prefix = "", depth = 0, onChange, ...ctx }: Pr
                 label={t("rules.stepUp", { n: num })}
                 tip={t("rules.up")}
                 disabled={i === 0}
-                onClick={() => onChange(moved(steps, i, -1))}
+                ref={taker(i, "up")}
+                onClick={() => move(i, -1)}
               />
               <IconButton
                 icon="arrow-down"
                 label={t("rules.stepDown", { n: num })}
                 tip={t("rules.down")}
                 disabled={i === steps.length - 1}
-                onClick={() => onChange(moved(steps, i, 1))}
+                ref={taker(i, "down")}
+                onClick={() => move(i, 1)}
               />
               <IconButton
                 icon="x"

@@ -120,8 +120,8 @@ export function RulePage({ rule }: { rule: Rule }) {
     <>
       <PageHead
         title={
-          <span className="rl-h1" title={rule.name}>
-            <RuleIcon rule={rule} issues={problems} size={14} /> {rule.name}
+          <span className="rl-h1" title={content.name}>
+            <RuleIcon rule={rule} issues={problems} size={14} /> {content.name}
           </span>
         }
         sub={<Summary text={words.summary(content)} full={words.summary(content, true)} />}

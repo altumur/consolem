@@ -80,6 +80,8 @@ test("дерево: ссылка на объект не из папок выкл
 test("избранное: закрыто при загрузке, раскрывается после добавления", async ({ page, openApp }) => {
   await openApp();
   const head = page.getByRole("button", { name: /^Избранное/ });
+  // Числа срезов переносят кнопки на другую строку и сдвигают дерево
+  await expect(page.locator(".ph").getByRole("button", { name: /^Детекторы \d/ })).toBeVisible();
   await page.getByRole("treeitem", { name: "Домен 1" }).first().hover();
   await page.getByRole("button", { name: "В избранное", exact: true }).first().click();
   await expect(page.getByText("«Домен 1» — в избранном")).toBeVisible();

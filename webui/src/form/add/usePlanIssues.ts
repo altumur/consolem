@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { listUnits } from "../../core/api/gen/contract";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { findUnits } from "../../core/units/lists";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { isGbt, plainAddress } from "./device";
 import { useSipUsers } from "./GbtNote";
@@ -40,10 +40,10 @@ function useTaken(values: readonly string[], fields: string): readonly Record<st
   const { data } = useQuery({
     queryKey: ["add", "taken", domainId, fields, list],
     enabled: open && list.length > 0,
-    placeholderData: (was) => was,
-    queryFn: async () => {
-      const pages = await Promise.all(list.map((q) => listUnits({ q, domainId, limit: 50, fields })));
-      return pages.flatMap((p) => p.items.map((u) => u.properties));
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }): Promise<Record<string, unknown>[]> => {
+      const found = await Promise.all(list.map((q) => findUnits({ q, domainId, fields }, 50, signal)));
+      return found.flat().map((u) => u.properties);
     },
   });
   return (list.length && data) || [];

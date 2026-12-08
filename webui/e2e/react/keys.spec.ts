@@ -127,7 +127,7 @@ test("выборка: Ctrl+щелчок берёт открытую папку, 
   await isOpen(page, "Входные группы");
   await row(page, "Видеоаналитика")
     .locator(".nm")
-    .click({ modifiers: ["Control"] });
+    .click({ modifiers: ["ControlOrMeta"] });
   await expect(page.locator("main")).toContainText("2 папки");
   await page.keyboard.press("Escape");
   await isOpen(page, "Видеоаналитика");

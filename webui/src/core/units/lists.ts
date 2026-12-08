@@ -33,20 +33,23 @@ export const kindsOfView = ({ kinds }: Pick<System, "kinds">, view: string) =>
     .map((k) => k.kind)
     .join(",") || NO_KINDS;
 
+/** До max объектов отбора. Пустая страница с nextCursor — ещё не конец: сервер ищет частями. */
+export async function findUnits(params: ListUnitsParams, max: number, signal: AbortSignal): Promise<Unit[]> {
+  const out: Unit[] = [];
+  let cursor: string | undefined;
+  do {
+    const limit = Math.min(max - out.length, 1000);
+    const page = await listUnits({ ...params, limit, ...(cursor && { cursor }) }, { signal });
+    out.push(...page.items);
+    cursor = page.nextCursor;
+  } while (cursor && out.length < max);
+  return out;
+}
+
 /** Начало отбора: не больше max объектов. Пришёл ещё один — это не все, дальше ищет сервер. */
 export const firstUnitsQuery = (params: ListUnitsParams, max: number) =>
   queryOptions({
     queryKey: ["units", "first", params, max],
     staleTime: 0,
-    queryFn: async ({ signal }) => {
-      const out: Unit[] = [];
-      let cursor: string | undefined;
-      do {
-        const limit = Math.min(max + 1 - out.length, 1000);
-        const page = await listUnits({ ...params, limit, ...(cursor && { cursor }) }, { signal });
-        out.push(...page.items);
-        cursor = page.nextCursor;
-      } while (cursor && out.length <= max);
-      return out;
-    },
+    queryFn: ({ signal }) => findUnits(params, max + 1, signal),
   });

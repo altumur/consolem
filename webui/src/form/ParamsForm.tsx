@@ -1,7 +1,9 @@
 import type { ProblemError } from "../core/api/gen/contract.schemas";
 import { pointerPath } from "../core/draft/draft";
+import { useT } from "../core/i18n/I18n";
 import { useFieldError } from "./errorText";
 import { Field } from "./Field";
+import { useFieldText } from "./useFieldText";
 import { entries, isReadOnly, type FieldSchema } from "./schema";
 
 interface Props {
@@ -13,6 +15,8 @@ interface Props {
 }
 /** Поля вне черновика: новый объект, параметры команды. */
 export function ParamsForm({ schema, values, errors, domainId, onChange }: Props) {
+  const t = useT();
+  const { label } = useFieldText();
   const errorText = useFieldError();
   return entries(schema)
     .filter(([, p]) => !p.readOnly && !p["x-future"])
@@ -26,7 +30,7 @@ export function ParamsForm({ schema, values, errors, domainId, onChange }: Props
           value={values[name]}
           readOnly={isReadOnly(p, true)}
           required={schema.required?.includes(name) ?? false}
-          error={error && errorText(error)}
+          error={error && t("field.error", { label: label(name, p), why: errorText(error) })}
           self={{ uid: "", domainId }}
           onChange={(v) => {
             const next = Object.entries({ ...values, [name]: v }).filter(([, x]) => x !== undefined);

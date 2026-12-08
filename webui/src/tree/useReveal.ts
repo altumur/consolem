@@ -11,7 +11,7 @@ import { unitQuery } from "../core/units/queries";
 import { refKey } from "./branchReader";
 import { groupId, treeShape } from "./shape";
 import { setOpen, treeState } from "./treeState";
-import type { useTreeView } from "./useTree";
+import { useTreeView } from "./useTree";
 
 const NO_NAMES = { nofolder: "", unalloc: "", svcs: "", norec: "", asnet: "", asbare: "", unlinked: "" };
 
@@ -66,6 +66,22 @@ const STORAGE_SLICES = new Set<SliceId>(["all", "cam", "srv", "arch"]);
 async function isStorage(client: QueryClient, system: System, id: string): Promise<boolean> {
   const unit = await client.query(unitQuery(id)).catch(() => null);
   return unit !== null && ["vms.archive/1", "vms.volume/1"].some((p) => isOf(system, unit.kind, p));
+}
+
+/** Раскрыть пути ко всем объектам, которые этот срез показывает. */
+export function useShowAll() {
+  const system = useSystem();
+  const { slice, group, view } = useTreeView();
+  return async (ids: readonly string[]) => {
+    const layout = layoutOf(slice, group);
+    const { items } = await getTreePaths({ layout, ids: ids.slice(0, system.limits.idsMax).join(",") }).catch(() => ({
+      items: [],
+    }));
+    const chains = items.flatMap((i) => i.chains).filter((c) => c.length > 0 && isLaidOut(system, c, layout));
+    const { open, pins } = waysTo(system, chains, layout);
+    setOpen(view, open, true);
+    treeState.setState((s) => ({ pinned: new Map([...s.pinned, ...pins]), wish: s.wish + 1 }));
+  };
 }
 
 function viewsFrom({ slices, layouts, kinds }: System, slice: SliceId, group: Grouping) {

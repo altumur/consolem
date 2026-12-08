@@ -3,13 +3,14 @@ import { useState } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
 import { useSystem } from "../../core/kinds/SystemProvider";
-import { useNav } from "../../core/nav/nav";
+import { nav, useNav } from "../../core/nav/nav";
 import { nodePlace } from "../../core/nav/usualTab";
 import { itemOf, rowState, tally, type Job, type JobRow, type RowState } from "../../core/ops/queue";
 import { unitsByIds } from "../../core/units/lists";
 import { useNames } from "../../form/RefField";
 import { useJob } from "../../form/useJob";
 import { useMark } from "../../tree/selection";
+import { useShowAll } from "../../tree/useReveal";
 import { Button } from "../../ui/Button";
 import { csv, saveCsv } from "../../ui/csv";
 import { Dialog } from "../../ui/Dialog";
@@ -30,6 +31,7 @@ export function Report({ job, onClose }: { job: Job; onClose: () => void }) {
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
   const mark = useMark();
+  const showAll = useShowAll();
   const { retry } = useJob();
   const { ok, fail, skip, excl } = tally(job);
   const [filter, setFilter] = useState<Filter>(fail ? "bad" : "all");
@@ -52,8 +54,9 @@ export function Report({ job, onClose }: { job: Job; onClose: () => void }) {
     const [first] = uids;
     onClose();
     if (first === undefined) return;
-    mark(uids, true, { fresh: true, checking: true });
     go(nodePlace(place, first), { link: true });
+    mark(uids, true, { fresh: true, checking: true, shownAt: nav.getState().place });
+    void showAll(uids);
   };
   const save = () => {
     const head = ["plan.object", "bulk.col.server", "bulk.col.step", "queue.col.result", "queue.col.details"] as const;

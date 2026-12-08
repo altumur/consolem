@@ -6,14 +6,14 @@ import { useNav } from "../../core/nav/nav";
 import { dropSecrets, ORDER_TAB, setDraft, startDraft, useDraft } from "../../form/export/draft";
 import { newOrder } from "../../form/export/order";
 import { OrderBody, OrderFoot, OrderTabs } from "../../form/export/OrderForm";
-import { useOrder, useReference } from "../../form/export/useOrder";
+import { useOrder, useOrderReference } from "../../form/export/useOrder";
 import { Icon } from "../../ui/Icon";
 import { Job } from "./Job";
 import { useJobWords, useOpenExport } from "./useExports";
 
 export function ExportPage() {
   const { can } = useSystem();
-  const { data: reference } = useReference();
+  const reference = useOrderReference();
   const job = useOpenExport();
   const words = useJobWords(job ? [job] : []);
   if (job)
@@ -25,7 +25,11 @@ export function ExportPage() {
         </div>
       </>
     );
-  return reference && can("createExport") ? <NewOrder reference={reference} /> : <Head title="" />;
+  return reference && can("createExport") ? (
+    <NewOrder key={reference.fonts[0]?.id} reference={reference} />
+  ) : (
+    <Head title="" />
+  );
 }
 
 function Head({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {

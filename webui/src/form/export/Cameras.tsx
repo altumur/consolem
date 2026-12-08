@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { listUnits } from "../../core/api/gen/contract";
+import { findUnits } from "../../core/units/lists";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useDomainChoice } from "../../core/domain/domain";
 import { useT } from "../../core/i18n/I18n";
@@ -108,6 +108,8 @@ const serverOf = ({ properties }: Unit) => {
 };
 const foldersOf = ({ folders = [] }: Unit) => (folders.length ? folders : [""]);
 
+/** Столько камер показывает список */
+const SHOWN = 200;
 /** Поиск и список по серверам или папкам. */
 function Picker({ chosen, onToggle }: { chosen: string[]; onToggle: (uid: string, on: boolean) => void }) {
   const t = useT();
@@ -118,11 +120,11 @@ function Picker({ chosen, onToggle }: { chosen: string[]; onToggle: (uid: string
   const { data } = useQuery({
     queryKey: ["export", "pick", q, domainId],
     placeholderData: keepPreviousData,
-    queryFn: () =>
-      listUnits({ implements: "vms.camera/1", limit: 200, ...(q && { q }), ...(domainId && { domainId }) }),
+    queryFn: ({ signal }) =>
+      findUnits({ implements: "vms.camera/1", ...(q && { q }), ...(domainId && { domainId }) }, SHOWN + 1, signal),
   });
   const groups = new Map<string, Unit[]>();
-  for (const unit of data?.items ?? [])
+  for (const unit of data?.slice(0, SHOWN) ?? [])
     for (const id of by === "servers" ? serverOf(unit) : foldersOf(unit))
       groups.set(id, [...(groups.get(id) ?? []), unit]);
   const names = useNames([...groups.keys()].filter(Boolean));
@@ -182,7 +184,7 @@ function Picker({ chosen, onToggle }: { chosen: string[]; onToggle: (uid: string
             ))}
           </div>
         ))}
-        {data?.nextCursor !== undefined && (
+        {(data?.length ?? 0) > SHOWN && (
           <p className="sub" style={{ padding: 12 }}>
             {t("list.notAll")}
           </p>

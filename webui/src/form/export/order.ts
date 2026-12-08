@@ -57,6 +57,29 @@ export const NO_SECRETS = { password: "", supervisor: { login: "", password: "" 
 export const FIRST_TITLES: readonly string[] = ["dateTime"];
 const MINUTE = 60_000;
 
+/** Справочник не прочитался: списков нет, пределы — обычные. */
+export const NO_REFERENCE: ExportReference = {
+  formats: [],
+  compression: [],
+  resolutions: [],
+  fpsDivisors: [],
+  titleFields: [],
+  fonts: [],
+  privacyModes: [],
+  destinations: [],
+  limits: {
+    maxCameras: 16,
+    maxPeriods: 1,
+    maxTotalSec: 0,
+    maxFileMbDefault: 4000,
+    maxFileMbMax: 4000,
+    maxActivePerUser: 1,
+    keepSec: 0,
+    linkTtlSec: 0,
+    bookmarkPadSec: 30,
+  },
+};
+
 export function newOrder(start: OrderStart, { limits, fonts }: ExportReference, now: number): Order {
   const font = fonts[0];
   const size = font?.sizes[1] ?? font?.sizes[0];

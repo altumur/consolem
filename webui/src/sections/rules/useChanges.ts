@@ -4,12 +4,14 @@ import { useWord } from "../../core/i18n/useWord";
 import { changesOf, type Show } from "./changes";
 import { hasBranches, isUnitStep, modeOf, plain } from "./model";
 import { same } from "./rebase";
+import { useTimeCondition } from "./useTimeCondition";
 import type { RuleWords } from "./words";
 
 /** Разница двух содержимых правила словами. */
 export function useChanges(words: RuleWords) {
   const t = useT();
   const word = useWord();
+  const time = useTimeCondition(words);
   const yesNo = (v: boolean) => t(v ? "common.yes" : "common.no");
   // Область живая: сегодняшний её состав — не навсегда
   const noted = (text: string, target: RuleTarget | null | undefined, kinds: readonly string[]) => {
@@ -28,7 +30,10 @@ export function useChanges(words: RuleWords) {
   const show: Show = {
     label: (key, n = 0) => t(key, { n }),
     trigger: (x) => noted(words.trigger(x), x.target, words.eventKinds(x)),
-    condition: (x) => noted(words.condition(x), x.target, words.conditionKinds(x.kind)),
+    condition: (x) =>
+      x.kind === "time"
+        ? `${t("rules.cond.time")}: ${time(x.scheduleId)}`
+        : noted(words.condition(x), x.target, words.conditionKinds(x.kind)),
     step: (s, content) => {
       const said = words.step(s, { content });
       const text = isUnitStep(s) ? noted(said, s.target, words.actionKinds(s.action)) : said;

@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { listUnits } from "../core/api/gen/contract";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import { useFavorites } from "../core/favorites";
 import { useT } from "../core/i18n/I18n";
@@ -7,7 +6,7 @@ import { useText } from "../core/i18n/useText";
 import { isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
-import { unitsByIds, unitsQuery } from "../core/units/lists";
+import { findUnits, unitsByIds, unitsQuery } from "../core/units/lists";
 import { searchKinds, setPicked, setStatus, useTreeFilter } from "../tree/filter";
 import { useTreeView } from "../tree/useTree";
 import { kindIcon } from "../ui/kindIcon";
@@ -53,7 +52,7 @@ export function useObjectTargets(q: string, open: boolean): { recent: Target[]; 
     queryKey: ["units", "elsewhere", hardware && slice, group, q],
     enabled: open && q.length > 1 && elsewhere.length > 0,
     staleTime: 0,
-    queryFn: async () => (await listUnits({ q, kind: elsewhere.join(","), limit: FOUND })).items,
+    queryFn: ({ signal }) => findUnits({ q, kind: elsewhere.join(",") }, FOUND, signal),
   }).data;
   // Сервер ищет папку по имени, а человек — и по пути
   const folders = useQuery({

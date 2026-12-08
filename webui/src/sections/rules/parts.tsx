@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode, type Ref } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { nav, useNav } from "../../core/nav/nav";
 import { Switch } from "../../form/Field";
@@ -173,11 +173,20 @@ interface IconButtonProps {
   /** Подсказка, если она короче подписи */
   tip?: string;
   disabled?: boolean;
+  ref?: Ref<HTMLButtonElement> | undefined;
   onClick: () => void;
 }
-export function IconButton({ icon, label, tip = label, disabled, onClick }: IconButtonProps) {
+export function IconButton({ icon, label, tip = label, disabled, ref, onClick }: IconButtonProps) {
   return (
-    <Button small className="btn-icon" aria-label={label} title={tip} disabled={disabled} onClick={onClick}>
+    <Button
+      small
+      className="btn-icon"
+      aria-label={label}
+      title={tip}
+      disabled={disabled}
+      ref={ref ?? null}
+      onClick={onClick}
+    >
       <Icon name={icon} />
     </Button>
   );

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { listUnits } from "../../core/api/gen/contract";
+import { findUnits } from "../../core/units/lists";
 import { useT } from "../../core/i18n/I18n";
 import { isOf } from "../../core/kinds/abilities";
 import { useSystem } from "../../core/kinds/SystemProvider";
@@ -7,7 +7,7 @@ import { useNav } from "../../core/nav/nav";
 import { setQuery } from "../../tree/filter";
 import { isPending, LEVELS, parseInput, searchWords, withValue, type Conditions, type Field } from "./conditions";
 import { useExamples } from "./examples";
-import { useFacets, useKinds } from "./queries";
+import { useFacets, useKinds, useObjects } from "./queries";
 import { keepSearch, refine, useJournal, useSearches } from "./state";
 import { useNames } from "./words";
 
@@ -46,8 +46,21 @@ export function useSuggestions(open: boolean) {
     enabled:
       open && q !== "" && (scope === null || ["camera", "server", "object"].includes(scope)) && searched.length > 0,
     staleTime: 60_000,
-    queryFn: () => listUnits({ q, kind: searched.join(","), limit: 12 }),
-  }).data?.items;
+    queryFn: ({ signal }) => findUnits({ q, kind: searched.join(",") }, 12, signal),
+  }).data;
+
+  // Имена серверов камер, которые могут попасть в подсказки
+  const serverOf = (id: string) => {
+    const unit = names.unit(id) ?? found?.find((u) => u.uid === id);
+    const server = unit && isOf(system, unit.kind, "vms.camera/1") ? unit.properties["serverId"] : undefined;
+    return typeof server === "string" ? server : undefined;
+  };
+  const offered = q === "" ? [] : [...(counts?.deviceId.keys() ?? []), ...(found ?? []).map((u) => u.uid)];
+  const servers = useObjects(offered.flatMap((id) => serverOf(id) ?? []));
+  const withServer = (id: string, type: string) => {
+    const name = servers.get(serverOf(id) ?? "")?.name;
+    return name ? `${type} · ${name}` : type;
+  };
 
   const load = (c: Conditions) => {
     refine(() => c, { typed: "", text: "", event: null });
@@ -114,14 +127,14 @@ export function useSuggestions(open: boolean) {
         .filter((id) => scope !== "camera" || names.isCamera(id))
         .filter((id) => scope !== "server" || names.isServer(id))
         .filter((id) => fits(names.object(id)))
-        .map((id) => [id, { id, label: names.object(id), sub: names.type(id) }]),
+        .map((id) => [id, { id, label: names.object(id), sub: withServer(id, names.type(id)) }]),
     );
     for (const u of found ?? [])
       if (!known.has(u.uid))
         known.set(u.uid, {
           id: u.uid,
           label: u.name,
-          sub: t(isOf(system, u.kind, "vms.camera/1") ? "log.camera" : "log.server"),
+          sub: withServer(u.uid, t(isOf(system, u.kind, "vms.camera/1") ? "log.camera" : "log.server")),
         });
     items = [
       ...(isPending(input)

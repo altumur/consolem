@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type Ref } from "react";
 import type { RuleContent, RuleStep } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useText } from "../../../core/i18n/useText";
@@ -93,13 +93,15 @@ interface Props {
   step: RuleStep;
   words: RuleWords;
   options: readonly StepOption[];
+  ref?: Ref<HTMLSelectElement> | undefined;
   /** keeps — ветки прежнего шага остались */
   onChange: (step: RuleStep, keeps: boolean) => void;
 }
-export function StepKind({ label, step, words, options, onChange }: Props) {
+export function StepKind({ label, step, words, options, ref, onChange }: Props) {
   const t = useT();
   return (
     <GroupedSelect
+      ref={ref}
       label={label}
       value={optionId(step)}
       unknown={isControl(step) ? words.step(step) : t("rules.absent", { name: words.actionHead(step) })}

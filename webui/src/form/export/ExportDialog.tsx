@@ -6,7 +6,7 @@ import { Dialog } from "../../ui/Dialog";
 import { toast } from "../../ui/toasts";
 import { newOrder, type OrderStart } from "./order";
 import { OrderBody, OrderFoot, OrderTabs } from "./OrderForm";
-import { useOrder, useReference } from "./useOrder";
+import { useOrder, useOrderReference } from "./useOrder";
 
 interface Props {
   /** Камеры, отрезок, формат — с чего начать */
@@ -15,8 +15,8 @@ interface Props {
 }
 /** Окно «Экспорт…»: его открывает карточка камеры. Показывать под can("createExport"). */
 export function ExportDialog(props: Props) {
-  const { data } = useReference();
-  return data ? <Loaded {...props} reference={data} /> : null;
+  const reference = useOrderReference();
+  return reference ? <Loaded {...props} reference={reference} /> : null;
 }
 
 function Loaded({ start, reference, onClose }: Props & { reference: ExportReference }) {

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getAccessPolicy, patchAccessPolicy, patchUnit } from "../../core/api/gen/contract";
 import type { AccessPolicy, Unit } from "../../core/api/gen/contract.schemas";
 import { ifMatch } from "../../core/api/request";
@@ -40,14 +40,17 @@ interface Change {
   done?: string;
 }
 
-/** Запись сразу, с «Отменить». Правки идут по очереди: следующая — с версией, которую вернула прежняя. */
-export function useSave() {
+export const useSaving = (id: string) => useIsMutating({ mutationKey: ["options", id] }) > 0;
+
+/** Запись сразу, с «Отменить». id — чья: об этом спросит useSaving. Правки идут по очереди: следующая — с версией, которую вернула прежняя. */
+export function useSave(id?: string) {
   const t = useT();
   const problem = useProblemText();
   const client = useQueryClient();
   const domain = useDomainSchema();
   const save = useMutation({
     scope: { id: "options" },
+    mutationKey: ["options", id],
     mutationFn: async ({ setting, values }: Change) => {
       if (setting.policy) {
         const now = client.getQueryData<AccessPolicy>(POLICY) ?? (await getAccessPolicy());
@@ -73,6 +76,9 @@ export function useSave() {
   });
   const domainsNow = () => client.getQueryData<Unit[]>(DOMAINS) ?? [];
   return (change: Required<Change>) => {
+    // Второй щелчок приходит раньше, чем переключатель станет занят
+    const busy = client.isMutating({ mutationKey: ["options", id] }) > 0;
+    if (busy && change.setting.control.type === "bool") return;
     const policy = client.getQueryData<AccessPolicy>(POLICY);
     const before = change.values.map(([unit]) => [unit, valueOf(change.setting, unit, policy) ?? null] as const);
     save.mutate(change, {
