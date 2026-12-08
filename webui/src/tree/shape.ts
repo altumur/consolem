@@ -5,8 +5,7 @@ import type { Section, TreeShape } from "./rows";
 export type KindsOf = System["kinds"];
 
 /** Группа, которой на сервере нет. */
-export type OwnGroup = "nofolder" | "svcs" | "norec";
-export const OWN_GROUPS: readonly OwnGroup[] = ["nofolder", "svcs", "norec"];
+type OwnGroup = "nofolder" | "svcs" | "norec";
 export const groupId = (group: string, domainId: string) => `${group}:${domainId}`;
 
 // Что срез показывает: x-ui-category.view видов; срез без строки показывает всё

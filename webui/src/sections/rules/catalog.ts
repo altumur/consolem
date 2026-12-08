@@ -21,7 +21,7 @@ export interface EventOption {
   group: Text;
 }
 /** Команда объекта. У правила записан только её код: виды с одним кодом — один пункт, подписи рядом. */
-export interface ActionOption {
+interface ActionOption {
   id: string;
   labels: Text[];
   kinds: string[];
@@ -85,7 +85,7 @@ export function actionFields(
   return { fields: [...fields.values()], required: [...required] };
 }
 
-export type SystemAction = Reference["ruleActions"][number];
+type SystemAction = Reference["ruleActions"][number];
 export const systemKey = (a: { source: string; action: string }) => `${a.source}.${a.action}`;
 
 /** С чего начинают новое событие и новый шаг, пока не выбрали другое */

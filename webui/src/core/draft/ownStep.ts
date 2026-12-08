@@ -1,7 +1,7 @@
 import { addSteps, drafts, dropSteps, useDrafts, type DraftStep } from "./drafts";
 
 /** Шаг карточки над своим объектом, который правкой не записать: перенос, новый объект под ним. */
-export type OwnStep = Omit<DraftStep, "owner" | "op" | "step">;
+type OwnStep = Omit<DraftStep, "owner" | "op" | "step">;
 
 /** Заменить шаги карточки этой операции. */
 export function setOwnSteps(owner: string, op: string, steps: readonly OwnStep[]) {

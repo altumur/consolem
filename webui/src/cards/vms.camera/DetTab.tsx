@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useTypeText } from "../../form/detectors/useTypeText";
+import { isRecord } from "../../core/draft/draft";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { usePending } from "../../core/deletion/deletion";
 import { useT } from "../../core/i18n/I18n";
@@ -19,7 +21,6 @@ import { ModeLine } from "./ModeLine";
 import { useCameraParts, useChildren } from "./useChildren";
 
 const PAGE = 10;
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
 /** Вкладка «Детекторы»: список и встроенный детектор движения. */
 export function DetTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
@@ -202,21 +203,19 @@ function DetectorRow({ detector, type, onRemove }: { detector: Unit; type: strin
 
 function Subdetectors({ uid, onOpen }: { uid: string; onOpen: (uid: string) => void }) {
   const t = useT();
-  const text = useText();
-  const { kinds } = useSystem();
+  const typeText = useTypeText();
   const subs = useChildren(uid) ?? [];
   if (!subs.length) return null;
-  const type = ({ kind, properties }: Unit) => {
-    const code = properties["subdetectorKind"];
-    if (typeof code !== "string") return "";
-    return text(asFields(kinds.get(kind)?.schema).properties?.["subdetectorKind"]?.["x-enum-labels"]?.[code]) || code;
-  };
   return (
     <div className="dw-csub">
       {subs.map((s) => (
         <button key={s.uid} type="button" className="dw-csub-r" onClick={() => onOpen(s.uid)}>
           <span>{s.name}</span>
-          <small>{[type(s), s.properties["enabled"] === false && t("common.off")].filter(Boolean).join(" · ")}</small>
+          <small>
+            {[typeText(s, "subdetectorKind"), s.properties["enabled"] === false && t("common.off")]
+              .filter(Boolean)
+              .join(" · ")}
+          </small>
         </button>
       ))}
     </div>

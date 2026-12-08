@@ -28,8 +28,9 @@ function canonical(v: unknown): string {
 }
 // null и отсутствие — одно и то же: сервер хранит «не задано» отсутствием
 export const same = (a: unknown, b: unknown) => canonical(a ?? null) === canonical(b ?? null);
-const samePath = (a: Path, b: Path) => a.length === b.length && a.every((x, i) => x === b[i]);
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+export const samePath = (a: Path, b: Path) => a.length === b.length && a.every((x, i) => x === b[i]);
+export const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
 
 export function valueAt(of: unknown, path: Path): unknown {
   return path.reduce((v, key) => (isRecord(v) ? v[key] : undefined), of);

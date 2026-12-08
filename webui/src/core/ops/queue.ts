@@ -12,7 +12,7 @@ export interface Job {
   names: ReadonlyMap<string, string>;
 }
 /** Объект, который в операцию не вошёл. */
-export interface LeftOut {
+interface LeftOut {
   name: string;
   reason: string;
 }

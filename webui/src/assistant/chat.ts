@@ -25,7 +25,7 @@ export interface Plan {
   rules?: AssistRuleEdit[];
   order?: AssistExport;
 }
-export interface FileName {
+interface FileName {
   name: string;
   size: number;
 }
@@ -111,7 +111,7 @@ export function current<T extends Entry["type"]>(chat: Pick<Chat, "entries">, ty
   return lastTurn(chat).findLast((e): e is Of<T> => e.type === type) ?? null;
 }
 
-export type ChatState = "run" | "wait" | "err" | "ready" | "";
+type ChatState = "run" | "wait" | "err" | "ready" | "";
 export function stateOf(chat: Chat): ChatState {
   if (chat.turn) return "run";
   if (!chat.unread) return "";

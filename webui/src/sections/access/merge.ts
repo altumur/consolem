@@ -1,4 +1,5 @@
-import { equal, isCodes, isRecord, type AccessState } from "./model";
+import { isRecord } from "../../core/draft/draft";
+import { equal, isCodes, type AccessState } from "./model";
 
 /** Одно и то же изменили и человек, и кто-то на сервере. */
 type OnClash = () => void;

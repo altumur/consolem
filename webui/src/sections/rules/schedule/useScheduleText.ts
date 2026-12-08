@@ -1,8 +1,9 @@
 import { useIntl } from "react-intl";
+import { useWord } from "../../../core/i18n/useWord";
 import type { ScheduleWrite } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useLists } from "../queries";
-import { useWord } from "../words";
+
 import { DAY_MIN, dateOf, hm, type Interval, type Span } from "./math";
 
 /** Расписание словами. */

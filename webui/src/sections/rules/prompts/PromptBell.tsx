@@ -13,7 +13,7 @@ import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { rulesQuery } from "../../../core/rules";
 import { useRoles } from "../queries";
-import { useNow } from "../useNow";
+import { useNow } from "../../../core/now";
 import { beep, sound } from "./sound";
 
 type Answer = "yes" | "no" | "ack";

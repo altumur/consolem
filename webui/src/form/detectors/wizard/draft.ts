@@ -6,7 +6,7 @@ export const STEPS = ["what", "cams", "setup", "rule", "end"] as const;
 export type StepId = (typeof STEPS)[number];
 
 /** Камера, с которой открыли мастер. */
-export interface CameraRef {
+interface CameraRef {
   uid: string;
   name: string;
 }

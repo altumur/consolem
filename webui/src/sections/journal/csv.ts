@@ -7,7 +7,7 @@ const MAX = 50_000;
 /** Excel делит столбцы так, как принято в его языке. */
 export const separatorFor = (locale: string) => (locale.startsWith("ru") ? ";" : ",");
 
-export interface CsvFile {
+interface CsvFile {
   name: string;
   text: string;
   rows: number;

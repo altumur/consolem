@@ -10,7 +10,7 @@ import { TimeInput } from "./TimeInput";
 const pc = (min: number) => `${(min / DAY_MIN) * 100}%`;
 const STEP = 5;
 
-export interface RowSpec {
+interface RowSpec {
   at: ListKey;
   label: string;
   /** Над полосой дня: дата и её поле */

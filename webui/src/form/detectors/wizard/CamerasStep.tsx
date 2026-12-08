@@ -1,10 +1,10 @@
 import { useState } from "react";
+import { modelOf } from "../../../core/units/modelOf";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { Icon } from "../../../ui/Icon";
 import { editWizard, type WizardDraft } from "./draft";
 import { count, matches, type Dimension, type Picked } from "./facets";
-import { modelOf } from "./plan";
 import type { WizardPlan } from "./usePlan";
 
 const SHOWN = 4;
@@ -81,7 +81,7 @@ export function CamerasStep({ draft, plan }: { draft: WizardDraft; plan: WizardP
         </label>
         <span className="dc-cnt">{t("det.wz.chosen", { n: chosen.size })}</span>
       </div>
-      {plan.more && <p className="sub">{t("list.first")}</p>}
+      {plan.more && <p className="sub">{t("list.notAll")}</p>}
       <div className="cp-list">
         {found.map((c) => {
           const note = refusals.get(c.uid) ?? "";

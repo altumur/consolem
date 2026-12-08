@@ -26,7 +26,7 @@ export interface UserLevel {
   by: "unrestricted" | "max" | "join" | "none";
 }
 type Levels = Pick<ReferenceAccess, "levels" | "joins" | "visibleFrom">;
-export interface CameraPlace {
+interface CameraPlace {
   uid: string;
   /** Цепочки папок камеры: своя папка, папка над ней … домен */
   chains: string[][];

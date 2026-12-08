@@ -15,7 +15,7 @@ import { classParts } from "./parts";
 import { useLabel, useNote, useWords } from "./useWords";
 import { useSourceLink, Why } from "./Why";
 
-export interface MatrixRow {
+interface MatrixRow {
   key: string;
   role: AccessRole;
   folder: string;

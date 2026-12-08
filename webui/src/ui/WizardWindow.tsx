@@ -3,7 +3,7 @@ import { Fragment, useEffect, type ReactNode } from "react";
 import { openDialogs } from "./Dialog";
 import { Icon } from "./Icon";
 
-export interface WizardStep {
+interface WizardStep {
   id: string;
   label: string;
   /** До шага можно дойти */

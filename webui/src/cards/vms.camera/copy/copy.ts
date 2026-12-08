@@ -1,3 +1,4 @@
+import { modelOf } from "../../../core/units/modelOf";
 import type { OperationItemRequest, Unit } from "../../../core/api/gen/contract.schemas";
 import { same } from "../../../core/draft/draft";
 
@@ -5,7 +6,7 @@ import { same } from "../../../core/draft/draft";
 export const GROUPS = ["archive", "record", "video", "overlay", "enabled", "folders", "login"] as const;
 export type Group = (typeof GROUPS)[number];
 /** Чего камера не получит: группа или встроенные детекторы */
-export type Missed = Group | "detectors";
+type Missed = Group | "detectors";
 
 export interface Choice {
   source: Unit;
@@ -24,10 +25,6 @@ export interface Change {
 }
 
 const DEFAULT_PRERECORD = 5;
-
-export function modelOf({ properties: { vendor, model } }: Unit): string {
-  return [vendor, model].filter((x) => typeof x === "string" && x !== "").join(" ");
-}
 
 /** Чего из выбранного камера получить не может. */
 export function missedBy({ source, archive, groups, detectors }: Choice, to: Unit): Missed[] {

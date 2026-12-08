@@ -15,7 +15,7 @@ export class ApiError extends Error {
 type Failure = Pick<Problem, "code" | "field" | "params">;
 
 /** Правка принята и применится позже: SERVER_OFFLINE с params.kept — не отказ. */
-export function isKept(problem: Failure | null | undefined): boolean {
+function isKept(problem: Failure | null | undefined): boolean {
   return problem?.code === "SERVER_OFFLINE" && !!problem.params?.["kept"];
 }
 

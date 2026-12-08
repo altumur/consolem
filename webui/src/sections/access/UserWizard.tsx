@@ -24,7 +24,7 @@ export const NEW_USER = {
   mobile: "0",
   password: "",
 };
-export type NewUserForm = typeof NEW_USER;
+type NewUserForm = typeof NEW_USER;
 export const userOfForm = (f: NewUserForm, today: string, rest: Partial<User> = {}) =>
   newUser(f.login.trim(), {
     name: f.name.trim(),

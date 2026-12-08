@@ -12,7 +12,7 @@ import { Icon } from "../../../ui/Icon";
 import { toast } from "../../../ui/toasts";
 import { PageHead } from "../parts";
 import { dayGroupsQuery, useAct, useLists } from "../queries";
-import { useNow } from "../useNow";
+import { useNow } from "../../../core/now";
 import { usePage } from "../view";
 import { GroupRule } from "./GroupRule";
 import { iso, nextDays } from "./math";
@@ -67,7 +67,7 @@ function GroupCard({ group: g }: { group: DayGroup }) {
   const { open } = usePage();
   const act = useAct();
   const pending = usePending(g.id);
-  const now = useNow();
+  const now = useNow(30_000);
   const [deleting, setDeleting] = useState(false);
   const editable = can("putDayGroup") && !pending;
   const uses = schedules.filter((s) => s.overrides.some((o) => o.dayGroupId === g.id));

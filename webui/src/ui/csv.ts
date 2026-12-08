@@ -7,7 +7,7 @@ const cell = (value: string | number, separator: string) => {
 };
 export const unquoteFormula = (text: string) => text.replace(/^'(?=[=+\-@\t\r])/, "");
 
-export type CsvRows = readonly (readonly (string | number)[])[];
+type CsvRows = readonly (readonly (string | number)[])[];
 export const csv = (rows: CsvRows, separator = ",") =>
   rows.map((r) => r.map((v) => cell(v, separator)).join(separator)).join("\r\n");
 

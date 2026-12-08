@@ -21,7 +21,7 @@ interface Overview {
   points: unknown[];
   checkedAt?: string | null;
 }
-export interface Tracking {
+interface Tracking {
   mode?: Mode;
   objectTimeSec?: number;
   overviews?: Overview[];

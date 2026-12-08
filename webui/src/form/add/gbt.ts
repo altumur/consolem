@@ -1,6 +1,6 @@
 import { ipNumber } from "./addresses";
 
-export type GbtError = "empty" | "noServer" | "device" | "port" | "server" | "tail" | "ip";
+type GbtError = "empty" | "noServer" | "device" | "port" | "server" | "tail" | "ip";
 
 /**
  * Адрес GB/T28181: [gbt://]устройство[/порт]@сервер[-локальный IP[/внешний IP]].

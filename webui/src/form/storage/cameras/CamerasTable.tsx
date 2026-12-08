@@ -83,7 +83,7 @@ export function CamerasTable({ place, targets }: Props) {
           pages.setPage(1);
         }}
       />
-      {table.more && <p className="sub">{t("list.first")}</p>}
+      {table.more && <p className="sub">{t("list.notAll")}</p>}
       {found.length > 0 && (
         <SelectedCameras
           table={table}

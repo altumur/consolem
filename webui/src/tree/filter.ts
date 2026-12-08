@@ -24,7 +24,7 @@ interface TreeFilter {
   status: Status | null;
   picked: Picked | null;
 }
-export const treeFilter = createStore<TreeFilter>(() => ({ q: "", exactNumber: false, status: null, picked: null }));
+const treeFilter = createStore<TreeFilter>(() => ({ q: "", exactNumber: false, status: null, picked: null }));
 export const useTreeFilter = <T>(pick: (s: TreeFilter) => T): T => useStore(treeFilter, pick);
 
 export function setQuery(q: string, exactNumber = false) {

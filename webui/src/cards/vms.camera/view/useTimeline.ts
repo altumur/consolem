@@ -1,3 +1,4 @@
+import { useNow } from "../../../core/now";
 import {
   infiniteQueryOptions,
   keepPreviousData,
@@ -13,14 +14,14 @@ import { useSystem } from "../../../core/kinds/SystemProvider";
 import type { Player } from "../../../core/video/player";
 import { toSpan, type Span } from "../../../core/video/spans";
 import { around, covers, DAY, HOUR, scaled, type Range } from "./ticks";
-import { dayStart, useNow } from "./time";
+import { dayStart } from "./time";
 
 export const WINDOWS = { hour: HOUR, hours6: 6 * HOUR, day: DAY, all: null };
 export type Window = keyof typeof WINDOWS;
 
 const PAGE = 500;
 const PAUSE_MS = 350;
-export const EVENTS_MAX = 200;
+const EVENTS_MAX = 200;
 const iso = (ms: number) => new Date(ms).toISOString();
 export const eventMs = (e: JournalEvent) => Date.parse(e.occurredAt ?? e.at);
 
@@ -40,7 +41,7 @@ const spansOf = (pages: TimelinePage[]): Span[] =>
 export function useTimeline(uid: string, player: Player) {
   const client = useQueryClient();
   const { can } = useSystem();
-  const now = useNow();
+  const now = useNow(1000);
   const head = useStore(player.store, (s) => s.head);
   const [range, setRange] = useState<Range>(() => around(Date.now(), HOUR, Date.now()));
   const [zoom, setZoom] = useState(HOUR);

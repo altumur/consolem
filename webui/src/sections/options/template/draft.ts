@@ -2,7 +2,7 @@ import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import type { Edits, FileField } from "./model";
 
-export interface NewFile {
+interface NewFile {
   file: File;
   url: string;
 }

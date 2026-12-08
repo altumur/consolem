@@ -1,8 +1,9 @@
+import { useWord } from "../../core/i18n/useWord";
 import type { RuleContent } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { changesOf, type Show } from "./changes";
 import { hasBranches, modeOf, nestedCount } from "./model";
-import { useWord, type RuleWords } from "./words";
+import { type RuleWords } from "./words";
 
 /** Разница двух содержимых правила словами. */
 export function useChanges(words: RuleWords) {

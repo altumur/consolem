@@ -1,5 +1,6 @@
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useDeferredValue, useRef, useState } from "react";
+import { modelOf } from "../../../core/units/modelOf";
 import { listUnits } from "../../../core/api/gen/contract";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
@@ -7,7 +8,7 @@ import { useProblemText } from "../../../core/i18n/useProblemText";
 import { useNames } from "../../../form/RefField";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
-import { missedBy, modelOf, type Choice } from "./copy";
+import { missedBy, type Choice } from "./copy";
 import { StepTitle } from "./CopyWhat";
 
 const PAGE = 100;

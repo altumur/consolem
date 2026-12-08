@@ -99,7 +99,6 @@ export function deviceKinds(system: Kinds): string[] {
 }
 /** IP-сервер: регистратор или плата ввода-вывода. Профиля у него нет, и консоль знает его по коду вида */
 export const HUB = "ipsrv";
-export const hasHub = ({ kinds }: Kinds) => kinds.get(HUB)?.capabilities?.includes("create") === true;
 
 const schemaOf = ({ kinds }: Kinds, kind: string) => asFields(kinds.get(kind)?.schema);
 /** Схема вида под производителя и модель. */

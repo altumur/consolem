@@ -11,7 +11,7 @@ import { useFacets, useKinds } from "./queries";
 import { keepSearch, refine, useJournal, useSearches } from "./state";
 import { useNames } from "./words";
 
-export interface Suggestion {
+interface Suggestion {
   key: string;
   group: string;
   label: string;

@@ -2,7 +2,7 @@ import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 
 /** Удаление после подтверждения: до конца отсчёта его отменяют. */
-export interface Pending {
+interface Pending {
   key: string;
   ids: readonly string[];
   label: string;

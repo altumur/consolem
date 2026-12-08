@@ -1,3 +1,4 @@
+import { same } from "../values";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import type { FieldSchema } from "../../../form/schema";
 
@@ -10,7 +11,7 @@ export interface Box {
 }
 export const BLOCKS = ["comment", "frame", "time"] as const;
 export const BOXES = [...BLOCKS, "watermark"] as const;
-export type Block = (typeof BLOCKS)[number];
+type Block = (typeof BLOCKS)[number];
 export type BoxId = (typeof BOXES)[number];
 export const FILES = ["backgroundFileId", "watermarkFileId"] as const;
 export type FileField = (typeof FILES)[number];
@@ -67,7 +68,6 @@ export const withBox = (t: Template, id: BoxId, box: Box): Template =>
   id === "watermark" ? { ...t, watermarkArea: box } : { ...t, blocks: { ...t.blocks, [id]: box } };
 
 export type Change = Exclude<keyof Template, "blocks"> | Block;
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** Что изменено. */
 export function changes(before: Template, after: Template): Change[] {
   const fields = Object.keys(EMPTY) as (keyof Template)[];

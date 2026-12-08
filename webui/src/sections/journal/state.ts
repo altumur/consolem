@@ -61,7 +61,7 @@ export function setPageSize(size: number) {
 }
 
 /** Недавние и сохранённые поиски — в этом браузере. */
-export interface SavedSearch {
+interface SavedSearch {
   name: string;
   conditions: Conditions;
 }

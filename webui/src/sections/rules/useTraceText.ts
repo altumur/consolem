@@ -1,4 +1,6 @@
 import { useIntl, type PrimitiveType } from "react-intl";
+import { useWord } from "../../core/i18n/useWord";
+import { isRecord } from "../../core/draft/draft";
 import type {
   RuleCondition,
   RuleFire,
@@ -8,18 +10,17 @@ import type {
   RuleTrigger,
 } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
-import { useIssueText, useWord, type RuleWords } from "./words";
+import { useIssueText, type RuleWords } from "./words";
 
 type Params = Readonly<Record<string, unknown>>;
 
-const isObject = (v: unknown): v is Params => typeof v === "object" && v !== null && !Array.isArray(v);
 const asTrigger = (v: unknown): RuleTrigger | null =>
-  isObject(v) && typeof (v["event"] ?? v["kind"]) === "string"
+  isRecord(v) && typeof (v["event"] ?? v["kind"]) === "string"
     ? ({ source: "unit", target: null, match: {}, event: v["kind"], ...v } as RuleTrigger)
     : null;
 const asCondition = (v: unknown): RuleCondition | null =>
-  isObject(v) && typeof v["kind"] === "string" ? (v as unknown as RuleCondition) : null;
-const isCheck = (v: unknown): v is RuleFireChecksItem => isObject(v) && typeof v["code"] === "string";
+  isRecord(v) && typeof v["kind"] === "string" ? (v as unknown as RuleCondition) : null;
+const isCheck = (v: unknown): v is RuleFireChecksItem => isRecord(v) && typeof v["code"] === "string";
 
 /** Объекты, которые называет трасса: их имён в правиле может не быть. */
 export function traceUnits(fires: readonly RuleFire[]): string[] {
@@ -36,7 +37,7 @@ function idsOf(p: Params | undefined): string[] {
   return [p, ...items].flatMap((x) =>
     typeof x === "string"
       ? [x]
-      : isObject(x)
+      : isRecord(x)
         ? ["deviceId", "viaId"].flatMap((k) => (typeof x[k] === "string" ? [x[k]] : []))
         : [],
   );
@@ -59,7 +60,7 @@ export function useTraceText(words: RuleWords, unitName: (uid: string) => string
     if (name === "target") return "";
     if (name === "check") return isCheck(v) ? check(v) : "";
     if (Array.isArray(v)) return v.map((x) => String(say(name === "roleIds" ? "roleId" : "item", x))).join(", ");
-    if (isObject(v)) return itemWord(v);
+    if (isRecord(v)) return itemWord(v);
     if (typeof v !== "string") return "";
     if (name === "deviceId" || name === "viaId" || name === "item") return unitName(v);
     if (name === "ruleId") return words.rule(v);

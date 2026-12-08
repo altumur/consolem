@@ -18,7 +18,7 @@ export function placeFor(system: System, { uid, kind, domainId }: Host): Place |
   return isOf(system, kind, "core.folder/1") ? { domainId, folderId: uid } : null;
 }
 
-export interface OtherGroup {
+interface OtherGroup {
   id: "service" | "archive" | "plugin" | "acs" | "other";
   kinds: string[];
 }

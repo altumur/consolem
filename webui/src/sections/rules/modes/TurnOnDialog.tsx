@@ -4,7 +4,7 @@ import { useT } from "../../../core/i18n/I18n";
 import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
 import { useLists } from "../queries";
-import { useNow } from "../useNow";
+import { useNow } from "../../../core/now";
 import { MANUAL_MAX, useModes } from "./useModes";
 
 const TERMS = [30, 60, 120, 240, 480] as const;

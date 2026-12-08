@@ -10,7 +10,7 @@ import { RuleRow } from "./RuleRow";
 import { useRuleActions } from "./useRuleActions";
 import { SpecialRows } from "./SpecialRows";
 import { useFires } from "./useFires";
-import { useNow } from "./useNow";
+import { useNow } from "../../core/now";
 import { clearMarks, openDialog, useView, view } from "./view";
 import { useRuleWords } from "./words";
 
@@ -25,7 +25,7 @@ export function RulesAside() {
     .toLowerCase();
   const filter = useView((s) => s.filter);
   const fires = useFires(rules.map((r) => r.id));
-  const now = useNow();
+  const now = useNow(30_000);
   const words = useRuleWords(rules);
   const named = rules.filter((r) => r.name.toLowerCase().includes(q));
   const shown = named.filter((r) => passes(r, filter, fires.has(r.id), now));

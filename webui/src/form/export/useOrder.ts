@@ -15,7 +15,7 @@ const PAUSE = 250;
 
 export const useReference = () => useQuery({ queryKey: ["export", "reference"], queryFn: () => getExportReference() });
 
-export function useGrant(uids: readonly string[]) {
+function useGrant(uids: readonly string[]) {
   const { can } = useSystem();
   const ids = uids.join(",");
   return useQuery({

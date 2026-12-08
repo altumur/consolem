@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
-import { useIntl, type PrimitiveType } from "react-intl";
+import { useWord } from "../../core/i18n/useWord";
 import { listUnits } from "../../core/api/gen/contract";
 import type {
   RuleCondition,
@@ -19,15 +19,6 @@ import { actionFields, actionOptions, eventOf, eventOptions, systemKey } from ".
 import { allSteps, hasBranches, isControl, isEmptyTarget, isUnitStep, unitIds } from "./model";
 import { useLists, useRoles } from "./queries";
 
-/** Слово словаря по коду сервера; кода в словаре нет — запасное. */
-export function useWord() {
-  const intl = useIntl();
-  return useCallback(
-    (key: string, fallback: string, values?: Record<string, PrimitiveType>) =>
-      key in intl.messages ? intl.formatMessage({ id: key }, values) : fallback,
-    [intl],
-  );
-}
 export type Word = ReturnType<typeof useWord>;
 
 /** Подписи полю, которое сервер прислал без подписи. */

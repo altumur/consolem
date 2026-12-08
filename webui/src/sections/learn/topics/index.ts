@@ -20,7 +20,7 @@ export interface Step extends Partial<Act> {
   /** Что сделать до шага, без курсора */
   before?: Act[] | undefined;
 }
-export interface Chapter {
+interface Chapter {
   /** Где начинается глава, на чистых данных. Нет — глава продолжает предыдущую */
   open?: Place | undefined;
   steps: Step[];

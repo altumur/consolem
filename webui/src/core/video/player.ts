@@ -14,7 +14,7 @@ export interface Piece {
   to: number;
   span: Span | undefined;
 }
-export interface PlayerState {
+interface PlayerState {
   state: "idle" | "connecting" | "live" | "retry" | "lost" | "refused" | "archive" | "archiveWait";
   refusal: Refusal | null;
   /** Номер повтора подключения */

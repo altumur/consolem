@@ -2,7 +2,7 @@ import { groupsOf, roleOf, userOf, type AccessState, type User } from "./model";
 import { isAdmin } from "./people";
 
 /** Администратор без всяких сроков: только такой спасает от самоблокировки. Сервер судит так же. */
-export function isLastingAdmin(state: AccessState, user: User): boolean {
+function isLastingAdmin(state: AccessState, user: User): boolean {
   const unr = (id: string) => roleOf(state, id)?.global.unr === true;
   if (!user.enabled || user.expiresDate) return false;
   return (
@@ -12,7 +12,7 @@ export function isLastingAdmin(state: AccessState, user: User): boolean {
 }
 export const lastingAdmins = (state: AccessState) => state.users.filter((u) => isLastingAdmin(state, u));
 
-export type Lockout = "noAdmin" | "notAdmin" | "self";
+type Lockout = "noAdmin" | "notAdmin" | "self";
 /** Чем правка запрёт систему или самого человека. null — не запрёт. */
 export function lockout(before: AccessState, after: AccessState, myId: string, today: string): Lockout | null {
   if (lastingAdmins(before).length && !lastingAdmins(after).length) return "noAdmin";

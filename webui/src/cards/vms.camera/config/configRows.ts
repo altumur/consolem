@@ -1,5 +1,5 @@
 import type { Unit } from "../../../core/api/gen/contract.schemas";
-import { same, shown, type Draft, type Path } from "../../../core/draft/draft";
+import { same, shown, type Draft, type Path, isRecord } from "../../../core/draft/draft";
 import { isReadOnly, solve, type FieldSchema } from "../../../form/schema";
 import { draftValues } from "../../../form/useUnitSchema";
 
@@ -19,8 +19,6 @@ export interface ConfigRow {
 }
 type Drafts = Readonly<Record<string, Draft>>;
 const STREAM_FIELDS = ["res", "fps", "codec", "codecProfile", "bitrateMode", "bitrateKbps", "quality", "gopFrames"];
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 export function readReported(result: Readonly<Record<string, unknown>>): Reported {
   const { streams, properties } = result;

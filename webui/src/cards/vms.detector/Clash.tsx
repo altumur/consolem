@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useTypeText } from "../../form/detectors/useTypeText";
 import { listUnits } from "../../core/api/gen/contract";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
@@ -8,7 +9,6 @@ import { useNav } from "../../core/nav/nav";
 import { allPages } from "../../core/units/queries";
 import { rivals } from "../../form/detectors/family";
 import type { FieldSchema } from "../../form/schema";
-import { useType } from "./useType";
 
 interface Clash {
   /** Детекторы этого сервера, которые не работают вместе с нашим */
@@ -46,7 +46,7 @@ export function useClash(unit: Unit, schema: FieldSchema, camera: Unit | null): 
 
 export function ClashNote({ unit, clash: { units, blocked } }: { unit: Unit; clash: Clash }) {
   const t = useT();
-  const mine = useType(unit);
+  const mine = useTypeText()(unit);
   const go = useNav((s) => s.go);
   const title = !blocked ? "det.clash.second" : isOn(unit) ? "det.clash.both" : "det.clash.cannot";
   return (

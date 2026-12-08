@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTypeText } from "../../form/detectors/useTypeText";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { editUnit, useDrafts } from "../../core/draft/drafts";
 import { useT } from "../../core/i18n/I18n";
@@ -23,7 +24,6 @@ import { ClashNote, useClash } from "./Clash";
 import { RulesTab, useDetectorRules } from "./RulesTab";
 import { SubTab } from "./SubTab";
 import type { Subs } from "./useDetector";
-import { useType } from "./useType";
 
 export type PanelTab = "det" | "sub" | "rules";
 interface Props {
@@ -82,7 +82,7 @@ export function Panel(props: Props) {
 
 function Head({ unit, camera, settings, blocked }: Pick<Props, "unit" | "camera" | "settings"> & { blocked: boolean }) {
   const t = useT();
-  const type = useType(unit);
+  const type = useTypeText()(unit);
   const edits = useDrafts((s) => s.drafts[unit.uid]?.edits.length ?? 0);
   const on = settings.values["enabled"] !== false;
   const observed = unit.status?.observed as { licenseExceeded?: boolean } | undefined;
@@ -131,7 +131,7 @@ function Head({ unit, camera, settings, blocked }: Pick<Props, "unit" | "camera"
 function DetectorTab(props: Props) {
   const { unit, schema, settings, frame, shapes, sizes, onSizes, onAll } = props;
   const t = useT();
-  const type = useType(unit);
+  const type = useTypeText()(unit);
   const { family } = settings;
   const all = (
     <section className="dw-sec dw-all">

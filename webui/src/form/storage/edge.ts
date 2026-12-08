@@ -29,7 +29,7 @@ export interface Gap {
   result: "queued" | "done" | "lost";
 }
 /** Что с репликацией сейчас: даёт сервер. */
-export interface ReplicationStatus {
+interface ReplicationStatus {
   state?: string;
   timeLeftSec?: number | null;
   lastTransferAt?: string | null;

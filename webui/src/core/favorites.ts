@@ -4,7 +4,7 @@ import { createStore } from "zustand/vanilla";
 // Запись общая с прежней консолью
 const KEY = "cfg.favs.v1";
 const MAX = 200;
-export interface Favorite {
+interface Favorite {
   id: string;
   name: string;
   slice: string;

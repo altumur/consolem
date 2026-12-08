@@ -1,4 +1,4 @@
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Своя правка поверх чужой: поля, которые человек изменил, — его, остальные — как теперь на сервере. */
 export function rebase<T extends object>(before: T, mine: T, now: T): T {

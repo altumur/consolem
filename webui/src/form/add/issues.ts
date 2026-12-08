@@ -78,7 +78,7 @@ export function lackIssues(system: Kinds, d: Device): Issue[] {
   return out;
 }
 
-export interface PlanFacts {
+interface PlanFacts {
   /** Серверы без связи */
   offline: ReadonlySet<string>;
   schedules: ReadonlySet<string>;

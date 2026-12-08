@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { useWord } from "../../../core/i18n/useWord";
 import type { RuleContent, RuleStep } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useText } from "../../../core/i18n/useText";
@@ -16,10 +17,10 @@ import {
   systemKey,
 } from "../catalog";
 import { DEPTH_MAX, isControl, isUnitStep } from "../model";
-import { useWord, type RuleWords } from "../words";
+import { type RuleWords } from "../words";
 import { GroupedSelect } from "./GroupedSelect";
 
-export interface StepOption {
+interface StepOption {
   id: string;
   label: string;
   group: string;

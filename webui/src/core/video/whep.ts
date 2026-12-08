@@ -21,7 +21,7 @@ export interface Door {
   token: string;
   expiresAt: string;
 }
-export interface GatewayAnswer {
+interface GatewayAnswer {
   /** 0 — шлюз не ответил */
   status: number;
   /** SDP или тело отказа */

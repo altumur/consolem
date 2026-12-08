@@ -1,7 +1,8 @@
+import { isRecord } from "../../core/draft/draft";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 
 export type Values = Readonly<Record<string, unknown>>;
-export const FAMILIES = [
+const FAMILIES = [
   "motion",
   "linecross",
   "lpr",
@@ -15,7 +16,7 @@ export const FAMILIES = [
   "face",
   "other",
 ] as const;
-export type Family = (typeof FAMILIES)[number];
+type Family = (typeof FAMILIES)[number];
 
 const OWN: ReadonlySet<unknown> = new Set(["motion", "linecross", "lpr", "crowd", "abandoned"]);
 const ANALYTICS: Record<string, Family> = {
@@ -63,7 +64,6 @@ export interface DetectorOption {
   /** Шаблоны, с которыми камера его не включит */
   conflicts: string[];
 }
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const num = (v: unknown) => (typeof v === "number" ? v : null);
 
 export function optionsOf(camera: Pick<Unit, "properties">): DetectorOption[] {
@@ -101,7 +101,7 @@ export interface FineField {
   unless?: string;
 }
 const TRACKERS = ["tracker", "neural"] as const;
-export const FINE: readonly FineField[] = [
+const FINE: readonly FineField[] = [
   {
     name: "stream",
     type: "stream",

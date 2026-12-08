@@ -96,7 +96,7 @@ export function FoundFilter({ filter, items, shown, onChange }: Props) {
           {ip("to")}
         </span>
       </div>
-      {said && <div className="bk-scope-sum on">{t("add.shown", { n: shown, total: items.length })}</div>}
+      {said && <div className="bk-scope-sum on">{t("ui.shownOf", { n: shown, total: items.length })}</div>}
     </div>
   );
 }

@@ -63,7 +63,7 @@ export function showFrom(chapter: ChapterId, step: number, play: boolean) {
 }
 
 /** Шаги от чистых данных до начала главы: она может продолжать предыдущие. */
-export function stepsBefore(chapter: ChapterId): { open: ChapterId; steps: Step[] } {
+function stepsBefore(chapter: ChapterId): { open: ChapterId; steps: Step[] } {
   const steps: Step[] = [];
   for (let at = CHAPTERS.indexOf(chapter); at >= 0; at--) {
     const id = CHAPTERS[at];

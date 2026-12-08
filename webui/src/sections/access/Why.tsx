@@ -12,7 +12,7 @@ import { useGo } from "./useGo";
 import { useWords } from "./useWords";
 
 /** Переход к месту, где задано значение. */
-export function useSource() {
+function useSource() {
   const go = useGo();
   return {
     folder: (roleId: string, folder: string, cls: string, inFolder = false) => {

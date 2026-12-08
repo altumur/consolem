@@ -5,7 +5,7 @@ import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { Card, PageHead } from "../parts";
 import { useLists } from "../queries";
-import { useNow } from "../useNow";
+import { useNow } from "../../../core/now";
 import { ModeRow } from "./ModeRow";
 import { overlapOf } from "./overlap";
 import { TurnOnDialog } from "./TurnOnDialog";
@@ -19,7 +19,7 @@ export function ModesPage() {
   const { can } = useSystem();
   const { modes, current, schedules, groups } = useLists();
   const { name, bySchedule, offRules, save, toSchedule } = useModes();
-  const now = useNow();
+  const now = useNow(30_000);
   // undefined — окно закрыто, null — «Обычная работа»
   const [turning, setTurning] = useState<string | null | undefined>();
   const mode = modes.find((m) => m.id === current?.modeId);

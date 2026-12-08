@@ -1,3 +1,4 @@
+import { modelOf } from "../../../core/units/modelOf";
 import type { Unit, UnitCreate } from "../../../core/api/gen/contract.schemas";
 import type { FieldSchema } from "../../schema";
 import type { DetectorEvent } from "../events";
@@ -17,8 +18,6 @@ export interface Choice {
   cameras: number;
   models: string[];
 }
-export const modelOf = ({ properties: { vendor, model } }: Unit) =>
-  [vendor, model].filter((x) => typeof x === "string" && x !== "").join(" ");
 
 /** Всё, что предлагает мастер. Сначала серверные, потом то, что объявили камеры. */
 export function choicesOf(

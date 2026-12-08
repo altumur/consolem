@@ -21,7 +21,7 @@ interface Settings {
   labels?: string[];
 }
 /** Что с записью сейчас: даёт сервер. */
-export interface RecordState {
+interface RecordState {
   state?: string;
   reason?: string;
   replicaLagSec?: number;

@@ -61,7 +61,7 @@ export function EdgeFacets({ lines, filter, shown, total, onChange }: Props) {
           })}
         </div>
       ))}
-      <div className={on ? "bk-scope-sum on" : "bk-scope-sum"}>{t("eov.shown", { n: shown, total })}</div>
+      <div className={on ? "bk-scope-sum on" : "bk-scope-sum"}>{t("ui.shownOf", { n: shown, total })}</div>
     </div>
   );
 }

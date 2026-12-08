@@ -1,11 +1,12 @@
+import { isRecord } from "../../core/draft/draft";
 import type { ReferenceAccess } from "../../core/api/gen/contract.schemas";
 import { emptyRights, newRole } from "./edits";
 import type { Folders } from "./levels";
-import { isCodes, isRecord, roleOf, type AccessRole, type AccessState } from "./model";
+import { isCodes, roleOf, type AccessRole, type AccessState } from "./model";
 
 /** Класс доступа камер: мастер роли задаёт права на папки только для него. */
 export const CAMERAS = "cam";
-export const MAX_DEPTH = 2;
+const MAX_DEPTH = 2;
 /** Папки, которые показывает мастер роли. */
 export const wizardFolders = (folders: Folders, domain: string | null | undefined) =>
   [...folders.values()].filter((f) => f.depth <= MAX_DEPTH && (!domain || f.domain === domain));

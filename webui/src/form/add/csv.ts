@@ -116,7 +116,7 @@ export function decodeCsv(buffer: ArrayBuffer): string {
   return codes.map((c) => String.fromCodePoint(c)).join("");
 }
 
-export type CsvProblem = "identifier" | "archive" | "folder" | "twice";
+type CsvProblem = "identifier" | "archive" | "folder" | "twice";
 export interface CsvDevice {
   device: Partial<Device>;
   /** Нет адреса, производителя или модели: строку не берут */

@@ -1,4 +1,4 @@
-import { isRecord } from "./model";
+import { isRecord } from "../../core/draft/draft";
 
 interface Key {
   id: string;

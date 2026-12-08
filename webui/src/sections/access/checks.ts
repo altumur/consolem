@@ -2,7 +2,7 @@ import type { ReferenceAccess } from "../../core/api/gen/contract.schemas";
 import type { MessageKey } from "../../core/i18n/languages";
 import type { AccessState } from "./model";
 
-export const isTaken = (list: readonly { name: string }[], name: string) =>
+const isTaken = (list: readonly { name: string }[], name: string) =>
   list.some((x) => x.name.trim().toLowerCase() === name.trim().toLowerCase());
 export const nameProblem = (list: readonly { name: string }[], name: string): MessageKey | null =>
   !name.trim() ? "access.fillIn" : isTaken(list, name) ? "access.nameTaken" : null;

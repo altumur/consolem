@@ -10,7 +10,7 @@ import { Confirm } from "../../../ui/Confirm";
 import { Dialog } from "../../../ui/Dialog";
 import { toast } from "../../../ui/toasts";
 import { SCHEDULE_KEYS, useAct, useLists } from "../queries";
-import { useNow } from "../useNow";
+import { useNow } from "../../../core/now";
 import { MainCard } from "./MainCard";
 import { scheduleError, writeOf } from "./math";
 import { SpecialDays } from "./SpecialDays";
@@ -24,7 +24,7 @@ export function ScheduleDialog({ schedule, onClose }: { schedule: Schedule; onCl
   const { can } = useSystem();
   const { rules, modes } = useLists();
   const act = useAct();
-  const now = new Date(useNow());
+  const now = new Date(useNow(30_000));
   const pending = usePending(schedule.id);
   const { draft, dirty } = useScheduleDraft(schedule, writeOf(schedule));
   const [asking, setAsking] = useState(false);

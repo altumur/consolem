@@ -1,3 +1,4 @@
+import { isRecord } from "../../core/draft/draft";
 import type { AccessUserWrite, Catalog, Role, RoleRow, UserGroup } from "../../core/api/gen/contract.schemas";
 
 export type User = AccessUserWrite;
@@ -44,8 +45,6 @@ export const groupsOf = (state: AccessState, userId: string) => indexOf(state).g
 export const groupOf = (state: AccessState, id: string) => state.groups.find((g) => g.id === id);
 export const catalogOf = (state: AccessState, id: string | null | undefined) => state.catalogs.find((c) => c.id === id);
 
-export const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
 export const isCodes = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 
 // Перечни прав — множества: порядок не значит ничего. «Не задано» — нет ключа, null, "" , false и пустой перечень

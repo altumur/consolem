@@ -16,10 +16,10 @@ interface NavState extends Trail {
   step: (by: number) => void;
 }
 
-export type Nav = StoreApi<NavState>;
+type Nav = StoreApi<NavState>;
 
 /** История переходов. Ходит через history браузера: его кнопки и Alt+←/→ делают то же. Адрес страницы не меняется. */
-export function createNav(win: Pick<Window, "history" | "location" | "addEventListener">): Nav {
+function createNav(win: Pick<Window, "history" | "location" | "addEventListener">): Nav {
   const start = parseLink(win.location.hash) ?? { app: "hw" };
   const store = createStore<NavState>((set, get) => ({
     ...visit({ steps: [], pos: -1 }, start),

@@ -24,7 +24,7 @@ import { firesQuery, useAct, versionsQuery } from "./queries";
 import { rebase } from "./rebase";
 import { RuleIcon, useRuleMenu } from "./RuleRow";
 import { StatusBand } from "./StatusBand";
-import { useNow } from "./useNow";
+import { useNow } from "../../core/now";
 import { useSave } from "./editor/useSave";
 import { usePage } from "./view";
 import { useRuleWords } from "./words";
@@ -44,7 +44,7 @@ export function RulePage({ rule }: { rule: Rule }) {
   const { can } = useSystem();
   const { tab: wanted, openTab } = usePage();
   const tab = TABS.find((x) => x === wanted) ?? "cfg";
-  const now = useNow();
+  const now = useNow(30_000);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [plan, setPlan] = useState(false);
   const [dialog, setDialog] = useState<"test" | "run" | null>(null);

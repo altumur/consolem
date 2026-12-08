@@ -23,10 +23,10 @@ export interface MoreRow extends RowBase {
   ref: BranchRef;
   state: "ready" | "busy" | "failed";
 }
-export interface SkeletonRow extends RowBase {
+interface SkeletonRow extends RowBase {
   type: "skeleton";
 }
-export interface NoteRow extends RowBase {
+interface NoteRow extends RowBase {
   type: "note";
   note: "domainOffline";
 }

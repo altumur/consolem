@@ -40,7 +40,7 @@ export function FieldList({ rows }: { rows: Row[] }) {
 }
 
 /** Строка значения поля объекта: черновик поверх сервера. */
-export function useFieldRow(unit: Unit): (path: Path, schema: FieldSchema, label?: string) => Row {
+function useFieldRow(unit: Unit): (path: Path, schema: FieldSchema, label?: string) => Row {
   const t = useT();
   const fieldText = useFieldText();
   const valueText = useValueText();

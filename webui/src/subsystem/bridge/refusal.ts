@@ -4,7 +4,7 @@ import type { useT } from "../../core/i18n/I18n";
 import type { MessageKey } from "../../core/i18n/languages";
 import type { Json } from "../messages";
 
-export type RefusalCode =
+type RefusalCode =
   | "NOT_SUPPORTED"
   | "VALIDATION_FAILED"
   | "PERMISSION_DENIED"

@@ -1,7 +1,7 @@
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import type { Draft } from "../../../core/draft/draft";
 
-export interface Web {
+interface Web {
   enabled: boolean;
   httpPort: number | undefined;
   httpsPort: number | undefined;
@@ -25,7 +25,7 @@ const DEFAULTS: Web = {
   rtspHttpPort: 8554,
   onvifPort: 8081,
 };
-export const PORTS = ["httpPort", "httpsPort", "rtspPort", "rtspHttpPort", "onvifPort"] as const;
+const PORTS = ["httpPort", "httpsPort", "rtspPort", "rtspHttpPort", "onvifPort"] as const;
 export type Port = (typeof PORTS)[number];
 
 const edits = (draft: Draft | undefined) => draft?.edits.filter((e) => e.path[1] === "webServer") ?? [];
@@ -39,7 +39,7 @@ export const lastEdit = (draft: Draft | undefined) => edits(draft).at(-1)?.path[
 
 export const certificateOf = ({ status }: Unit) => status?.observed?.["webCertificate"] ?? null;
 export const hasHttps = (unit: Unit) => certificateOf(unit) !== null;
-export interface Reserved {
+interface Reserved {
   from: number;
   to: number;
 }

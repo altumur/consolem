@@ -13,7 +13,7 @@ export interface Change {
 }
 export const NO_CHANGE: Change = { values: {}, template: null, addTo: null, removeFrom: null, action: null };
 
-export type Reason = "offline" | "busy" | "foreign" | "noArchive" | "refused";
+type Reason = "offline" | "busy" | "foreign" | "noArchive" | "refused";
 export interface Skip {
   unit: Unit;
   reason: Reason;

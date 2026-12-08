@@ -13,7 +13,7 @@ import { NasFields, NasPath, useNasOwner, VolumeFields } from "./VolumeFields";
 import { defaultVolume, nasProblem, str, volumeProblem, type VolumePlace, type VolumeProps } from "./volume";
 
 /** Новый том в окне: что уже выбрал человек. */
-export interface VolumeDraft {
+interface VolumeDraft {
   source: "new" | "found";
   /** Набранное поверх места по умолчанию */
   edits: VolumeProps;

@@ -1,3 +1,5 @@
+import { isPoint } from "../frame/geometry";
+import { isRecord } from "../../core/draft/draft";
 import type { Point } from "../frame/geometry";
 import type { Values } from "./family";
 
@@ -10,8 +12,6 @@ export interface Area {
   raw: Readonly<Record<string, unknown>>;
 }
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
-const isPoint = (v: unknown): v is Point => Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === "number");
 export const pointsOf = (v: unknown): Point[] => (Array.isArray(v) ? v.filter(isPoint) : []);
 
 export const box = (x0: number, y0: number, x1: number, y1: number): Point[] => [
