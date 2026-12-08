@@ -53,15 +53,23 @@ export function FoundDevices({ map, pick, hit }: Props & { hit: (...texts: strin
   );
 }
 
+interface ChipProps extends Props {
+  words: RuleWords;
+  kinds: readonly string[];
+  inTree: boolean;
+}
 /** Выбранное, чего в дереве окна нет: отдельные устройства и удалённое. */
-export function PickChips({ map, pick, words, inTree }: Props & { words: RuleWords; inTree: boolean }) {
+export function PickChips({ map, pick, words, kinds, inTree }: ChipProps) {
   const t = useT();
   const inMap = new Set(map.devices.map((u) => u.uid));
+  // Событие сервера: строка сервера в окне — сам сервер, у прежней цели-области строки нет
+  const servers = words.noun(kinds) === "server";
   const chips = [
     ...pick.value.include.flatMap((i) => {
       const tok = tokOf(i);
       const known = map.byId.has(i.uid);
-      const shown = i.area === undefined ? inTree && inMap.has(i.uid) : known && !(inTree && i.area === "folder");
+      const rowless = (inTree && i.area === "folder") || (servers && i.area === "server");
+      const shown = i.area === undefined ? (inTree || servers) && inMap.has(i.uid) : known && !rowless;
       if (shown) return [];
       const name = i.area === undefined ? (map.byId.get(i.uid)?.name ?? words.unit(i.uid)) : words.area(i.area, i.uid);
       return [{ key: tok, label: known ? name : `⚠ ${name}`, bad: !known, drop: () => pick.toggle(tok) }];

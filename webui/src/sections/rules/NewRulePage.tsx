@@ -159,7 +159,7 @@ export function NewRulePage({ start, template, copy, unit }: Props) {
         {tab === "hist" && <HistoryTab name={content.name} versions={[]} whyNot={undefined} onRestore={null} />}
       </div>
       <RuleFoot
-        was={{ ...blank, runAt: null, owner: content.owner, serverId: content.serverId }}
+        was={{ ...blank, enabled: false, runAt: null, owner: content.owner, serverId: content.serverId }}
         content={content}
         words={words}
         problems={problems}

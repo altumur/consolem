@@ -191,8 +191,8 @@
         "do": "click"
       },
       {
-        "ru": "Создаём правило. Консоль создаёт его выключенным: правило не сработает, пока вы его не включите.",
-        "en": "Create the rule. The console creates it turned off, so the rule does not run until you turn it on.",
+        "ru": "Создаём правило. Консоль создаёт его в состоянии «Работает»: правило начнёт работать после «Применить».",
+        "en": "We create the rule. The console creates it in the “Running” state: the rule starts to work after “Apply”.",
         "at": "dialog > button Создать правило",
         "do": "click"
       },
@@ -239,8 +239,8 @@
         "do": "click"
       },
       {
-        "ru": "Консоль сохранила правило выключенным. Включите его здесь, когда будете готовы.",
-        "en": "The console saved the rule turned off. Turn it on here when you are ready.",
+        "ru": "Консоль сохранила правило, и оно работает. Выключить его можно здесь.",
+        "en": "The console saved the rule, and it works. You can turn it off here.",
         "at": "css:#main > group Состояние правила"
       },
       {

@@ -57,7 +57,7 @@ test("правило из шаблона: с ошибкой включённым
   await page.getByRole("radio", { name: /Открыть шлагбаум/ }).click();
   await page.getByRole("button", { name: "Создать правило" }).click();
   await page.getByLabel("Название").fill("Въезд");
-  await page.getByRole("radio", { name: "Работает" }).click();
+  await expect(page.getByRole("radio", { name: "Работает" })).toBeChecked();
   await expect(page.getByText("«Управлять реле»: не выбрано устройство")).toBeVisible();
   const plan = page.getByRole("button", { name: /^Показать план/ });
   const apply = page.getByRole("dialog").getByRole("button", { name: /^Применить/ });
@@ -176,8 +176,11 @@ test("событие списка номеров: список и запись �
     .getAttribute("value");
   await event.selectOption(plate);
   await page.getByLabel("Список", { exact: true }).selectOption({ label: "Автопарк" });
-  await page.getByLabel("Найти запись").fill("Фургон 2");
-  await page.getByLabel("Запись списка").selectOption("p-0102");
+  await page.getByRole("combobox", { name: "Запись", exact: true }).fill("Фургон 2");
+  await page
+    .getByRole("option", { name: /Фургон 2/ })
+    .first()
+    .click();
   await page.getByRole("button", { name: /^Показать план/ }).click();
   await page
     .getByRole("dialog")
@@ -197,7 +200,7 @@ test("новое правило с нуля: движение и запись, �
   await page.getByRole("radio", { name: /По событию/ }).click();
   await page.getByRole("button", { name: "Далее" }).click();
   await page.getByRole("button", { name: "Создать правило" }).click();
-  await page.getByRole("button", { name: "Добавить событие" }).click();
+  await page.getByLabel("Добавить событие").selectOption({ label: "Детектор: движение" });
   await page.getByRole("button", { name: "Добавить…", exact: true }).click();
   const event = page.getByLabel("Событие 1");
   await expect(event.locator("option:checked")).toHaveText("Детектор: движение");
@@ -217,6 +220,7 @@ test("новое правило с нуля: движение и запись, �
   await expect(page.getByText(/^Нужен объект JSON/)).toBeVisible();
   await expect(json).toHaveValue("");
 
+  await page.getByRole("radio", { name: "Выключено" }).click();
   await page.getByRole("button", { name: /^Показать план/ }).click();
   await page
     .getByRole("dialog")
@@ -242,4 +246,96 @@ test("возврат версии поверх неприменённой пра
   await back.click();
   await page.getByRole("dialog").getByRole("button", { name: "Сбросить и перейти" }).click();
   await expect(page.getByRole("dialog", { name: /^План/ })).toBeVisible();
+});
+
+test("поля события по схеме: диапазон, ошибка границ, пробный запуск", async ({ page, openApp, stand }) => {
+  await openApp();
+  await openRules(page);
+  await page.getByRole("button", { name: "Правило", exact: true }).click();
+  await page.getByRole("button", { name: "Далее" }).click();
+  await page.getByRole("radio", { name: /Лицо в списке — тревога/ }).click();
+  await page.getByRole("button", { name: "Создать правило" }).click();
+  await page.getByLabel("Название").fill("Лицо 50–70");
+  await page.getByRole("button", { name: "Выбрать камеру…" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("textbox").fill("Главный вход");
+  await dialog
+    .getByRole("checkbox", { name: /^Главный вход/ })
+    .first()
+    .click();
+  await dialog.getByRole("button", { name: "Готово" }).click();
+
+  const from = page.getByLabel("Возраст, лет: от");
+  await from.fill("80");
+  await page.getByLabel("Возраст, лет: до").fill("70");
+  await page.getByLabel("Возраст, лет: до").blur();
+  await expect(page.locator(".rl-fn .rl-err")).toHaveText("Значение «от» больше значения «до». Исправьте границы.");
+  await from.fill("50");
+  await from.press("Enter");
+  await expect(page.locator(".rl-fn .rl-err")).toHaveCount(0);
+  await page.getByLabel("Пол", { exact: true }).selectOption({ label: "Пол: мужской" });
+  await page.getByLabel("Лицо живое").selectOption({ label: "Лицо живое: нет" });
+  await page.getByRole("button", { name: /^Показать план/ }).click();
+  await dialog.getByRole("button", { name: /^Применить/ }).click();
+  await expect(page.getByText("Правило создано:")).toBeVisible();
+  const rule = (await ruleOf(stand.url, "Лицо 50–70")) as unknown as {
+    enabled: boolean;
+    triggers: { match: object }[];
+  };
+  expect(rule.enabled).toBe(true);
+  expect(rule.triggers[0]?.match).toEqual({
+    presence: "yes",
+    age: { min: 50, max: 70 },
+    gender: 2,
+    liveness: false,
+  });
+
+  await page.getByRole("button", { name: "Пробный запуск" }).click();
+  const age = dialog.getByLabel("Возраст", { exact: true });
+  await expect(age).toHaveValue("60");
+  await dialog.getByRole("button", { name: "Запустить пробно" }).click();
+  const came = dialog.getByText(/возраст от 50 до 70 лет.* пришло/);
+  await expect(came).toBeVisible();
+  await dialog.getByRole("button", { name: "Изменить условия" }).click();
+  await age.fill("30");
+  await dialog.getByRole("button", { name: "Запустить пробно" }).click();
+  await expect(dialog.getByText(/возраст 30 лет/).first()).toBeVisible();
+  await expect(came).toHaveCount(0);
+});
+
+test("нагрузка сервера: поиск по значению, «вне диапазона», один сервер", async ({ page, openApp }) => {
+  await openApp();
+  await openRules(page);
+  await row(page, "Вход на видеостене по движению").click();
+  await page.getByLabel("Событие 1").click();
+  await page.keyboard.type("диск");
+  const found = page.locator(".cbx-o", { hasText: "Сервер: порог нагрузки" });
+  await expect(found.locator(".cbx-why")).toHaveText("есть значение «диск»");
+  await found.click();
+  await expect(page.getByLabel("Диск")).toHaveCount(0);
+  await page.getByLabel("Что", { exact: true }).selectOption({ label: "Что: диск" });
+  await expect(page.getByLabel("Диск")).toBeVisible();
+  await page.getByLabel("Что", { exact: true }).selectOption({ label: "Что: процессор" });
+  await expect(page.getByLabel("Диск")).toHaveCount(0);
+  await page.getByLabel("Как меняется").selectOption({ label: "Как меняется: вышло из диапазона" });
+  await page.getByLabel("Мин, %").fill("20");
+  await page.getByLabel("Макс, %").fill("80");
+  await page.getByRole("button", { name: "Выбрать сервер…" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("treeitem", { name: /^Все серверы домена/ }).first()).toBeVisible();
+  await dialog.locator('[role=treeitem][aria-level="3"]').first().click();
+  await dialog.getByRole("button", { name: "Готово" }).click();
+  await expect(page.getByText(/вне диапазона от 20 до 80 %/).first()).toBeVisible();
+});
+
+test("событие расписания: поиск по имени, выбор, просмотр", async ({ page, openApp }) => {
+  await openApp();
+  await openRules(page);
+  await row(page, "Вход на видеостене по движению").click();
+  await page.getByLabel("Событие 1").click();
+  await page.keyboard.type("рабочие дни");
+  await page.locator(".cbx-o", { hasText: "Расписание: начало или конец" }).click();
+  await page.getByLabel("Расписание", { exact: true }).selectOption({ label: "Рабочие дни" });
+  await page.getByRole("button", { name: "Посмотреть…" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Рабочие дни");
 });

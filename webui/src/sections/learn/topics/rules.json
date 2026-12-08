@@ -31,23 +31,22 @@
         "at": "dialog > radio С нуля ^ css:label"
       },
       {
-        "ru": "Создаём правило. Оно создаётся выключенным и не сработает, пока вы его не включите.",
-        "en": "Create the rule. It is created turned off and does not run until you turn it on.",
+        "ru": "Создаём правило. Оно создаётся в состоянии «Работает» и начнёт работать после «Применить».",
+        "en": "We create the rule. The rule is created in the “Running” state and starts to work after “Apply”.",
         "at": "dialog > button Создать правило",
         "do": "click"
       },
       {
-        "ru": "Блок «Если» говорит, что случилось. Добавляем событие.",
-        "en": "The “If” block says what happened. Add an event.",
-        "at": "css:#main > button Добавить событие",
-        "do": "click"
-      },
-      {
-        "ru": "Вид события выбирают в этом списке. Выбираем движение.",
-        "en": "Choose the event type in this list. Choose motion.",
-        "at": "css:#main > select Событие 1",
+        "ru": "Блок «Если» говорит, что случилось. В списке «Добавить событие…» выбираем движение.",
+        "en": "The “If” block tells what happened. In the “Add an event…” list we select motion.",
+        "at": "css:#main > select Добавить событие",
         "do": "choose",
         "text": "Детектор: движение"
+      },
+      {
+        "ru": "Событие добавлено. Вид события можно сменить в этом списке.",
+        "en": "The event is added. You can change the event type in this list.",
+        "at": "css:#main > select Событие 1"
       },
       {
         "ru": "Осталось сказать, на какой камере ждать движение.",
@@ -240,8 +239,8 @@
         "do": "click"
       },
       {
-        "ru": "Правило сохранено, но ещё выключено. Сначала включите «Только журнал» и посмотрите запуски, затем выберите «Работает».",
-        "en": "The rule is saved but still off. First turn on “Log only” and look at the runs, then choose “Running”.",
+        "ru": "Правило сохранено и работает. Чтобы сначала посмотреть запуски, выберите «Только журнал».",
+        "en": "The rule is saved and it works. To see the runs first, select “Log only”.",
         "at": "css:#main > group Состояние правила"
       }
     ]
@@ -275,8 +274,8 @@
         "do": "click"
       },
       {
-        "ru": "Создаём правило. Оно создаётся выключенным и не сработает, пока вы его не включите.",
-        "en": "Create the rule. It is created turned off and does not run until you turn it on.",
+        "ru": "Создаём правило. Оно создаётся в состоянии «Работает» и начнёт работать после «Применить».",
+        "en": "We create the rule. The rule is created in the “Running” state and starts to work after “Apply”.",
         "at": "dialog > button Создать правило",
         "do": "click"
       },
@@ -350,22 +349,16 @@
     },
     "steps": [
       {
-        "ru": "Начинаем с шаблона «Движение — запись». Добавляем второе событие в блок «Если».",
-        "en": "Start with the template “Motion — recording”. Add a second event to the “If” block.",
-        "at": "css:#main > button Добавить событие",
-        "do": "click"
+        "ru": "Начинаем с шаблона «Движение — запись». Добавляем второе событие в блок «Если»: в списке «Добавить событие…» выбираем «Детектор: дым».",
+        "en": "We start with the “Motion — record” template. We add a second event to the “If” block: in the “Add an event…” list we select “Detector: smoke”.",
+        "at": "css:#main > select Добавить событие",
+        "do": "choose",
+        "text": "Детектор: дым"
       },
       {
         "ru": "Второе событие связано с первым: переключатель говорит, нужно любое из событий или все.",
         "en": "The second event is linked to the first one: the switch tells if any event is enough or all are necessary.",
         "at": "css:#main > group События"
-      },
-      {
-        "ru": "Выбираем второе событие: дым.",
-        "en": "Choose the second event: smoke.",
-        "at": "css:#main > select Событие 2",
-        "do": "choose",
-        "text": "Детектор: дым"
       },
       {
         "ru": "Вторая строка подписана «или»: правило запускает любое из событий.",

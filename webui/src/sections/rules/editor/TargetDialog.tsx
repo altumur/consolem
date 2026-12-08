@@ -108,7 +108,7 @@ function PickDialog({
         <>
           {tree(t("rules.target.areas"), rows.foundAreas(hit), t("rules.target.noAreas"))}
           <div className="rl-pk-g">{t("rules.target.devices")}</div>
-          <PickChips map={map} pick={pick} words={words} inTree={false} />
+          <PickChips map={map} pick={pick} words={words} kinds={kinds} inTree={false} />
           <FoundDevices map={map} pick={pick} hit={hit} />
         </>
       );
@@ -117,14 +117,14 @@ function PickDialog({
         <>
           {tree(t("rules.target.areas"), rows.areas())}
           <div className="rl-pk-g">{t("rules.target.single")}</div>
-          <PickChips map={map} pick={pick} words={words} inTree={false} />
+          <PickChips map={map} pick={pick} words={words} kinds={kinds} inTree={false} />
           <p className="sub">{t("rules.target.typeName")}</p>
         </>
       );
     return (
       <>
         {tree(t("rules.target.tree"), rows.devices())}
-        <PickChips map={map} pick={pick} words={words} inTree />
+        <PickChips map={map} pick={pick} words={words} kinds={kinds} inTree />
       </>
     );
   };

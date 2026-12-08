@@ -134,7 +134,13 @@ export function useRuleWords(
     const option = eventOf(events, x);
     return option ? text(option.event.label) : `unit/${x.event}`;
   };
-  const fields = useEventWords({ events, named, unit, schedule });
+  const fields = useEventWords({
+    events,
+    named,
+    unit,
+    schedule,
+    schedules: schedules.filter((s) => !s.owner).map((s) => s.name),
+  });
   const { matched } = fields;
   /** Событие без устройства */
   const event = (x: Pick<RuleTrigger, "event" | "match">): string => joined([eventLabel(x), matched(x)]);

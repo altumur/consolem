@@ -16,9 +16,11 @@ interface Tools {
   named: ReturnType<typeof useNamed>;
   unit: (uid: string) => string;
   schedule: (id: string) => string;
+  /** Имена общих и встроенных расписаний: по ним ищут событие расписания */
+  schedules: readonly string[];
 }
 /** Поля события словами. */
-export function useEventWords({ events, named, unit, schedule }: Tools) {
+export function useEventWords({ events, named, unit, schedule, schedules }: Tools) {
   const t = useT();
   const text = useText();
   const { messages } = useIntl();
@@ -89,9 +91,11 @@ export function useEventWords({ events, named, unit, schedule }: Tools) {
   };
   /** Что ещё найдёт событие в списке: значения его полей */
   const find = (o: EventOption): string => {
-    const listed = o.key === "other" ? [] : eventFields(o, {}).filter((f) => f.type === "enum");
+    const fields = eventFields(o, {});
+    const names = fields.some((f) => f.type === "sched") ? schedules : [];
+    const listed = o.key === "other" ? [] : fields.filter((f) => f.type === "enum");
     const words = listed.flatMap((f) => Object.values(named(f.name, f.schema)["x-enum-labels"] ?? {}).map(text));
-    return [...new Set(words.filter((w) => w.length > 1))].join("|");
+    return [...new Set([...words, ...names].filter((w) => w.length > 1))].join("|");
   };
   return {
     label,
