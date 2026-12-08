@@ -3,7 +3,7 @@ import { useT } from "../../core/i18n/I18n";
 import { nav, useNav } from "../../core/nav/nav";
 import { Switch } from "../../form/Field";
 import { Button } from "../../ui/Button";
-import { Dialog } from "../../ui/Dialog";
+import { Confirm } from "../../ui/Confirm";
 import { Icon, type IconName } from "../../ui/Icon";
 import { pageOption } from "../../core/nav/rulesPage";
 import { usePage } from "./view";
@@ -240,25 +240,14 @@ export function LeaveGuard({ dirty, title, children }: LeaveProps) {
   if (!held) return null;
   const stay = () => nav.setState({ held: null });
   return (
-    <Dialog
+    <Confirm
       title={title ?? t("rules.leave.title")}
+      action={t("rules.leave.go")}
+      cancel={t("rules.leave.stay")}
+      onConfirm={held}
       onClose={stay}
-      foot={
-        <>
-          <Button onClick={stay}>{t("rules.leave.stay")}</Button>
-          <Button
-            primary
-            onClick={() => {
-              stay();
-              held();
-            }}
-          >
-            {t("rules.leave.go")}
-          </Button>
-        </>
-      }
     >
       {children ?? <p>{t("rules.leave.text")}</p>}
-    </Dialog>
+    </Confirm>
   );
 }

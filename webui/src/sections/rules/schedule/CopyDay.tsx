@@ -22,6 +22,7 @@ export function CopyDay({ schedule, day, onChange }: Props) {
   const others = DAYS.map((_, i) => i).filter((i) => i !== day);
   const all = picked.length === others.length;
   const label = t("rules.sch.copyDay", { day: text.dow(day + 1) });
+  const hint = t("rules.sch.copyDayHint");
   const copy = () => {
     const list = schedule.week[day] ?? [];
     onChange({ ...schedule, week: schedule.week.map((l, i) => (picked.includes(i) ? list : l)) });
@@ -37,15 +38,15 @@ export function CopyDay({ schedule, day, onChange }: Props) {
     >
       <Popover.Trigger
         render={
-          <button type="button" className="btn s btn-icon sch-cpb" aria-label={label} title={label}>
+          <button type="button" className="btn s btn-icon sch-cpb" aria-label={label} title={hint}>
             <Icon name="copy" />
           </button>
         }
       />
       <Popover.Portal>
-        <Popover.Positioner sideOffset={4} align="end" style={{ zIndex: 50 }}>
+        <Popover.Positioner sideOffset={6} align="end" style={{ zIndex: 50 }}>
           <Popover.Popup className="sch-pop" style={{ position: "static" }}>
-            <b>{label}</b>
+            <b>{t("rules.sch.copyFrom", { day: text.dayName(day + 1) })}</b>
             <div className="sch-pdays">
               {DAYS.map((d, i) => (
                 <button

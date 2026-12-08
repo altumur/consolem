@@ -2,11 +2,10 @@ import { useId } from "react";
 import { useWord } from "../../core/i18n/useWord";
 import type { Scenario } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
-import { RefField } from "../../form/RefField";
 import { Button } from "../../ui/Button";
 import { Card, NumberInput } from "./parts";
+import { ScenarioCamera } from "./ScenarioCamera";
 
-const CAMERA = { "x-ref": { implements: ["vms.camera/1"] } };
 const VALID = 30;
 const RATE = 6;
 
@@ -14,30 +13,25 @@ interface Props {
   domainId: string;
   fresh: boolean;
   row: Scenario;
+  name: (uid: string) => string;
   /** Виды событий, которые понимают сценарии */
   kinds: readonly string[];
   onChange: (row: Scenario) => void;
   onSave: () => void;
   onClose: () => void;
 }
-export function ScenarioForm({ domainId, fresh, row, kinds, onChange, onSave, onClose }: Props) {
+export function ScenarioForm({ domainId, fresh, row, name, kinds, onChange, onSave, onClose }: Props) {
   const t = useT();
   const word = useWord();
   const id = useId();
   const { when, then } = row;
   const camera = (side: "when" | "then") => (
-    <div>
-      <label htmlFor={id + side}>{t(`rules.between.${side}`)}</label>
-      <RefField
-        id={id + side}
-        schema={CAMERA}
-        multiple={false}
-        bad={false}
-        self={{ uid: "", domainId }}
-        value={row[side].deviceId ? [row[side].deviceId] : []}
-        onChange={([deviceId = ""]) => onChange({ ...row, [side]: { ...row[side], deviceId } })}
-      />
-    </div>
+    <ScenarioCamera
+      label={t(`rules.between.${side}`)}
+      domainId={domainId}
+      picked={row[side].deviceId && name(row[side].deviceId)}
+      onPick={(deviceId) => onChange({ ...row, [side]: { ...row[side], deviceId } })}
+    />
   );
   const number = (label: string, value: number, max: number, set: (n: number) => void) => (
     <div>
@@ -45,7 +39,6 @@ export function ScenarioForm({ domainId, fresh, row, kinds, onChange, onSave, on
       <NumberInput label={label} value={value} min={1} max={max} onChange={set} />
     </div>
   );
-  const ready = row.name.trim() !== "" && when.deviceId !== "" && then.deviceId !== "";
   return (
     <Card title={t(fresh ? "rules.between.new" : "rules.between.one")}>
       <div className="g2">
@@ -106,12 +99,12 @@ export function ScenarioForm({ domainId, fresh, row, kinds, onChange, onSave, on
             type="checkbox"
             checked={row.enabled !== false}
             onChange={(e) => onChange({ ...row, enabled: e.target.checked })}
-          />{" "}
+          />
           {t("rules.between.enabled")}
         </label>
       </div>
       <div className="rl-foot">
-        <Button small primary disabled={!ready} onClick={onSave}>
+        <Button small primary onClick={onSave}>
           {t("rules.between.apply")}
         </Button>{" "}
         <Button small onClick={onClose}>

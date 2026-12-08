@@ -206,8 +206,8 @@ function RowBody({ row, list, schedule, onChange, children }: RowProps) {
                 <button
                   type="button"
                   className="lk sch-x"
-                  aria-label={t("rules.sch.drop")}
-                  title={t("rules.sch.drop")}
+                  aria-label={t("rules.sch.dropInterval")}
+                  title={t("rules.sch.dropInterval")}
                   onClick={() => set(list.toSpliced(i, 1))}
                 >
                   <Icon name="x" size={12} />

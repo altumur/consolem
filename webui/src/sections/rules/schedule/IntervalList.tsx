@@ -124,8 +124,8 @@ function Row({ group: { interval, days }, n, onTime, onDays }: RowProps) {
         <button
           type="button"
           className="lk sch-x"
-          aria-label={t("rules.sch.drop")}
-          title={t("rules.sch.drop")}
+          aria-label={t("rules.sch.dropInterval")}
+          title={t("rules.sch.dropInterval")}
           onClick={() => onDays([])}
         >
           <Icon name="x" size={12} />

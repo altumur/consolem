@@ -8,10 +8,20 @@ export interface ClosedPrompt {
   answer: string | null;
   by: string | null;
 }
-const KEPT = 4;
-export const closedPrompts = createStore<{ list: readonly ClosedPrompt[] }>(() => ({ list: [] }));
+const KEPT = 50;
+interface Prompts {
+  list: readonly ClosedPrompt[];
+  /** На сколько часы сервера впереди своих. Задержка только уменьшает разницу: верна наибольшая */
+  ahead: number | null;
+}
+export const closedPrompts = createStore<Prompts>(() => ({ list: [], ahead: null }));
 
-export function noteClosed({ type, entityId, payload }: StreamMessage) {
+export function noteClock(at: string) {
+  const ahead = Date.parse(at) - Date.now();
+  if (ahead > (closedPrompts.getState().ahead ?? -Infinity)) closedPrompts.setState({ ahead });
+}
+export function noteClosed({ type, entityId, payload, at }: StreamMessage) {
+  noteClock(at);
   if (type !== "prompt.closed" || !entityId) return;
   const text = (name: string) => {
     const v = payload?.[name];
