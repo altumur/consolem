@@ -14,15 +14,27 @@ import { usePageHeight } from "../ui/usePageHeight";
 import { usePages } from "../ui/usePages";
 import { UnitBadge } from "./UnitBadge";
 
-interface Props {
-  title: string;
+interface RowsProps {
   list: readonly Unit[] | null;
   empty: string;
+  /** Подсказка поиска */
+  find?: string;
+}
+interface Props extends RowsProps {
+  title: string;
   /** Кнопка в заголовке */
   action?: ReactNode;
 }
 /** Объекты под объектом: найти и открыть. */
-export function ChildList({ title, list, empty, action }: Props) {
+export function ChildList({ title, action, ...rest }: Props) {
+  return (
+    <Card title={title} mark={action}>
+      <ChildRows {...rest} />
+    </Card>
+  );
+}
+
+export function ChildRows({ list, empty, find }: RowsProps) {
   const t = useT();
   const text = useText();
   const { kinds } = useSystem();
@@ -34,7 +46,7 @@ export function ChildList({ title, list, empty, action }: Props) {
   const rows = usePageHeight(pages);
   const open = (u: Unit) => go({ app: "hw", node: u.uid, tab: "gen" }, { link: true });
   return (
-    <Card title={title} mark={action}>
+    <>
       {list === null ? (
         t("common.loading")
       ) : !list.length ? (
@@ -42,7 +54,7 @@ export function ChildList({ title, list, empty, action }: Props) {
       ) : (
         <>
           <SearchBox
-            placeholder={t("kids.find")}
+            placeholder={find ?? t("kids.find")}
             value={query}
             onChange={(q) => {
               setQuery(q);
@@ -77,6 +89,6 @@ export function ChildList({ title, list, empty, action }: Props) {
           <Pager {...pages} noun={t("kids.noun", { n: found.length })} />
         </>
       )}
-    </Card>
+    </>
   );
 }

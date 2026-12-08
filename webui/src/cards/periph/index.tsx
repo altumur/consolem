@@ -26,8 +26,15 @@ function PeriphCard({ unit }: { unit: Unit }) {
         schema={schema}
         title={t("periph.title")}
         head={<EnabledLine unit={unit} onSwitch={switchChannel} />}
-        fields={["name", "kind", "channel", "inputType"]}
+        fields={["name", "kind", "channel"]}
         labels={{ channel: t("periph.number") }}
+        more={
+          mic && (
+            <div className="cm-sel">
+              <UnitFields unit={unit} schema={schema} fields={["inputType"]} grid="" />
+            </div>
+          )
+        }
       >
         {!mic && (
           <UnitFields

@@ -2,7 +2,12 @@ import { expect, test } from "vitest";
 import type { Rule, RuleTarget, UnitKind } from "../../core/api/gen/contract.schemas";
 import { usesOf } from "./uses";
 
-const kind = { kind: "camera", events: [{ id: "motion" }], actions: [{ id: "record" }] } as unknown as UnitKind;
+const kind = {
+  kind: "camera",
+  implements: ["vms.camera/1"],
+  events: [{ id: "motion" }],
+  actions: [{ id: "record" }],
+} as unknown as UnitKind;
 const target = (uid: string): RuleTarget => ({ include: [{ uid }], exclude: [], gone: [], fromEvent: false });
 const event = { ...target("x"), include: [], fromEvent: true };
 const on = (code: string, uid: string, kinds?: string[]) => ({

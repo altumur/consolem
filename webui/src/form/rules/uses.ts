@@ -14,8 +14,12 @@ export function usesOf(rule: Rule, kind: UnitKind, uid: string, places: Places):
     (kinds?.includes(kind.kind) ?? kind.events?.some((e) => e.id === event) === true) && reaches(target, uid, places);
   const uses: Use[] = [];
   for (const x of rule.triggers) if (fires(x)) uses.push({ what: "event", code: x.event, values: x.match });
+  // Условие — о камерах: вход и выход оно касается, только если назвало их само
+  const isCamera = kind.implements?.includes("vms.camera/1") === true;
+  const named = (c: RuleCondition) => c.target?.include.some((i) => i.uid === uid) === true;
   for (const c of rule.conditions)
-    if (reaches(c.target, uid, places)) uses.push({ what: "condition", code: c.kind, condition: c });
+    if (isCamera ? reaches(c.target, uid, places) : named(c))
+      uses.push({ what: "condition", code: c.kind, condition: c });
   for (const s of flatSteps(rule.steps)) {
     if ("control" in s) {
       if (s.control !== "waitEvent") continue;

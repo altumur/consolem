@@ -1,12 +1,16 @@
-import { useState } from "react";
+import { useId, useState } from "react";
+import { useIntl } from "react-intl";
 import type { Unit } from "../../core/api/gen/contract.schemas";
-import { shown } from "../../core/draft/draft";
+import { shown, type Path } from "../../core/draft/draft";
 import { editUnit, useDrafts } from "../../core/draft/drafts";
 import { useT } from "../../core/i18n/I18n";
-import { useSystem } from "../../core/kinds/SystemProvider";
+import { useText } from "../../core/i18n/useText";
+import { EditSections, type EditSection } from "../../form/EditSections";
+import { Switch } from "../../form/Field";
+import { pathsOf } from "../../form/FieldList";
 import { entries, type FieldSchema } from "../../form/schema";
-import { UnitFields } from "../../form/UnitCard";
-import { Card } from "../../ui/Card";
+import { unitLabel } from "../../form/useValueText";
+import { Labelled } from "../../ui/Labelled";
 import { matches } from "../../ui/pages";
 import { SearchBox } from "../../ui/SearchBox";
 import { channelNo, type TabProps } from "./parts";
@@ -22,19 +26,36 @@ export function BoardTab({ unit, schema, parts }: TabProps) {
   const [query, setQuery] = useState("");
   const fields = entries(schema).filter(([, p]) => p["x-ui-tab"]?.key === BOARD_TAB);
   const ranges = fields.find(([name]) => name === RANGES)?.[1];
-  const plain = fields.map(([name]) => name).filter((name) => name !== RANGES);
+  const plain = fields.filter(([name]) => name !== RANGES);
   const rows = parts.channels.filter((c) => matches(query, c.name, channelNo(c)));
-  return (
-    <>
-      {plain.length > 0 && (
-        <Card title={t("ips.poll")}>
-          <UnitFields unit={unit} schema={schema} fields={plain} />
-          <p className="sub">{t("ips.pollNote")}</p>
-          <p className="sub">{t("ips.reportNote")}</p>
-        </Card>
-      )}
-      {ranges && (
-        <Card title={t("ips.ranges")} mark={<span className="sub">{parts.channels.length}</span>}>
+  const items: EditSection[] = [];
+  if (plain.length)
+    items.push({
+      id: "poll",
+      title: t("ips.poll"),
+      edits: pathsOf(plain),
+      body: (editing) => (
+        <div className={editing ? undefined : "cs-ro"}>
+          {plain.map(([name, p]) =>
+            p.type === "boolean" ? (
+              <ReportSwitch key={name} unit={unit} path={["properties", name]} schema={p} locked={!editing} />
+            ) : (
+              <div className="g g-form" key={name}>
+                <Poll unit={unit} path={["properties", name]} schema={p} locked={!editing} />
+              </div>
+            ),
+          )}
+        </div>
+      ),
+    });
+  if (ranges)
+    items.push({
+      id: "ranges",
+      title: t("ips.ranges"),
+      mark: <span className="sub">{parts.channels.length}</span>,
+      edits: [PATH],
+      body: (editing) => (
+        <div className={editing ? undefined : "cs-ro"}>
           <div className="ips-bar">
             <SearchBox placeholder={t("ips.findChannel")} value={query} onChange={setQuery} />
           </div>
@@ -61,7 +82,14 @@ export function BoardTab({ unit, schema, parts }: TabProps) {
                     <td className="ips-no">{channelNo(c)}</td>
                     <td className="ips-nm">{c.name}</td>
                     {DIMENSIONS.map((d) => (
-                      <RangeCell key={d} unit={unit} channel={c} dimension={d} limits={limitsOf(ranges, d)} />
+                      <RangeCell
+                        key={`${d} ${String(editing)}`}
+                        unit={unit}
+                        channel={c}
+                        dimension={d}
+                        limits={limitsOf(ranges, d)}
+                        locked={!editing}
+                      />
                     ))}
                   </tr>
                 ))}
@@ -76,11 +104,73 @@ export function BoardTab({ unit, schema, parts }: TabProps) {
             </table>
           </div>
           <div className="ips-foot">
-            {t("ips.shown", { n: rows.length, total: parts.channels.length })} {t("ips.rangesNote")}
+            {`${t("ips.shown", { n: rows.length, total: parts.channels.length })} ${t("ips.rangesNote")}`}
           </div>
-        </Card>
+        </div>
+      ),
+    });
+  return <EditSections unit={unit} page="ipsrv.iob" items={items} />;
+}
+
+interface FieldProps {
+  unit: Unit;
+  path: Path;
+  schema: FieldSchema;
+  locked: boolean;
+}
+/** Период опроса: пустой — как у драйвера. */
+function Poll({ unit, path, schema, locked }: FieldProps) {
+  const t = useT();
+  const text = useText();
+  const { messages } = useIntl();
+  const value = useDrafts((s) => shown(unit, s.drafts[unit.uid], path)) ?? schema.default;
+  const { minimum = 0, maximum = Infinity, "x-ui-unit": unitName } = schema;
+  const bad = typeof value === "number" && (value < minimum || value > maximum);
+  return (
+    <Labelled label={text(schema["x-label"])}>
+      {(id) => (
+        <>
+          <div className="gb-in">
+            <input
+              id={id}
+              type="number"
+              min={minimum}
+              max={maximum}
+              className={bad ? "dev-bad" : undefined}
+              aria-invalid={bad}
+              placeholder={t("ips.pollDriver")}
+              disabled={locked}
+              value={typeof value === "number" ? value : ""}
+              onChange={(e) => editUnit(unit, path, e.target.value === "" ? undefined : Number(e.target.value))}
+            />
+            <span>{unitName && unitLabel(messages, unitName)}</span>
+          </div>
+          <p className={bad ? "sub dev-addr-warn" : "sub"} aria-live="polite">
+            {bad ? t("ips.range.err.limits", { min: minimum, max: maximum }) : t("ips.pollNote")}
+          </p>
+        </>
       )}
-    </>
+    </Labelled>
+  );
+}
+
+function ReportSwitch({ unit, path, schema, locked }: FieldProps) {
+  const t = useT();
+  const text = useText();
+  const id = useId();
+  const on = (useDrafts((s) => shown(unit, s.drafts[unit.uid], path)) ?? schema.default) === true;
+  return (
+    <div className="dev-model-sw">
+      <span className="cs-send">
+        <Switch on={on} labelId={id} disabled={locked} onChange={() => editUnit(unit, path, !on)} />
+        <span className="cs-send-t" id={id}>
+          {text(schema["x-label"])}
+        </span>
+      </span>
+      <p className="sub" aria-live="polite">
+        {t(on ? "ips.reportOn" : "ips.reportOff")}
+      </p>
+    </div>
   );
 }
 
@@ -94,11 +184,11 @@ interface CellProps {
   channel: Unit;
   dimension: Dimension;
   limits: Range;
+  locked: boolean;
 }
 /** «От» и «до» канала. Пара с ошибкой в черновик не идёт. */
-function RangeCell({ unit, channel, dimension, limits }: CellProps) {
+function RangeCell({ unit, channel, dimension, limits, locked }: CellProps) {
   const t = useT();
-  const { can } = useSystem();
   const list = asRanges(useDrafts((s) => shown(unit, s.drafts[unit.uid], PATH)));
   const no = Number(channelNo(channel));
   const saved = list.find((x) => x.channel === no)?.[dimension];
@@ -117,7 +207,7 @@ function RangeCell({ unit, channel, dimension, limits }: CellProps) {
       className={error ? "dev-bad" : undefined}
       aria-invalid={error !== null}
       aria-label={t(`ips.range.${side}`, { what: t(`ips.${dimension}`), name: channel.name })}
-      disabled={!can("patchUnit")}
+      disabled={locked}
       value={typed[side]}
       onChange={(e) => change({ ...typed, [side]: e.target.value })}
     />

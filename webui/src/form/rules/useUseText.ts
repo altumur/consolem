@@ -27,7 +27,8 @@ export function useUseText(unit: Unit, rules: readonly Rule[]) {
     const fields = asFields(kind?.events?.find((e) => e.id === id)?.params).properties ?? {};
     const more = Object.entries(match).flatMap(([key, v]) => {
       if (!isSet(v)) return [];
-      return [fields[key]?.["x-ref"] && typeof v === "string" ? name(v) : valueText(fields[key] ?? {}, v)];
+      if (fields[key]?.["x-ref"] && typeof v === "string") return [name(v)];
+      return [id === "io.input" && v === "active" ? t("cam.rules.active") : valueText(fields[key] ?? {}, v)];
     });
     return [eventLabel(id), more.join(" ")].filter(Boolean).join(" · ");
   };

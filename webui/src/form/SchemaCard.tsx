@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import type { Unit, UnitKind } from "../core/api/gen/contract.schemas";
 import { shown } from "../core/draft/draft";
 import { editUnit, useDrafts } from "../core/draft/drafts";
@@ -7,6 +7,7 @@ import { useText } from "../core/i18n/useText";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { PluginLink } from "../subsystem/PluginLink";
 import { Commands } from "./Commands";
+import { Discovery, discoverAction } from "./Discovery";
 import { asFields, entries, tabsOf, type FieldSchema, type Tab } from "./schema";
 import { SchemaFields } from "./SchemaFields";
 import { StateCard } from "./StateCard";
@@ -15,8 +16,18 @@ import { StateCard } from "./StateCard";
 export const schemaTabs = (schema: FieldSchema): Tab[] => tabsOf(entries(schema));
 const ENABLED = "enabled";
 
+interface Props {
+  unit: Unit;
+  schema: FieldSchema;
+  tab: string;
+  /** Поля, которые рисуют children */
+  hide?: readonly string[];
+  /** Под полями первой вкладки */
+  children?: ReactNode;
+}
+
 /** Карточка объекта по схеме вида: поля, команды, состояние. Вид незнакомый — только просмотр. */
-export function SchemaCard({ unit, schema, tab }: { unit: Unit; schema: FieldSchema; tab: string }) {
+export function SchemaCard({ unit, schema, tab, hide = [], children }: Props) {
   const t = useT();
   const text = useText();
   const { kinds, can } = useSystem();
@@ -26,6 +37,7 @@ export function SchemaCard({ unit, schema, tab }: { unit: Unit; schema: FieldSch
   const current = tabs.find((x) => x.id === tab) ?? tabs[0];
   if (!current) return null;
   const first = current === tabs[0];
+  const search = kind && discoverAction(kind);
   const canRename = first && !locked && kind.capabilities?.includes("rename") === true;
   return (
     <>
@@ -34,7 +46,7 @@ export function SchemaCard({ unit, schema, tab }: { unit: Unit; schema: FieldSch
         // «Включён» — первым в первой карточке, до имени (docs/design-rules.md)
         const lead = i === 0 && canRename;
         const enabled = lead ? fields.filter(([name]) => name === ENABLED) : [];
-        const rest = fields.filter((f) => !enabled.includes(f));
+        const rest = fields.filter((f) => !enabled.includes(f) && !hide.includes(f[0]));
         return (
           <section className="card" key={label?.key ?? label?.text ?? ""}>
             <div className="ch">{text(label ?? undefined) || t("card.params")}</div>
@@ -49,7 +61,9 @@ export function SchemaCard({ unit, schema, tab }: { unit: Unit; schema: FieldSch
           </section>
         );
       })}
-      {first && kind && <Commands unit={unit} kind={kind} />}
+      {first && children}
+      {first && kind && <Commands unit={unit} kind={kind} skip={search} />}
+      {first && kind && search && can("runUnitAction") && <Discovery unit={unit} kind={kind} action={search} />}
       {first && <StateCard unit={unit} schema={asFields(kind?.statusSchema)} />}
     </>
   );

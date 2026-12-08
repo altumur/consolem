@@ -56,8 +56,12 @@ test("регистратор, «Каналы»: новый вход", async ({ p
     .toMatchObject([{ name: "Вход 1", properties: { alarmResetSec: 15 } }]);
 });
 
+const edit = (page: Page, section: string) =>
+  page.getByRole("region", { name: section, exact: true }).getByRole("button", { name: "Изменить" }).click();
+
 test("регистратор, «Архив»: режим сразу всем камерам", async ({ page, openApp, stand }) => {
   await openApp(`#node=${RECORDER}&tab=rec`);
+  await edit(page, "Запись камер регистратора");
   await page.getByLabel("Режим", { exact: true }).selectOption({ label: "Всегда" });
   await apply(page);
   await expect
@@ -70,6 +74,7 @@ test("регистратор, «Архив»: режим сразу всем к�
 
 test("регистратор, «Архив»: по расписанию — с расписанием", async ({ page, openApp, stand }) => {
   await openApp(`#node=${RECORDER}&tab=rec`);
+  await edit(page, "Запись камер регистратора");
   await page.getByLabel("Режим", { exact: true }).selectOption({ label: "По расписанию" });
   await expect(page.getByLabel("Расписание записи")).not.toHaveValue("");
   await apply(page);
@@ -93,6 +98,7 @@ test("регистратор: «Отправлять настройки устр
 
 test("регистратор: замена устройства", async ({ page, openApp, stand }) => {
   await openApp(`#node=${RECORDER}&tab=gen`);
+  await edit(page, "Подключение");
   await page.getByRole("button", { name: "Заменить устройство…" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Каналы, камеры и архив останутся.")).toBeVisible();
@@ -103,6 +109,7 @@ test("регистратор: замена устройства", async ({ page,
 
 test("плата ввода-вывода: допуск канала", async ({ page, openApp, stand }) => {
   await openApp(`#node=${BOARD}&tab=iob`);
+  await edit(page, "Допуски каналов");
   const from = page.getByLabel("Температура, °C, от · Серверная");
   const to = page.getByLabel("Температура, °C, до · Серверная");
   await from.fill("30");

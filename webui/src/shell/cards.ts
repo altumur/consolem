@@ -2,6 +2,7 @@ import { channelCard } from "../cards/channel";
 import { recorderCard } from "../cards/ipsrv";
 import { periphCards } from "../cards/periph";
 import { serviceCards } from "../cards/services";
+import { trackerCard } from "../cards/tracker";
 import { acsCards } from "../cards/vms.acs";
 import { domainCard } from "../cards/core.domain";
 import { folderCard } from "../cards/core.folder";
@@ -37,5 +38,6 @@ export const CARDS: readonly ProfileCard[] = [
   archiveCard,
   volumeCard,
   edgeCard,
+  trackerCard,
 ];
 setMenuCards(CARDS);

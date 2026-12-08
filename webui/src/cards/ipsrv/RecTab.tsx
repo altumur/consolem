@@ -6,13 +6,17 @@ import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
 import { schedulesQuery } from "../../core/schedules";
-import { ChildList } from "../../form/ChildList";
-import { Card } from "../../ui/Card";
+import { EditSections, type EditSection } from "../../form/EditSections";
+import { useNames } from "../../form/RefField";
+import { EdgeStorage } from "../../form/storage/EdgeStorage";
+import { useRulesOf } from "../../form/storage/useRulesOf";
 import { LinkCell } from "./LinkCell";
 import type { TabProps } from "./parts";
+import { useStorageSize } from "./useStorageSize";
 import { archiveEdits, common, modeEdits, MODES, recordOf, useModeText, type Record as Recording } from "./record";
 
 const MIXED = "mixed";
+const RECORD_PROPS = ["archiveId", "recordMode", "replicaFrom", "recordScheduleId"];
 
 /** «Архив»: запись всех камер регистратора сразу. */
 export function RecTab({ unit, parts: { cameras, storage } }: TabProps) {
@@ -52,11 +56,21 @@ export function RecTab({ unit, parts: { cameras, storage } }: TabProps) {
     for (const { camera, rec } of all)
       for (const [name, value] of Object.entries(edits(rec))) editUnit(camera, ["properties", name], value);
   };
-  const locked = !can("patchUnit");
-  return (
-    <>
-      <Card title={t("ips.rec")} mark={<span className="sub">{cameras.length}</span>}>
-        {storage ? <div className="nt">{t("ips.rec.hasEdge")}</div> : <p className="sub">{t("ips.rec.noEdge")}</p>}
+  const size = useStorageSize(storage) || "—";
+  const { serverId } = unit.properties;
+  const serverUid = typeof serverId === "string" ? serverId : "";
+  const server = useNames(serverUid ? [serverUid] : []).get(serverUid);
+  const rules = useRulesOf([unit])(unit.uid).filter((r) => r.action === "replicate").length;
+  // В просмотре поля те же, но закрыты и без рамок
+  const form = (editing: boolean) => {
+    const locked = !editing;
+    return (
+      <div className={editing ? undefined : "cs-ro"}>
+        {storage ? (
+          <div className="nt">{t("ips.rec.edgeSize", { size })}</div>
+        ) : (
+          <p className="sub">{t("ips.rec.noEdge")}</p>
+        )}
         <div className="g" style={{ marginBlockStart: 10 }}>
           <div>
             <label htmlFor={`${id}a`}>{t("ips.rec.archive")}</label>
@@ -129,33 +143,60 @@ export function RecTab({ unit, parts: { cameras, storage } }: TabProps) {
             </div>
           )}
         </div>
+        {server && (
+          <p className="sub">
+            {t("ips.rec.onServer")} <b>{server}</b>: {t("ips.rec.choices")}
+          </p>
+        )}
         <p className="sub">{t("ips.rec.note")}</p>
-      </Card>
-      {storage && <ChildList title={t("ips.edge")} list={[storage]} empty="" />}
-      <Card title={t("ips.rec.cameras")}>
-        <table>
-          <thead>
-            <tr>
-              <th>{t("ips.col.camera")}</th>
-              <th>{t("ips.rec.archive")}</th>
-              <th>{t("ips.rec.mode")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {all.map(({ camera, rec }) => (
-              <tr
-                key={camera.uid}
-                style={{ cursor: "pointer" }}
-                onClick={() => go({ app: "hw", node: camera.uid, tab: "rec" }, { link: true })}
-              >
-                <LinkCell unit={camera} />
-                <td>{rec.archiveId ? archiveName(rec.archiveId) : "—"}</td>
-                <td>{modeText(rec.mode)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
-    </>
+      </div>
+    );
+  };
+  const table = (
+    <table>
+      <thead>
+        <tr>
+          <th>{t("ips.col.camera")}</th>
+          <th>{t("ips.rec.archive")}</th>
+          <th>{t("ips.rec.mode")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {all.map(({ camera, rec }) => (
+          <tr
+            key={camera.uid}
+            style={{ cursor: "pointer" }}
+            onClick={() => go({ app: "hw", node: camera.uid, tab: "rec" }, { link: true })}
+          >
+            <LinkCell unit={camera} />
+            <td>{rec.archiveId ? archiveName(rec.archiveId) : "—"}</td>
+            <td>{modeText(rec.mode)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
+  const items: EditSection[] = [
+    {
+      id: "rec",
+      title: t("ips.rec"),
+      sum: String(cameras.length),
+      keepSum: true,
+      mark: (
+        <span className="sub" style={{ fontWeight: 400 }}>
+          {cameras.length}
+        </span>
+      ),
+      kids: cameras.flatMap((camera) => RECORD_PROPS.map((name) => ({ unit: camera, path: ["properties", name] }))),
+      body: form,
+    },
+  ];
+  if (storage)
+    items.push({
+      id: "edge",
+      title: t("ips.edge"),
+      body: <EdgeStorage edge={storage} onRecorder cameras={cameras.length} rules={rules} />,
+    });
+  items.push({ id: "cameras", title: t("ips.rec.cameras"), body: table });
+  return <EditSections unit={unit} page="ipsrv.rec" items={items} />;
 }

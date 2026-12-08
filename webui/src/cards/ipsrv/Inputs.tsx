@@ -11,7 +11,6 @@ import { canSwitch, ENABLED, isOn } from "../../form/enabled";
 import { Switch } from "../../form/Field";
 import { asFields } from "../../form/schema";
 import { Button } from "../../ui/Button";
-import { Card } from "../../ui/Card";
 import { Icon } from "../../ui/Icon";
 import { matches } from "../../ui/pages";
 import { SearchBox } from "../../ui/SearchBox";
@@ -27,6 +26,10 @@ interface NewInput {
   norm: string;
   alarmResetSec: number;
 }
+
+/** Сколько входов вместе с новыми. */
+export const useInputCount = (unit: Unit, sensors: readonly Unit[]) =>
+  sensors.length + useOwnSteps(unit.uid, ADD).length;
 
 /** «Входы» устройства: правка и новые входы. */
 export function Inputs({ unit, sensors }: { unit: Unit; sensors: readonly Unit[] }) {
@@ -62,7 +65,7 @@ export function Inputs({ unit, sensors }: { unit: Unit; sensors: readonly Unit[]
   const rows = sensors.filter((c) => matches(query, c.name, channelNo(c)));
   const total = sensors.length + added.length;
   return (
-    <Card title={t("ips.inputs")} mark={<span className="sub">{total}</span>}>
+    <>
       <div className="ips-bar">
         <SearchBox placeholder={t("ips.findInput")} value={query} onChange={setQuery} />
         {can("createOperation") && (
@@ -127,8 +130,9 @@ export function Inputs({ unit, sensors }: { unit: Unit; sensors: readonly Unit[]
           </tbody>
         </table>
       </div>
+      <p className="sub ips-rg-err" />
       <div className="ips-foot">{t("ips.shown", { n: rows.length + added.length, total })}</div>
-    </Card>
+    </>
   );
 }
 
