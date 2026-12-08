@@ -14,8 +14,11 @@ import { useSizeText } from "../../form/storage/size";
 import { UnitLink } from "../../form/storage/UnitLink";
 import { useStorages } from "../../form/storage/useVolumes";
 import { str } from "../../form/storage/volume";
+import { archiveIcon } from "../../core/kinds/archiveIcon";
+import { MarkBanner } from "../../tree/MarkBanner";
 import { useMark, useSelection } from "../../tree/selection";
 import { Icon } from "../../ui/Icon";
+import { kindIcon } from "../../ui/kindIcon";
 import { matches } from "../../ui/pages";
 import { Pager } from "../../ui/Pager";
 import { SearchBox } from "../../ui/SearchBox";
@@ -107,6 +110,7 @@ export function ArchivesTable({ place }: { place: Unit }) {
                 );
               })}
             </div>
+            <MarkBanner page={shown} all={found.map((l) => l.archive.uid)} />
             <table className="as-tbl">
               <colgroup>
                 {WIDTHS.map((width, i) => (
@@ -120,6 +124,7 @@ export function ArchivesTable({ place }: { place: Unit }) {
                       type="checkbox"
                       className="ts-chk"
                       aria-label={t("acam.checkPage")}
+                      title={t("acam.page")}
                       checked={shown.length > 0 && shown.every((uid) => marked.has(uid))}
                       onChange={(e) => mark(shown, e.target.checked)}
                     />
@@ -134,8 +139,7 @@ export function ArchivesTable({ place }: { place: Unit }) {
                           className={`as-th ${on ? "on" : ""} ${num}`}
                           onClick={() => setSort({ by, desc: on ? !sort.desc : by === "used" })}
                         >
-                          {t(`astor.col.${by}`)}
-                          {on && (sort.desc ? " ↓" : " ↑")}
+                          {t(`astor.col.${by}`) + (on ? (sort.desc ? " ↓" : " ↑") : "")}
                         </button>
                       </th>
                     );
@@ -149,7 +153,7 @@ export function ArchivesTable({ place }: { place: Unit }) {
               </tbody>
             </table>
             {!found.length && <p className="sub">{t(q ? "common.nothing" : "astor.filteredOut")}</p>}
-            <Pager {...pages} />
+            <Pager {...pages} noun={t("astor.noun", { n: found.length })} />
           </>
         )}
       </div>
@@ -166,6 +170,9 @@ function Row({ line, place, marked }: { line: ArchiveLine; place: Unit; marked: 
   const slice = useNav((s) => s.place.slice);
   const go = useNav((s) => s.go);
   const { archive, facts, owner } = line;
+  const { kindFull } = useArchiveWords();
+  const code = archiveIcon(useSystem(), archive.kind);
+  const icon = kindIcon(code ?? "archive");
   const cameras = useQuery(camerasOf(archive)).data?.length;
   const ownerId = archive.parentId ?? archive.domainId ?? "";
   const { used } = facts;
@@ -189,11 +196,9 @@ function Row({ line, place, marked }: { line: ArchiveLine; place: Unit; marked: 
           onChange={(e) => mark([archive.uid], e.target.checked)}
         />
       </td>
-      <td className="as-nm" title={archive.name}>
-        <span className="as-name">
-          <span style={{ display: "flex", flex: "none" }}>
-            <Icon name="database" />
-          </span>
+      <td className="as-nm">
+        <span className="as-name" title={`${archive.name} · ${kindFull(archive.kind, archive.properties["provider"])}`}>
+          <span className={`ici ici-${code ?? "archive"}`}>{icon && <Icon name={icon} />}</span>
           <span>{archive.name}</span>
         </span>
       </td>
@@ -213,7 +218,12 @@ function Row({ line, place, marked }: { line: ArchiveLine; place: Unit; marked: 
       <td className="as-num">{typeof days === "number" ? t("astor.days", { n: days }) : "—"}</td>
       <td className="as-num">{cameras ?? "…"}</td>
       <td>
-        <span className={`pf-st ${STATE_CLASS[facts.state]}`}>{t(`astor.state.${facts.state}`)}</span>
+        <span
+          className={`pf-st ${STATE_CLASS[facts.state]}`}
+          title={facts.state === "closed" ? t("astor.closedHint") : undefined}
+        >
+          {t(`astor.state.${facts.state}`)}
+        </span>
       </td>
     </tr>
   );

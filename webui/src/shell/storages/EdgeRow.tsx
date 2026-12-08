@@ -46,16 +46,17 @@ export function Row({ line: { device, camera, rules, state, rep, server } }: { l
           title={t("eov.open")}
           onClick={() => go({ app: "hw", node: edge.uid, tab: "rep" }, { link: true })}
         >
-          <span style={{ display: "flex", flex: "none" }}>
+          <span className="ici ici-camera">
             <Icon name="cctv" />
           </span>
           <span className="er-nm">
             <b>{camera.name}</b>
             <small>
-              {server} ·{" "}
-              {onRecorder
-                ? t("eov.recorder", { name: owner.name })
-                : `${t("edge.card")}${size === undefined ? "" : ` ${sizeText(size)}`}`}
+              {`${server} · ${
+                onRecorder
+                  ? t("eov.recorder", { name: owner.name })
+                  : `${t("edge.card")}${size === undefined ? "" : ` ${sizeText(size)}`}`
+              }`}
             </small>
           </span>
         </button>
@@ -104,7 +105,12 @@ function Details({ device, camera, state, rep }: Pick<EdgeLine, "device" | "came
   const duration = useDuration();
   const { edge, onRecorder } = device;
   const by = onRecorder ? "recorder" : "camera";
-  const time = (at: string) => intl.formatDate(at, { dateStyle: "short", timeStyle: "short" });
+  const time = (at: string) =>
+    intl.formatDate(at, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const range = (from: string, to: string) => {
+    const oneDay = new Date(from).toDateString() === new Date(to).toDateString();
+    return `${time(from)}–${oneDay ? intl.formatDate(to, { hour: "2-digit", minute: "2-digit" }) : time(to)}`;
+  };
   const status = statusOf(edge, onRecorder ? camera.uid : undefined);
   const lost = status?.gaps.find((g) => g.result === "lost");
   if (state === "lost" && lost)
@@ -112,7 +118,7 @@ function Details({ device, camera, state, rep }: Pick<EdgeLine, "device" | "came
       <>
         <span className="eo-bad">
           {t("eov.lost", {
-            from: time(lost.from),
+            range: range(lost.from, lost.to),
             time: duration((Date.parse(lost.to) - Date.parse(lost.from)) / 1000),
           })}
         </span>{" "}

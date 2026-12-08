@@ -9,11 +9,12 @@ import { useEdges } from "../../form/storage/useEdgeDevices";
 import { usePullRules } from "../../form/storage/usePullRules";
 import { str } from "../../form/storage/volume";
 import { matches } from "../../ui/pages";
-import { Pager } from "../../ui/Pager";
 import { SearchBox } from "../../ui/SearchBox";
-import { usePages } from "../../ui/usePages";
 import { EdgeFacets, type EdgeFilter } from "./EdgeFacets";
 import { type EdgeLine, CLASSES, isBad, Row } from "./EdgeRow";
+
+/** «Сервер — Офис» → «Офис» */
+const serverShort = (name: string) => name.replace(/^(Сервер|Server)\s*[—–-]\s*/i, "");
 
 /** Встроенные хранилища домена или сервера: строка — камера, проблемы наверху. */
 export function EdgeOverview({ place }: { place: Unit }) {
@@ -39,7 +40,7 @@ export function EdgeOverview({ place }: { place: Unit }) {
         rules,
         state: overviewState(edge, camera.uid, onRecorder, rules.length),
         rep: all && !(onRecorder && excluded.includes(camera.uid)) ? "all" : rules.length ? "rules" : "off",
-        server: servers.get(str(owner.properties["serverId"])) ?? t("eov.noServer"),
+        server: serverShort(servers.get(str(owner.properties["serverId"])) ?? t("eov.noServer")),
       };
     }),
   );
@@ -56,37 +57,44 @@ export function EdgeOverview({ place }: { place: Unit }) {
         OVERVIEW.indexOf(a.state) - OVERVIEW.indexOf(b.state) ||
         a.camera.name.localeCompare(b.camera.name, undefined, { numeric: true }),
     );
-  const pages = usePages(shown);
+  const where = onServer ? serverShort(place.name) : place.name;
   const bad = lines.filter((l) => isBad(l.state)).length;
   return (
     <section className="card">
       <div className="ch">{t("edge.list")}</div>
       <div className="cb">
         {error ? (
-          <p className="sub">
-            {t("eov.failed")}{" "}
-            <button type="button" className="lk" onClick={retry}>
-              {t("common.retry")}
+          <>
+            <p className="sub">{t("eov.failed")}</p>
+            <button type="button" className="btn s" onClick={retry}>
+              {t("eov.reload")}
             </button>
-          </p>
+          </>
         ) : !ready ? (
           <p className="sub">{t("common.loading")}</p>
         ) : !lines.length ? (
-          <p className="sub">{t("eov.none")}</p>
+          <p className="sub">{t(onServer ? "eov.noneServer" : "eov.noneDomain", { name: where })}</p>
         ) : (
           <>
             <p className="sub eo-nt">
-              {t("eov.intro")} {bad ? <b className="eo-bad">{t("eov.bad", { n: bad })}</b> : t("eov.good")}
+              {t(onServer ? "eov.introServer" : "eov.introDomain", { name: where })}{" "}
+              {bad ? (
+                <>
+                  <b className="eo-bad">{t("eov.bad", { n: bad })}</b> {t("eov.top")}
+                </>
+              ) : (
+                t("eov.good")
+              )}
             </p>
-            <SearchBox
-              value={q}
-              placeholder={t("eov.search")}
-              onChange={(v) => {
-                setQ(v);
-                pages.setPage(1);
-              }}
+            <SearchBox value={q} placeholder={t("eov.search")} onChange={setQ} />
+            <EdgeFacets
+              lines={found}
+              filter={filter}
+              searched={q.trim() !== ""}
+              shown={shown.length}
+              total={lines.length}
+              onChange={setFilter}
             />
-            <EdgeFacets lines={found} filter={filter} shown={shown.length} total={lines.length} onChange={setFilter} />
             <details className="eo-legend">
               <summary>{t("eov.legend")}</summary>
               <dl>
@@ -118,7 +126,7 @@ export function EdgeOverview({ place }: { place: Unit }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {pages.rows.map((line) => (
+                    {shown.map((line) => (
                       <Row key={`${line.device.edge.uid}|${line.camera.uid}`} line={line} />
                     ))}
                   </tbody>
@@ -127,7 +135,6 @@ export function EdgeOverview({ place }: { place: Unit }) {
             ) : (
               <p className="sub">{t("common.nothing")}</p>
             )}
-            <Pager {...pages} />
             <p className="sub" style={{ marginBlockStart: 10 }}>
               {t("eov.note")}
             </p>

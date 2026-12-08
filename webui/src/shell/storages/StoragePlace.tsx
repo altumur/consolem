@@ -23,7 +23,7 @@ const withStorages = (card: ProfileCard): ProfileCard => {
       return [
         { id: "stor", label: "tree.slice.arch" },
         ...(edges ? [{ id: "edges", label: "edge.list" } as const] : []),
-        ...own,
+        ...own.filter((x) => x.id === "gen"),
       ];
     },
     Card: function StoragePlace({ unit, tab }: { unit: Unit; tab: string }) {
