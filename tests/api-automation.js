@@ -1621,6 +1621,66 @@
     assert.status(await env.call("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { age: 85 })] })), 201, null, "равенство без признака — как раньше");
   }, { needs: ["kind:camera", "createRule"] });
 
+  // Пункт D6: «вне диапазона» — ключ outside: true в диапазоне (0.71.0, признак matchOutside)
+  const srvUnit = () => (FX.units || []).find((x) => x.kind === "server");
+  // Числовой percent — как у вида после перехода на integer: набор до перехода объявляет строку, поэтому поле объявляет сам тест
+  const numericLoad = () => FX.kinds.map((k) => (k.kind !== "server" ? k : Object.assign({}, k, { events: k.events.map((e) => (e.id !== "load.high" ? e
+    : Object.assign({}, e, { params: Object.assign({}, e.params, { properties: Object.assign({}, e.params.properties, { percent: { type: "integer", minimum: 0, maximum: 100 } }) }) }))) })));
+  const loadRule = (srv, match) => onEvent({ triggers: [{ source: "unit", kinds: ["server"], event: "load.high", target: dev(srv.uid), match }] });
+  test("Вне диапазона (0.71.0): {min, max, outside: true} слышит число вне [min, max], граница — внутри; без outside, без trend и у других событий диапазон — «внутри»", async () => {
+    const srv = srvUnit();
+    if (!srv) return "в наборе нет сервера";
+    const env = await makeEnv({ fixturePatch: { kinds: numericLoad() } });
+    const mk = (match) => env.ok("POST", "/rules", loadRule(srv, match));
+    const out = await mk({ metric: "cpu", percent: { min: 20, max: 80, outside: true } });
+    const inside = await mk({ metric: "cpu", percent: { min: 20, max: 80 } });
+    const insideLeave = await mk({ metric: "cpu", trend: "leave", percent: { min: 20, max: 80 } });
+    const below = await mk({ metric: "cpu", percent: { min: 20, outside: true } });
+    const all = [out, inside, insideLeave, below];
+    const n = async (r) => (await fireList(env, r.id)).length;
+    const fire = async (percent, trend) => {
+      const was = await Promise.all(all.map(n));
+      assert.status(await unitEvent(env, srv.uid, "load.high", Object.assign({ metric: "cpu", percent }, trend ? { trend } : {})), 200, null, `load.high ${percent}`);
+      return (await Promise.all(all.map(n))).map((x, i) => x - was[i]);
+    };
+    assert.eq(await fire(95), [1, 0, 0, 0], "95: вне 20–80 — слышит outside; диапазон без outside, даже у load.high без trend, — внутри");
+    assert.eq(await fire(10), [1, 0, 0, 1], "10: вне диапазона; у {min: 20, outside} — ниже min");
+    assert.eq(await fire(50), [0, 1, 0, 0], "50: внутри — слышит только диапазон без outside");
+    assert.eq(await fire(20), [0, 1, 0, 0], "граница 20 — внутри, а не «вне»");
+    assert.eq(await fire(95, "leave"), [1, 0, 0, 0], "trend leave в событии ничего не меняет: правило trend leave без outside — по-прежнему внутри (и trend в правиле нет в событии)");
+    assert.eq(await fire(50, "leave"), [0, 1, 1, 0], "правило с trend leave и диапазоном без outside — «внутри», как до 0.71.0");
+    // Пробный запуск понимает outside так же
+    const test = (percent) => env.ok("POST", "/rules/test", { ruleId: null, rule: loadRule(srv, { percent: { min: 20, max: 80, outside: true } }),
+      events: [{ source: "unit", event: "load.high", match: { percent }, deviceId: srv.uid }], at: null, branches: {}, log: false });
+    assert.ok((await test(95)).checks.some((c) => c.code === "event.came" && c.ok), "пробный запуск: 95 вне диапазона подошло");
+    assert.ok(!(await test(50)).checks.some((c) => c.code === "event.came"), "пробный запуск: 50 внутри не подошло");
+    // Другое числовое событие: диапазон без outside — «внутри», с outside — вне
+    const desc = await env.ok("GET", "/kinds/camera");
+    if (numericParam(desc, "face.list", "age")) {
+      const age = await env.ok("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { age: { min: 80, max: 95 } })] }));
+      const ageOut = await env.ok("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { age: { min: 80, max: 95, outside: true } })] }));
+      assert.status(await unitEvent(env, camA.id, "face.list", { age: 85 }), 200);
+      assert.eq([(await fireList(env, age.id)).length, (await fireList(env, ageOut.id)).length], [1, 0], "face.list age 85: диапазон без outside слышит, с outside — нет");
+    }
+  }, { needs: ["kind:server", "kind:camera", "testEvent", "createRule", "listRules", "testRule", "ruleFeature:matchOutside"] });
+
+  test("Вне диапазона (0.71.0): outside без границы или не булево — 422 VALIDATION_FAILED match.<поле>; система без признака matchOutside — 422 NOT_SUPPORTED rule.featureNotDeclared, диапазон без outside проходит", async () => {
+    const srv = srvUnit();
+    if (!srv) return "в наборе нет сервера";
+    const ref = await (await makeEnv()).ok("GET", "/reference");
+    const env = await makeEnv({ fixturePatch: { kinds: numericLoad(), reference: { ruleFeatures: (ref.ruleFeatures || []).filter((f) => f !== "matchOutside") } } });
+    const res = await env.call("POST", "/rules", loadRule(srv, { percent: { min: 20, outside: true } }));
+    assert.status(res, 422, "NOT_SUPPORTED", "outside без признака");
+    assert.eq([res.body.params?.issue?.code, res.body.params?.issue?.params?.feature], ["rule.featureNotDeclared", "matchOutside"], "причина — признак matchOutside");
+    assert.status(await env.call("POST", "/rules", loadRule(srv, { percent: { min: 20, max: 80 } })), 201, null, "диапазон без outside — как раньше");
+    const full = await makeEnv({ fixturePatch: { kinds: numericLoad() } });
+    for (const [match, msg] of [[{ percent: { outside: true } }, "outside без границ"], [{ percent: { min: 20, outside: "yes" } }, "outside не булево"]]) {
+      const bad = await full.call("POST", "/rules", loadRule(srv, match));
+      assert.status(bad, 422, "VALIDATION_FAILED", msg);
+      assert.eq([bad.body.field, bad.body.params.reason], ["match.percent", "range"], msg);
+    }
+  }, { needs: ["kind:server", "createRule", "listRules", "ruleFeature:matchOutside"] });
+
   // Пункт DX1: каталог переменных шаблона
   test("Переменные шаблона (0.45.0): reference.templateVars — имя и подпись; переменная каталога в тексте действия проходит, чужая — 422 RULE_INVALID action.unknownVar", async () => {
     const env = await makeEnv();

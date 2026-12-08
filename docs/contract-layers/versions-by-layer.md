@@ -80,6 +80,7 @@
 | 0.68.0 | Послабления по просьбам w2c. Механизм: предметные пути профиля необязательны, чужая операция — `404` у системы без списка операций, без каталога переменных имена не проверяются. `vms.ptz/1`: отказ на диафрагму | механизм; `vms.ptz/1` | `Profile.apis`, `/operations/{operationId}` (и `cancel`, `retry-failed`), `Reference.templateVars`, `RuleAction.text`, `PtzMove.iris` — описания |
 | 0.69.0 | `uid` объекта — не обязательно UUID. Ломающая правка. Механизм — правило и общие схемы; в профилях и `video` — только снят `format: uuid` у ссылок на объект | механизм; `vms.discovery/1`; `vms.scenarios/1`; `vms.edge/1`; `video`; `vms` | `Unit.uid`, `OperationItem`, `JournalEvent`, `RuleTarget`, `Rule*`, `RuleFire`, `ObjectsDeleteResult`, `Discovery*`, `Scenario*`, `ArchiveWatch*`, `ArchiveScan*`, `EdgeReplication*`, `Bookmark`, `Hold` и другие — `format` |
 | 0.70.0 | Признаки флагов шага `move`: `moveCheckLicense`, `moveWaitLink`. Механизм: возможности системы | механизм | `Feature` |
+| 0.71.0 | «Вне диапазона»: `outside: true` в диапазоне `match` и признак `matchOutside` в `reference.ruleFeatures`. Только добавление | механизм | `RuleTrigger.match`, `Reference.ruleFeatures` |
 
 ## Как дополнять
 

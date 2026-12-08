@@ -2546,7 +2546,40 @@
          }
         }
        }
-      }
+      },
+      "allOf": [
+       {
+        "if": {
+         "properties": {
+          "metric": {
+           "const": "disk"
+          }
+         },
+         "required": [
+          "metric"
+         ]
+        },
+        "then": {
+         "properties": {
+          "disk": {
+           "type": "string",
+           "maxLength": 260,
+           "examples": [
+            "C:\\",
+            "D:\\",
+            "/var/archive"
+           ],
+           "x-label": {
+            "key": "field.event.load.high.disk",
+            "text": "Диск",
+            "lang": "ru"
+           },
+           "description": "Диск или папка, на которой растёт нагрузка. Есть только у метрики «диск» (if/then в params). Нет поля в правиле — любой диск"
+          }
+         }
+        }
+       }
+      ]
      },
      "right": {
       "level": "view"
@@ -2593,7 +2626,8 @@
          "text": "Расписание",
          "lang": "ru"
         },
-        "description": "uid расписания (GET /schedules). Нет поля в правиле — любое расписание. Правило с match.scheduleId слышит событие только с таким же значением"
+        "description": "uid расписания (GET /schedules). Нет поля в правиле — любое расписание. Правило с match.scheduleId слышит событие только с таким же значением",
+        "x-ui-widget": "schedule"
        }
       }
      },
@@ -12655,7 +12689,8 @@
          "text": "Возраст",
          "lang": "ru"
         },
-        "description": "С профиля vms.camera/1 1.8. Возраст человека в годах. Есть, когда у детектора лиц включены возраст и пол или атрибуты лица (faceAttributes). Правило сравнивает на равенство; диапазон — позже"
+        "description": "С профиля vms.camera/1 1.8. Возраст человека в годах. Есть, когда у детектора лиц включены возраст и пол или атрибуты лица (faceAttributes). Правило сравнивает на равенство или диапазоном {min, max}",
+        "x-ui-unit": "лет"
        },
        "gender": {
         "type": "integer",
@@ -12691,13 +12726,14 @@
          "text": "Температура",
          "lang": "ru"
         },
-        "description": "С профиля vms.camera/1 1.8. Температура человека в градусах Цельсия. Есть у детектора лиц с контролем температуры"
+        "description": "С профиля vms.camera/1 1.8. Температура человека в градусах Цельсия. Есть у детектора лиц с контролем температуры",
+        "x-ui-unit": "°C"
        },
        "liveness": {
         "type": "boolean",
         "x-label": {
          "key": "field.event.face.list.liveness",
-         "text": "Живое лицо",
+         "text": "Лицо живое",
          "lang": "ru"
         },
         "description": "С профиля vms.camera/1 1.8. true — настоящее лицо, false — подмена (фото, маска, экран). Есть, когда у детектора лиц выбран алгоритм живости (liveness.algorithm не none)"
@@ -12780,7 +12816,19 @@
          "text": "Марка автомобиля",
          "lang": "ru"
         },
-        "description": "С профиля vms.camera/1 1.8. Марка автомобиля. Есть, когда у детектора номеров включено vehicleAttributes"
+        "description": "С профиля vms.camera/1 1.8. Марка автомобиля. Есть, когда у детектора номеров включено vehicleAttributes",
+        "examples": [
+         "Audi",
+         "BMW",
+         "Ford",
+         "Honda",
+         "Kia",
+         "Lada",
+         "Mercedes-Benz",
+         "Skoda",
+         "Toyota",
+         "Volkswagen"
+        ]
        },
        "vehicleColor": {
         "type": "string",
@@ -12790,7 +12838,17 @@
          "text": "Цвет автомобиля",
          "lang": "ru"
         },
-        "description": "С профиля vms.camera/1 1.8. Цвет автомобиля. Есть, когда у детектора номеров включено vehicleAttributes"
+        "description": "С профиля vms.camera/1 1.8. Цвет автомобиля. Есть, когда у детектора номеров включено vehicleAttributes",
+        "examples": [
+         "белый",
+         "чёрный",
+         "серый",
+         "серебристый",
+         "красный",
+         "синий",
+         "зелёный",
+         "жёлтый"
+        ]
        },
        "vehicleType": {
         "type": "string",
@@ -72454,7 +72512,8 @@
    "whenAny",
    "condAny",
    "every",
-   "matchRange"
+   "matchRange",
+   "matchOutside"
   ],
   "access": {
    "features": [
