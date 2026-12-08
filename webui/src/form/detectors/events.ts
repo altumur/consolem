@@ -19,7 +19,8 @@ export function asEvents(schema: FieldSchema): Events {
 
 /** События детектора; пусто — событий он не создаёт. */
 export function eventsOf({ detectorKind, analyticsKind, template }: Values, byKind: Events): DetectorEvent[] {
-  if (typeof detectorKind !== "string") return [];
+  // Маскирование по людям событий не создаёт
+  if (typeof detectorKind !== "string" || detectorKind === "privacy") return [];
   if (OWN.has(detectorKind)) return [{ event: detectorKind, match: {} }];
   if (typeof analyticsKind === "string") return (byKind[analyticsKind] ?? []).map((event) => ({ event, match: {} }));
   if (typeof template === "string") return [{ event: "other", match: { template } }];

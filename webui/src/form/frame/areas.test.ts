@@ -70,3 +70,16 @@ test("больше предела областей не добавить; Delete
   const chosen = up(down(openAreas([square]), [0.2, 0.2], "0", limits), limits);
   expect(key(chosen, "Delete", false, limits)?.areas).toEqual([]);
 });
+
+test("линия и четырёхугольник: точек ровно две и четыре", () => {
+  const dragged = move(down(pickTool(openAreas([]), "line"), [0.1, 0.5], null, limits), [0.9, 0.5]);
+  expect(up(dragged, limits).areas).toEqual([
+    [
+      [0.1, 0.5],
+      [0.9, 0.5],
+    ],
+  ]);
+  const quad = clicks(pickTool(openAreas([]), "quad"), square);
+  expect(quad.areas[0]).toHaveLength(4);
+  expect(quad.tool).toBeNull();
+});

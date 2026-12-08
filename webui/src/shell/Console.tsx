@@ -4,6 +4,7 @@ import { useT } from "../core/i18n/I18n";
 import { drafts } from "../core/draft/drafts";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
+import { DetectorWizard } from "../form/detectors/wizard/DetectorWizard";
 import { SectionPage } from "../subsystem/SectionPage";
 import { Tree } from "../tree/Tree";
 import { Splitter } from "../ui/Splitter";
@@ -75,6 +76,7 @@ export function Console() {
           {pageApp && <SectionPage key={current} app={pageApp} />}
         </main>
       </div>
+      <DetectorWizard />
       <ConnectionNotes />
       <Toasts>
         <DeleteToasts />

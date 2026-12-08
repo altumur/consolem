@@ -1,0 +1,149 @@
+import { useState } from "react";
+import type { Unit } from "../../../core/api/gen/contract.schemas";
+import { useT } from "../../../core/i18n/I18n";
+import { Icon } from "../../../ui/Icon";
+import { editWizard, type WizardDraft } from "./draft";
+import { count, matches, type Dimension, type Picked } from "./facets";
+import { modelOf } from "./plan";
+import type { WizardPlan } from "./usePlan";
+
+const SHOWN = 4;
+const toggle = (uids: readonly string[], on: boolean) =>
+  editWizard(({ cameras }) => ({
+    cameras: on ? [...new Set([...cameras, ...uids])] : cameras.filter((c) => !uids.includes(c)),
+  }));
+
+/** Шаг «На каких камерах». */
+export function CamerasStep({ draft, plan }: { draft: WizardDraft; plan: WizardPlan }) {
+  const t = useT();
+  const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<Picked>({});
+  const { cameras, choice, names, why } = plan;
+  const serverOf = (c: Unit) => names.servers.get(c.properties["serverId"]) ?? "";
+  const chosen = new Set(draft.cameras);
+  const refusals = new Map(choice ? cameras.map((c) => [c.uid, why(choice, c)]) : []);
+  const dims: Dimension<Unit>[] = [
+    { id: "fit", label: t("det.wz.dim.fit"), of: (c) => [t(refusals.get(c.uid) ? "det.wz.unfit" : "det.wz.fit")] },
+    { id: "model", label: t("det.wz.dim.model"), of: (c) => [modelOf(c)] },
+    { id: "server", label: t("det.wz.dim.server"), of: (c) => [serverOf(c)] },
+    {
+      id: "folder",
+      label: t("det.wz.dim.folder"),
+      of: (c) => (c.folders ?? []).map((uid) => names.folders.get(uid) ?? ""),
+    },
+  ];
+  const words = query.trim().toLocaleLowerCase();
+  const found = cameras.filter((c) => {
+    const text = [c.name, c.properties["ip"], modelOf(c), serverOf(c)].join(" ").toLocaleLowerCase();
+    return text.includes(words) && matches(dims, c, picked);
+  });
+  const able = found.filter((c) => !refusals.get(c.uid)).map((c) => c.uid);
+  const all = able.length > 0 && able.every((uid) => chosen.has(uid));
+  return (
+    <section className="cp-col cp-col-list">
+      <div className="bk-sum bk-scope dc-scope">
+        <div className="bk-scope-h">
+          <button
+            type="button"
+            className={Object.keys(picked).length ? "stchip" : "stchip on"}
+            onClick={() => setPicked({})}
+          >
+            <span className="stchip-lab">{t("det.wz.allCameras")}</span>
+            <span className="stchip-cnt">{cameras.length}</span>
+          </button>
+          <span className="sub bk-scope-or">{t("det.wz.narrow")}</span>
+        </div>
+        {dims.map((dim) => (
+          <Facet
+            key={dim.id}
+            dim={dim}
+            values={count(dims, cameras, picked, dim)}
+            on={picked[dim.id]}
+            onPick={(value) => {
+              const { [dim.id]: was, ...rest } = picked;
+              setPicked(was === value ? rest : { ...rest, [dim.id]: value });
+            }}
+          />
+        ))}
+      </div>
+      <div className="sq lan-sq cp-sq dc-q">
+        <input
+          type="text"
+          value={query}
+          placeholder={t("det.wz.search")}
+          aria-label={t("det.wz.search")}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+      <div className="cp-tools">
+        <label className="cp-all">
+          <input type="checkbox" checked={all} disabled={!able.length} onChange={() => toggle(able, !all)} />
+          <span>{t(all ? "det.wz.unmark" : "det.wz.mark", { n: able.length })}</span>
+        </label>
+        <span className="dc-cnt">{t("det.wz.chosen", { n: chosen.size })}</span>
+      </div>
+      <div className="cp-list">
+        {found.map((c) => {
+          const note = refusals.get(c.uid) ?? "";
+          const on = chosen.has(c.uid);
+          return (
+            <label key={c.uid} className={note && !on ? "cp-row dc-off" : "cp-row"}>
+              <input
+                type="checkbox"
+                checked={on}
+                disabled={!!note && !on}
+                onChange={(e) => toggle([c.uid], e.target.checked)}
+              />
+              <span className="cp-name">
+                <Icon name="cctv" />
+                {c.name}
+              </span>
+              <span className="cp-meta">{[modelOf(c) || "—", serverOf(c)].filter(Boolean).join(" · ")}</span>
+              {note && (
+                <span className="cp-note" title={note}>
+                  {note}
+                </span>
+              )}
+            </label>
+          );
+        })}
+        {!found.length && <div className="empty">{t(plan.ready ? "common.nothing" : "common.loading")}</div>}
+      </div>
+    </section>
+  );
+}
+
+interface FacetProps {
+  dim: Dimension<Unit>;
+  values: readonly (readonly [string, number])[];
+  on: string | undefined;
+  onPick: (value: string) => void;
+}
+function Facet({ dim, values, on, onPick }: FacetProps) {
+  const t = useT();
+  const [more, setMore] = useState(false);
+  if (values.length < 2 && on === undefined) return null;
+  const shown = more || values.length <= SHOWN + 1 ? values : values.filter(([v], i) => i < SHOWN || v === on);
+  return (
+    <div className="bk-sum-row bk-facet">
+      <span className="bk-facet-l">{dim.label}</span>
+      {shown.map(([value, n]) => (
+        <button
+          key={value}
+          type="button"
+          className={value === on ? "stchip bk-chip on" : "stchip bk-chip"}
+          aria-pressed={value === on}
+          onClick={() => onPick(value)}
+        >
+          <span className="stchip-lab">{value}</span>
+          <span className="stchip-cnt">{n}</span>
+        </button>
+      ))}
+      {shown.length < values.length && (
+        <button type="button" className="lk dl-more" onClick={() => setMore(true)}>
+          {t("det.wz.more", { n: values.length - shown.length })}
+        </button>
+      )}
+    </div>
+  );
+}

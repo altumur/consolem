@@ -9,6 +9,8 @@ import { nodeLink } from "../core/nav/link";
 import { useNav } from "../core/nav/nav";
 import { unitQuery } from "../core/units/queries";
 import { canAddUnder } from "../form/AddDialog";
+import { openDetectorWizard } from "../form/detectors/wizard/draft";
+import { takesDetectors } from "../form/detectors/wizard/usePlan";
 import type { MenuEntry } from "../ui/Menu";
 import { toast } from "../ui/toasts";
 import { useFolderMove, type FolderTask } from "./FolderDialog";
@@ -106,7 +108,12 @@ export function useRowMenu({ slice, group }: ReturnType<typeof useTreeView>, act
     return groups(
       [...(place.node === id ? [] : [item("open", t("tree.menu.open"), () => act.open(row))]), ...links(id)],
       row.open ? [item("collapse", t("tree.menu.collapse"), () => act.collapse(row))] : [],
-      canAddUnder(system, kind) ? [item("add", t("card.add"), () => act.add(id))] : [],
+      [
+        ...(canAddUnder(system, kind) ? [item("add", t("card.add"), () => act.add(id))] : []),
+        ...(takesDetectors(system, kind)
+          ? [item("detectors", t("tree.menu.addDetectors"), () => openDetectorWizard({ uid: id, name }))]
+          : []),
+      ],
       [
         ...(clip.movable(kind) ? [item("cut", t("tree.menu.cut"), () => clip.cut([id]), "Ctrl+X")] : []),
         ...(clip.ids.length && clip.target(row)

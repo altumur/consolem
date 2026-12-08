@@ -31,5 +31,12 @@
 | Камера, «PTZ»: слежение Tag&Track Pro                                   | `cards/vms.camera/ptz/TagTrack.tsx`        | `e2e/react/camera-ptz.spec.ts`                |
 | Камера, «PTZ»: калибровка и добавление обзорной камеры                  | нет (в контракте нет положения PTZ)        |                                               |
 | Камера, «Детекторы»: список                                             | `cards/vms.camera/DetTab.tsx`              | `e2e/react/camera-video.spec.ts`              |
+| Детектор: окно, зоны, линии и области на кадре, свойства по виду        | `cards/vms.detector/`, `form/detectors/`   | `e2e/react/detector.spec.ts`                  |
+| Поддетекторы: список, свойства, создание и удаление                     | `cards/vms.detector/SubTab.tsx`            | `e2e/react/detector.spec.ts`                  |
+| Мастер добавления детекторов: на одну и на много камер                  | `form/detectors/wizard/`                   | `e2e/react/detector-wizard.spec.ts`           |
+| Мастер: подробный редактор правила                                      | нет (редактор — в «Автоматизации»)         |                                               |
+| Детектор: сработки до и после, лента, треки, живое видео                | нет (сцена старой консоли — заглушка)      |                                               |
+| Детектор: рамки размера тянут мышью на кадре                            | нет (рамки видны, числа — в полях)         |                                               |
+| Срез «Детекторы»: таблица, «Зоны по очереди»                            | нет                                        |                                               |
 | Камера, «Периферия»                                                     | `cards/vms.camera/IoTab.tsx`               | `e2e/react/camera-video.spec.ts`              |
 | Камера, «Доступ»                                                        | `cards/vms.camera/access/`                 | `e2e/react/camera-video.spec.ts`              |
