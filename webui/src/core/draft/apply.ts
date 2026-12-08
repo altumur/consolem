@@ -1,6 +1,19 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { createOperation, getUnit, patchUnit, runUnitAction, validateUnits } from "../api/gen/contract";
-import type { Operation, OperationItem, OperationRequest, Unit } from "../api/gen/contract.schemas";
+import {
+  createOperation,
+  getUnit,
+  patchUnit,
+  putUnitRecordingTarget,
+  runUnitAction,
+  validateUnits,
+} from "../api/gen/contract";
+import type {
+  Operation,
+  OperationItem,
+  OperationRequest,
+  RecordingTargetRequest,
+  Unit,
+} from "../api/gen/contract.schemas";
 import { createAction } from "../api/action";
 import { ApiError } from "../api/problem";
 import { ifMatch } from "../api/request";
@@ -93,7 +106,9 @@ export function createApply(client: QueryClient, { can, feature }: Pick<System, 
     const out: Outcome = { ok: [], failed: [], steps: [], shown: false };
     for (const step of all.filter((s) => s.alone)) {
       const { uid, action = "", params = {} } = step.item;
-      await runUnitAction(uid, action, { idempotencyKey: crypto.randomUUID(), params });
+      if (step.op === "putUnitRecordingTarget")
+        await putUnitRecordingTarget(uid, params as unknown as RecordingTargetRequest);
+      else await runUnitAction(uid, action, { idempotencyKey: crypto.randomUUID(), params });
       dropSteps([step]);
       out.steps.push({ owner: step.owner, step: step.step, state: "ok" });
       void client.invalidateQueries({ queryKey: unitKey(uid) });

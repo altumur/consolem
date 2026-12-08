@@ -73,6 +73,7 @@ function MainCard({ content: c, rule, onChange }: Omit<EditProps, "error">) {
               label={t("rules.f.rate")}
               min={1}
               max={600}
+              free
               value={c.ratePerMinute}
               onChange={(ratePerMinute) => onChange({ ...c, ratePerMinute })}
             />{" "}
@@ -102,6 +103,7 @@ function MainCard({ content: c, rule, onChange }: Omit<EditProps, "error">) {
               label={t("rules.f.valid")}
               min={10}
               max={600}
+              free
               value={c.validForSec ?? 30}
               onChange={(validForSec) => onChange({ ...c, validForSec })}
             />{" "}

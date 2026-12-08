@@ -1,135 +1,83 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { listUnits, putUnitRecordingTarget } from "../../../core/api/gen/contract";
+import { useQuery } from "@tanstack/react-query";
+import { useId } from "react";
 import type { RecordingTargetRequest, Unit } from "../../../core/api/gen/contract.schemas";
-import { ifMatch } from "../../../core/api/request";
 import { same } from "../../../core/draft/draft";
+import { setOwnSteps, useOwnSteps } from "../../../core/draft/ownStep";
 import { useT } from "../../../core/i18n/I18n";
-import { useProblemText } from "../../../core/i18n/useProblemText";
-import { useSystem } from "../../../core/kinds/SystemProvider";
-import { unitKey } from "../../../core/units/queries";
-import { useNames } from "../../../form/RefField";
-import { Button } from "../../../ui/Button";
-import { toast } from "../../../ui/toasts";
+import { unitsQuery } from "../../../core/units/lists";
+import { clusterOf } from "../../../tree/topology/graph";
+import { clusterKey, clusterNames, useServerLabel } from "./clusters";
+import { Copies } from "./Copies";
 
+const PUT = "putUnitRecordingTarget";
+const NONE: Unit[] = [];
 /** «Сервер записи»: система сама ставит камеры на серверы, а её просят, где писать и где хранить копии. */
 export function RecordingTarget({ unit }: { unit: Unit }) {
   const t = useT();
-  const { limits } = useSystem();
-  const client = useQueryClient();
-  const problemText = useProblemText();
+  const field = useId();
+  const labelOf = useServerLabel();
+  const { domainId } = unit;
+  const { data = NONE } = useQuery(unitsQuery({ implements: "vms.server/1", ...(domainId && { domainId }) }));
+  const list = data.filter((s) => s.properties["allocated"] !== false);
+  const serverOf = (uid: string | null) => list.find((s) => s.uid === uid);
   const observed = unit.status?.observed?.["recordingTarget"] as Partial<RecordingTargetRequest> | null | undefined;
   const saved = { serverId: observed?.serverId ?? null, copies: observed?.copies ?? [] };
-  const [edited, setEdited] = useState<RecordingTargetRequest | null>(null);
-  const [busy, setBusy] = useState(false);
-  const { serverId, copies } = edited ?? saved;
-  const servers = useQuery({
-    queryKey: ["servers", unit.domainId],
-    staleTime: 60_000,
-    queryFn: () =>
-      listUnits({
-        implements: "vms.server/1",
-        limit: limits.pageMax,
-        ...(unit.domainId && { domainId: unit.domainId }),
-      }),
-  });
-  const list = servers.data?.items ?? [];
-  const names = useNames(copies);
-  const free = list.filter((s) => s.uid !== serverId && !copies.includes(s.uid));
-  const setCopies = (next: string[]) => setEdited({ serverId, copies: next });
-  const move = (i: number, by: number) => {
-    const next = copies.filter((_, k) => k !== i);
-    next.splice(i + by, 0, ...copies.slice(i, i + 1));
-    setCopies(next);
+  const [step] = useOwnSteps(unit.uid, PUT);
+  const { serverId, copies } = step ? (step.item.params as unknown as typeof saved) : saved;
+
+  const textOf = (target: typeof saved) => {
+    if (target.serverId === null) return t("rec.target.unset");
+    const server = serverOf(target.serverId);
+    const n = target.copies.length;
+    return (server ? labelOf(server) : target.serverId) + (n ? `, ${t("rec.target.copiesN", { n })}` : "");
   };
-  const save = async (target: RecordingTargetRequest) => {
-    setBusy(true);
-    try {
-      client.setQueryData(unitKey(unit.uid), await putUnitRecordingTarget(unit.uid, target, ifMatch(unit.version)));
-      setEdited(null);
-    } catch (e) {
-      toast(problemText(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  // Ждёт «Применить» со всей карточкой
+  const set = (target: typeof saved) =>
+    setOwnSteps(
+      unit.uid,
+      PUT,
+      same(target, saved)
+        ? []
+        : [
+            {
+              item: { uid: unit.uid, params: { ...target } },
+              alone: true,
+              label: t("rec.target"),
+              was: textOf(saved),
+              result: textOf(target),
+            },
+          ],
+    );
+
+  const main = serverOf(serverId);
+  const cluster = main && clusterOf(main.name);
+  const keepers = copies.flatMap((id) => serverOf(id) ?? []);
+  const taken = new Set(keepers.map(clusterKey));
+  const hidden = clusterNames(keepers);
   return (
     <>
-      <label>
-        {t("rec.target.main")}
+      <div>
+        <label htmlFor={field}>{t("rec.target.main")}</label>
         <select
+          id={field}
           value={serverId ?? ""}
-          onChange={(e) =>
-            setEdited(
-              e.target.value
-                ? { serverId: e.target.value, copies: copies.filter((c) => c !== e.target.value) }
-                : { serverId: null, copies: [] },
-            )
-          }
+          onChange={(e) => set(e.target.value ? { serverId: e.target.value, copies } : { serverId: null, copies: [] })}
         >
           <option value="">{t("rec.target.unset")}</option>
           {list
-            .filter((s) => !copies.includes(s.uid))
+            .filter((s) => s.uid === serverId || !taken.has(clusterKey(s)))
             .map((s) => (
               <option key={s.uid} value={s.uid}>
-                {s.name}
+                {labelOf(s)}
               </option>
             ))}
         </select>
-      </label>
-      {serverId === null ? (
-        <p className="sub">{t("rec.target.none")}</p>
-      ) : (
-        <div className="rec-copies">
-          <span className="sub">{t("rec.target.copies")}</span>
-          {!copies.length && <p className="sub">{t("rec.target.noCopies")}</p>}
-          {copies.map((id, i) => (
-            <div key={id} className="rec-copy">
-              <span className="rec-copy-n">{i + 1}</span>
-              <span className="rec-copy-name">{names.get(id) ?? t("rec.target.gone")}</span>
-              <Button small aria-label={t("rec.target.up")} disabled={i === 0} onClick={() => move(i, -1)}>
-                ↑
-              </Button>
-              <Button
-                small
-                aria-label={t("rec.target.down")}
-                disabled={i === copies.length - 1}
-                onClick={() => move(i, 1)}
-              >
-                ↓
-              </Button>
-              <Button small aria-label={t("rec.target.drop")} onClick={() => setCopies(copies.filter((c) => c !== id))}>
-                ×
-              </Button>
-            </div>
-          ))}
-          <p className="sub">{t("rec.target.note")}</p>
-          {free.length > 0 && (
-            <select
-              className="ca-add"
-              aria-label={t("rec.target.add")}
-              value=""
-              onChange={(e) => setCopies([...copies, e.target.value])}
-            >
-              <option value="">＋ {t("rec.target.add")}…</option>
-              {free.map((s) => (
-                <option key={s.uid} value={s.uid}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-      )}
-      {edited && !same(edited, saved) && (
-        <div className="ca-foot">
-          <Button small onClick={() => setEdited(null)}>
-            {t("common.undo")}
-          </Button>{" "}
-          <Button small primary busy={busy} onClick={() => void save(edited)}>
-            {t("rec.save")}
-          </Button>
-        </div>
+      </div>
+      {serverId === null && <p className="sub">{t("rec.target.none")}</p>}
+      {cluster && <p className="sub">{t("rec.target.held", { name: cluster })}</p>}
+      {hidden && <p className="sub">{t("rec.target.mainTaken", { names: hidden })}</p>}
+      {serverId !== null && (
+        <Copies servers={list} mainId={serverId} value={copies} onChange={(next) => set({ serverId, copies: next })} />
       )}
     </>
   );

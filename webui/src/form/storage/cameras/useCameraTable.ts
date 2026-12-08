@@ -1,15 +1,11 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createSchedule } from "../../../core/api/gen/contract";
+import { useQuery } from "@tanstack/react-query";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
-import { wallNow } from "../../../core/zone";
 import { editUnit, useDrafts } from "../../../core/draft/drafts";
 import { isOf } from "../../../core/kinds/abilities";
 import { useSystem } from "../../../core/kinds/SystemProvider";
-import { blankSchedule, schedulesQuery } from "../../../core/schedules";
+import { schedulesQuery } from "../../../core/schedules";
 import { useT } from "../../../core/i18n/I18n";
-import { useProblemText } from "../../../core/i18n/useProblemText";
 import { unitsByIds, unitsQuery } from "../../../core/units/lists";
-import { toast } from "../../../ui/toasts";
 import { useFirstUnits } from "../../useFirstUnits";
 import { draftValues } from "../../useUnitSchema";
 import { archiveSpec } from "../archive";
@@ -36,8 +32,6 @@ const serverOf = ({ properties, status }: Unit) => str(properties["serverId"] ??
 /** Камеры хранилища или сервера и запись каждой. Правки ложатся в план камеры. */
 export function useCameraTable(place: Unit, targets: readonly string[], q: string) {
   const t = useT();
-  const client = useQueryClient();
-  const problemText = useProblemText();
   const system = useSystem();
   const { can, limits } = system;
   const onServer = isOf(system, place.kind, "vms.server/1");
@@ -108,15 +102,6 @@ export function useCameraTable(place: Unit, targets: readonly string[], q: strin
     /** Регистратор камеры; нет — камера сама по себе */
     recorder: ({ unit }: CameraLine) => (unit.parentId === null ? undefined : recorders.get(unit.parentId)),
     canNewSchedule: can("createSchedule"),
-    newSchedule: async ({ unit }: CameraLine) => {
-      try {
-        const made = await createSchedule(blankSchedule(t("rec.schedule.newName", { name: unit.name }), wallNow()));
-        await client.invalidateQueries({ queryKey: schedulesQuery.queryKey });
-        editUnit(unit, ["properties", "recordScheduleId"], made.id);
-      } catch (e) {
-        toast(problemText(e));
-      }
-    },
     planned: (line: CameraLine) => drafts[line.unit.uid] !== undefined,
     /** Режимы, которые бывают у этой камеры в хранилище строки */
     modes: (line: CameraLine): RecordMode[] => contextOf(line).modes(line.archiveId),

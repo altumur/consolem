@@ -49,7 +49,11 @@ export function VolumeActions({ unit, archive, last }: Props) {
 
 function Format({ unit, archive, action }: { unit: Unit; archive: Unit; action: ActionDescriptor }) {
   const t = useT();
-  const run = useRunAction(unit);
+  const disk = String(unit.properties["disk"]);
+  const run = useRunAction(unit, {
+    done: t("vol.format.done"),
+    failed: (reason) => t("vol.format.failed", { disk, reason }),
+  });
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const { data: server } = useQuery({ ...unitQuery(archive.parentId ?? ""), enabled: archive.parentId !== null });
@@ -77,7 +81,7 @@ function Format({ unit, archive, action }: { unit: Unit; archive: Unit; action: 
           onConfirm={() => void start()}
           onClose={() => setAsking(false)}
         >
-          <p>{t("vol.format.text", { disk: String(unit.properties["disk"]), name: archive.name })}</p>
+          <p>{t("vol.format.text", { disk, name: archive.name })}</p>
           <p className="sub">{t("vol.format.lost")}</p>
         </Confirm>
       )}

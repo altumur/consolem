@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { FormattedMessage } from "react-intl";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import { useT } from "../core/i18n/I18n";
 
@@ -87,11 +88,15 @@ export function Facets<T>({
       })}
       {chosen.length > 0 && (
         <div className="bk-scope-sum on">
-          {t("cam.io.shown", {
-            n: list.filter((u) => fits(u, facets, filter)).length,
-            total: list.length,
-            what: chosen.join(" · "),
-          })}
+          <FormattedMessage
+            id="cam.io.shown"
+            values={{
+              n: list.filter((u) => fits(u, facets, filter)).length,
+              total: list.length,
+              what: chosen.join(" · "),
+              b: (x) => <b>{x}</b>,
+            }}
+          />
         </div>
       )}
     </div>

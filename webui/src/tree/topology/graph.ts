@@ -14,8 +14,9 @@ export interface Graph {
   edges: [from: string, to: string][];
 }
 /** Кластер записи не имеет: это начало имени сервера до «/». */
-const clusterOf = (name: string): string | null => (name.indexOf("/") > 0 ? name.slice(0, name.indexOf("/")) : null);
-const shortName = (name: string) => (clusterOf(name) === null ? name : name.slice(name.indexOf("/") + 1));
+export const clusterOf = (name: string): string | null =>
+  name.indexOf("/") > 0 ? name.slice(0, name.indexOf("/")) : null;
+export const shortName = (name: string) => (clusterOf(name) === null ? name : name.slice(name.indexOf("/") + 1));
 const clusterId = (name: string) => `cluster:${name}`;
 
 interface Input {

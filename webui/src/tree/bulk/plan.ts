@@ -7,6 +7,8 @@ export interface Change {
   template: Template | null;
   /** Папка, куда добавить и откуда убрать */
   addTo: string | null;
+  /** Ещё папки, куда добавить: объект бывает в нескольких */
+  addMore?: readonly string[];
   removeFrom: string | null;
   /** Команда вида */
   action: string | null;
@@ -33,7 +35,7 @@ export interface Skip {
 export interface Target {
   unit: Unit;
   item: OperationItemRequest;
-  /** Что у него меняется: поля, "name", "addTo", "removeFrom", "action" */
+  /** Что у него меняется: поля, "name", "addTo:<папка>", "removeFrom", "action" */
   parts: string[];
 }
 export interface BulkPlan {
@@ -135,16 +137,17 @@ function changeOf(unit: Unit, change: Change, world: World): { target: Target | 
   }
   const was = unit.folders ?? [];
   let folders = was;
-  const { addTo, removeFrom } = change;
+  const { addTo, addMore = [], removeFrom } = change;
   if (world.inFolders(unit)) {
     if (removeFrom !== null && was.includes(removeFrom)) {
       folders = folders.filter((f) => f !== removeFrom);
       parts.push("removeFrom");
     }
-    if (addTo !== null && !was.includes(addTo) && world.domainOf(addTo) === unit.domainId) {
-      folders = [...folders, addTo];
-      parts.push("addTo");
-    }
+    for (const to of addTo === null ? addMore : [addTo, ...addMore])
+      if (!was.includes(to) && world.domainOf(to) === unit.domainId) {
+        folders = [...folders, to];
+        parts.push(`addTo:${to}`);
+      }
   }
   if (folders !== was) patch.folders = folders;
   return { target: parts.length ? { unit, item: { uid, patch }, parts } : null, reasons };

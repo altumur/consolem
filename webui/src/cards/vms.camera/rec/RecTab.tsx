@@ -34,7 +34,8 @@ export function RecTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
 
   const items: EditSection[] = [];
   // Систему, которая сама размещает камеры, просят о сервере записи отдельно
-  if (can("putUnitRecordingTarget") && (!serverField || isReadOnly(serverField)))
+  const pinned = serverField && !isReadOnly(serverField) && (unit.writable?.includes("serverId") ?? true);
+  if (can("putUnitRecordingTarget") && !pinned)
     items.push({ id: "target", title: t("rec.target"), body: <RecordingTarget unit={unit} /> });
   items.push({
     id: "storages",

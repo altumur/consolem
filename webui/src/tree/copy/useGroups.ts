@@ -17,7 +17,7 @@ export interface Group {
   /** Копировать нечего */
   empty: boolean;
   values: Readonly<Record<string, unknown>>;
-  folder?: string;
+  folders?: readonly string[];
 }
 
 // Поля, которые копируют вместе; прочие виды копируют только общее
@@ -54,7 +54,6 @@ export function useGroups({ kind, properties, folders = [] }: Unit, root: boolea
     };
   });
   const enabled = properties["enabled"] !== false;
-  const [folder] = folders;
   const { login } = properties;
   return [
     ...own,
@@ -75,9 +74,9 @@ export function useGroups({ kind, properties, folders = [] }: Unit, root: boolea
             id: "folders",
             label: t("copy.group.folders"),
             value: folders.map((f) => names.get(f) ?? f).join(", ") || t("copy.noFolders"),
-            empty: folder === undefined,
+            empty: !folders.length,
             values: {},
-            ...(folder !== undefined && { folder }),
+            folders,
           },
         ]
       : []),

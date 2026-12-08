@@ -188,10 +188,12 @@ interface NumberProps {
   value: number;
   min: number;
   max: number;
+  /** Принять и вне предела: об ошибке скажет правило */
+  free?: boolean;
   onChange: (value: number) => void;
 }
 /** Число. Пока в поле не число или вне предела, значение прежнее: поле красное. */
-export function NumberInput({ label, value, min, max, onChange }: NumberProps) {
+export function NumberInput({ label, value, min, max, free = false, onChange }: NumberProps) {
   const [typed, setTyped] = useState<string | null>(null);
   return (
     <input
@@ -205,7 +207,7 @@ export function NumberInput({ label, value, min, max, onChange }: NumberProps) {
       onBlur={() => setTyped(null)}
       onChange={(e) => {
         const n = Number(e.target.value);
-        const fine = e.target.value !== "" && Number.isInteger(n) && n >= min && n <= max;
+        const fine = e.target.value !== "" && Number.isInteger(n) && (free || (n >= min && n <= max));
         setTyped(fine ? null : e.target.value);
         if (fine) onChange(n);
       }}

@@ -80,7 +80,7 @@ export function Commands({ unit, kind, skip }: CommandsProps) {
 type Run = (action: ActionDescriptor, params: Record<string, unknown>) => Promise<readonly ProblemError[] | null>;
 
 /** Выполнить команду. null — принята; список — отказы по полям параметров. */
-export function useRunAction(unit: Unit): Run {
+export function useRunAction(unit: Unit, words?: { done: string; failed: (reason: string) => string }): Run {
   const t = useT();
   const text = useText();
   const fieldText = useFieldText();
@@ -107,12 +107,13 @@ export function useRunAction(unit: Unit): Run {
         const op = await track(name, answer);
         const failed = op.items.find((i) => i.state === "fail");
         if (failed) throw new ApiError(422, { code: failed.code ?? "VALIDATION_FAILED", message: "" });
-        toast(t("card.done", { name }));
+        toast(words?.done ?? t("card.done", { name }));
       }
       void client.invalidateQueries({ queryKey: unitKey(uid) });
       return null;
     } catch (e) {
-      toast(t("card.runFailed", { name, reason: problemText(e) }));
+      const reason = problemText(e);
+      toast(words?.failed(reason) ?? t("card.runFailed", { name, reason }));
       const problem = e instanceof ApiError ? e.problem : null;
       return problem?.errors ?? (problem?.field ? [problem] : []);
     }

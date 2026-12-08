@@ -90,7 +90,7 @@ function Schedule({ recording, editing }: { recording: Recording; editing: boole
               {s.name}
             </option>
           ))}
-          {can("createSchedule") && <option value={NEW}>{t("rules.sch.addShared")}</option>}
+          {can("createSchedule") && <option value={NEW}>{t("acam.newSchedule")}</option>}
         </select>
         {picked && (
           <>

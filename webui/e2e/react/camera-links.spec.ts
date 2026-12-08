@@ -96,7 +96,7 @@ test("камера, «Архив»: новое расписание записи
   const section = page.locator("section", { hasText: "Хранилища и запись" }).last();
   await section.getByRole("button", { name: "Изменить" }).click();
   const select = page.getByLabel("Расписание записи");
-  await select.selectOption({ label: "Новое общее расписание…" });
+  await select.selectOption({ label: "Новое расписание…" });
   await page.getByRole("dialog").getByRole("button", { name: "Создать", exact: true }).click();
   await expect(select.locator("option:checked")).toHaveText(/^Запись — Погрузка/);
   await page.getByRole("button", { name: "Открыть расписание →" }).click();

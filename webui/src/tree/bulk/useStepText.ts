@@ -20,18 +20,21 @@ export function useStepText(units: readonly Unit[], change: Change) {
   const fieldText = useFieldText();
   const valueText = useValueText();
   const { kinds } = useSystem();
-  const { values, addTo, removeFrom, addDetector, action } = change;
+  const { values, addTo, addMore = [], removeFrom, addDetector, action } = change;
   const { archiveId, recordScheduleId, recordMode, preRecordSec } = values;
-  const names = useNames([archiveId, recordScheduleId, addTo, removeFrom].filter((v) => typeof v === "string"));
+  const names = useNames(
+    [archiveId, recordScheduleId, addTo, ...addMore, removeFrom].filter((v) => typeof v === "string"),
+  );
   const kind = kinds.get(units[0]?.kind ?? "");
   const fields = asFields(kind?.schema).properties ?? {};
   return (step: string): Said => {
+    if (step.startsWith("addTo:"))
+      return { text: t("bulk.step.addTo", { name: names.get(step.slice("addTo:".length)) ?? "" }) };
     switch (step) {
       case "name":
         return { text: t("bulk.step.template") };
-      case "addTo":
       case "removeFrom":
-        return { text: t(`bulk.step.${step}`, { name: names.get(change[step] ?? "") ?? "" }) };
+        return { text: t("bulk.step.removeFrom", { name: names.get(removeFrom ?? "") ?? "" }) };
       case "addDetector":
         return { text: t("bulk.step.addDetector", { name: addDetector?.name ?? "" }), after: t("bulk.after.zones") };
       case "action":

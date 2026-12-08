@@ -21,6 +21,12 @@ import type { RuleWords } from "./words";
 
 type Values = Readonly<Record<string, unknown>>;
 const LEVELS_MAX = 5;
+const RANGES: Readonly<Record<string, readonly [number, number]>> = {
+  preSec: [0, 3600],
+  fps: [1, 120],
+  speed: [1, 100],
+  holdSec: [0, 86_400],
+};
 const within = (v: unknown, min: number, max: number) => Number(v) >= min && Number(v) <= max;
 const isBlank = (v: unknown) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
 const depth = (steps: readonly RuleStep[]): number =>
@@ -110,6 +116,20 @@ export function useRuleProblem(words: RuleWords) {
       declared?.find((a) => systemKey(a) === key)?.fields.find((f) => !f.optional && isBlank(values[f.id]))?.id ?? ""
     );
   };
+  const numberProblem = (key: string, name: string, values: Values): string => {
+    for (const [id, [min, max]] of Object.entries(RANGES))
+      if (STEPS[key]?.fields.some((f) => f.id === id) && !isBlank(values[id]) && !within(values[id], min, max)) {
+        const field = word(`rules.param.${key}.${id}`, word(`rules.param.${id}`, id));
+        return t("rules.bad.range", { name, field, min, max });
+      }
+    const { duration, minutes } = values;
+    if (key === "record" && (duration === "min" || duration === "minOrEvent") && !(Number(minutes) > 0))
+      return t("rules.bad.minutes", { name });
+    if (key === "detect" && !within(minutes, 1, 1440)) return t("rules.bad.detect", { name });
+    if (key === "scan" && !Number(values["beforeSec"] ?? 60) && !Number(values["afterSec"] ?? 60))
+      return t("rules.bad.scan", { name });
+    return "";
+  };
   const actionProblem = (c: RuleContent, s: UnitStep | SystemStep, self: string | null): string => {
     const unit = isUnitStep(s);
     const key = unit ? s.action : systemKey(s);
@@ -131,7 +151,7 @@ export function useRuleProblem(words: RuleWords) {
     if (key === "record" && values["duration"] === "endEvent" && isBlank(values["endEvents"]))
       return t("rules.bad.ends");
     if (key === "record" && values["duration"] === "event" && !hasEnd(c)) return t("rules.bad.recordEnd");
-    return "";
+    return unit ? numberProblem(s.action, name, values) : "";
   };
   const stepProblem = (c: RuleContent, self: string | null): string => {
     const steps = allSteps(c.steps);
@@ -143,6 +163,10 @@ export function useRuleProblem(words: RuleWords) {
     }
     return "";
   };
+  const limitProblem = (c: RuleContent): string => {
+    if (!within(c.ratePerMinute, 1, 600)) return t("rules.bad.rate");
+    return within(c.validForSec ?? 30, 10, 600) ? "" : t("rules.bad.valid");
+  };
   return (c: RuleContent, self: string | null): string =>
-    startProblem(c) || conditionProblem(c) || stepProblem(c, self);
+    startProblem(c) || conditionProblem(c) || stepProblem(c, self) || limitProblem(c);
 }

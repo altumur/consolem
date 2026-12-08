@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { Unit } from "../../core/api/gen/contract.schemas";
+import { useDeletions } from "../../core/deletion/deletion";
 import { useDomains } from "../../core/domain/domain";
 import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
@@ -66,11 +67,16 @@ interface Props {
   others: readonly Unit[];
   onClose: () => void;
 }
-function UnitCopyDialog({ source, others, onClose }: Props) {
+function UnitCopyDialog({ source, others: all, onClose }: Props) {
   const t = useT();
   const text = useText();
   const { kinds } = useSystem();
   const world = useWorld(NONE);
+  // Кого удаляют или уже меняют, тем не копируем
+  const deleting = useDeletions().flatMap((p) => p.ids);
+  const others = all
+    .filter((u) => !world.busy.has(u.uid) && !deleting.includes(u.uid))
+    .toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const [what, setWhat] = useState(NONE);
   const [picked, setPicked] = useState(NONE);
   const [plan, setPlan] = useState<Change | null>(null);
@@ -89,7 +95,7 @@ function UnitCopyDialog({ source, others, onClose }: Props) {
     const change: Change = {
       ...NO_CHANGE,
       values: Object.assign({}, ...chosen.map((g) => g.values)) as Change["values"],
-      addTo: chosen.find((g) => g.folder)?.folder ?? null,
+      addMore: chosen.flatMap((g) => g.folders ?? []),
     };
     setPlan(change);
   };
@@ -132,14 +138,14 @@ function UnitCopyDialog({ source, others, onClose }: Props) {
             ))}
           </div>
           <p className="sub cp-src">
-            {t("copy.source", { source: [label, server?.name].filter(Boolean).join(", ") })} {t("copyUnit.sameKind")}
+            {t("copy.source", { source: `${label}, ${server?.name ?? t("copy.noServer")}` })} {t("copyUnit.sameKind")}
           </p>
         </section>
         <Recipients
           others={others}
           icon={kind?.icon ?? source.kind}
           model={owner && modelOf(owner)}
-          server={server?.name}
+          server={server?.name ?? t("copy.noServer")}
           value={picked}
           onChange={setPicked}
         />
@@ -175,7 +181,7 @@ interface RecipientsProps {
   icon: string;
   /** Отбор сначала: модель устройства над источником, иначе его сервер */
   model: string | undefined;
-  server: string | undefined;
+  server: string;
   value: ReadonlySet<string>;
   onChange: (next: ReadonlySet<string>) => void;
 }
@@ -183,7 +189,7 @@ function Recipients({ others, icon, model, server, value, onChange }: Recipients
   const t = useT();
   const domains = useDomains().data ?? [];
   const ownersOf = useOwners(others);
-  const serverOf = (u: Unit) => ownersOf(u).server?.name ?? "";
+  const serverOf = (u: Unit) => ownersOf(u).server?.name ?? t("copy.noServer");
   const modelAbove = (u: Unit) => {
     const { owner } = ownersOf(u);
     return owner ? modelOf(owner) : "";
@@ -207,7 +213,7 @@ function Recipients({ others, icon, model, server, value, onChange }: Recipients
   const [own, setFilter] = useState<Filter | null>(null);
   const start = (): Filter => {
     if (model && others.some((u) => modelAbove(u) === model)) return { model };
-    return server && others.some((u) => serverOf(u) === server) ? { srv: server } : {};
+    return others.some((u) => serverOf(u) === server) ? { srv: server } : {};
   };
   const filter = own ?? start();
   const found = others.filter((u) => matches(q, u.name, modelOf(u), placeOf(u)));
@@ -240,7 +246,9 @@ function Recipients({ others, icon, model, server, value, onChange }: Recipients
             {t(every ? "copyUnit.drop" : limited ? "copy.pickShown" : "copyUnit.pickAll", { n: list.length })}
           </span>
         </label>
-        <span className="sel-cnt">{t("copy.picked", { n: value.size })}</span>
+        <span className="sel-cnt">
+          {t("copy.picked")} <b>{value.size}</b>
+        </span>
       </div>
       <div className="cp-list">
         {list.map((u) => (
@@ -260,7 +268,15 @@ function Recipients({ others, icon, model, server, value, onChange }: Recipients
               )}{" "}
               {u.name}
             </span>
-            <span className="cp-meta">{placeOf(u)}</span>
+            <span className="cp-meta">
+              {placeOf(u)}
+              {ownersOf(u).server?.status?.link === "offline" && (
+                <>
+                  {" · "}
+                  <span className="bk-bad">{t("copy.serverOff")}</span>
+                </>
+              )}
+            </span>
           </label>
         ))}
         {!list.length && <div className="empty">{t("common.nothing")}</div>}

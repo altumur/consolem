@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "../stand.ts";
 
 // Пункты api/ACCEPTANCE.md, которых не проверяют сценарии разделов (таблица — COVERAGE.md)
@@ -216,4 +217,276 @@ test("Х-04: чужая правка другого поля тома не ме�
   await expect
     .poll(async () => (await read(VOLUME)).properties)
     .toMatchObject({ dir: "D:\\Другая", writeStopped: true });
+});
+
+const id = (n: number) => `${n}-0000-4000-8000-000000000000`;
+async function applyPlan(page: Page, n: number) {
+  await page.getByRole("button", { name: `Показать план (${n})` }).click();
+  const plan = page.getByRole("dialog");
+  await plan.getByRole("button", { name: `Применить (${n})` }).click();
+  await expect(plan).toHaveCount(0);
+}
+
+test("Х-02, Х-08: ещё один том и его удаление", async ({ page, openApp, stand }) => {
+  const ARCHIVE = id(50000001);
+  const count = async () => (await list(stand.url, `parentId=${ARCHIVE}&limit=1000`)).length;
+  await page.clock.install();
+  await openApp(`#node=${ARCHIVE}&tab=arch`);
+  const before = await count();
+  const ids = new Set((await list(stand.url, `parentId=${ARCHIVE}&limit=1000`)).map((u) => u.uid));
+  await page.getByRole("button", { name: "Том", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Добавить в план" }).click();
+  await applyPlan(page, 1);
+  await expect.poll(count).toBe(before + 1);
+  const made = (await list(stand.url, `parentId=${ARCHIVE}&limit=1000`)).find((u) => !ids.has(u.uid));
+  await page.goto(`${page.url().split("#")[0] ?? ""}#node=${made?.uid ?? ""}`);
+  await page.getByRole("button", { name: "Удалить том" }).click();
+  const ask = page.getByRole("dialog");
+  await expect(ask.getByRole("button", { name: "Удалить", exact: true })).toBeDisabled();
+  await ask.getByRole("textbox").fill("1");
+  await ask.getByRole("button", { name: "Удалить", exact: true }).click();
+  expect(await count()).toBe(before + 1);
+  await page.clock.runFor(11_000);
+  await expect.poll(count).toBe(before);
+});
+
+test("Х-07: форматировать том", async ({ page, openApp, stand }) => {
+  const VOLUME = `${stand.url}/units/${id(60000017)}`;
+  await openApp(`#node=${id(60000017)}`);
+  await page.getByRole("button", { name: "Форматировать…" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Форматировать", exact: true }).click();
+  const main = page.getByRole("main");
+  await expect(main.getByText("Форматируется").first()).toBeVisible();
+  await expect(page.getByText("Том отформатирован")).toBeVisible({ timeout: 20_000 });
+  await expect(main.getByText("Готов (0%)").first()).toBeVisible();
+  expect((await read(VOLUME)).properties["state"]).toBe("ready");
+});
+
+test("А-14: удалённая камера в правиле", async ({ page, openApp, stand }) => {
+  const rule = async () =>
+    (
+      await read<{ items: { name: string; version: string; steps: { target?: { gone?: string[] } }[] }[] }>(
+        `${stand.url}/rules`,
+      )
+    ).items.find((r) => r.name === "Охрана входа ночью");
+  await page.clock.install();
+  await openApp(`#node=${id(30000041)}`);
+  const before = await rule();
+  await page.getByRole("main").getByRole("button", { name: "Ещё", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Удалить/ }).click();
+  const ask = page.getByRole("dialog");
+  await expect(ask).toContainText("правил автоматизации перестанут работать:");
+  await ask.getByRole("textbox").fill("1");
+  await ask.getByRole("button", { name: "Удалить", exact: true }).click();
+  await page.clock.runFor(16_000);
+  await expect.poll(async () => JSON.stringify(await rule())).toContain('"gone":["Запасной вход"]');
+  expect((await rule())?.version).not.toBe(before?.version);
+  await page.getByRole("navigation", { name: "Разделы", exact: true }).getByText("Автоматизация").click();
+  await page.getByRole("treeitem", { name: "Охрана входа ночью" }).click();
+  await expect(page.getByRole("main")).toContainText("Правило ссылается на удалённое устройство «Запасной вход»");
+});
+
+test.describe("форма правила", () => {
+  const RULE = "Сирена по двери";
+  interface Rule {
+    name: string;
+    validForSec?: number;
+    status?: unknown;
+    enabled: boolean;
+    triggers: { match?: Record<string, unknown> }[];
+    steps: { source?: string; action?: string; params?: Record<string, unknown> }[];
+  }
+  const rules = async (url: string) => (await read<{ items: Rule[] }>(`${url}/rules`)).items;
+  const ruleOf = async (url: string) => (await rules(url)).find((r) => r.name === RULE);
+  const showPlan = (page: Page) => page.getByRole("button", { name: /^Показать план/ });
+  const applyRule = async (page: Page) => {
+    await showPlan(page).click();
+    const plan = page.getByRole("dialog");
+    await plan.getByRole("button", { name: /^Применить/ }).click();
+    await expect(page.getByText(/^Правило применено/)).toBeVisible();
+  };
+  test.beforeEach(async ({ page, openApp }) => {
+    await openApp();
+    await page.getByRole("navigation", { name: "Разделы", exact: true }).getByText("Автоматизация").click();
+    await page.getByRole("treeitem", { name: RULE }).click();
+  });
+
+  test("А-18: годность и состояние", async ({ page, stand }) => {
+    const main = page.getByRole("main");
+    await expect(main.locator(".sub", { hasText: /^Сервер: / })).toBeVisible();
+    const valid = page.getByLabel("Годность действия");
+    await valid.fill("5");
+    await valid.blur();
+    await expect(main.getByText("Годность действия должна быть от 10 до 600 секунд").first()).toBeVisible();
+    await valid.fill("120");
+    await valid.blur();
+    await applyRule(page);
+    const now = await ruleOf(stand.url);
+    expect(now?.validForSec).toBe(120);
+    expect(now?.status).toBeDefined();
+    for (const r of (await rules(stand.url)).filter((x) => !x.enabled)) expect(r.status ?? null).toBeNull();
+  });
+
+  test("А-19: поля события", async ({ page, stand }) => {
+    await page.locator("summary", { hasText: "Поля события" }).first().click();
+    const json = page.getByRole("textbox", { name: "Поля события" }).first();
+    await json.fill('{"pass": 3}');
+    await json.blur();
+    await applyRule(page);
+    expect((await ruleOf(stand.url))?.triggers[0]?.match?.["pass"]).toBe(3);
+  });
+
+  test("А-20: действие детектора", async ({ page, stand }) => {
+    await page
+      .getByRole("region", { name: "То" })
+      .getByRole("button", { name: "Добавить…", exact: true })
+      .last()
+      .click();
+    const step = page.getByRole("group", { name: /^Действие \d+$/ }).last();
+    await step.getByRole("combobox", { name: /что сделать/ }).selectOption({ label: "Проверить архив" });
+    await step.getByLabel("Вид детектора").selectOption({ index: 1 });
+    await expect(step.getByLabel(/^Архив/)).toBeVisible();
+    await step.getByRole("button", { name: /^Выбрать/ }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("textbox").fill("Главный вход");
+    await dialog
+      .getByRole("checkbox", { name: /^Главный вход/ })
+      .first()
+      .click();
+    await dialog.getByRole("button", { name: "Готово" }).click();
+    const before = step.getByLabel(/Секунд до события/);
+    const after = step.getByLabel(/Секунд после события/);
+    await before.fill("0");
+    await after.fill("0");
+    await after.blur();
+    await expect(
+      page
+        .getByRole("main")
+        .getByText(/задать окно: секунды до или после/)
+        .first(),
+    ).toBeVisible();
+    await before.fill("20");
+    await after.fill("40");
+    await after.blur();
+    await applyRule(page);
+    expect((await ruleOf(stand.url))?.steps.at(-1)).toMatchObject({
+      action: "scan",
+      params: { beforeSec: 20, afterSec: 40 },
+    });
+  });
+});
+
+test("А-22: тревожные события домена", async ({ page, openApp, stand }) => {
+  await openApp("#opt=alarm");
+  const events = page.getByRole("group", { name: "События, которые поднимают тревогу" });
+  await events.getByRole("button", { name: "Движение", exact: true }).click();
+  const saved = async () => (await list(stand.url, "kind=domain")).map((d) => d.properties["alarm"]);
+  await expect.poll(async () => JSON.stringify(await saved())).toContain('"domainEvents":["motion"]');
+});
+
+test("А-25: сервер записи и копии", async ({ page, openApp, stand }) => {
+  const CAMERA = id(30000041);
+  // Камера без своего сервера: его поле не меняют
+  await page.route(`**/units/${CAMERA}`, async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const answer = await route.fetch();
+    const unit = (await answer.json()) as { writable?: string[] };
+    unit.writable = (unit.writable ?? ["name"]).filter((f) => f !== "serverId");
+    return route.fulfill({ response: answer, json: unit });
+  });
+  await openApp(`#node=${CAMERA}&tab=rec`);
+  const card = page.getByRole("region", { name: "Сервер записи" });
+  const main = card.getByLabel("Приёмник");
+  await main.selectOption({ label: "Сервер — Офис · кластер Центр" });
+  await expect(card).toContainText("Назначение держит кластер «Центр»");
+  await expect(card).toContainText("серверы занятых кластеров: «Центр»");
+  await expect(card.getByRole("button", { name: /кластер Центр/ })).toHaveCount(0);
+  const find = card.getByPlaceholder("Найти сервер для копии");
+  for (const name of ["Ангар", "Парковка"]) {
+    await find.fill(name);
+    await card.getByRole("button", { name: new RegExp(name) }).click();
+    await expect(find).toHaveValue("");
+  }
+  await expect(card).toContainText("которые уже хранят копии: «Склады»");
+  await expect(card.locator(".rec-copy-name")).toHaveText([/Ангар/, /Парковка/]);
+  await card.getByRole("button", { name: "Выше" }).nth(1).click();
+  await expect(card.locator(".rec-copy-name")).toHaveText([/Парковка/, /Ангар/]);
+  await applyPlan(page, 1);
+  const target = async () =>
+    (await read(`${stand.url}/units/${CAMERA}`)).status?.observed?.["recordingTarget"] as { copies: string[] } | null;
+  await expect.poll(async () => (await target())?.copies.length).toBe(2);
+  await card.getByRole("button", { name: "Убрать копию" }).first().click();
+  await expect(card.locator(".rec-copy-name")).toHaveText([/Ангар/]);
+});
+
+test("Р-05: удалить роль", async ({ page, openApp, stand }) => {
+  const NAME = "Диспетчер (старая)";
+  const roles = async () => (await read<{ roles: { name: string }[] }>(`${stand.url}/access`)).roles.map((r) => r.name);
+  await openApp();
+  await page.getByRole("tab", { name: "Права", exact: true }).click();
+  await page.getByRole("treeitem", { name: NAME }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: /^Удалить роль/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Удалить" })).toBeDisabled();
+  await dialog.getByRole("textbox").fill("1");
+  await dialog.getByRole("button", { name: "Удалить" }).click();
+  await expect(page.getByText("Черновик: 1 изменение")).toBeVisible({ timeout: 15_000 });
+  expect(await roles()).toContain(NAME);
+  await page.getByRole("button", { name: "Применить…" }).click();
+  await dialog.getByRole("button", { name: "Применить", exact: true }).click();
+  await expect.poll(roles).not.toContain(NAME);
+});
+
+test("Р-14: режим карты сервера", async ({ page, openApp, stand }) => {
+  const SERVER = id(20000001);
+  const edge = async () =>
+    (await list(stand.url, `implements=vms.archive/1&parentId=${SERVER}&limit=1000`)).find(
+      (u) => u.kind === "archive.edge",
+    );
+  const create = async (auto: boolean) => {
+    await openApp(`?${auto}#node=${SERVER}&tab=disk`);
+    await page.getByRole("button", { name: "Создать хранилище…" }).click();
+    const wizard = page.getByRole("dialog");
+    const next = wizard.getByRole("button", { name: "Далее" });
+    await wizard.getByRole("radio", { name: /^Карта сервера/ }).click();
+    await next.click();
+    const mode = wizard.getByLabel("Когда писать");
+    await expect(mode.locator("option:checked")).toHaveText("Только при сбое");
+    if (auto) await mode.selectOption({ label: "Авто" });
+    await next.click();
+    if (await next.isVisible()) await next.click();
+    await wizard.getByRole("button", { name: "Создать хранилище" }).click();
+    await expect.poll(edge).toBeDefined();
+    return edge();
+  };
+  expect((await create(false))?.properties["recordMode"]).toBe("backup");
+  const made = await create(true);
+  expect(made?.properties).not.toHaveProperty("recordMode");
+  await page.goto(`${page.url().split("#")[0] ?? ""}#node=${made?.uid ?? ""}&tab=arch`);
+  const mode = page.getByRole("main").getByLabel("Когда писать");
+  await expect(mode.locator("option:checked")).toHaveText("Авто");
+  await expect(page.getByText("При сбое. Если основной записи нет — всегда")).toBeVisible();
+  await mode.selectOption({ label: "Постоянно" });
+  await applyPlan(page, 1);
+  await expect.poll(async () => (await edge())?.properties["recordMode"]).toBe("always");
+  await mode.selectOption({ label: "Авто" });
+  await applyPlan(page, 1);
+  await expect.poll(async () => (await edge())?.properties).not.toHaveProperty("recordMode");
+});
+
+test("новое расписание записи — в окне, прямо с камеры и из таблицы сервера", async ({ page, openApp, stand }) => {
+  const names = async () =>
+    (await read<{ items: { name: string }[] }>(`${stand.url}/schedules`)).items.map((s) => s.name);
+  await openApp(`#node=${id(20000001)}&tab=disk`);
+  await page.getByRole("button", { name: /^Без записи/ }).click();
+  const row = page.getByRole("table").filter({ hasText: "Прореживание" }).locator("tbody tr").first();
+  await row.locator("select").first().selectOption({ label: "По расписанию" });
+  await page.getByLabel("Расписание записи").first().selectOption({ label: "Новое расписание…" });
+  const window = page.getByRole("dialog");
+  await expect(window).toContainText("Новое расписание «Запись — ");
+  await window.getByLabel("Название").fill("Запись по будням");
+  await window.getByRole("button", { name: "Создать", exact: true }).click();
+  await expect(window).toHaveCount(0);
+  await expect.poll(names).toContain("Запись по будням");
+  await expect(page.getByLabel("Расписание записи").first().locator("option:checked")).toHaveText("Запись по будням");
 });

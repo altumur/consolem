@@ -1,9 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState, type ReactNode } from "react";
+import type { ScheduleWrite } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useNav } from "../../../core/nav/nav";
 import { pagePlace } from "../../../core/nav/rulesPage";
+import { useScheduleParts } from "../../../core/scheduleParts";
+import { blankSchedule } from "../../../core/schedules";
 import { childrenQuery } from "../../../core/units/queries";
+import { wallNow } from "../../../core/zone";
 import { Icon } from "../../../ui/Icon";
 import type { CameraLine } from "../archiveCameras";
 import { rulePlace } from "../rulePlace";
@@ -118,6 +122,8 @@ function Schedule({ line, table }: Pick<Props, "line" | "table">) {
   const t = useT();
   const go = useNav((s) => s.go);
   const text = useScheduleBase();
+  const { New } = useScheduleParts();
+  const [first, setFirst] = useState<ScheduleWrite | null>(null);
   const id = line.props["recordScheduleId"];
   const picked = table.schedules.find((s) => s.id === id);
   const empty = picked && (picked.kind === "never" || (picked.kind === "week" && picked.week.every((d) => !d.length)));
@@ -132,7 +138,8 @@ function Schedule({ line, table }: Pick<Props, "line" | "table">) {
           value={picked?.id ?? ""}
           disabled={!table.canEdit(line)}
           onChange={(e) => {
-            if (e.target.value === NEW) void table.newSchedule(line);
+            if (e.target.value === NEW)
+              setFirst(blankSchedule(t("rec.schedule.newName", { name: line.unit.name }), wallNow()));
             else table.setSchedule(line, e.target.value);
           }}
         >
@@ -161,6 +168,15 @@ function Schedule({ line, table }: Pick<Props, "line" | "table">) {
       {picked && !empty && <Why>{text(picked)}</Why>}
       {picked && empty && <Gap>{t("acam.scheduleEmpty", { name: picked.name })}</Gap>}
       {!picked && <Gap>{t(id ? "rec.schedule.gone" : "rec.schedule.none")}</Gap>}
+      {first && New && (
+        <New
+          first={first}
+          onDone={(made) => {
+            setFirst(null);
+            if (made !== null) table.setSchedule(line, made);
+          }}
+        />
+      )}
     </>
   );
 }
