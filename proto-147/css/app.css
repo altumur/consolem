@@ -4095,3 +4095,20 @@ body:has(.ttu) #tst:not(.in-fs){bottom:144px}
 .spk-add{margin-top:10px}
 .spk-add-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px}
 .spk-add-row input{flex:1 1 280px;min-width:0}
+/* Прототип 145: шаг «Что создать» — под столбцами видов поток камеры и повтор. Поле в одну строку, подсказка переключателя ниже (docs/design-rules.md, раздел 1) */
+.dc-wo{flex:none;display:flex;flex-direction:column;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--ln)}
+.dc-wo-f{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.dc-wo-f label{margin:0}
+.dc-wo-f select{width:auto;min-width:200px;max-width:100%}
+.dc-wo-note{margin:0}
+.dc-wo-sw .ln{padding:0 0 4px}
+.dc-wo .cs-hint,.dc-form .cs-hint{display:block;margin:0}
+.dc-grp{margin-top:12px}
+/* Шаг «Настройка»: форма по схеме семейства в одном столбце. Подпись над полем, подсказка под ним (раздел 3, «Поля формы — на одной линии») */
+.dc-form{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.dc-form>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.dc-form>div>label{margin:0}
+.dc-form>div.ln-sw{flex-direction:row;align-items:flex-start}
+.dc-form select,.dc-form input[type=text],.dc-form input[type=number]{max-width:100%}
+.dc-set>.dw-sec .ln-sw{justify-content:flex-start;gap:12px;padding:0}
+@media(max-height:800px){.dc-wo{gap:4px;margin-top:8px;padding-top:8px}.dc-form{gap:8px}}
