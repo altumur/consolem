@@ -12,6 +12,7 @@ import { useNav } from "../core/nav/nav";
 import { unitQuery } from "../core/units/queries";
 import { AddDialog, canAddUnder } from "../form/AddDialog";
 import { SchemaCard, schemaTabs } from "../form/SchemaCard";
+import { asFields, entries } from "../form/schema";
 import { useChildList } from "../form/useChildren";
 import { useUnitSchema } from "../form/useUnitSchema";
 import { usePageInvalid } from "../subsystem/openPage";
@@ -58,8 +59,11 @@ function UnitView({ unit }: { unit: Unit }) {
   const [adding, setAdding] = useState(false);
   const schema = useUnitSchema(unit);
   const page = usePage(unit);
-  const all = useAllParams(page.open);
-  const card = all.on ? null : cardFor(system, unit, CARDS);
+  const ownCard = cardFor(system, unit, CARDS);
+  const all = useAllParams(
+    page.open || (ownCard !== null && entries(asFields(system.kinds.get(unit.kind)?.schema)).length > 0),
+  );
+  const card = all.on ? null : ownCard;
   const children = useChildList(card?.tabsByChildren ? unit.uid : null);
   const ownTabs = card
     ? card.tabs(unit, system, children).map(({ id, label }) => ({ id, label: t(label) }))

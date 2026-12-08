@@ -4,6 +4,7 @@ import { getRule } from "../../core/api/gen/contract";
 import type { JournalEvent } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
+import { pagePlace } from "../../core/nav/rulesPage";
 import { useNav } from "../../core/nav/nav";
 import { Button } from "../../ui/Button";
 import { START, withValue, type Field } from "./conditions";
@@ -189,7 +190,7 @@ function RuleLink({ id }: { id: string }) {
       type="button"
       className="lk"
       onClick={() => {
-        go({ app: "rules" }, { link: true });
+        go(pagePlace({ type: "rule", id }), { link: true });
       }}
     >
       {data?.name ?? t("log.rule")}

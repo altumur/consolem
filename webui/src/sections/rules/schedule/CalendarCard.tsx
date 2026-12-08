@@ -6,7 +6,8 @@ import { Button } from "../../../ui/Button";
 import { Card, IconButton } from "../parts";
 import { useLists } from "../queries";
 import { DAYS } from "./days";
-import { cycleDay, dateOf, DAY_MIN, daySpans, dow, hm, iso, ownDay, sun, type Span } from "./math";
+import { iso } from "../../../core/schedules";
+import { cycleDay, dateOf, DAY_MIN, daySpans, dow, hm, ownDay, sun, type Span } from "./math";
 import { useScheduleText } from "./useScheduleText";
 
 const total = (spans: readonly Span[]) => spans.reduce((n, [a, b]) => n + b - a, 0);

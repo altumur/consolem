@@ -47,6 +47,7 @@ export const TreeRow = memo(function TreeRow({ row, id, current, marked, onPart,
   );
 });
 
+const DRAFT = { color: "var(--one-warning-icon)", fontSize: 9 };
 const indent = (level: number) => ({ "--l": level }) as CSSProperties;
 
 function Node({ row, id, current, marked, onPart, onRename }: Omit<Props, "row" | "onMore"> & { row: NodeRow }) {
@@ -106,7 +107,12 @@ function Node({ row, id, current, marked, onPart, onRename }: Omit<Props, "row" 
       <span className="n-meta">
         <span className="n-cnt">{!open && count ? count : null}</span>
         {pending && <span className="sub">{t("delete.row", { n: Math.ceil(pending.leftMs / 1000) })}</span>}
-        {edited && !pending && <span className="sub">{t("card.draft")}</span>}
+        {edited && !pending && (
+          // Знак, а не слово: в узком дереве слово отняло бы место у имени
+          <span role="img" aria-label={t("card.draft")} title={t("card.draft")} style={DRAFT}>
+            ●
+          </span>
+        )}
         {mark && mark !== "license" ? (
           <FaultMark fault={mark} />
         ) : (

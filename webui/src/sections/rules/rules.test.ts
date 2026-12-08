@@ -4,7 +4,7 @@ import { findings, loops, sharing } from "./audit";
 import { actionOptions, eventOf, eventOptions } from "./catalog";
 import { changesOf } from "./changes";
 import { allSteps, emptyRule, errorPlace, moved, NO_TARGET, nestedCount, unitIds, withTriggers } from "./model";
-import { pageOption, parsePage, type Page } from "./page";
+import { pageOption, parsePage, type Page } from "../../core/nav/rulesPage";
 
 const on = (uid: string) => ({ ...NO_TARGET, include: [{ uid }] });
 const motion = (uid: string) => ({ source: "unit" as const, event: "motion", target: on(uid), match: {} });
@@ -127,6 +127,7 @@ test.each<Page>([
   { type: "overview" },
   { type: "rule", id: "a" },
   { type: "new", start: "manual", from: "gate" },
+  { type: "new", start: "event", from: "mrec", unit: "c1" },
   { type: "newSchedule", from: "" },
 ])("страница в истории: $type", (page) => {
   expect(parsePage(pageOption(page))).toEqual(page);

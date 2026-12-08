@@ -1,6 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { useIntl } from "react-intl";
+import { useNav } from "../../../core/nav/nav";
+import { Pager } from "../../../ui/Pager";
+import { usePages } from "../../../ui/usePages";
 import type { ReferenceAccess, Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
@@ -30,8 +33,16 @@ function Access({ access, reference }: { access: CameraAccess; reference: Refere
   return (
     <>
       <div className="nt">
-        {t("cam.acc.folders", { names: folders.map(folder).join(", ") })}{" "}
-        {t("cam.acc.seen", { n: seeing.length, total: users.length })}
+        {t("cam.acc.folders")}{" "}
+        {folders.map((uid, i) => (
+          <Fragment key={uid}>
+            {i > 0 && ", "}
+            <Go node={`grp:${uid}`} tab="rights">
+              {folder(uid)}
+            </Go>
+          </Fragment>
+        ))}
+        . {t("cam.acc.seen", { n: seeing.length, total: users.length })}
       </div>
       <Sections
         page="camera.acc"
@@ -41,6 +52,16 @@ function Access({ access, reference }: { access: CameraAccess; reference: Refere
         ]}
       />
     </>
+  );
+}
+
+/** Ссылка в раздел «Права». */
+function Go({ node, tab, children }: { node: string; tab?: string; children: ReactNode }) {
+  const go = useNav((s) => s.go);
+  return (
+    <button type="button" className="lk" onClick={() => go({ app: "acc", node, ...(tab && { tab }) }, { link: true })}>
+      {children}
+    </button>
   );
 }
 
@@ -56,6 +77,7 @@ function Users({ access, reference, seeing }: UsersProps) {
   const rows = [...(only ? seeing : access.users)].sort(
     (a, b) => rank(reference, b.level) - rank(reference, a.level) || a.user.login.localeCompare(b.user.login),
   );
+  const pages = usePages(rows);
   return (
     <>
       <div className="acc-bar">
@@ -74,10 +96,13 @@ function Users({ access, reference, seeing }: UsersProps) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {pages.rows.map((row) => (
               <tr key={row.user.id} className={row.active ? undefined : "off"}>
                 <td>
-                  {row.user.login} <span className="sub">{row.user.name}</span>
+                  <Go node={`user:${row.user.id}`} tab="access">
+                    {row.user.login}
+                  </Go>{" "}
+                  <span className="sub">{row.user.name}</span>
                 </td>
                 <td>
                   <Level level={row.level} reference={reference} />
@@ -106,9 +131,13 @@ function Users({ access, reference, seeing }: UsersProps) {
       ) : (
         <p className="sub">{t("cam.acc.nobody")}</p>
       )}
+      <Pager {...pages} />
     </>
   );
 }
+
+// Вкладка роли, где это право задано
+const ROLE_TABS = { unrestricted: "global", exception: "objects", default: "defs", folders: "groups" } as const;
 
 function Roles({ access, reference }: { access: CameraAccess; reference: ReferenceAccess }) {
   const t = useT();
@@ -125,7 +154,11 @@ function Roles({ access, reference }: { access: CameraAccess; reference: Referen
       <tbody>
         {access.roles.map(({ role, level, source }) => (
           <tr key={role.id}>
-            <td>{role.name}</td>
+            <td>
+              <Go node={`role:${role.id}`} tab={ROLE_TABS[source.from]}>
+                {role.name}
+              </Go>
+            </td>
             <td>
               <Level level={level} reference={reference} />
             </td>

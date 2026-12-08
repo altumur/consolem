@@ -3,7 +3,7 @@ import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { useAct, useLists } from "../queries";
 import { usePage } from "../view";
-import { blankSchedule } from "./math";
+import { blankSchedule } from "../../../core/schedules";
 
 interface ScheduleSelectProps {
   label: string;

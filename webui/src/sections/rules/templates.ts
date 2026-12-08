@@ -4,8 +4,8 @@ import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useQuery } from "@tanstack/react-query";
 import { referenceQuery } from "../../core/kinds/queries";
-import { eventOptions, kindsWith } from "./catalog";
-import { FROM_EVENT, allSteps, isControl, isUnitStep } from "./model";
+import { eventOptions, kindsWith, newTrigger } from "./catalog";
+import { FROM_EVENT, NO_TARGET, allSteps, isControl, isUnitStep, type UnitStep } from "./model";
 import { useLists } from "./queries";
 
 const IDS = [
@@ -60,7 +60,7 @@ type Make = (tools: {
   mail: (key: Mail, shot?: boolean) => RuleStep;
   night: RuleContent["conditions"];
 }) => Partial<RuleContent>;
-const act = (action: string, params: Record<string, unknown> = {}, fromEvent = false): RuleStep => ({
+const act = (action: string, params: Record<string, unknown> = {}, fromEvent = false): UnitStep => ({
   type: "unitAction",
   action,
   target: fromEvent ? FROM_EVENT : null,
@@ -134,6 +134,19 @@ const MAKE: Record<Id, Make> = {
   }),
   rarch: () => ({ runAt: { days: DAILY, time: "02:00" }, steps: [act("replicateFrom")] }),
 };
+
+/** Объект встаёт в события правила. */
+export const forUnit = (c: RuleContent, uid: string | undefined): RuleContent =>
+  uid ? { ...c, triggers: c.triggers.map((x) => ({ ...x, target: x.target ?? onlyUnit(uid) })) } : c;
+const onlyUnit = (uid: string) => ({ ...NO_TARGET, include: [{ uid }] });
+
+/** Правило из карточки камеры без шаблона: её запись или её движение. */
+export function startWith(from: string, kinds: ReadonlyMap<string, UnitKind>, uid: string): Partial<RuleContent> {
+  const target = onlyUnit(uid);
+  if (from === "record") return { steps: [{ ...act("record", { duration: "event", afterSec: 10 }), target }] };
+  const motion = eventOptions(kinds).find((o) => o.event.id === "motion");
+  return motion ? { triggers: [{ ...newTrigger(motion), target }] } : {};
+}
 
 /** Шаблоны нового правила: только те, чьи события и команды система объявила. */
 export function useTemplates(): Template[] {

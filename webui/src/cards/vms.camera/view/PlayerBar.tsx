@@ -8,6 +8,7 @@ import { isPlaying, type Player } from "../../../core/video/player";
 import { Talk, TALK_RETRIES, type TalkState } from "../../../core/video/talk";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
+import { ExportButtons, type ExportWhat } from "./ExportButtons";
 import { useLiveWords } from "./useLiveWords";
 
 interface Props {
@@ -20,10 +21,11 @@ interface Props {
   helpOpen: boolean;
   onHelp: () => void;
   onMark: () => void;
+  onExport: (what: ExportWhat) => void;
 }
 /** Строка под кадром: смотреть, поток, сеть, разговор. */
 export function PlayerBar(props: Props) {
-  const { unit, player, streams, speaker, network, onNetwork, helpOpen, onHelp, onMark } = props;
+  const { unit, player, streams, speaker, network, onNetwork, helpOpen, onHelp, onMark, onExport } = props;
   const t = useT();
   const { can } = useSystem();
   const words = useLiveWords(unit, player);
@@ -79,6 +81,7 @@ export function PlayerBar(props: Props) {
           {t("view.mark")}
         </Button>
       )}
+      <ExportButtons onExport={onExport} />
       <span className="vw-sep" aria-hidden="true" />
       <Button small data-vw-keys="" aria-pressed={helpOpen} onClick={onHelp}>
         <Icon name="keyboard" />

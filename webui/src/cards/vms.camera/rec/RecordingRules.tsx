@@ -1,19 +1,56 @@
-import type { Rule } from "../../../core/api/gen/contract.schemas";
+import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
+import { useSystem } from "../../../core/kinds/SystemProvider";
 import { useNav } from "../../../core/nav/nav";
+import { pagePlace } from "../../../core/nav/rulesPage";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
+import { ruleState } from "../rules/ruleState";
 import type { RecordingRule } from "./useRecordingRules";
 
-const BROKEN = ["refused", "unfit"];
-function stateOf({ enabled, logOnly, status }: Rule) {
-  if (!enabled || status?.state === "off") return "off";
-  if (BROKEN.includes(status?.state ?? "")) return "error";
-  return logOnly ? "logOnly" : "on";
+interface Props {
+  unit: Unit;
+  rules: RecordingRule[];
+  /** Есть ли у камеры детекторы: без них движения нет */
+  detects: boolean;
+}
+
+/** Новое правило: раздел «Автоматизация» открывает черновик с этой камерой. */
+function NewRule({ unit, detects }: Omit<Props, "rules">) {
+  const t = useT();
+  const { kinds, can } = useSystem();
+  const go = useNav((s) => s.go);
+  const kind = kinds.get(unit.kind);
+  if (!can("createRule")) return null;
+  const records = kind?.actions?.some((a) => a.id === "record" && a.ruleAction) === true;
+  const moves = kind?.events?.some((e) => e.id === "motion" && e.rule !== false) === true;
+  const create = (from: string) => go(pagePlace({ type: "new", start: "event", from, unit: unit.uid }), { link: true });
+  return (
+    <div className="er-rules-add">
+      <span className="sub">{t("rec.rules.create")}</span>
+      <div className="ca-when-add">
+        {detects && records && moves && (
+          <Button small onClick={() => create("mrec")}>
+            <Icon name="zap" size={13} /> {t("rules.tpl.mrec")}
+          </Button>
+        )}
+        {records && (
+          <Button small onClick={() => create("record")}>
+            <Icon name="zap" size={13} /> {t("rec.rules.withRecord")}
+          </Button>
+        )}
+        {!detects && (
+          <Button small onClick={() => go({ app: "hw", node: unit.uid, tab: "det" }, { link: true })}>
+            {t("rec.rules.detector")}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
 }
 
 /** «Запись по правилам». */
-export function RecordingRules({ rules }: { rules: RecordingRule[] }) {
+export function RecordingRules({ unit, rules, detects }: Props) {
   const t = useT();
   const go = useNav((s) => s.go);
   return (
@@ -36,7 +73,7 @@ export function RecordingRules({ rules }: { rules: RecordingRule[] }) {
         </thead>
         <tbody>
           {rules.map(({ rule, action }) => {
-            const state = stateOf(rule);
+            const state = ruleState(rule);
             return (
               <tr key={rule.id}>
                 <td className="er-ell" title={rule.name}>
@@ -51,7 +88,7 @@ export function RecordingRules({ rules }: { rules: RecordingRule[] }) {
                   </span>
                 </td>
                 <td>
-                  <Button small onClick={() => go({ app: "rules", node: rule.id }, { link: true })}>
+                  <Button small onClick={() => go(pagePlace({ type: "rule", id: rule.id }), { link: true })}>
                     {t("rec.rules.open")}
                   </Button>
                 </td>
@@ -60,6 +97,7 @@ export function RecordingRules({ rules }: { rules: RecordingRule[] }) {
           })}
         </tbody>
       </table>
+      <NewRule unit={unit} detects={detects} />
     </>
   );
 }

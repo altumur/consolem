@@ -9,7 +9,7 @@ import { Confirm } from "../../../ui/Confirm";
 import { toast } from "../../../ui/toasts";
 import { schedulesQuery } from "../../../core/schedules";
 import { useAct, useLists } from "../queries";
-import { pageOption, pagePlace } from "../page";
+import { pageOption, pagePlace } from "../../../core/nav/rulesPage";
 import { useScheduleText } from "./useScheduleText";
 import { usesOf } from "./uses";
 
