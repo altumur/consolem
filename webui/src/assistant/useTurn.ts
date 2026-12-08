@@ -7,7 +7,7 @@ import { useProblemText } from "../core/i18n/useProblemText";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { openDialogs } from "../ui/Dialog";
 import { closePlans, current, entryOf, hasPassword, type Chat, type Entry } from "./chat";
-import { hasOwnEdits, undraftPlan } from "./planEdits";
+import { isTaken, takePlanAway } from "./planSelection";
 import { withoutWindows } from "./rulesPlan";
 import { modeOf, service, wantCode } from "./service";
 import { assist, chatOf, editChat, keepChats } from "./store";
@@ -77,8 +77,8 @@ export function useTurn() {
     if (entry.type === "found") arrive.showFound(entry.found);
     if (entry.type !== "plan") return;
     const { plan } = entry;
-    if (plan.items && !hasOwnEdits(plan.items)) void arrive.openPlan(plan);
-    if (plan.order && system.can("createExport")) arrive.openOrder(plan);
+    if (plan.items && !isTaken(plan.items)) void arrive.openPlan(plan);
+    if (plan.order && system.can("createExport")) void arrive.openOrder(plan);
   };
 
   /** again — повторить просьбу заново, без прежнего разговора. */
@@ -96,7 +96,7 @@ export function useTurn() {
       return;
     }
     const plan = current(chat, "plan")?.plan;
-    if (plan?.items) undraftPlan(plan.items);
+    if (plan?.items) takePlanAway(plan.items);
     const abort = new AbortController();
     const files = again ? [] : chat.files;
     const keepFiles = again || ask !== null;

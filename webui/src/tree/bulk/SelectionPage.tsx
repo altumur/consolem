@@ -15,7 +15,7 @@ import { Scope } from "./Scope";
 import { soloOf, splitSolo } from "./solo";
 import { SoloCard } from "./SoloCard";
 import { BulkPlanDialog } from "./BulkPlanDialog";
-import { bulk, changeCount, resetChange, useBulk } from "./draft";
+import { bulk, changeCount, changeSent, resetChange, useBulk } from "./draft";
 import { Members } from "./Members";
 import { NO_CHANGE, planOf, type Change } from "./plan";
 import { ArchiveTab, GeneralTab, VideoTab } from "./Tabs";
@@ -171,7 +171,7 @@ export function SelectionPage({ fullScreen }: { fullScreen: ReactNode }) {
           onClose={closePlan}
           onDone={() => {
             closePlan();
-            if (shownPlan === change) resetChange();
+            if (shownPlan === change) changeSent();
           }}
         />
       )}

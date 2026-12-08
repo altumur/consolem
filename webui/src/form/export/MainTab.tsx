@@ -166,7 +166,8 @@ function Areas({ ordering }: { ordering: Ordering }) {
     ({ uid, area }) =>
       area && (
         <div key={uid} className="nt exp-area-nt">
-          {t("exp.area", {
+          <b>{t("exp.area")}</b> {"—"}{" "}
+          {t("exp.areaIs", {
             x: units.find((u) => u.uid === uid)?.name ?? uid,
             w: Math.round(area.w * 100),
             h: Math.round(area.h * 100),

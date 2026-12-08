@@ -7,7 +7,8 @@ import { useTreeFilter } from "../tree/filter";
 import { Button } from "../ui/Button";
 import { Confirm } from "../ui/Confirm";
 import { closePlans, current, lastRequest, type Chat, type Plan } from "./chat";
-import { hasOwnEdits, useDrafted } from "./planEdits";
+import { useDrafted } from "./planEdits";
+import { isTaken, useInSelection } from "./planSelection";
 import { editChat, keepChats } from "./store";
 import { totalOf, useArrive } from "./useArrive";
 import { useApplyRules } from "./useRulesPlan";
@@ -72,7 +73,7 @@ export function FootActions({ chat, onSend, onPlan }: Props) {
           <Decline id={id} />
           {refine(false)}
           {can("createExport") && (
-            <Button small primary onClick={() => arrive.openOrder(plan)}>
+            <Button small primary onClick={() => void arrive.openOrder(plan)}>
               {t("asst.order.open")}
             </Button>
           )}
@@ -156,11 +157,13 @@ function PlanButton({ plan, items, onPlan }: PlanButtonProps) {
   const t = useT();
   const arrive = useArrive();
   const drafted = useDrafted(items);
+  const inSelection = useInSelection(items);
   const [asking, setAsking] = useState(false);
   const open = () => void arrive.openPlan(plan);
+  if (inSelection) return null;
   return (
     <>
-      <Button small onClick={drafted ? onPlan : () => (hasOwnEdits(items) ? setAsking(true) : open())}>
+      <Button small onClick={drafted ? onPlan : () => (isTaken(items) ? setAsking(true) : open())}>
         {t(drafted ? "asst.plan.show" : "asst.plan.open")}
       </Button>
       {asking && (

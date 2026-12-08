@@ -1,7 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { useIntl } from "react-intl";
-import { createStore } from "zustand/vanilla";
-import { useStore } from "zustand";
 import { getExportFileLink, listExports } from "../../core/api/gen/contract";
 import type { Export, ExportFile, ExportPart } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
@@ -9,21 +7,9 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { useProblemText } from "../../core/i18n/useProblemText";
 import { useNav } from "../../core/nav/nav";
 import { EXPORTS } from "../../form/export/exports";
-import { NO_SECRETS, type Order } from "../../form/export/order";
 import { useNames } from "../../form/RefField";
 import { saveFile, saveUrl } from "../../ui/saveFile";
 import { toast } from "../../ui/toasts";
-
-// Заказ не пропадает, когда уходят в другой раздел
-const draft = createStore<{ order: Order | null }>(() => ({ order: null }));
-export const useDraft = () => useStore(draft, (s) => s.order);
-export const setDraft = (order: Order | null) => {
-  draft.setState({ order });
-};
-/** Ушли из раздела: заказ ждёт, секреты — нет. */
-export const dropSecrets = () => {
-  draft.setState(({ order }) => ({ order: order && { ...order, ...NO_SECRETS } }));
-};
 
 export function useExports() {
   const { can } = useSystem();
@@ -40,13 +26,15 @@ export function useOpenExport() {
   return useExports().data?.find((x) => x.id === id);
 }
 
+const MOMENT = { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" } as const;
+
 /** Как экран называет задание и его части. */
 export function useJobWords(jobs: readonly Export[]) {
   const t = useT();
   const intl = useIntl();
   const names = useNames([...new Set(jobs.flatMap((x) => x.request.cameras.map((c) => c.uid)))]);
   const nameOf = (uid: string) => names.get(uid) ?? uid;
-  const time = (at: string) => intl.formatDate(at, { dateStyle: "short", timeStyle: "medium" });
+  const time = (at: string) => intl.formatDate(at, MOMENT);
   return {
     nameOf,
     time,

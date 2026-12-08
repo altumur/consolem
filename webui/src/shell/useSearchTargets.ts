@@ -1,138 +1,164 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { useIntl } from "react-intl";
 import { chatFromSearch } from "../assistant/store";
 import { useTurn } from "../assistant/useTurn";
-import { listUnits } from "../core/api/gen/contract";
+import { useFavorites } from "../core/favorites";
 import { useT } from "../core/i18n/I18n";
 import { useText } from "../core/i18n/useText";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
-import { useNames } from "../form/RefField";
-import { searchKinds, setQuery } from "../tree/filter";
-import { useTreeView } from "../tree/useTree";
-import { type IconName } from "../ui/Icon";
+import { setQuery, useTreeFilter } from "../tree/filter";
+import { useFoundCount } from "../tree/foundCount";
+import type { IconName } from "../ui/Icon";
 import { kindIcon } from "../ui/kindIcon";
+import { matches } from "../ui/pages";
 import { appLabel } from "./Rail";
+import { useObjectTargets } from "./searchObjects";
 import { SECTIONS } from "./sections";
 
-const FOUND = 20;
-const RECENT = 6;
+const MOST = 40;
+const FAVORITES = 6;
+const SECTION_ICON = kindIcon("svcs");
+const SLICE_ICON: Record<string, string> = { all: "svcs", cam: "camera", srv: "server", arch: "archive" };
 
 export interface Target {
   id: string;
-  head: string;
+  /** Что это, справа */
+  mark: string;
   title: string;
-  sub?: string;
-  /** Что будет, справа */
-  mark?: string;
+  sub: string;
   icon: IconName | null;
   go: () => void;
   /** Дерево остаётся сужённым */
   keep?: boolean;
 }
+export interface TargetGroup {
+  head?: string;
+  /** Строка «В дереве: N» над группой */
+  inTree?: number;
+  targets: Target[];
+}
 
 /** Что предложить в списке поиска. ask — вопрос ассистенту. */
-export function useSearchTargets(
-  q: string,
-  typed: string,
-  open: boolean,
-): { targets: Target[]; ask: Target | undefined } {
+export function useSearchTargets(q: string, typed: string, open: boolean): { groups: TargetGroup[]; ask?: Target } {
   const t = useT();
   const text = useText();
+  const { messages } = useIntl();
   const system = useSystem();
-  const { apps, kinds } = system;
+  const client = useQueryClient();
   const send = useTurn();
-  const { slice } = useTreeView();
   const place = useNav((s) => s.place);
-  const steps = useNav((s) => s.steps);
   const go = useNav((s) => s.go);
+  const exact = useTreeFilter((s) => s.exactNumber);
+  const inTree = useFoundCount();
+  const favorites = useFavorites();
+  const objects = useObjectTargets(q, open);
 
-  const inTree = searchKinds(kinds, slice);
-  const elsewhere = searchKinds(kinds, "all").filter((k) => !inTree.includes(k));
-  const others = useQuery({
-    queryKey: ["units", "elsewhere", slice, q],
-    enabled: open && q.length > 1 && elsewhere.length > 0,
-    staleTime: 0,
-    queryFn: () => listUnits({ q, kind: elsewhere.join(","), limit: FOUND }),
-  });
-  const recentIds = [...new Set(steps.toReversed().flatMap((s) => s.place.node ?? []))].slice(0, RECENT);
-  const names = useNames(open && !q ? recentIds : []);
-
-  const openUnit = (node: string) => () => {
-    go({ app: "hw", node, tab: "gen" }, { link: true });
-  };
-  const sections = apps.map((a): Target => ({
+  const sections = system.apps.map((a): Target => ({
     id: `app:${a.id}`,
-    head: t("search.sections"),
+    mark: t("search.mark.app"),
     title: appLabel(a, t, text),
-    icon: "list",
+    sub: t("search.appSub"),
+    icon: SECTION_ICON,
     go: () => {
       go({ app: a.id });
     },
   }));
-  const ask: Target[] =
-    system.feature("assist") && typed.trim()
+  const sliceName = (id: string) => {
+    const name = messages[`tree.slice.${id}`];
+    return typeof name === "string" ? name : "";
+  };
+  const stars = favorites.map((f): Target => ({
+    id: `fav:${f.id}`,
+    mark: t("search.mark.favorite"),
+    title: f.name,
+    sub: sliceName(f.slice),
+    icon: kindIcon(typeof f["type"] === "string" ? f["type"] : "camera"),
+    go: () => {
+      go({ app: "hw", node: f.id, slice: f.slice }, { link: true });
+    },
+  }));
+  if (!q)
+    return {
+      groups: [
+        { head: t("search.mark.favorite"), targets: stars.slice(0, FAVORITES) },
+        { head: t("search.recent"), targets: objects.recent },
+        { head: t("search.sections"), targets: sections },
+      ].filter((g) => g.targets.length),
+    };
+
+  const slices = system.slices.map((id): Target => ({
+    id: `slice:${id}`,
+    mark: t("search.mark.slice"),
+    title: sliceName(id),
+    sub: sliceName(id),
+    icon: kindIcon(SLICE_ICON[id] ?? id),
+    go: () => {
+      go({ app: "hw", slice: id });
+    },
+  }));
+  const finds = system.apps.flatMap((a) =>
+    (SECTIONS[a.id]?.finds?.(system, t, client) ?? [])
+      // Это уже стоит в списке слева
+      .filter((f) => !(f.inAside && place.app === a.id))
+      .map((f, i): Target => ({
+        id: `${a.id} ${String(i)} ${f.title}`,
+        mark: f.mark,
+        title: f.title,
+        sub: f.sub,
+        icon: SECTION_ICON,
+        go: () => {
+          go(f.place, { link: true });
+          f.onGo?.();
+        },
+      })),
+  );
+  const named = [...sections, ...slices, ...finds, ...stars].filter((x) => matches(q, x.title, x.sub, x.mark));
+  const targets = [...named, ...objects.found.filter((x) => !favorites.some((f) => f.id === x.id))].slice(0, MOST);
+  const number: Target[] =
+    /^\d+$/.test(q) && !exact
       ? [
           {
-            id: "ask",
-            head: "",
-            title: t("search.ask"),
-            sub: typed,
-            mark: t("asst.new"),
-            icon: "message-square",
+            id: "number",
+            mark: t("search.filter"),
+            title: t("search.strictId"),
+            sub: t("search.idIs", { q }),
+            icon: "search",
+            keep: true,
             go: () => {
-              void send(chatFromSearch(typed), typed);
+              setQuery(q, true);
+              go({ ...place, app: "hw" });
             },
           },
         ]
       : [];
-  const targets: Target[] = q
-    ? [
-        ...ask,
-        ...(/^\d+$/.test(q)
-          ? [
-              {
-                id: "number",
-                head: t("search.filter"),
-                title: t("search.number", { q }),
-                icon: "search" as const,
-                keep: true,
-                go: () => {
-                  setQuery(q, true);
-                  go({ ...place, app: "hw" });
-                },
-              },
-            ]
-          : []),
-        ...sections.filter((s) => s.title.toLowerCase().includes(q.toLowerCase())),
-        ...apps
-          .flatMap((a) => SECTIONS[a.id]?.finds?.(system, t) ?? [])
-          .filter((f) => f.title.toLowerCase().includes(q.toLowerCase()))
-          .slice(0, FOUND)
-          .map((f): Target => ({
-            id: `${f.sub} ${f.title}`,
-            head: f.head ?? t("search.settings"),
-            title: f.title,
-            sub: f.sub,
-            icon: "settings",
-            go: () => {
-              go(f.place, { link: true });
-            },
-          })),
-        ...(others.data?.items ?? []).map((u): Target => ({
-          id: u.uid,
-          head: t("search.elsewhere"),
-          title: u.name,
-          sub: text(kinds.get(u.kind)?.label),
-          icon: kindIcon(kinds.get(u.kind)?.icon ?? u.kind),
-          go: openUnit(u.uid),
-        })),
-      ]
-    : [
-        ...recentIds.flatMap((id): Target[] => {
-          const title = names.get(id);
-          return title === undefined ? [] : [{ id, head: t("search.recent"), title, icon: null, go: openUnit(id) }];
-        }),
-        ...sections,
-      ];
-  return { targets, ask: ask[0] };
+  const ask: Target | undefined =
+    system.feature("assist") && typed.trim()
+      ? {
+          id: "ask",
+          mark: t("asst.new"),
+          title: t("search.ask"),
+          sub: typed,
+          icon: "message-square",
+          go: () => {
+            void send(chatFromSearch(typed), typed);
+          },
+        }
+      : undefined;
+  const first = [...(ask ? [ask] : []), ...number];
+  // Всё найденное уже в дереве — список закрыл бы собой дерево
+  if (!first.length && !targets.length && inTree) return { groups: [] };
+  return {
+    ...(ask && { ask }),
+    groups: [
+      ...(first.length ? [{ targets: first }] : []),
+      {
+        targets,
+        ...(inTree > 0 && { inTree }),
+        ...(targets.length > 0
+          ? { head: t("search.notInTree", { n: targets.length }) }
+          : !inTree && { head: t("common.nothing") }),
+      },
+    ],
+  };
 }

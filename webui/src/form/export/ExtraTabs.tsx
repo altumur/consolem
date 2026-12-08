@@ -3,6 +3,7 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { Icon } from "../../ui/Icon";
 import { Popover } from "../../ui/Popover";
 import { Card, Check, Errors, Line, NumberInput, Select } from "./fields";
+import { PopoverFoot } from "./PopoverFoot";
 import { formatOf } from "./order";
 import type { Ordering } from "./useOrder";
 
@@ -156,6 +157,7 @@ export function HighlightTab({ ordering }: Props) {
         <div className="exp-anchor">
           <Popover
             className="exp-pop"
+            gap={4}
             button={
               <button type="button" className="btn s">
                 {detectorIds.length ? t("exp.chosen", { n: detectorIds.length }) : t("exp.pickDetectors")}
@@ -163,6 +165,7 @@ export function HighlightTab({ ordering }: Props) {
             }
           >
             <Detectors ordering={ordering} />
+            <PopoverFoot />
           </Popover>
         </div>
       </Line>

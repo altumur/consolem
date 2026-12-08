@@ -5,7 +5,6 @@ import { DockHead } from "./DockHead";
 import { ChatFoot } from "./ChatFoot";
 import { History } from "./History";
 import { useAttach } from "./useAttach";
-import { OrderDialog } from "./OrderDialog";
 import { PlanWatch } from "./PlanWatch";
 import { RuleParts, type RulePartsValue } from "./ruleParts";
 import { assist, closeDock, currentChat, dockPlace, useAssist } from "./store";
@@ -23,12 +22,10 @@ interface Props {
 export function Dock({ rules, onPlan }: Props) {
   const { feature } = useSystem();
   const open = useAssist((s) => s.open);
-  const order = useAssist((s) => s.order);
   return (
     <RuleParts value={rules}>
       {feature("assist") && open && <OpenDock onPlan={onPlan} />}
       <PlanWatch />
-      {order && <OrderDialog key={order.id} plan={order} />}
     </RuleParts>
   );
 }
@@ -49,11 +46,11 @@ function OpenDock({ onPlan }: Pick<Props, "onPlan">) {
   // «Авто» — панель на время: щелчок мимо прячет её
   useEffect(() => {
     if (!auto) return;
-    const onDown = (e: PointerEvent) => {
+    const onDown = (e: MouseEvent) => {
       if (e.target instanceof Element && e.target.isConnected && !e.target.closest(NOT_OUTSIDE)) closeDock();
     };
-    document.addEventListener("pointerdown", onDown, true);
-    return () => document.removeEventListener("pointerdown", onDown, true);
+    document.addEventListener("click", onDown, true);
+    return () => document.removeEventListener("click", onDown, true);
   }, [auto]);
   if (!chat) return null;
   const onKey = (e: KeyboardEvent) => {

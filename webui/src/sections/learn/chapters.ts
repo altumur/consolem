@@ -17,8 +17,6 @@ export const CHAPTERS = [
   "detectors.window",
   "detectors.subdet",
   "detectors.settings",
-  "bulk.select",
-  "bulk.apply",
   "storage.table",
   "storage.unrecorded",
   "storage.new",
@@ -55,6 +53,8 @@ export const CHAPTERS = [
   "edge-rep.rule",
   "tag-track.ov",
   "tag-track.mode",
+  "bulk.select",
+  "bulk.apply",
 ] as const;
 
 export type ChapterId = (typeof CHAPTERS)[number];

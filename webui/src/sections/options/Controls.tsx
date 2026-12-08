@@ -1,9 +1,11 @@
 import { useIntl } from "react-intl";
+import { LANGUAGES } from "../../core/i18n/languages";
 import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Chips } from "../../form/Chips";
 import { toast } from "../../ui/toasts";
+import { DeviceSelect } from "./DeviceSelect";
 import { Input } from "./Input";
 import type { Setting } from "./settings";
 import { parseList, parsePoint, unitOf, UNITS } from "./values";
@@ -41,12 +43,24 @@ export function Control({ setting, value, readOnly, onChange }: Props) {
           <span className="op-swt">{t(value === true ? "opt.on" : "opt.off")}</span>
         </>
       );
+    case "device":
+      return (
+        <DeviceSelect
+          aria-label={label}
+          control={control}
+          value={typeof value === "string" ? value : ""}
+          onChange={onChange}
+        />
+      );
+    case "language":
     case "select":
     case "zone": {
       const known: (readonly [string, string])[] =
         control.type === "select"
           ? control.options.map(([v, key]) => [v, t(key)])
-          : ZONES.map((z) => [z, textOf(setting, z)]);
+          : control.type === "language"
+            ? LANGUAGES.map((l) => [l.code, l.name])
+            : ZONES.map((z) => [z, textOf(setting, z)]);
       const now = typeof value === "string" ? value : "";
       return (
         <select
@@ -78,7 +92,6 @@ export function Control({ setting, value, readOnly, onChange }: Props) {
           className="op-in op-txt"
           type="password"
           value=""
-          placeholder={t("opt.newSecret")}
           onDone={(v, clear) => {
             if (!v) return;
             onChange(v);

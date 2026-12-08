@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type Ref } from "react";
+import { Fragment, useState, type ReactNode, type Ref } from "react";
 import { useDomains } from "../../../core/domain/domain";
 import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
@@ -9,7 +9,7 @@ import { isOffline, useShownDomains } from "../useSettings";
 import { DeleteConfirm, DetachConfirm } from "./Confirms";
 import { Features } from "./Features";
 import { limitsOf, patchOf, shareOf, type KeyCard } from "./model";
-import { useKeyChanges } from "./useLicenses";
+import { useKeyChanges, useServerCounts } from "./useLicenses";
 import { productOf, type Words } from "./useWords";
 
 const TONE = {
@@ -36,6 +36,7 @@ export function KeyCardView({ card, words, onEdit, ref }: Props) {
   const { write, remove, failed } = useKeyChanges();
   const [detaching, setDetaching] = useState<string[]>([]);
   const [deleting, setDeleting] = useState(false);
+  const servers = useServerCounts();
   const { key, domains, state } = card;
   const busy = state === "offline" || write.isPending || remove.isPending;
   const shared = domains.length > 1;
@@ -72,6 +73,7 @@ export function KeyCardView({ card, words, onEdit, ref }: Props) {
             <Fact label={t("lic.expires")} warn={state === "expiring" || state === "expired"}>
               {words.expires(key)}
             </Fact>
+            <Fact label={t("lic.serverCount")}>{domains.reduce((n, d) => n + (servers.get(d.uid) ?? 0), 0)}</Fact>
           </div>
         )}
         <Domains
@@ -140,6 +142,7 @@ export function KeyCardView({ card, words, onEdit, ref }: Props) {
           card={card}
           ids={detaching}
           words={words}
+          {...(detaching.length > 1 && { title: t("lic.detachAllTitle") })}
           action={t(detaching.length > 1 ? "lic.detachAllDo" : "lic.detach")}
           onConfirm={() => {
             detach(detaching);
@@ -188,6 +191,7 @@ function Domains({
   const t = useT();
   const go = useNav((s) => s.go);
   const shown = useShownDomains();
+  const servers = useServerCounts();
   const { domains, features } = card;
   const cameras = features.find((f) => f.code === "cameras");
   if (!domains.length) return null;
@@ -196,16 +200,19 @@ function Domains({
       {domains.map((domain, i) => {
         const limits = features.map((f) => [f, shareOf(f, domain.uid)] as const).filter(([, s]) => s.limit !== null);
         const facts: ReactNode[] = [
+          t("lic.serversN", { n: servers.get(domain.uid) ?? 0 }),
           cameras && domains.length > 1 && t("lic.cameras", { n: shareOf(cameras, domain.uid).used }),
           isOffline(domain) && t("tpl.offline"),
           limits.length > 0 && (
             <>
               {t("lic.limit")}:{" "}
               {limits.map(([f, { used, limit }], n) => (
-                <span key={f.code} className={used >= Number(limit) ? "lic-warn" : undefined}>
+                <Fragment key={f.code}>
                   {n > 0 && ", "}
-                  {words.feature(f)} {t("lic.of", { used, total: String(limit) })}
-                </span>
+                  <span className={used >= Number(limit) ? "lic-warn" : undefined}>
+                    {words.feature(f)} {t("lic.of", { used, total: String(limit) })}
+                  </span>
+                </Fragment>
               ))}
             </>
           ),

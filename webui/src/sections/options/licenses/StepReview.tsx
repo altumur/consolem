@@ -2,7 +2,7 @@ import type { LicenseKey } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { checkLimits, keyOfDomain, usedIn } from "./model";
 import type { StepProps } from "./StepDomains";
-import { useNoteText } from "./StepLimits";
+import { useLossText } from "./StepLimits";
 
 interface Props extends StepProps {
   licenseKey: LicenseKey;
@@ -11,7 +11,7 @@ interface Props extends StepProps {
 }
 export function StepReview({ licenseKey, removed, onStep, keys, domains, words, chosen, limits, features }: Props) {
   const t = useT();
-  const noteText = useNoteText(domains);
+  const lossText = useLossText();
   const own = domains.filter((d) => chosen.includes(d.uid));
   const nameOf = (id: string) => domains.find((d) => d.uid === id)?.name ?? id;
   const limitsText = (id: string) =>
@@ -25,7 +25,7 @@ export function StepReview({ licenseKey, removed, onStep, keys, domains, words, 
       const now = keyOfDomain(keys, uid);
       return now && now.id !== licenseKey.id ? [t("lic.wz.movesFrom", { x: name, key: now.serial })] : [];
     }),
-    ...removed.map((id) => `${nameOf(id)}: ${t("lic.wz.leaves")}`),
+    ...removed.map((id) => `${nameOf(id)} ${t("lic.wz.leaves")}`),
   ];
   const notes =
     own.length < 2
@@ -40,7 +40,13 @@ export function StepReview({ licenseKey, removed, onStep, keys, domains, words, 
             })),
           )
             .notes.filter((n) => n.code === "short" || n.code === "sum")
-            .map((n) => ({ lost: n.code === "short", text: `${words.feature(f)}. ${noteText(n)}` })),
+            .map((n) => ({
+              lost: n.code === "short",
+              text:
+                n.code === "short"
+                  ? `${nameOf(n.domain)}: ${words.feature(f)} — ${lossText(f.code, n.used - n.limit)}`
+                  : `${words.feature(f)}: ${t("lic.wz.overPool", { n: n.by })}`,
+            })),
         );
   const changes = [...losses, ...notes.map((n) => n.text)];
   const edit = (step: number) => (
@@ -58,7 +64,7 @@ export function StepReview({ licenseKey, removed, onStep, keys, domains, words, 
     <>
       <dl className="wz-kv lw-rev">
         <dt>{t("lic.wz.step.key")}</dt>
-        <dd>{licenseKey.serial}</dd>
+        <dd>{t("opt.lic.key", { x: licenseKey.serial })}</dd>
         <dt>{t("lic.wz.step.domains")}</dt>
         <dd>
           {own.map((d) => d.name).join(", ")} {edit(1)}

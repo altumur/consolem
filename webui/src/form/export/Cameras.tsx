@@ -11,6 +11,8 @@ import { Popover } from "../../ui/Popover";
 import { toast } from "../../ui/toasts";
 import { useNames } from "../RefField";
 import { Card, Errors } from "./fields";
+import { FolderCameras } from "./FolderCameras";
+import { PopoverFoot } from "./PopoverFoot";
 import { useSettled, type Ordering } from "./useOrder";
 
 /** Камеры заказа. У живого кадра камера одна — та, из которой открыли экспорт. */
@@ -28,10 +30,14 @@ export function Cameras({ ordering, onLeave }: { ordering: Ordering; onLeave?: (
       detectorIds: detectorIds.filter((id) => !own.includes(id)),
     });
   };
+  const addAll = (uids: string[]) => {
+    const more = uids.filter((uid) => !cameras.some((c) => c.uid === uid)).map((uid) => ({ uid }));
+    if (cameras.length + more.length > max) toast(t("exp.atMost", { n: max }));
+    set({ cameras: [...cameras, ...more].slice(0, Math.max(max, cameras.length)) });
+  };
   const toggle = (uid: string, on: boolean) => {
-    if (!on) remove(uid);
-    else if (cameras.length >= max) toast(t("exp.atMost", { n: max }));
-    else set({ cameras: [...cameras, { uid }] });
+    if (on) addAll([uid]);
+    else remove(uid);
   };
   return (
     <Card
@@ -76,6 +82,7 @@ export function Cameras({ ordering, onLeave }: { ordering: Ordering; onLeave?: (
         <div className="exp-anchor">
           <Popover
             className="exp-pop"
+            gap={4}
             button={
               <button type="button" className="btn s">
                 <Icon name="plus" />
@@ -84,6 +91,9 @@ export function Cameras({ ordering, onLeave }: { ordering: Ordering; onLeave?: (
             }
           >
             <Picker chosen={cameras.map((c) => c.uid)} onToggle={toggle} />
+            <PopoverFoot>
+              <FolderCameras onAdd={addAll} />
+            </PopoverFoot>
           </Popover>
         </div>
       )}

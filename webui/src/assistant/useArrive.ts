@@ -5,11 +5,15 @@ import { useT } from "../core/i18n/I18n";
 import { useProblemText } from "../core/i18n/useProblemText";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { nav } from "../core/nav/nav";
+import { setDraft } from "../form/export/draft";
+import { fromRequest } from "../form/export/order";
+import { REFERENCE } from "../form/export/useOrder";
 import { setPicked } from "../tree/filter";
 import { selection, showSelection } from "../tree/selection";
 import { toast } from "../ui/toasts";
 import type { Found, Plan } from "./chat";
 import { draftPlan } from "./planEdits";
+import { planToSelection, sharedValues } from "./planSelection";
 import { assist, closeDock, dockPlace, editChat } from "./store";
 
 /** Фильтр отбора → параметры GET /units. */
@@ -84,8 +88,9 @@ export function useArrive() {
 
   /** План настройки — в черновик; дерево показывает его объекты. */
   const openPlan = async ({ id, items = [] }: Plan) => {
+    const shared = sharedValues(items);
     try {
-      await draftPlan(client, items);
+      if (!shared) await draftPlan(client, items);
     } catch (e) {
       toast(problemText(e));
       return;
@@ -93,10 +98,23 @@ export function useArrive() {
     const ids = items.map((i) => i.uid);
     setPicked({ id, ids, total: ids.length, conditions: [] });
     nav.getState().go({ app: "hw", slice: "all", ...(ids[0] !== undefined && { node: ids[0] }) }, { link: true });
-    uncover(t("asst.plan.inCards"));
+    if (shared) planToSelection(items, shared);
+    uncover(t(shared ? "asst.plan.inGroup" : "asst.plan.inCards"));
   };
 
-  const openOrder = (plan: Plan) => assist.setState({ order: plan });
+  /** Заказ выгрузки — в раздел «Экспорт». Пароль и супервизора вводит человек. */
+  const openOrder = async ({ order }: Plan) => {
+    if (!order) return;
+    try {
+      const reference = await client.query({ ...REFERENCE, staleTime: Infinity });
+      setDraft(fromRequest({ ...order, idempotencyKey: "" }, t("exp.byAssistant"), reference, Date.now()));
+    } catch (e) {
+      toast(problemText(e));
+      return;
+    }
+    nav.getState().go({ app: "exp" }, { link: true });
+    uncover(t("asst.order.inSection"));
+  };
 
   return { showFound, selectFound, openPlan, openOrder };
 }

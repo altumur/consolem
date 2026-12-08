@@ -15,6 +15,9 @@ export type Control =
   | { type: "events" }
   | { type: "select"; options: readonly (readonly [value: string, label: MessageKey])[] }
   | { type: "zone" }
+  | { type: "language" }
+  /** Звуковое устройство этого компьютера */
+  | { type: "device"; kind: "audioinput" | "audiooutput"; none?: MessageKey }
   /** Секунды */
   | { type: "duration" }
   /** off — подпись нуля: предела нет */
@@ -50,6 +53,63 @@ const at = (page: PageId, card: MessageKey, list: Omit<Setting, "page" | "card">
   list.map((s) => ({ ...s, page, card }));
 
 export const SETTINGS: readonly Setting[] = [
+  ...at("region", "rail.language", [{ id: "reg.lang", label: "opt.language", control: { type: "language" } }]),
+  ...at("region", "opt.card.date", [
+    {
+      id: "reg.date",
+      label: "opt.date",
+      control: {
+        type: "select",
+        options: [
+          ["dmy", "opt.date.dmy"],
+          ["ymd", "opt.date.ymd"],
+          ["mdy", "opt.date.mdy"],
+        ],
+      },
+      initial: "dmy",
+    },
+    {
+      id: "reg.week",
+      label: "opt.week",
+      control: {
+        type: "select",
+        options: [
+          ["mon", "opt.week.mon"],
+          ["sun", "opt.week.sun"],
+        ],
+      },
+      initial: "mon",
+    },
+  ]),
+  ...at("session", "opt.card.idle", [
+    {
+      id: "ses.logout",
+      label: "opt.logout",
+      help: "opt.logout.help",
+      control: { ...minutes, off: "opt.logout.off" },
+      min: 1,
+      max: 1440,
+      initial: 0,
+    },
+  ]),
+  ...at("audio", "opt.card.sound", [
+    {
+      id: "au.spk",
+      label: "opt.speaker",
+      help: "opt.speaker.help",
+      control: { type: "device", kind: "audiooutput" },
+      initial: "default",
+    },
+  ]),
+  ...at("audio", "opt.card.talk", [
+    {
+      id: "au.mic",
+      label: "opt.mic",
+      help: "opt.mic.help",
+      control: { type: "device", kind: "audioinput", none: "opt.mic.none" },
+      initial: "",
+    },
+  ]),
   ...at("keep", "opt.card.journal", [
     { id: "events.retentionDays", label: "opt.eventsDays", control: days, property: ["keep", "eventsDays"] },
     { id: "alarms.retentionDays", label: "opt.alarmsDays", control: days, property: ["keep", "alarmsDays"] },
@@ -294,6 +354,7 @@ export const SETTINGS: readonly Setting[] = [
       property: ["map", "provider"],
       reload: true,
     },
+    { id: "map.zoom", label: "opt.zoom", help: "opt.zoom.help", control: plain, property: ["map", "zoomDefault"] },
     {
       id: "map.key",
       label: "opt.mapKey",
@@ -301,7 +362,6 @@ export const SETTINGS: readonly Setting[] = [
       control: { type: "secret" },
       property: ["mapApiKey"],
     },
-    { id: "map.zoom", label: "opt.zoom", help: "opt.zoom.help", control: plain, property: ["map", "zoomDefault"] },
   ]),
   ...at("maps", "opt.card.zoom", [
     { id: "map.min", label: "opt.zoomMin", control: plain, property: ["map", "zoomMin"] },

@@ -48,23 +48,25 @@ test("план настройки: черновик и применение", as
   await openApp();
   await page.getByRole("button", { name: "Ассистент" }).click();
   await say(page, PLAN);
-  await expect(dock(page).getByText(/Значения плана находятся в карточках/)).toBeVisible();
-  await button(page, "Показать план").click();
+  await expect(dock(page).getByText(/Консоль отметила объекты плана в дереве/)).toBeVisible();
+  await expect(page.getByText("по плану ассистента: Нет ×5")).toBeVisible();
+  await page.getByRole("button", { name: "Показать план (1)" }).click();
   const plan = page.getByRole("dialog");
   await plan.getByRole("button", { name: /^Применить/ }).click();
   await expect(plan).toHaveCount(0);
-  // Сервер одной камеры не отвечает: её правка остаётся, остальные записаны
-  await expect(page.getByText("Не применено: 1 изменение", { exact: true })).toBeVisible();
+  // Щелчок мимо спрятал панель
+  await page.getByRole("button", { name: "Ассистент" }).click();
+  await expect(dock(page).getByText(/^План применён через карточку/)).toBeVisible();
   const found = `${stand.url}/units?kind=camera&q=${encodeURIComponent("Главный вход")}`;
   const uid = (await items<Unit>(found)).find((c) => c.name === "Главный вход")?.uid ?? "";
-  const camera = (await (await fetch(`${stand.url}/units/${uid}`)).json()) as Unit;
-  expect(camera.properties.recordMode).toBe("none");
+  const mode = async () => ((await (await fetch(`${stand.url}/units/${uid}`)).json()) as Unit).properties.recordMode;
+  await expect.poll(mode).toBe("none");
 });
 
 test("план настройки применили: разговор знает об этом", async ({ page, openApp }) => {
   await openApp();
   await page.getByRole("button", { name: "Ассистент" }).click();
-  await say(page, "выключи запись на камере Рампа");
+  await say(page, "выключи запись на камере Переговорная");
   await button(page, "Показать план").click();
   await page
     .getByRole("dialog")
@@ -78,7 +80,7 @@ test("план настройки: уточнение снимает его из
   await openApp();
   await page.getByRole("button", { name: "Ассистент" }).click();
   await say(page, PLAN);
-  await expect(button(page, "Показать план")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Показать план (1)" })).toBeVisible();
   await say(page, "сколько камер без связи");
   await expect(dock(page).getByText("План снят")).toBeVisible();
   await expect(page.getByRole("button", { name: /Показать план/ })).toHaveCount(0);
@@ -115,9 +117,9 @@ test("план выгрузки открывает заказ", async ({ page, o
   const field = dock(page).getByRole("textbox").first();
   await field.fill("выгрузи видео с камеры Главный вход за 5 минут");
   await field.press("Enter");
-  const order = page.getByRole("dialog", { name: "Экспорт" });
-  await expect(order.getByText(/^Камеры · \d/)).toBeVisible();
-  await order.getByRole("button", { name: "Отмена" }).click();
+  await expect(page.getByRole("heading", { name: "Новая выгрузка" })).toBeVisible();
+  await expect(page.getByText(/^Камеры · \d/)).toBeVisible();
+  await expect(page.getByText("ассистент", { exact: true })).toBeVisible();
   await expect(button(page, "Открыть выгрузку")).toBeVisible();
 });
 

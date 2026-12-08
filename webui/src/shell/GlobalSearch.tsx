@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useT } from "../core/i18n/I18n";
 import { useNav } from "../core/nav/nav";
 import { setQuery, useTreeFilter } from "../tree/filter";
 import { Icon } from "../ui/Icon";
 import { Marked } from "../ui/Marked";
+import { SECTIONS } from "./sections";
 import { useSearchTargets, type Target } from "./useSearchTargets";
 
 const PAUSE = 250;
@@ -41,11 +42,12 @@ export function GlobalSearch() {
     };
   }, []);
 
-  const { targets, ask } = useSearchTargets(q, typed, open);
+  const { groups, ask } = useSearchTargets(q, typed, open);
+  const targets = groups.flatMap((g) => g.targets);
   const apply = (value: string) => {
     clearTimeout(timer.current);
     setQuery(value);
-    if (value.trim() && place.app !== "hw") go({ app: "hw" });
+    if (value.trim() && place.app !== "hw" && !SECTIONS[place.app]?.filters) go({ app: "hw" });
   };
   const type = (value: string) => {
     setTyped(value);
@@ -87,7 +89,7 @@ export function GlobalSearch() {
     } else if (e.key === "Escape") {
       // Шагами: список, потом текст
       e.preventDefault();
-      if (open && targets.length) setOpen(false);
+      if (open && groups.length) setOpen(false);
       else if (typed) type("");
       else e.currentTarget.blur();
     }
@@ -102,7 +104,7 @@ export function GlobalSearch() {
         ref={input}
         id="gq"
         role="combobox"
-        aria-expanded={open && targets.length > 0}
+        aria-expanded={open && groups.length > 0}
         aria-controls="gopop"
         aria-label={t("search.label")}
         autoComplete="off"
@@ -139,35 +141,72 @@ export function GlobalSearch() {
       <span className="gojump-hint" aria-hidden="true">
         {"Ctrl K"}
       </span>
-      <div className={open && targets.length ? "gopop open" : "gopop"} id="gopop" role="listbox">
-        {targets.flatMap((target, i): ReactNode[] => [
-          target.head && target.head !== targets[i - 1]?.head && (
-            <div key={`head ${target.id}`} className="gohead">
-              {target.head}
-            </div>
-          ),
-          <div
-            key={target.id}
-            className={["gores", target.id === "ask" && "goask", i === at && "on"].filter(Boolean).join(" ")}
-            role="option"
-            aria-selected={i === at}
-            // Не click: поле потеряло бы фокус и список закрылся бы раньше
-            onMouseDown={(e) => {
-              e.preventDefault();
-              choose(target);
-            }}
-          >
-            {target.icon && <Icon name={target.icon} />}
-            <div className="gomain">
-              <div className="gott">
-                <Marked text={target.title} q={q} />
+      <div className={open && groups.length ? "gopop open" : "gopop"} id="gopop" role="listbox">
+        {groups.map(({ head, inTree, targets: list }, i) => (
+          <Fragment key={i}>
+            {inTree !== undefined && (
+              <div className="gohead gohead-tree">
+                <span>{t("search.inTree", { n: inTree })}</span>
+                <span className="gonote">{t("search.stay")}</span>
               </div>
-              {target.sub && <div className="gosub">{target.sub}</div>}
-            </div>
-            {target.mark && <span className="gokind">{target.mark}</span>}
-          </div>,
-        ])}
+            )}
+            {head && <div className="gohead">{head}</div>}
+            {list.map((target) => (
+              <Row
+                key={target.id}
+                target={target}
+                q={q}
+                on={target === targets[at]}
+                // Список только открыли: подсвечена первая строка
+                first={at < 0 && target === targets[0] && target !== ask}
+                onChoose={choose}
+              />
+            ))}
+          </Fragment>
+        ))}
       </div>
+    </div>
+  );
+}
+
+interface RowProps {
+  target: Target;
+  q: string;
+  on: boolean;
+  first: boolean;
+  onChoose: (target: Target) => void;
+}
+function Row({ target, q, on, first, onChoose }: RowProps) {
+  const { id, icon, title, sub, mark } = target;
+  const own = id === "ask" || id === "number";
+  return (
+    <div
+      className={["gores", id === "ask" && "goask", (on || first) && "on"].filter(Boolean).join(" ")}
+      role="option"
+      aria-selected={on}
+      // Не click: поле потеряло бы фокус и список закрылся бы раньше
+      onMouseDown={(e) => {
+        e.preventDefault();
+        onChoose(target);
+      }}
+    >
+      {icon &&
+        (id === "ask" ? (
+          <Icon name={icon} />
+        ) : (
+          <span className="ici">
+            <Icon name={icon} />
+          </span>
+        ))}
+      <div className="gomain">
+        <div className="gott">
+          <Marked text={title} q={own ? "" : q} />
+        </div>
+        <div className="gosub">
+          <Marked text={sub} q={own ? "" : q} />
+        </div>
+      </div>
+      <span className="gokind">{mark}</span>
     </div>
   );
 }

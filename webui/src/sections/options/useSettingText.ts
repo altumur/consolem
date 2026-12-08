@@ -1,3 +1,4 @@
+import { findLanguage } from "../../core/i18n/languages";
 import { useT } from "../../core/i18n/I18n";
 import type { Setting } from "./settings";
 import { unitOf } from "./values";
@@ -11,6 +12,7 @@ const asText = (v: unknown) => (typeof v === "string" ? v : "");
 export function useSettingText() {
   const t = useT();
   return ({ control }: Setting, value: unknown, empty = t("opt.none")): string => {
+    if (control.type === "device" && value === "" && control.none) return t(control.none);
     if (value === undefined || value === null || value === "") return empty;
     if (Array.isArray(value)) return value.join(", ") || empty;
     switch (control.type) {
@@ -33,6 +35,11 @@ export function useSettingText() {
         const option = control.options.find(([v]) => v === value);
         return option ? t(option[1]) : asText(value);
       }
+      case "language":
+        return findLanguage(asText(value)).name;
+      case "device":
+        // Имени устройства по номеру не узнать
+        return value === "default" ? t("opt.device.default") : "…";
       case "zone":
         return isZone(value) ? t(`opt.zone.${value}`) : asText(value);
       default:

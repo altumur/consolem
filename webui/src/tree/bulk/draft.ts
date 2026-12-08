@@ -11,9 +11,13 @@ interface State {
   tab: string;
   /** Что просит меню дерева: включить, выключить, выгрузить */
   ask: "on" | "off" | "csv" | null;
+  /** Правку предложил ассистент: by — её план */
+  planned: { by: unknown; values: Readonly<Record<string, unknown>>; n: number } | null;
+  /** План, который применили последним */
+  done: unknown;
 }
 export const NO_SCOPE: Filter = {};
-const EMPTY: State = { change: NO_CHANGE, scope: NO_SCOPE, tab: "gen", ask: null };
+const EMPTY: State = { change: NO_CHANGE, scope: NO_SCOPE, tab: "gen", ask: null, planned: null, done: null };
 /** Правка выборки. Живёт, пока есть отмеченные: можно открыть объект и вернуться. */
 export const bulk = createStore<State>(() => EMPTY);
 export const useBulk = <T>(pick: (s: State) => T): T => useStore(bulk, pick);
@@ -30,6 +34,9 @@ export function setValue(name: string, value: unknown) {
   });
 }
 export const setChange = (part: Partial<Change>) => bulk.setState((s) => ({ change: { ...s.change, ...part } }));
-export const resetChange = () => bulk.setState({ change: NO_CHANGE });
+export const resetChange = () => bulk.setState({ change: NO_CHANGE, planned: null });
+/** Правка ушла на сервер. */
+export const changeSent = () =>
+  bulk.setState(({ planned }) => ({ change: NO_CHANGE, planned: null, done: planned?.by }));
 export const changeCount = ({ values, template, addTo, removeFrom }: Change) =>
   Object.keys(values).length + [template, addTo, removeFrom].filter((x) => x !== null).length;

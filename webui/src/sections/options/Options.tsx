@@ -2,12 +2,16 @@ import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
 import { Icon } from "../../ui/Icon";
-import { Licenses } from "./licenses/Licenses";
-import { pageLabel, pagesOf } from "./pages";
+import { Licenses, LicensesHead } from "./licenses/Licenses";
+import { useTreeFilter } from "../../tree/filter";
+import { Marked } from "../../ui/Marked";
+import { hitsOf, isPageHit } from "./find";
+import { pageLabel, pagesOf, type Page } from "./pages";
 import { SETTINGS } from "./settings";
-import { LanguagePage, SettingsPage } from "./SettingsPage";
+import { SettingsPage } from "./SettingsPage";
 import { TemplatePage } from "./template/TemplatePage";
 
+const FIRST = "ntp";
 const GROUPS = ["place", "domain", "license"] as const;
 
 /** Открытая страница. Адрес — страница или опция на ней. */
@@ -15,23 +19,33 @@ function usePage() {
   const option = useNav((s) => s.place.option);
   const pages = pagesOf(useSystem());
   const id = SETTINGS.find((s) => s.id === option)?.page ?? option;
-  return { page: pages.find((p) => p.id === id) ?? pages[0], option, pages };
+  return { page: pages.find((p) => p.id === (id ?? FIRST)) ?? pages[0], option, pages };
 }
 
 export function OptionsList() {
   const t = useT();
   const go = useNav((s) => s.go);
   const { page, pages } = usePage();
+  const q = useTreeFilter((s) => s.q);
+  const hits = (p: Page) =>
+    hitsOf(
+      p,
+      SETTINGS.filter((s) => s.page === p.id),
+      q,
+      t,
+    ).length;
+  const found = pages.filter((p) => isPageHit(p, q, t) || hits(p) > 0);
   return (
     <aside id="aside">
       <div className="tree" id="tree">
         {GROUPS.map((group) => {
-          const own = pages.filter((p) => p.group === group);
+          const own = found.filter((p) => p.group === group);
           if (!own.length) return null;
           return (
             <div key={group}>
               {group !== "license" && <div className="op-tg">{t(`opt.group.${group}`)}</div>}
-              {own.map(({ id, icon }) => {
+              {own.map((p) => {
+                const { id, icon } = p;
                 const open = () => {
                   go({ app: "sys", option: id });
                 };
@@ -51,13 +65,26 @@ export function OptionsList() {
                     <span className="ici">
                       <Icon name={icon} />
                     </span>
-                    <span className="nm">{t(pageLabel(id))}</span>
+                    <span className="nm">
+                      <Marked text={t(pageLabel(id))} q={q} />
+                    </span>
+                    {!isPageHit(p, q, t) && (
+                      <span className="op-tcnt" title={t("opt.hits")}>
+                        {hits(p)}
+                      </span>
+                    )}
                   </div>
                 );
               })}
             </div>
           );
         })}
+        {!found.length && (
+          <div className="n n-more">
+            <span className="tw" />
+            <span className="nm sub">{t("common.nothing")}</span>
+          </div>
+        )}
       </div>
     </aside>
   );
@@ -79,19 +106,13 @@ export function Options() {
             {t(pageLabel(page.id))}
           </h1>
         </div>
-        <p className="sub">{t(`opt.sub.${page.group}`)}</p>
+        {page.id === "lic" ? <LicensesHead /> : <p className="sub">{t(`opt.sub.${page.group}`)}</p>}
       </div>
       {page.id === "export" ? (
         <TemplatePage />
       ) : (
         <div className="sc op-page">
-          {page.id === "region" ? (
-            <LanguagePage />
-          ) : page.id === "lic" ? (
-            <Licenses />
-          ) : (
-            <SettingsPage key={page.id} page={page.id} target={option} />
-          )}
+          {page.id === "lic" ? <Licenses /> : <SettingsPage key={page.id} page={page} target={option} />}
         </div>
       )}
     </>

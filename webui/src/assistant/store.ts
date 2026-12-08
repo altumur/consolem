@@ -1,6 +1,6 @@
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
-import { aboutPassword, fromSaved, isEmpty, newChat, toSave, type Chat, type Plan, type SavedChat } from "./chat";
+import { aboutPassword, fromSaved, isEmpty, newChat, toSave, type Chat, type SavedChat } from "./chat";
 
 export const POSITIONS = ["auto", "side", "over"] as const;
 export type Position = (typeof POSITIONS)[number];
@@ -17,7 +17,6 @@ interface Assist {
   /** Сколько места от дерева до края окна; null — ещё не измерено */
   room: number | null;
   /** План выгрузки, заказ которого открыт в окне */
-  order: Plan | null;
   /** Просьба летит из поля поиска в ленту */
   flight: { text: string; from: DOMRect } | null;
 }
@@ -55,7 +54,6 @@ function start(): Assist {
     position: POSITIONS.find((p) => p === read(POSITION)) ?? "auto",
     width: typeof width === "number" ? width : 400,
     room: null,
-    order: null,
     flight: null,
   };
 }

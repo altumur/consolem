@@ -1,0 +1,79 @@
+import { useStore } from "zustand";
+import { createStore } from "zustand/vanilla";
+import type { LicenseKey, Unit } from "../../../core/api/gen/contract.schemas";
+import { same } from "../../../core/draft/draft";
+import { limitsOf, type Limits } from "./model";
+import { EMPTY_SOURCE, type Source } from "./source";
+
+/** Начатый мастер ключа. */
+export interface KeyDraft {
+  /** null — ключ ещё не активирован */
+  keyId: string | null;
+  /** Версия, с которой начали: чужая правка ключа за это время не пропадёт молча */
+  version: LicenseKey["version"];
+  isNew: boolean;
+  step: number;
+  source: Source;
+  chosen: string[];
+  limits: Limits;
+}
+interface State {
+  draft: KeyDraft | null;
+  open: boolean;
+  /** Только что свернули */
+  flash: boolean;
+}
+const KEY = "cfg.wz.license";
+function saved(): KeyDraft | null {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? "null") as KeyDraft | null;
+  } catch {
+    return null;
+  }
+}
+export const keyWizard = createStore<State>(() => ({ draft: saved(), open: false, flash: false }));
+export const useKeyWizard = () => useStore(keyWizard);
+keyWizard.subscribe(({ draft }) => {
+  try {
+    if (draft) localStorage.setItem(KEY, JSON.stringify(draft));
+    else localStorage.removeItem(KEY);
+  } catch {
+    // Хранилище закрыто: черновик живёт до перезагрузки
+  }
+});
+
+export const dropWizard = () => keyWizard.setState({ draft: null, open: false, flash: false });
+export const resumeWizard = () => keyWizard.setState({ open: true, flash: false });
+export const hideWizard = () => keyWizard.setState({ open: false, flash: true });
+export const editWizard = (values: Partial<KeyDraft>) =>
+  keyWizard.setState(({ draft }) => ({ draft: draft && { ...draft, ...values } }));
+
+/** Какой ключ меняют или какому домену добавляют. */
+export interface Target {
+  key?: LicenseKey | undefined;
+  domain?: string | undefined;
+}
+export function beginWizard({ key, domain }: Target, domains: readonly Unit[], way: Source["way"]) {
+  const known = (key?.domainIds ?? []).filter((id) => domains.some((d) => d.uid === id));
+  const draft: KeyDraft = {
+    keyId: key?.id ?? null,
+    version: key?.version ?? "",
+    isNew: false,
+    step: key ? 1 : 0,
+    source: { ...EMPTY_SOURCE, way, domain: domain ?? domains[0]?.uid ?? "" },
+    chosen: key ? known : domain ? [domain] : [],
+    limits: key ? limitsOf(key) : {},
+  };
+  keyWizard.setState({ draft, open: true, flash: false });
+}
+
+/** Есть что терять: в мастере что-то сделали. */
+export function hasWork({ keyId, isNew, source, chosen, limits }: KeyDraft, keys: readonly LicenseKey[]): boolean {
+  if (isNew || source.file || source.request || source.serial.trim()) return true;
+  if (keyId === null) return chosen.length > 0;
+  const key = keys.find((k) => k.id === keyId);
+  return !key || !same(key.domainIds.toSorted(), chosen.toSorted()) || !same(limitsOf(key), limits);
+}
+/** Ключа больше нет, или его изменили без мастера. */
+export const isStale = ({ keyId, version }: KeyDraft, keys: readonly LicenseKey[]) =>
+  keyId !== null && !keys.some((k) => k.id === keyId && k.version === version);

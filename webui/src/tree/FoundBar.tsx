@@ -3,6 +3,7 @@ import { useT } from "../core/i18n/I18n";
 import { useProblemText } from "../core/i18n/useProblemText";
 import { Icon } from "../ui/Icon";
 import { setPicked, useTreeFilter, type Picked } from "./filter";
+import { setFoundCount } from "./foundCount";
 import type { NodeRow } from "./rows";
 import type { useFound } from "./useFound";
 
@@ -44,6 +45,12 @@ export function FoundBar({ found: { rows, hits, found }, current, onStep, onShow
   const q = useTreeFilter((s) => s.q);
   const picked = useTreeFilter((s) => s.picked);
   const n = hits.size;
+  useEffect(() => {
+    setFoundCount(n);
+    return () => {
+      setFoundCount(0);
+    };
+  }, [n]);
   const text = picked
     ? t("tree.picked", { n })
     : found.isPending

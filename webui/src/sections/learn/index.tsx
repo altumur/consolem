@@ -22,10 +22,12 @@ export const learnSection: SectionScreen = {
       </Suspense>
     ),
   }),
+  filters: true,
   finds: (system, t) =>
     topicsOf(system).flatMap((topic) =>
       topic.chapters.map((id) => ({
-        head: t("learn.title"),
+        mark: t("search.mark.learn"),
+        inAside: true,
         title: t(`learn.t.${id}`),
         sub: t(`learn.t.${topic.id}`),
         place: { app: "learn", topic: id },

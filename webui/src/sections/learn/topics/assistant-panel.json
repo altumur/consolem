@@ -169,9 +169,9 @@
         "do": "click"
       },
       {
-        "ru": "Панель показывает план. «Показать план» открывает список изменений, а в поле внизу план уточняют.",
-        "en": "The panel shows the plan. “Show plan” opens the list of changes, and the field below refines the plan.",
-        "at": "css:#asstDock > button Показать план"
+        "ru": "Панель показывает план. Значения плана находятся в групповой карточке, а в поле внизу план уточняют.",
+        "en": "The panel shows the plan. The plan values are in the group card. To refine the plan, use the field at the bottom.",
+        "at": "css:#asstDock > css:.asst-line"
       }
     ]
   }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import type { MessageKey } from "../../../core/i18n/languages";
 import { useT } from "../../../core/i18n/I18n";
@@ -6,6 +6,7 @@ import { useSystem } from "../../../core/kinds/SystemProvider";
 import type { Player } from "../../../core/video/player";
 import { ExportDialog } from "../../../form/export/ExportDialog";
 import type { OrderStart } from "../../../form/export/order";
+import { setShown } from "../../../form/export/timeline";
 import { Crop } from "./Crop";
 import type { ExportWhat } from "./ExportButtons";
 import { frameOrder, videoOrder, type Area } from "./exportStart";
@@ -27,6 +28,16 @@ export function useExport(unit: Unit, player: Player, timeline: Timeline) {
       shown: { from: center - zoom / 2, to: Math.min(center + zoom / 2, Date.now()) },
     };
   };
+  // «Взять с таймлайна» берёт то, что сейчас на шкале
+  useEffect(() => {
+    setShown({
+      camera: uid,
+      period: () => {
+        const now = state();
+        return videoOrder(now).periods?.[0] ?? now.shown;
+      },
+    });
+  });
   const open = (start: OrderStart, origin: MessageKey) => setOrder({ ...start, origin: t(origin, { name }) });
   const openFrame = (area: Area | null) => {
     const now = state();

@@ -13,7 +13,8 @@ import { useErrorText } from "./useErrorText";
 
 const PAUSE = 250;
 
-export const useReference = () => useQuery({ queryKey: ["export", "reference"], queryFn: () => getExportReference() });
+export const REFERENCE = { queryKey: ["export", "reference"], queryFn: () => getExportReference() };
+export const useReference = () => useQuery(REFERENCE);
 
 function useGrant(uids: readonly string[]) {
   const { can } = useSystem();

@@ -1,10 +1,18 @@
+import type { ReactNode } from "react";
 import type { Export } from "../../core/api/gen/contract.schemas";
 import { usePending } from "../../core/deletion/deletion";
+import { setDraft } from "../../form/export/draft";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
 import { isRunning } from "../../form/export/exports";
+import { newOrder } from "../../form/export/order";
+import { useReference } from "../../form/export/useOrder";
+import { useTreeFilter } from "../../tree/filter";
+import { Button } from "../../ui/Button";
 import { Icon, type IconName } from "../../ui/Icon";
+import { Marked } from "../../ui/Marked";
+import { matches } from "../../ui/pages";
 import { useExports, useJobWords, useOpenExport } from "./useExports";
 
 export function ExportList() {
@@ -13,9 +21,28 @@ export function ExportList() {
   const go = useNav((s) => s.go);
   const jobs = useExports().data;
   const open = useOpenExport();
+  const { data: reference } = useReference();
   const words = useJobWords(jobs ?? []);
+  const q = useTreeFilter((s) => s.q);
+  const found = jobs?.filter((job) => matches(q, words.title(job)));
   return (
     <aside id="aside">
+      {can("createExport") && (
+        <div className="box">
+          <Button
+            small
+            className="w"
+            style={{ marginBlockStart: 6 }}
+            onClick={() => {
+              if (reference) setDraft(newOrder({}, reference, Date.now()));
+              go({ app: "exp" });
+            }}
+          >
+            <Icon name="plus" />
+            {t("exp.add")}
+          </Button>
+        </div>
+      )}
       <div className="tree" id="tree">
         {can("createExport") && (
           <Row
@@ -27,9 +54,10 @@ export function ExportList() {
             }}
           />
         )}
-        {jobs?.map((job) => (
+        {found?.map((job) => (
           <JobRow
             key={job.id}
+            q={q}
             job={job}
             on={job.id === open?.id}
             title={words.title(job)}
@@ -51,18 +79,26 @@ export function ExportList() {
 
 interface JobProps {
   job: Export;
+  /** Слова поиска в шапке */
+  q: string;
   on: boolean;
   title: string;
   when: string;
   onOpen: () => void;
 }
-function JobRow({ job, on, title, when, onOpen }: JobProps) {
+function JobRow({ job, q, on, title, when, onOpen }: JobProps) {
   const t = useT();
   const deleting = usePending(job.id);
   const running = isRunning(job);
   const dot = job.state === "done" ? "ok" : job.state === "failed" ? "bad" : running ? "run" : "";
   return (
-    <Row icon={job.request.mode === "frame" ? "scan-eye" : "download"} on={on} name={title} sub={when} onOpen={onOpen}>
+    <Row
+      icon={job.request.mode === "frame" ? "scan-eye" : "download"}
+      on={on}
+      name={<Marked text={title} q={q} />}
+      sub={when}
+      onOpen={onOpen}
+    >
       {deleting && <span className="bd off">{t("exp.deleting")}</span>}
       <span className={`exp-dot ${dot}`} title={t(`exp.state.${job.state}`)}>
         {running && `${String(job.progress.percent)}%`}
@@ -74,10 +110,10 @@ function JobRow({ job, on, title, when, onOpen }: JobProps) {
 interface RowProps {
   icon: IconName;
   on: boolean;
-  name: string;
+  name: ReactNode;
   sub?: string;
   onOpen: () => void;
-  children?: React.ReactNode;
+  children?: ReactNode;
 }
 function Row({ icon, on, name, sub, onOpen, children }: RowProps) {
   return (

@@ -65,12 +65,17 @@ export function Facet<V extends string>(props: Props<V>) {
         />
       )}
       {open && [...list.slice(0, size), ...tail].map((v) => <FacetRow key={v.id} value={v} q={q} {...props} />)}
-      {open && !fixed && (long || rest > 0) && (
+      {open && !fixed && !long && rest > 0 && (
+        <button type="button" className="lk lk-act pjb-more" onClick={() => setLong(true)}>
+          {t("log.showMore", { n: rest })}
+        </button>
+      )}
+      {open && long && (
         <div className="pjb-more">
-          <button type="button" className="lk lk-act" onClick={() => setLong(!long)}>
-            {long ? t("log.fold") : t("log.showMore", { n: rest })}
+          <button type="button" className="lk lk-act" onClick={() => setLong(false)}>
+            {t("log.fold")}
           </button>
-          {long && rest > 0 && <span className="pj-mu"> {t("log.findRest", { n: rest })}</span>}
+          {rest > 0 && <span className="pj-mu"> {t("log.findRest", { n: rest })}</span>}
         </div>
       )}
     </div>

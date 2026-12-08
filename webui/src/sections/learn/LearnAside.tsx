@@ -2,8 +2,12 @@ import { useState, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
+import { useTreeFilter } from "../../tree/filter";
 import { Chevron } from "../../ui/Chevron";
 import { Icon, type IconName } from "../../ui/Icon";
+import { Marked } from "../../ui/Marked";
+import { matches } from "../../ui/pages";
+import type { ChapterId } from "./chapters";
 import { findPlace, topicsOf, type Topic } from "./topicsOf";
 
 /** Список слева: темы и главы. */
@@ -12,20 +16,34 @@ export function LearnAside() {
   const topics = topicsOf(useSystem());
   const open = useNav((s) => s.place.topic);
   const here = findPlace(topics, open);
+  const q = useTreeFilter((s) => s.q);
+  const home = matches(q, t("learn.home"));
+  const found = topics.flatMap((topic) => {
+    const shown = topic.chapters.filter((id) => matches(q, t(`learn.t.${id}`), t(`learn.t.${topic.id}`)));
+    return shown.length ? [{ topic, shown }] : [];
+  });
   return (
     <aside id="aside">
       <div className="tree" id="tree">
-        <Row id="home" icon="graduation-cap" name={t("learn.home")} on={!here.topic} />
-        {topics.map((topic) => (
-          <TopicRows key={topic.id} topic={topic} here={here} />
+        {home && <Row id="home" icon="graduation-cap" name={t("learn.home")} on={!here.topic} />}
+        {found.map(({ topic, shown }) => (
+          <TopicRows key={topic.id} topic={topic} shown={shown} here={here} />
         ))}
+        {!home && !found.length && <div className="sub rl-none">{t("common.nothing")}</div>}
       </div>
     </aside>
   );
 }
 
-function TopicRows({ topic, here }: { topic: Topic; here: ReturnType<typeof findPlace> }) {
+interface TopicProps {
+  topic: Topic;
+  /** Главы, которые нашёл поиск */
+  shown: ChapterId[];
+  here: ReturnType<typeof findPlace>;
+}
+function TopicRows({ topic, shown, here }: TopicProps) {
   const t = useT();
+  const searching = useTreeFilter((s) => s.q !== "");
   const inside = here.topic?.id === topic.id;
   // Открыли главу — тема раскрыта; дальше её сворачивает и раскрывает человек
   const [seen, setSeen] = useState(inside);
@@ -42,12 +60,12 @@ function TopicRows({ topic, here }: { topic: Topic; here: ReturnType<typeof find
         icon="book-open"
         name={t(`learn.t.${topic.id}`)}
         on={on}
-        open={open}
+        open={open || searching}
         onToggle={() => setOpen(!open)}
         meta={<span className="n-cnt">{topic.chapters.length}</span>}
       />
-      {open &&
-        topic.chapters.map((id) => (
+      {(open || searching) &&
+        shown.map((id) => (
           <Row key={id} id={id} icon="play" name={t(`learn.t.${id}`)} on={here.chapter === id} child />
         ))}
     </>
@@ -66,6 +84,7 @@ interface RowProps {
 }
 function Row({ id, icon, name, on, child = false, open, onToggle, meta }: RowProps) {
   const go = useNav((s) => s.go);
+  const q = useTreeFilter((s) => s.q);
   const choose = () => {
     if (on) onToggle?.();
     else go({ app: "learn", topic: id });
@@ -96,7 +115,9 @@ function Row({ id, icon, name, on, child = false, open, onToggle, meta }: RowPro
       <span className="ici">
         <Icon name={icon} />
       </span>
-      <span className="nm">{name}</span>
+      <span className="nm">
+        <Marked text={name} q={q} />
+      </span>
       {meta && <span className="n-meta">{meta}</span>}
     </div>
   );

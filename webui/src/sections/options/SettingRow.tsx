@@ -3,6 +3,7 @@ import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Control } from "./Controls";
+import { OptionRow } from "./OptionRow";
 import type { Setting } from "./settings";
 import { isOffline, usePolicy, useSave, useShownDomains } from "./useSettings";
 import { useSettingText } from "./useSettingText";
@@ -93,30 +94,8 @@ export function SettingRow({ setting, flash }: { setting: Setting; flash: boolea
       </>
     );
   return (
-    <div
-      className={["op-row", differs && "op-row-diff", flash && "acc-flash"].filter(Boolean).join(" ")}
-      ref={(el) => {
-        if (flash) el?.scrollIntoView({ block: "center" });
-      }}
-    >
-      <div className="op-l">
-        <div className="op-lb">
-          {t(setting.label)}
-          {changed && (
-            <span className="op-bd op-bd-ch" title={t("opt.initial", { x: initial })}>
-              {t("opt.changed")}
-            </span>
-          )}
-          {setting.reload && (
-            <span className="op-bd" title={t("opt.reloadTip")}>
-              {t("opt.reload")}
-            </span>
-          )}
-          {differs && <span className="op-bd op-bd-diff">{t("opt.differs")}</span>}
-        </div>
-        {setting.help && <div className="op-h">{t(setting.help)}</div>}
-      </div>
-      <div className="op-c">{control}</div>
-    </div>
+    <OptionRow setting={setting} changed={changed} differs={differs} flash={flash}>
+      {control}
+    </OptionRow>
   );
 }

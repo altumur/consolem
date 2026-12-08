@@ -12,23 +12,34 @@ export function useTime() {
   const t = useT();
   const intl = useIntl();
   const timeZone = useQuery(meQuery).data?.timezone ?? "UTC";
+  const now = useJournal((s) => s.now);
   const dayOf = (at: number) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(at);
   const day = (at: number) => {
-    const ago = Math.round((Date.parse(dayOf(Date.now())) - Date.parse(dayOf(at))) / DAY);
+    const ago = Math.round((Date.parse(dayOf(now)) - Date.parse(dayOf(at))) / DAY);
     if (ago === 0) return t("log.today");
     if (ago === 1) return t("log.yesterday");
-    return intl.formatDate(at, { timeZone, day: "numeric", month: "short" });
+    const p = parts(at, { day: "numeric", month: "short" });
+    // «нояб.» — «ноя»: столбец узкий
+    return `${p("day")} ${p("month").slice(0, 3)}`;
+  };
+  /** Куски даты: у языка есть свои слова вокруг них («2026 г.»), в журнале их нет */
+  const parts = (at: number, format: Intl.DateTimeFormatOptions) => {
+    const list = intl.formatDateToParts(at, { timeZone, ...format });
+    return (type: Intl.DateTimeFormatPartTypes) => list.find((p) => p.type === type)?.value ?? "";
+  };
+  const fullDay = (at: number) => {
+    const p = parts(at, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    return `${p("weekday")}, ${p("day")} ${p("month")} ${p("year")}`;
   };
   const clock = (at: number) => intl.formatTime(at, { ...time, timeZone });
   const minutes = (at: number) => clock(at).slice(0, 5);
   const offset = (at: number) => utcOffset(at, timeZone);
-  const now = useJournal((s) => s.now);
   const year = new Date(now).getUTCFullYear();
   return {
     /** «вчера 22:49:36» */
     short: (at: number) => `${day(at)} ${clock(at)}`,
     minutes: (at: number) => `${day(at)} ${minutes(at)}`,
-    full: (at: number) => `${intl.formatDate(at, { timeZone, dateStyle: "full" })}, ${clock(at)} (${offset(at)})`,
+    full: (at: number) => `${fullDay(at)}, ${clock(at)} (${offset(at)})`,
     span: (from: number, to: number) =>
       dayOf(from) === dayOf(to - 1)
         ? `${day(from)} ${minutes(from)}–${minutes(to)}`

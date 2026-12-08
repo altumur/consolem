@@ -5,15 +5,26 @@ import type { StepProps } from "./StepDomains";
 
 const TONE = { empty: "e", short: "w", none: "i", sum: "w", rest: "i" } as const;
 
+/** «2 камеры останутся без лицензии». */
+export function useLossText() {
+  const t = useT();
+  return (code: string, n: number) => t("lic.wz.loss", { n, what: code === "cameras" ? code : "other" });
+}
 /** Что не так с лимитом — словами. */
 export function useNoteText(domains: StepProps["domains"]) {
   const t = useT();
-  return (note: LimitNote) => {
+  const lossText = useLossText();
+  return (note: LimitNote, code: string) => {
     if (note.code === "sum") return t("lic.wz.note.sum", { n: note.by });
     if (note.code === "rest") return t("lic.wz.note.rest", { n: note.n });
     const x = domains.find((d) => d.uid === note.domain)?.name ?? "";
     if (note.code === "short")
-      return t("lic.wz.note.short", { x, used: note.used, limit: note.limit, n: note.used - note.limit });
+      return t("lic.wz.note.short", {
+        x,
+        used: note.used,
+        limit: note.limit,
+        loss: lossText(code, note.used - note.limit),
+      });
     return t(`lic.wz.note.${note.code}`, { x });
   };
 }
@@ -79,34 +90,32 @@ function Feature({
           </label>
           {limit !== null && (
             <span className="lw-in">
-              <label className="sub">
-                {t("lic.wz.atMost")}{" "}
-                <input
-                  type="number"
-                  className="lw-num"
-                  min={0}
-                  max={total ?? undefined}
-                  aria-label={t("lic.wz.limitOf", { x: name, feature: words.feature(feature) })}
-                  value={limit}
-                  onChange={(e) => {
-                    const { value } = e.target;
-                    set(id, value === "" ? "" : Math.max(0, Math.trunc(Number(value))));
-                  }}
-                />
-              </label>
+              <span className="sub">{t("lic.wz.atMost")}</span>
+              <input
+                type="number"
+                className="lw-num"
+                min={0}
+                max={total ?? undefined}
+                aria-label={t("lic.wz.limitOf", { x: name, feature: words.feature(feature) })}
+                value={limit}
+                onChange={(e) => {
+                  const { value } = e.target;
+                  set(id, value === "" ? "" : Math.max(0, Math.trunc(Number(value))));
+                }}
+              />
             </span>
           )}
         </div>
       ))}
       <div className="lw-live">
         <div className="lw-tot">
-          {t("lic.wz.sum", { sum, total: words.total(feature) })}
+          {t("lic.wz.sum")} <b>{sum}</b> {t("lic.wz.sumOf", { total: words.total(feature) })}
           {unlimited > 0 && ` · ${t("lic.wz.unlimitedCount", { n: unlimited })}`}
         </div>
         {notes.length > 0 && (
           <ul className="lw-w">
             {notes.map((note) => {
-              const text = noteText(note);
+              const text = noteText(note, code);
               return (
                 <li key={text} className={`lw-w-${TONE[note.code]}`}>
                   {text}
