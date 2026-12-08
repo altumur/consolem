@@ -4,6 +4,7 @@ import { useNav } from "../core/nav/nav";
 import { setQuery, useTreeFilter } from "../tree/filter";
 import { Icon } from "../ui/Icon";
 import { Marked } from "../ui/Marked";
+import { SECTIONS } from "./sections";
 import { useSearchTargets, type Target } from "./useSearchTargets";
 
 const PAUSE = 250;
@@ -45,7 +46,7 @@ export function GlobalSearch() {
   const apply = (value: string) => {
     clearTimeout(timer.current);
     setQuery(value);
-    if (value.trim() && place.app !== "hw") go({ app: "hw" });
+    if (value.trim() && place.app !== "hw" && !SECTIONS[place.app]?.filters) go({ app: "hw" });
   };
   const type = (value: string) => {
     setTyped(value);

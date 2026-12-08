@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { useDomains } from "../../../core/domain/domain";
+import { chooseDomain, useDomains } from "../../../core/domain/domain";
 import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
 import { useSystem } from "../../../core/kinds/SystemProvider";
@@ -16,6 +16,18 @@ import { Wizard } from "./Wizard";
 interface Editing {
   keyId?: string;
   domain?: string;
+}
+
+/** «Ключи: 3 · Домены: 4» под заголовком. */
+export function LicensesHead() {
+  const t = useT();
+  const keys = useLicenses().data;
+  const all = useDomains().data ?? [];
+  const shown = useShownDomains();
+  if (!keys) return null;
+  const n = cardsOf(keys, all, shown).filter((c) => c.key).length;
+  const where = shown.length > 1 ? t("lic.headDomains", { n: shown.length }) : (shown[0]?.name ?? "");
+  return <p className="sub">{t("lic.head", { keys: n, where })}</p>;
 }
 
 export function Licenses() {
@@ -35,6 +47,11 @@ export function Licenses() {
       <div className="op-where">
         <Icon name="id-card" />
         <span>{t("opt.lic.where")}</span>
+        {shown.length === 1 && (
+          <button type="button" className="lk lk-act" onClick={() => chooseDomain(null)}>
+            {t("rail.allDomains")}
+          </button>
+        )}
       </div>
       {!can("listLicenseKeys") ? (
         <div className="nt" role="note">

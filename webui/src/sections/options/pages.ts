@@ -2,17 +2,22 @@ import type { MessageKey } from "../../core/i18n/languages";
 import { hasProfile, type System } from "../../core/kinds/system";
 import type { IconName } from "../../ui/Icon";
 
-export type PageId = "region" | "keep" | "alarm" | "ptz" | "sec" | "ntp" | "export" | "mail" | "maps" | "lic";
-interface Page {
+export type PageId =
+  "region" | "session" | "audio" | "keep" | "alarm" | "ptz" | "sec" | "ntp" | "export" | "mail" | "maps" | "lic";
+export interface Page {
   id: PageId;
   group: "place" | "domain" | "license";
   icon: IconName;
+  /** Другие слова, по которым страницу находит поиск */
+  words?: MessageKey;
   /** Профили, без которых страницы нет */
   needs?: readonly string[];
   operations?: readonly string[];
 }
 const PAGES: readonly Page[] = [
   { id: "region", group: "place", icon: "sun-moon" },
+  { id: "session", group: "place", icon: "user", words: "opt.words.session" },
+  { id: "audio", group: "place", icon: "mic", words: "opt.words.audio" },
   { id: "keep", group: "domain", icon: "database", needs: ["vms.domain.storage/1"] },
   { id: "alarm", group: "domain", icon: "siren", needs: ["vms.camera/1", "vms.domain.alarms/1"] },
   { id: "ptz", group: "domain", icon: "move", needs: ["vms.ptz/1", "vms.domain.ptz/1"] },
@@ -22,6 +27,7 @@ const PAGES: readonly Page[] = [
     id: "export",
     group: "domain",
     icon: "file-text",
+    words: "opt.words.export",
     needs: ["vms.domain.export/1"],
     operations: ["listExports"],
   },

@@ -32,6 +32,7 @@ import { PlanDialog } from "./PlanDialog";
 import { Rail } from "./Rail";
 import { SECTIONS } from "./sections";
 import { Unavailable } from "./Unavailable";
+import { useIdleExit } from "./useIdleExit";
 import { UserMenu } from "./UserMenu";
 import { UnitPage } from "./UnitPage";
 
@@ -47,6 +48,7 @@ export function Console() {
   const narrowed = useRoom(main);
   const [plan, setPlan] = useState(false);
   useLeaveWarning();
+  useIdleExit();
   useKeptDrafts((n, lost) => {
     toast([n && t("draft.back", { n }), lost && t("draft.lost", { n: lost })].filter(Boolean).join(". "));
   });

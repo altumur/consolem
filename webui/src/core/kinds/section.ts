@@ -21,6 +21,8 @@ export interface SectionScreen {
   Background?: ComponentType;
   /** Что общий поиск находит в разделе: страницы, настройки */
   finds?: (system: System, t: ReturnType<typeof useT>) => Found[];
+  /** Набранное в общем поиске сужает сам раздел, а не дерево */
+  filters?: boolean;
   /** Поле поиска в шапке вместо общего; общее раздел получает и может вернуть */
   Search?: ComponentType<{ common: ReactNode }>;
 }

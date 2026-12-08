@@ -6,6 +6,7 @@ import { SETTINGS } from "./settings";
 export const optionsSection: SectionScreen = {
   Aside: lazyPart(async () => (await import("./Options")).OptionsList),
   Main: lazyPart(async () => (await import("./Options")).Options),
+  filters: true,
   finds: (system, t) => {
     const pages = pagesOf(system);
     return [
