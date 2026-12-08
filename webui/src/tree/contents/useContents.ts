@@ -58,7 +58,7 @@ export function useContents(source: Source) {
   const found: Found[] | undefined = nested
     ? uniq(deep.data?.pages.flatMap((p) => p.found))
     : units
-      ? listed.data?.pages.flatMap((p) => p.items.map((u) => ({ node: unitNode(u), at: null })))
+      ? listed.data?.pages.flatMap((p) => p.items.map((u) => ({ node: unitNode(u), at: u.folders?.[0] ?? null })))
       : direct.data?.pages.flatMap((p) => p.items.map((node) => ({ node, at: branch })));
   const shown = found?.filter(({ node }) => source.type === "units" || !isService(system, node.kind));
   const servers = [...new Set(shown?.map(({ node }) => node.unit?.brief?.["serverId"]))].filter(

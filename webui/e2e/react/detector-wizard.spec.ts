@@ -58,7 +58,7 @@ test("мастер на много камер: черновик пережива
 }) => {
   await openApp();
   await page.getByRole("button", { name: "Детекторы", exact: true }).click();
-  await page.getByRole("button", { name: "Добавить детекторы" }).click();
+  await page.locator("main").getByRole("button", { name: "Добавить детекторы" }).click();
   await page.getByRole("radio", { name: "Движение", exact: true }).check();
   await next(page);
   await page.getByPlaceholder("Имя, IP, модель, сервер…").fill("Аудитория");

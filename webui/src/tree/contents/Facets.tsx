@@ -12,6 +12,7 @@ export function Facets({
   shown,
   filter,
   more,
+  words = "contents",
   onChange,
 }: {
   items: readonly Item[];
@@ -20,6 +21,8 @@ export function Facets({
   filter: Filter;
   /** Прочитано не всё: счёт — по прочитанному */
   more: boolean;
+  /** Что делает отбор: показывает строки или выбирает, кому правка */
+  words?: "contents" | "bulk";
   onChange: (filter: Filter) => void;
 }) {
   const t = useT();
@@ -42,9 +45,9 @@ export function Facets({
   return (
     <div className="bk-sum bk-scope fl-facets">
       <div className="bk-scope-h">
-        <span className="bk-scope-l">{t("contents.show")}</span>
+        <span className="bk-scope-l">{t(`${words}.show`)}</span>
         <button type="button" className={said.length ? "stchip" : "stchip on"} onClick={() => onChange({})}>
-          <span className="stchip-lab">{t("contents.all")}</span>
+          <span className="stchip-lab">{t(`${words}.all`)}</span>
           <span className="stchip-cnt">
             {items.length}
             {more && "+"}
@@ -76,7 +79,7 @@ export function Facets({
       ))}
       {said.length > 0 && (
         <div className="bk-scope-sum on">
-          {t("contents.filtered", {
+          {t(`${words}.filtered`, {
             n: shown,
             total: items.length,
             what: said.map(([dim, value]) => label(dim, value)).join(" · "),

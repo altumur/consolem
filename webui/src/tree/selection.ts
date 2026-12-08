@@ -1,65 +1,52 @@
-import { createStore } from "zustand/vanilla";
 import { useStore } from "zustand";
-import type { NodeRow, Row } from "./rows";
+import { createStore } from "zustand/vanilla";
+import { useT } from "../core/i18n/I18n";
+import { useSystem } from "../core/kinds/SystemProvider";
+import { nav, useNav } from "../core/nav/nav";
+import type { Place } from "../core/nav/link";
+import { toast } from "../ui/toasts";
+import { marked } from "./marks";
 
-/** Отмеченные в дереве объекты: uid. */
+/** Отмеченные объекты: uid. Отметки дерева и таблиц — одни и те же. */
 interface Selection {
   ids: ReadonlySet<string>;
   /** Строка, от которой считает Shift */
   anchor: string | null;
+  /** Отмечают галочками: щелчок по строке дерева тоже ставит галочку */
+  checking: boolean;
+  /** Место, поверх которого показана карточка выборки. Перешли дальше — карточка закрыта, отметки остались */
+  shownAt: Place | null;
+  /** Что внутри отмеченных папок и серверов: у закрытой строки содержимого на экране нет */
+  inside: ReadonlyMap<string, readonly string[]>;
 }
-export const selection = createStore<Selection>(() => ({ ids: new Set(), anchor: null }));
+const EMPTY: Selection = { ids: new Set(), anchor: null, checking: false, shownAt: null, inside: new Map() };
+export const selection = createStore<Selection>(() => EMPTY);
 export const useSelection = <T>(pick: (s: Selection) => T): T => useStore(selection, pick);
 
-const canPick = (row: Row): row is NodeRow => row.type === "node" && !row.node.group;
-
 export function clearSelection() {
-  selection.setState({ ids: new Set(), anchor: null });
+  selection.setState(EMPTY);
+}
+/** Открыть карточку выборки поверх того, что открыто. */
+export function showSelection() {
+  selection.setState({ shownAt: nav.getState().place });
+}
+export function useSelectionShown(): boolean {
+  const place = useNav((s) => s.place);
+  return useSelection((s) => s.ids.size > 1 && s.shownAt === place);
 }
 
-/** Ctrl+щелчок: сам объект, без содержимого. */
-export function toggle(row: NodeRow) {
-  if (!canPick(row)) return;
-  const ids = new Set(selection.getState().ids);
-  if (!ids.delete(row.node.id)) ids.add(row.node.id);
-  selection.setState({ ids, anchor: row.key });
-}
-
-/** Галочка: объект вместе с прочитанным внутри. Отмечено всё — снимает. */
-export function check(rows: readonly Row[], row: NodeRow) {
-  const inside = [row, ...rowsInside(rows, row)].filter(canPick).map((r) => r.node.id);
-  const ids = new Set(selection.getState().ids);
-  const full = inside.every((id) => ids.has(id));
-  for (const id of inside)
-    if (full) ids.delete(id);
-    else ids.add(id);
-  selection.setState({ ids, anchor: row.key });
-}
-
-/** Отметить или снять объекты списком. */
-export function mark(uids: readonly string[], on: boolean) {
-  selection.setState((s) => {
-    const ids = new Set(s.ids);
-    for (const uid of uids)
-      if (on) ids.add(uid);
-      else ids.delete(uid);
-    return { ids };
-  });
-}
-
-/** Shift+щелчок: всё от опорной строки до этой. */
-export function selectRange(rows: readonly Row[], row: NodeRow, current: string | null) {
-  const anchor = selection.getState().anchor ?? current ?? row.key;
-  const from = rows.findIndex((r) => r.key === anchor);
-  const to = rows.indexOf(row);
-  const start = from < 0 ? to : from;
-  const picked = rows.slice(Math.min(start, to), Math.max(start, to) + 1).filter(canPick);
-  selection.setState({ ids: new Set(picked.map((r) => r.node.id)), anchor });
-}
-
-/** Строки внутри строки: идут за ней, пока уровень больше. */
-export function rowsInside(rows: readonly Row[], row: Row): Row[] {
-  const at = rows.indexOf(row) + 1;
-  const end = rows.findIndex((r, i) => i >= at && r.level <= row.level);
-  return rows.slice(at, end < 0 ? undefined : end);
+type How = Partial<Pick<Selection, "anchor" | "checking" | "shownAt" | "inside">> & {
+  /** Вместо прежних отметок */
+  fresh?: boolean;
+};
+/** Отметить или снять. Больше предела системы не отметить. */
+export function useMark() {
+  const t = useT();
+  const { selectMax } = useSystem().limits;
+  return (uids: readonly string[], on: boolean, { fresh, ...how }: How = {}) => {
+    const now = selection.getState();
+    const { ids, over } = marked(fresh ? new Set() : now.ids, uids, on, selectMax);
+    if (over) toast(t("tree.selectMax", { max: selectMax }));
+    selection.setState(ids.size ? { ids, ...how } : EMPTY);
+  };
 }

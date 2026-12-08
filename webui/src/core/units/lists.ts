@@ -14,6 +14,13 @@ export async function allUnits(params: ListUnitsParams): Promise<Unit[]> {
   } while (cursor);
   return out;
 }
+/** Объекты по uid; сервер даёт их частями по idsMax. */
+export async function unitsByIds(ids: readonly string[], idsMax: number): Promise<Unit[]> {
+  const parts = Array.from({ length: Math.ceil(ids.length / idsMax) }, (_, i) =>
+    ids.slice(i * idsMax, (i + 1) * idsMax),
+  );
+  return (await Promise.all(parts.map((part) => allUnits({ ids: part.join(",") })))).flat();
+}
 export const unitsQuery = (params: ListUnitsParams) =>
   queryOptions({ queryKey: ["units", "all", params], staleTime: 0, queryFn: () => allUnits(params) });
 

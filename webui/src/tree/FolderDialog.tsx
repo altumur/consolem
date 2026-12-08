@@ -45,7 +45,7 @@ export function useFolderMove() {
       const started = await start({
         items: steps,
         expectedVersions: Object.fromEntries(items.map((u) => [u.uid, u.version])),
-        wait: true,
+        wait: steps.length <= 50,
       });
       const op = await track(t("folder.title"), started, new Map(items.map((u) => [u.uid, u.name])));
       const failed = op.items.find((i) => i.state === "fail");

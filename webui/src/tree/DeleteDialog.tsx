@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { deleteObjects, deleteUnit, listUnits } from "../core/api/gen/contract";
+import { deleteObjects, deleteUnit } from "../core/api/gen/contract";
 import type { ObjectsDeleteRequest, ObjectsDeleteResult, Unit } from "../core/api/gen/contract.schemas";
 import { createAction } from "../core/api/action";
 import { ApiError } from "../core/api/problem";
@@ -12,6 +12,7 @@ import { useProblemText } from "../core/i18n/useProblemText";
 import { canDelete, isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { nav } from "../core/nav/nav";
+import { unitsByIds } from "../core/units/lists";
 import { Confirm } from "../ui/Confirm";
 import { toast } from "../ui/toasts";
 import { clearSelection } from "./selection";
@@ -30,12 +31,7 @@ export function DeleteDialog({ ids, onClose }: { ids: readonly string[]; onClose
     queryKey: ["units", "delete", ids],
     staleTime: 0,
     gcTime: 0,
-    queryFn: async () => {
-      const units: Unit[] = [];
-      for (let i = 0; i < ids.length; i += system.limits.idsMax)
-        units.push(...(await listUnits({ ids: ids.slice(i, i + system.limits.idsMax).join(",") })).items);
-      return units;
-    },
+    queryFn: () => unitsByIds(ids, system.limits.idsMax),
   });
   const own = (read.data ?? []).filter((u) => canDelete(system, u.kind));
   const picked = new Set(own.map((u) => u.uid));

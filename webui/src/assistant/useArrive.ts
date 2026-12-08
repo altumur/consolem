@@ -6,7 +6,7 @@ import { useProblemText } from "../core/i18n/useProblemText";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { nav } from "../core/nav/nav";
 import { setPicked } from "../tree/filter";
-import { selection } from "../tree/selection";
+import { selection, showSelection } from "../tree/selection";
 import { toast } from "../ui/toasts";
 import type { Found, Plan } from "./chat";
 import { draftPlan } from "./planEdits";
@@ -75,6 +75,7 @@ export function useArrive() {
       }
       const ids = new Set(uids.slice(0, limits.selectMax));
       selection.setState({ ids });
+      showSelection();
       toast(t("asst.selected", { n: ids.size }));
     } catch (e) {
       toast(problemText(e));

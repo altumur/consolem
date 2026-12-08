@@ -65,6 +65,7 @@ function QueueDialog({ job: { title, operation, names }, onClose }: { job: Job; 
   const problemText = useProblemText();
   const [busy, setBusy] = useState(false);
   const { id, state, done, total, failed, revertible } = operation;
+  const leftOut = useQueue((s) => s.leftOut.get(id));
   const call = (run: (id: string) => Promise<Operation>, next?: string) => async () => {
     setBusy(true);
     try {
@@ -138,6 +139,13 @@ function QueueDialog({ job: { title, operation, names }, onClose }: { job: Job; 
                   ? problemText({ code: code ?? "", ...(params && { params }) })
                   : t(`queue.step.${step}`)}
               </td>
+            </tr>
+          ))}
+          {leftOut?.map(({ name, reason }, i) => (
+            <tr key={`left${i}`}>
+              <td className="bk-num">—</td>
+              <td>{name}</td>
+              <td className="bk-skip">{t("queue.leftOut", { reason })}</td>
             </tr>
           ))}
         </tbody>
