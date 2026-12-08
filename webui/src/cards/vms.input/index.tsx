@@ -8,8 +8,10 @@ import { useNav } from "../../core/nav/nav";
 import { unitQuery } from "../../core/units/queries";
 import { useUnitSchema } from "../../form/useUnitSchema";
 import { actionText, catalogOf } from "./bindings";
-import { ButtonsTab } from "./ButtonsTab";
-import { ConnTab } from "./ConnTab";
+import { lazyPart } from "../../ui/lazyPart";
+
+const ButtonsTab = lazyPart(async () => (await import("./ButtonsTab")).ButtonsTab);
+const ConnTab = lazyPart(async () => (await import("./ConnTab")).ConnTab);
 
 /** Пульт CCTV: подключение к серверу и кнопки. */
 function InputCard({ unit, tab }: { unit: Unit; tab: string }) {

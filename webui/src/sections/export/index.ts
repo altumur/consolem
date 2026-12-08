@@ -1,6 +1,8 @@
 import type { SectionScreen } from "../../core/kinds/section";
-import { ExportList } from "./ExportList";
-import { ExportPage } from "./ExportPage";
-import { ExportWatch } from "./ExportWatch";
+import { lazyPart } from "../../ui/lazyPart";
 
-export const exportSection: SectionScreen = { Aside: ExportList, Main: ExportPage, Background: ExportWatch };
+export const exportSection: SectionScreen = {
+  Aside: lazyPart(async () => (await import("./ExportList")).ExportList),
+  Main: lazyPart(async () => (await import("./ExportPage")).ExportPage),
+  Background: lazyPart(async () => (await import("./ExportWatch")).ExportWatch),
+};

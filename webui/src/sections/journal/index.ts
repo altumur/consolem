@@ -1,6 +1,8 @@
 import type { SectionScreen } from "../../core/kinds/section";
-import { Filters } from "./Filters";
-import { Journal } from "./Journal";
-import { SearchField } from "./SearchField";
+import { lazyPart } from "../../ui/lazyPart";
 
-export const journalSection: SectionScreen = { Aside: Filters, Main: Journal, Search: SearchField };
+export const journalSection: SectionScreen = {
+  Aside: lazyPart(async () => (await import("./Filters")).Filters),
+  Main: lazyPart(async () => (await import("./Journal")).Journal),
+  Search: lazyPart(async () => (await import("./SearchField")).SearchField),
+};

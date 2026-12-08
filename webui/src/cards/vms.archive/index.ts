@@ -1,7 +1,7 @@
 import type { ProfileCard } from "../../core/kinds/card";
+import { lazyPart } from "../../ui/lazyPart";
 import { hasProfile } from "../../core/kinds/system";
 import { archiveSpec } from "../../form/storage/archive";
-import { ArchiveCard } from "./ArchiveCard";
 
 export const archiveCard: ProfileCard = {
   for: "vms.archive/1",
@@ -16,5 +16,5 @@ export const archiveCard: ProfileCard = {
     ] as const;
     return list.filter((x) => x.on);
   },
-  Card: ArchiveCard,
+  Card: lazyPart(async () => (await import("./ArchiveCard")).ArchiveCard),
 };

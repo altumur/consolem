@@ -1,6 +1,5 @@
 import type { ProfileCard } from "../../core/kinds/card";
-import { CameraCard } from "./CameraCard";
-import { CopyButton } from "./copy/CopyDialog";
+import { lazyPart } from "../../ui/lazyPart";
 import { ExtraArchivesValue } from "./rec/ExtraArchivesValue";
 
 export const cameraCard: ProfileCard = {
@@ -15,7 +14,7 @@ export const cameraCard: ProfileCard = {
     { id: "io", label: "cam.tab.io" },
     ...(can("getAccess") ? ([{ id: "acc", label: "cam.tab.acc" }] as const) : []),
   ],
-  Card: CameraCard,
-  HeadActions: CopyButton,
+  Card: lazyPart(async () => (await import("./CameraCard")).CameraCard),
+  HeadActions: lazyPart(async () => (await import("./copy/CopyDialog")).CopyButton),
   planValues: { extraArchives: ExtraArchivesValue },
 };

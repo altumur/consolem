@@ -1,7 +1,7 @@
 import type { ProfileCard } from "../../core/kinds/card";
+import { lazyPart } from "../../ui/lazyPart";
 import { hasProfile } from "../../core/kinds/system";
 import { kindsOfView, NO_KINDS } from "../../core/units/lists";
-import { DomainCard } from "./DomainCard";
 
 export const domainCard: ProfileCard = {
   for: "core.domain/1",
@@ -17,5 +17,5 @@ export const domainCard: ProfileCard = {
     ] as const;
     return list.filter((x) => x.on);
   },
-  Card: DomainCard,
+  Card: lazyPart(async () => (await import("./DomainCard")).DomainCard),
 };

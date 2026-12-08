@@ -1,5 +1,7 @@
 import type { SectionScreen } from "../../core/kinds/section";
-import { Aside } from "./Aside";
-import { Main } from "./Main";
+import { lazyPart } from "../../ui/lazyPart";
 
-export const access: SectionScreen = { Aside, Main };
+export const access: SectionScreen = {
+  Aside: lazyPart(async () => (await import("./Aside")).Aside),
+  Main: lazyPart(async () => (await import("./Main")).Main),
+};

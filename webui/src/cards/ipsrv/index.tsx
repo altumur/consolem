@@ -6,11 +6,13 @@ import { asFields, entries, solve } from "../../form/schema";
 import { useChildren } from "../../form/useChildren";
 import { useUnitSchema } from "../../form/useUnitSchema";
 import { BOARD_TAB, BoardTab } from "./BoardTab";
-import { ChanTab } from "./ChanTab";
-import { EventsTab } from "./EventsTab";
-import { GenTab } from "./GenTab";
 import { partsOf, usePartsOf } from "./parts";
-import { RecTab } from "./RecTab";
+import { lazyPart } from "../../ui/lazyPart";
+
+const ChanTab = lazyPart(async () => (await import("./ChanTab")).ChanTab);
+const EventsTab = lazyPart(async () => (await import("./EventsTab")).EventsTab);
+const GenTab = lazyPart(async () => (await import("./GenTab")).GenTab);
+const RecTab = lazyPart(async () => (await import("./RecTab")).RecTab);
 
 /** IP-сервер: регистратор, плата ввода-вывода, SIP-устройство. */
 function RecorderCard({ unit, tab }: { unit: Unit; tab: string }) {

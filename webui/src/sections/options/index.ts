@@ -1,11 +1,11 @@
 import type { SectionScreen } from "../../core/kinds/section";
-import { Options, OptionsList } from "./Options";
+import { lazyPart } from "../../ui/lazyPart";
 import { pageLabel, pagesOf } from "./pages";
 import { SETTINGS } from "./settings";
 
 export const optionsSection: SectionScreen = {
-  Aside: OptionsList,
-  Main: Options,
+  Aside: lazyPart(async () => (await import("./Options")).OptionsList),
+  Main: lazyPart(async () => (await import("./Options")).Options),
   finds: (system, t) => {
     const pages = pagesOf(system);
     return [

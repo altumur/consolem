@@ -4,8 +4,10 @@ import { hasProfile } from "../../core/kinds/system";
 import { NewArchiveButton } from "../../form/storage/newArchive/NewArchive";
 import { isAllocated } from "../../tree/servers/useServerMove";
 import { CARDS } from "../cards";
-import { ArchivesTable } from "./ArchivesTable";
-import { EdgeOverview } from "./EdgeOverview";
+import { lazyPart } from "../../ui/lazyPart";
+
+const ArchivesTable = lazyPart(async () => (await import("./ArchivesTable")).ArchivesTable);
+const EdgeOverview = lazyPart(async () => (await import("./EdgeOverview")).EdgeOverview);
 
 const PLACES = ["core.domain/1", "vms.server/1"];
 

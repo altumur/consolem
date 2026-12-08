@@ -1,4 +1,6 @@
 import type ru from "../../../lang/ru.json";
+import enFile from "../../../lang/en.json?url";
+import ruFile from "../../../lang/ru.json?url";
 
 export type MessageKey = keyof typeof ru;
 export type Messages = Partial<Record<MessageKey, string>>;
@@ -13,8 +15,8 @@ export interface Language {
 
 /** Новый язык — файл в lang/ и строка здесь. Русский и английский полные, остальные могут быть неполными. */
 export const LANGUAGES: Language[] = [
-  { code: "ru", name: "Русский", dir: "ltr", load: async () => (await import("../../../lang/ru.json")).default },
-  { code: "en", name: "English", dir: "ltr", load: loadEnglish },
+  { code: "ru", name: "Русский", dir: "ltr", load: () => read(ruFile) },
+  { code: "en", name: "English", dir: "ltr", load: () => read(enFile) },
 ];
 // Учебный язык справа налево — только в сборке для проверок (vite --mode e2e)
 if (__TEST_LANGUAGES__) {
@@ -22,12 +24,15 @@ if (__TEST_LANGUAGES__) {
     code: "ar-XB",
     name: "Учебный",
     dir: "rtl",
-    load: async () => (await import("./pseudo")).pseudoRtl(await loadEnglish()),
+    load: async () => (await import("./pseudo")).pseudoRtl(await read(enFile)),
   });
 }
 
-async function loadEnglish(): Promise<Messages> {
-  return (await import("../../../lang/en.json")).default;
+// Словарь — данные, а не код: полмегабайта JSON браузер разбирает быстрее, чем столько же кода
+async function read(file: string): Promise<Messages> {
+  const answer = await fetch(file);
+  if (!answer.ok) throw new Error(`${file}: ${answer.status}`);
+  return (await answer.json()) as Messages;
 }
 
 export function findLanguage(code: string | null, list = LANGUAGES): Language {
@@ -39,6 +44,6 @@ export function findLanguage(code: string | null, list = LANGUAGES): Language {
 /** Строки языка; чего в нём нет — по-английски. */
 export async function loadMessages(language: Language): Promise<Messages> {
   if (language.code === "ru" || language.code === "en") return language.load();
-  const [english, own] = await Promise.all([loadEnglish(), language.load()]);
+  const [english, own] = await Promise.all([read(enFile), language.load()]);
   return { ...english, ...own };
 }

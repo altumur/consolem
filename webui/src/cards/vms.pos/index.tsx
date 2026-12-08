@@ -4,10 +4,12 @@ import type { ProfileCard } from "../../core/kinds/card";
 import { useNames } from "../../form/RefField";
 import { useUnitSchema } from "../../form/useUnitSchema";
 import { asOverlays } from "./area";
-import { ConnTab } from "./ConnTab";
 import { fieldText, withLabels } from "./labels";
 import { asWords } from "./receipt";
-import { TitlesTab } from "./TitlesTab";
+import { lazyPart } from "../../ui/lazyPart";
+
+const ConnTab = lazyPart(async () => (await import("./ConnTab")).ConnTab);
+const TitlesTab = lazyPart(async () => (await import("./TitlesTab")).TitlesTab);
 
 /** Касса: откуда идут строки и как оператор видит их титрами. */
 function PosCard({ unit, tab }: { unit: Unit; tab: string }) {

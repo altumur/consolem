@@ -5941,6 +5941,8 @@
   "tree.width": "Tree width",
   "ui.copied": "Copied: {value}",
   "ui.copy": "Copy",
+  "ui.partFailed": "Cannot load this part of the console.",
+  "ui.reload": "Reload the page",
   "ui.searchInList": "Search the list…",
   "ui.toastMore": "{n} more",
   "ui.typeCount": "To confirm, enter the number of objects: {n}",

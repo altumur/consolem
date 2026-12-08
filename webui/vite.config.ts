@@ -34,6 +34,19 @@ export default defineConfig(({ mode }) => {
       target: ["chrome111", "edge111", "firefox114", "safari16.4"],
       outDir: proto ? `dist/p/${proto}` : mode === "e2e" ? "dist/e2e" : `dist/${kind}`,
       emptyOutDir: true,
+      // Библиотеки — отдельным файлом: при обновлении консоли браузер берёт его из кэша
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: "react", test: /node_modules\/(react|react-dom|scheduler)\//, priority: 1 },
+              { name: "vendor", test: /node_modules\// },
+              // Общее для всех экранов — одним файлом, а не сотней мелких
+              { name: "core", test: /src\/(core|ui|(form|tree)\/[^/]+$)/ },
+            ],
+          },
+        },
+      },
     },
     test: { include: ["src/**/*.test.{ts,tsx}", "tests/**/*.test.ts"] },
   };

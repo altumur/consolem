@@ -1,6 +1,5 @@
 import type { ProfileCard } from "../../core/kinds/card";
-import { ControllerCard } from "./ControllerCard";
-import { ElementCard } from "./ElementCard";
+import { lazyPart } from "../../ui/lazyPart";
 
 const isElement = (properties: Record<string, unknown>) => properties["model"] !== undefined;
 
@@ -12,11 +11,11 @@ export const acsCards: ProfileCard[] = [
       { id: "gen", label: "acs.tab.gen" },
       { id: "kids", label: "acs.tab.kids" },
     ],
-    Card: ControllerCard,
+    Card: lazyPart(async () => (await import("./ControllerCard")).ControllerCard),
   },
   ...["vms.acs/1", "kind:relay"].map((profile): ProfileCard => ({
     for: profile,
     tabs: ({ properties }) => (isElement(properties) ? [{ id: "gen", label: "card.main" }] : []),
-    Card: ElementCard,
+    Card: lazyPart(async () => (await import("./ElementCard")).ElementCard),
   })),
 ];

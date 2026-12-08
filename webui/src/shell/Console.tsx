@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Dock } from "../assistant/Dock";
 import { useRoom } from "../assistant/useRoom";
 import { useDomainChoice, useDomains } from "../core/domain/domain";
 import { useT } from "../core/i18n/I18n";
@@ -7,14 +6,8 @@ import { leaveGuards } from "../core/draft/leave";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
 import { groupPlace } from "../core/units/group";
-import { AddWizard } from "../form/add/AddWizard";
-import { DetectorWizard } from "../form/detectors/wizard/DetectorWizard";
-import { RulePreview, SchedulePreview } from "../sections/rules/RulePreview";
 import { SectionPage } from "../subsystem/SectionPage";
-import { AddServers } from "../tree/servers/AddServers";
 import { SessionClosed } from "../tree/servers/SessionClosed";
-import { SelectionPage } from "../tree/bulk/SelectionPage";
-import { DetectorsPage } from "../tree/detectors/DetectorsPage";
 import { useDetectorScope } from "../tree/detectors/useDetectorScope";
 import { useSelectionShown } from "../tree/selection";
 import { Tree } from "../tree/Tree";
@@ -28,6 +21,7 @@ import { Header } from "./Header";
 import { asideWidth } from "./asideWidth";
 import { ConnectionNotes } from "./ConnectionNotes";
 import { FullScreenButton, useFullScreen } from "./fullScreen";
+import { DetectorsPage, Dock, RULE_PARTS, SelectionPage, Wizards } from "./parts";
 import { PlanDialog } from "./PlanDialog";
 import { Rail } from "./Rail";
 import { SECTIONS } from "./sections";
@@ -103,9 +97,7 @@ export function Console() {
       <Dock rules={RULE_PARTS} onPlan={() => setPlan(true)} />
       {plan && <PlanDialog onClose={() => setPlan(false)} />}
       <SessionClosed />
-      <DetectorWizard />
-      <AddWizard />
-      <AddServers />
+      <Wizards />
       {apps.map(({ id }) => {
         const Background = SECTIONS[id]?.Background;
         return Background && <Background key={id} />;
@@ -117,8 +109,6 @@ export function Console() {
     </div>
   );
 }
-
-const RULE_PARTS = { Rule: RulePreview, Schedule: SchedulePreview };
 
 /** Без открытого объекта открыт первый домен, как в дереве. */
 function Hardware({ uid }: { uid: string | undefined }) {

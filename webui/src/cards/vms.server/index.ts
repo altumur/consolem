@@ -1,9 +1,9 @@
 import { isOf } from "../../core/kinds/abilities";
 import type { ProfileCard } from "../../core/kinds/card";
+import { lazyPart } from "../../ui/lazyPart";
 import { isAllocated } from "../../tree/servers/useServerMove";
 import { hasNetwork } from "./ports";
 import { PlanNote } from "./PlanNote";
-import { ServerCard } from "./ServerCard";
 
 export const serverCard: ProfileCard = {
   for: "vms.server/1",
@@ -22,6 +22,6 @@ export const serverCard: ProfileCard = {
       topo,
     ];
   },
-  Card: ServerCard,
+  Card: lazyPart(async () => (await import("./ServerCard")).ServerCard),
   PlanNote,
 };
