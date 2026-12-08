@@ -1066,7 +1066,7 @@
     // крайних пробелов); совпало, когда каждое слово — подстрока значения, заглавные и строчные не различаются; значение не строка — не совпало
     const isContains = (v) => !!v && typeof v === "object" && !Array.isArray(v) && "contains" in v && Object.keys(v).length === 1;
     const containsWords = (c) => {
-      const text = typeof c === "string" ? c : "", braces = [...text.matchAll(/\{\s*(.+?)\s*\}/g)];
+      const text = typeof c === "string" ? c : "", braces = [...text.matchAll(/\{\s*(.*?)\s*\}/g)];
       return (braces.length ? braces.map((m) => m[1]) : [text]).map((w) => w.trim()).filter(Boolean);
     };
     const same = (want, have) => (isContains(want) ? typeof have === "string" && ((words) => words.length > 0 && words.every((w) => have.toLocaleLowerCase().includes(w.toLocaleLowerCase())))(containsWords(want.contains))

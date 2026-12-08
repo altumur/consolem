@@ -1720,7 +1720,7 @@
     const src = textSrc();
     if (!src) return "в наборе нет источника текста";
     const full = await makeEnv();
-    for (const [match, field, msg] of [[{ line: { contains: "" } }, "match.line", "пустая фраза"], [{ line: { contains: "{ }" } }, "match.line", "скобки без слов"], [{ line: { contains: "   " } }, "match.line", "одни пробелы"], [{ line: { contains: 5 } }, "match.line", "фраза не строка"],
+    for (const [match, field, msg] of [[{ line: { contains: "" } }, "match.line", "пустая фраза"], [{ line: { contains: "{ }" } }, "match.line", "скобки без слов"], [{ line: { contains: "{}" } }, "match.line", "пустые скобки"], [{ line: { contains: "   " } }, "match.line", "одни пробелы"], [{ line: { contains: 5 } }, "match.line", "фраза не строка"],
       [{ nothing: { contains: "x" } }, "match.nothing", "поле не объявлено"]]) {
       const res = await full.call("POST", "/rules", textRule(src, match));
       assert.status(res, 422, "VALIDATION_FAILED", msg);
@@ -1730,6 +1730,9 @@
     assert.status(cam, 422, "VALIDATION_FAILED", "{contains} у числового поля");
     const wait = await full.call("POST", "/rules", blank({ steps: [step, { control: "waitEvent", event: { source: "unit", kinds: ["eventsrc"], event: "text", target: dev(src.uid), match: { line: { contains: "{a}" } } }, sec: 30, yes: [], no: [] }] }));
     assert.status(wait, 201, null, "{contains} в шаге waitEvent проходит");
+    const waitEmpty = await full.call("POST", "/rules", blank({ steps: [step, { control: "waitEvent", event: { source: "unit", kinds: ["eventsrc"], event: "text", target: dev(src.uid), match: { line: { contains: "{ }" } } }, sec: 30, yes: [], no: [] }] }));
+    assert.status(waitEmpty, 422, "VALIDATION_FAILED", "пустая фраза в шаге waitEvent");
+    assert.eq(waitEmpty.body.params?.reason, "text", "пустая фраза в шаге waitEvent — reason text");
     // Прежние запросы: равенство и слово word — как раньше; {} и объект с другими ключами — обычное значение
     for (const match of [{ line: "x" }, { word: "x" }, { line: { contains: "x", other: 1 } }, { line: {} }])
       assert.status(await full.call("POST", "/rules", textRule(src, match)), 201, null, `прежний запрос ${JSON.stringify(match)}`);
@@ -1738,6 +1741,8 @@
     const res = await env.call("POST", "/rules", textRule(src, { line: { contains: "{a}" } }));
     assert.status(res, 422, "NOT_SUPPORTED", "{contains} без признака");
     assert.eq([res.body.params?.issue?.code, res.body.params?.issue?.params?.feature], ["rule.featureNotDeclared", "matchText"], "причина — признак matchText");
+    const waitNo = await env.call("POST", "/rules", blank({ steps: [step, { control: "waitEvent", event: { source: "unit", kinds: ["eventsrc"], event: "text", target: dev(src.uid), match: { line: { contains: "{a}" } } }, sec: 30, yes: [], no: [] }] }));
+    assert.status(waitNo, 422, "NOT_SUPPORTED", "{contains} в шаге waitEvent без признака");
     assert.status(await env.call("POST", "/rules", textRule(src, { line: "x" })), 201, null, "равенство без признака — как раньше");
   }, { needs: ["kind:eventsrc", "kind:camera", "createRule", "ruleFeature:matchText"] });
 

@@ -3296,7 +3296,7 @@ function evBounds(m,match){
 }
 // Слова фразы «содержит»: каждое {…}; скобок нет — вся фраза (как считает сервер, контракт 0.73.0)
 function evWords(t){
-  const x=typeof t==="string"?t:"",b=[...x.matchAll(/\{\s*(.+?)\s*\}/g)];
+  const x=typeof t==="string"?t:"",b=[...x.matchAll(/\{\s*(.*?)\s*\}/g)];
   return(b.length?b.map(y=>y[1]):[x]).map(w=>w.trim()).filter(Boolean);
 }
 function evErr(m,match){
