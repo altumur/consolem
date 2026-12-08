@@ -1,7 +1,7 @@
 import type { AssistLearnLink } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
-import { learnCatalog } from "../../core/learn/mode";
+import { learnCatalog } from "../../core/learn/catalog";
 import { useNav } from "../../core/nav/nav";
 import { Button } from "../../ui/Button";
 import { PlayButton } from "./PlayButton";

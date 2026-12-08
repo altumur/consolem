@@ -122,6 +122,9 @@
 .app.tour-on {
   grid-template-rows: auto minmax(0, 1fr);
 }
+.app.tour-on .asst-dock {
+  margin-block-start: 37px;
+}
 .tour-mode {
   position: relative;
   z-index: 100001;

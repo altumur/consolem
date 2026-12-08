@@ -1,10 +1,10 @@
 // Учебный режим — ?demo в адресе: консоль работает на встроенном сервере, настоящая система не участвует.
 // ?demo&tour=<тема>&ch=<тема.глава>[&step=N][&all][&play] — показ главы; all — затем следующие главы темы.
 
-const param = (name: string) => new URLSearchParams(location.search).get(name);
+// Тесты vitest идут без страницы
+const address = "location" in globalThis ? location.search : "";
+const param = (name: string) => new URLSearchParams(address).get(name);
 
-/** Нет обучения в сборке — available: false */
-export const learnCatalog = __LEARN_CATALOG__;
 export const learning = param("demo") !== null;
 
 export interface ShowAddress {

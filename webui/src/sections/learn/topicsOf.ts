@@ -6,12 +6,26 @@ export interface Topic {
   chapters: ChapterId[];
 }
 
-/** Чего должно быть в системе: профиль карточки или раздел рельса. Нет — темы или главы не видно. */
-const NEEDS: Partial<Record<TopicId | ChapterId, string>> = {};
+/** Что должно быть в системе: профиль карточки, раздел рельса или операция. Нет — темы или главы не видно. */
+const NEEDS: Partial<Record<TopicId | ChapterId, string>> = {
+  detectors: "vms.detector/1",
+  "detectors.subdet": "vms.subdetector/1",
+  bulk: "createOperation",
+  storage: "vms.archive/1",
+  "wizards.storage": "vms.archive/1",
+  "wizards.role": "acc",
+  "wizards.short": "acc",
+  rules: "rules",
+  assistant: "assistTurn",
+  "assistant-panel": "assistTurn",
+  "edge-rep": "vms.edge/1",
+  "edge-rep.rule": "rules",
+  "tag-track": "vms.ptz/1",
+};
 
-export function topicsOf({ kinds, apps }: Pick<System, "kinds" | "apps">): Topic[] {
+export function topicsOf({ kinds, apps, can }: Pick<System, "kinds" | "apps" | "can">): Topic[] {
   const has = (need: string | undefined) =>
-    need === undefined || (need.includes("/") ? hasProfile(kinds, need) : apps.some((a) => a.id === need));
+    need === undefined || hasProfile(kinds, need) || apps.some((a) => a.id === need) || can(need);
   const topics = new Map<TopicId, Topic>();
   for (const id of CHAPTERS) {
     const topic = topicOf(id);

@@ -1,4 +1,5 @@
-import { learnCatalog, learning } from "../learn/mode";
+import { learnCatalog } from "../learn/catalog";
+import { learning } from "../learn/mode";
 import type { Subscribe } from "./liveStream";
 import type { AssistEvent, AssistTurnRequest } from "./gen/contract.schemas";
 import type { Raw } from "./request";

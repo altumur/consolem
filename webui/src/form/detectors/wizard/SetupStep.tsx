@@ -51,7 +51,7 @@ export function SetupStep({ draft, plan: { fit, choice, schema }, onNext }: Prop
   const done = (c: Unit) => draft.zones[c.uid] !== undefined && !needsLine(choice, draft.zones[c.uid]);
   return (
     <section className="cp-col">
-      <div className="dc-z dc-z3">
+      <div className="dc-z dc-z3 dw">
         <div className="dc-z-list">
           <div className="dc-z-cnt">{t("det.wz.set", { n: fit.filter(done).length, total: fit.length })}</div>
           {fit.map((c) => (

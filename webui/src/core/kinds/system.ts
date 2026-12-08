@@ -1,4 +1,4 @@
-import { learnCatalog } from "../learn/mode";
+import { learnCatalog } from "../learn/catalog";
 import type {
   AppSection,
   Capabilities,

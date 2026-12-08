@@ -1,0 +1,275 @@
+{
+  "assistant.stub": {
+    "open": {
+      "app": "hw",
+      "node": "10000001-0000-4000-8000-000000000000"
+    },
+    "steps": [
+      {
+        "ru": "Кнопка «Ассистент» в шапке открывает разговор с ассистентом.",
+        "en": "The “Assistant” button in the header opens a conversation with the assistant.",
+        "at": "css:#hdAsst",
+        "do": "click"
+      },
+      {
+        "ru": "Строка над разговором напоминает: это учебный пример. Отвечает заглушка, а не живая модель.",
+        "en": "The line above the conversation reminds you: this is a training example. A stub answers, not a live model.",
+        "at": "css:#asstDock > css:.asst-svc"
+      }
+    ]
+  },
+  "assistant.question": {
+    "open": {
+      "app": "rules"
+    },
+    "steps": [
+      {
+        "ru": "Откроем ассистента.",
+        "en": "Open the assistant.",
+        "at": "css:#hdAsst",
+        "do": "click"
+      },
+      {
+        "ru": "Пишем просьбу: при движении записывать видео 5 минут.",
+        "en": "Type a request: record video for 5 minutes on motion.",
+        "at": "css:#asstDock > css:textarea",
+        "do": "type",
+        "text": "при движении пиши 5 минут"
+      },
+      {
+        "ru": "Отправляем просьбу.",
+        "en": "We send the request.",
+        "at": "css:#asstDock > button Отправить",
+        "do": "click"
+      },
+      {
+        "ru": "Ассистенту не хватает данных. Он спрашивает, на какой камере.",
+        "en": "The assistant does not have enough data. It asks which camera to use.",
+        "at": "css:#asstDock > text На какой камере?"
+      },
+      {
+        "ru": "Отвечаем в том же поле: камера «Запасной вход».",
+        "en": "We answer in the same field: the “Запасной вход” camera.",
+        "at": "css:#asstDock > css:textarea",
+        "do": "type",
+        "text": "Запасной вход"
+      },
+      {
+        "ru": "Отправляем ответ.",
+        "en": "We send the answer.",
+        "at": "css:#asstDock > button Отправить",
+        "do": "click"
+      },
+      {
+        "ru": "Ассистент составил план. План ещё ничего не изменил: это только предложение.",
+        "en": "The assistant made a plan. The plan did not change anything yet: it is only a proposal.",
+        "at": "css:#asstDock > button Применить"
+      }
+    ]
+  },
+  "assistant.check": {
+    "steps": [
+      {
+        "ru": "Строка «Слова модели» — сводка модели. Модель может ошибиться, поэтому консоль подписывает её отдельно.",
+        "en": "The “Model words” line is the summary of the model. The model can make a mistake, so the console labels it separately.",
+        "at": "css:#asstDock > text Слова модели"
+      },
+      {
+        "ru": "Ниже консоль сама пересказывает план словами формы: событие, камера, действие.",
+        "en": "Below, the console retells the plan in the words of the form: event, camera, action.",
+        "at": "css:#asstDock > css:.asst-dev"
+      },
+      {
+        "ru": "Консоль создаст правило в режиме «Только журнал»: правило пишет в журнал, что сделало бы, и ничего не делает.",
+        "en": "The console creates the rule in the “Log only” mode: the rule writes to the log what it would do, and does nothing.",
+        "at": "css:#asstDock > text Только журнал"
+      },
+      {
+        "ru": "Нажимаем «Применить». В показе консоль меняет только учебные данные. Настоящая система не меняется.",
+        "en": "We click “Apply”. In the demo the console changes only the training data. The real system does not change.",
+        "at": "css:#asstDock > button Применить",
+        "do": "click"
+      },
+      {
+        "ru": "Правило создано в режиме «Только журнал». Включает его человек, когда проверит журнал.",
+        "en": "The rule is created in the “Log only” mode. A person turns it on after checking the log.",
+        "at": "css:#asstDock > text заведено"
+      }
+    ]
+  },
+  "assistant.refused": {
+    "open": {
+      "app": "hw",
+      "node": "10000001-0000-4000-8000-000000000000"
+    },
+    "steps": [
+      {
+        "ru": "Откроем ассистента.",
+        "en": "Open the assistant.",
+        "at": "css:#hdAsst",
+        "do": "click"
+      },
+      {
+        "ru": "Просим то, чего в системе нет: цвет корпуса камеры.",
+        "en": "Ask for a thing that the system does not have: the color of the camera case.",
+        "at": "css:#asstDock > css:textarea",
+        "do": "type",
+        "text": "поменяй цвет корпуса"
+      },
+      {
+        "ru": "Отправляем просьбу.",
+        "en": "We send the request.",
+        "at": "css:#asstDock > button Отправить",
+        "do": "click"
+      },
+      {
+        "ru": "Ассистент отказал: такого поля нет в описании устройств. Консоль ничего не изменила.",
+        "en": "The assistant refused: the device description has no such field. The console did not change anything.",
+        "at": "css:#asstDock > text Такого поля нет"
+      }
+    ]
+  },
+  "assistant.conflict": {
+    "open": {
+      "app": "rules"
+    },
+    "steps": [
+      {
+        "ru": "Откроем ассистента.",
+        "en": "Open the assistant.",
+        "at": "css:#hdAsst",
+        "do": "click"
+      },
+      {
+        "ru": "Просим убрать шаг из правила «Охрана входа ночью».",
+        "en": "Ask to remove a step from the rule “Охрана входа ночью”.",
+        "at": "css:#asstDock > css:textarea",
+        "do": "type",
+        "text": "в правиле Охрана входа ночью убери шаг"
+      },
+      {
+        "ru": "Отправляем просьбу.",
+        "en": "We send the request.",
+        "at": "css:#asstDock > button Отправить",
+        "do": "click"
+      },
+      {
+        "ru": "Ассистент показал, какой шаг выпадет из правила. Пока ничего не записано.",
+        "en": "The assistant showed which step drops out of the rule. Nothing is saved yet.",
+        "at": "css:#asstDock > text выпадает"
+      },
+      {
+        "ru": "Пока план ждёт, это же правило может изменить другой администратор. Сделаем правку за него: откроем правило.",
+        "en": "While the plan waits, another administrator can change the same rule. Let us make that change: open the rule.",
+        "at": "tree > treeitem Охрана входа ночью",
+        "do": "click"
+      },
+      {
+        "ru": "Переведём правило в «Только журнал».",
+        "en": "Set the rule to “Log only”.",
+        "at": "css:#main > radio Только журнал",
+        "do": "click"
+      },
+      {
+        "ru": "Показываем план правки.",
+        "en": "Show the plan of the change.",
+        "at": "button Показать план",
+        "do": "click"
+      },
+      {
+        "ru": "Применяем.",
+        "en": "Apply it.",
+        "at": "dialog > button Применить",
+        "do": "click"
+      },
+      {
+        "ru": "Вернёмся к ассистенту: он ждёт ответа.",
+        "en": "Go back to the assistant: it waits for an answer.",
+        "at": "css:#hdAsst",
+        "do": "click"
+      },
+      {
+        "ru": "Консоль перечитала правило: план сравнивает просьбу с тем, что есть сейчас. Проверяем его ещё раз.",
+        "en": "The console read the rule again: the plan compares the request with the current rule. Check it again.",
+        "at": "css:#asstDock > text выпадает"
+      },
+      {
+        "ru": "Нажимаем «Применить».",
+        "en": "Click “Apply”.",
+        "at": "css:#asstDock > button Применить",
+        "do": "click"
+      },
+      {
+        "ru": "План применён, а правка другого администратора осталась: правило работает в режиме «Только журнал».",
+        "en": "The plan is applied, and the change of the other administrator stays: the rule is in the “Log only” state.",
+        "at": "css:#main > radio Только журнал"
+      }
+    ]
+  },
+  "assistant.ask": {
+    "open": {
+      "app": "rules"
+    },
+    "steps": [
+      {
+        "ru": "Откроем ассистента.",
+        "en": "Open the assistant.",
+        "at": "css:#hdAsst",
+        "do": "click"
+      },
+      {
+        "ru": "Просим правило: при движении на камере «Главный вход» спросить оператора.",
+        "en": "We ask for a rule: on motion at the “Главный вход” camera, ask the operator.",
+        "at": "css:#asstDock > css:textarea",
+        "do": "type",
+        "text": "при движении на Главный вход спроси оператора"
+      },
+      {
+        "ru": "Отправляем просьбу.",
+        "en": "We send the request.",
+        "at": "css:#asstDock > button Отправить",
+        "do": "click"
+      },
+      {
+        "ru": "План: при движении консоль спросит оператора и подождёт ответ 60 секунд. Консоль создаст правило в режиме «Только журнал».",
+        "en": "The plan: on motion the console asks the operator and waits 60 seconds for the answer. The console creates the rule in the “Log only” mode.",
+        "at": "css:#asstDock > css:.asst-chg #2"
+      },
+      {
+        "ru": "Нажимаем «Применить».",
+        "en": "We click “Apply”.",
+        "at": "css:#asstDock > button Применить",
+        "do": "click"
+      },
+      {
+        "ru": "Правило создано в режиме «Только журнал». Учебные вопросы не уходят настоящим операторам.",
+        "en": "The rule is created in the “Log only” mode. Training questions do not go to real operators.",
+        "at": "css:#asstDock > text заведено"
+      },
+      {
+        "ru": "Эскалация устроена так же. Начинаем новый разговор.",
+        "en": "Escalation works in the same way. Start a new chat.",
+        "at": "css:#asstDock > button Новый разговор",
+        "do": "click"
+      },
+      {
+        "ru": "Просим поднимать тревогу по уровням.",
+        "en": "Ask to raise the alarm by levels.",
+        "at": "css:#asstDock > css:textarea",
+        "do": "type",
+        "text": "при движении на Главный вход эскалация"
+      },
+      {
+        "ru": "Отправляем просьбу.",
+        "en": "We send the request.",
+        "at": "css:#asstDock > button Отправить",
+        "do": "click"
+      },
+      {
+        "ru": "Уровни идут по порядку: сначала охрана, затем старший охраны. Правило снова будет в режиме «Только журнал». Включает его человек, когда проверит журнал.",
+        "en": "The levels go in order: first the guards, then the senior guard. The rule is again in the “Log only” mode. A person turns it on after checking the log.",
+        "at": "css:#asstDock > text Старший охраны"
+      }
+    ]
+  }
+}

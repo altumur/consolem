@@ -1,5 +1,6 @@
 import { pageMeta } from "../api/connection";
-import { learnCatalog, learning } from "./mode";
+import { learnCatalog } from "./catalog";
+import { learning } from "./mode";
 
 // Первый импорт main.tsx: учебный режим отделяет хранилище браузера раньше, чем его прочитает остальной код.
 // Черновики и настройки человека показ не видит и не меняет, в показ идут только тема и ширина панели.
