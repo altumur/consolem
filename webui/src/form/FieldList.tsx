@@ -4,7 +4,7 @@ import { same, shown, valueAt, type Path } from "../core/draft/draft";
 import { useDrafts } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
 import { useNames } from "./RefField";
-import { entries, refOf, typeOf, widgetOf, type Entry, type FieldSchema } from "./schema";
+import { entries, isReadOnly, refOf, typeOf, widgetOf, type Entry, type FieldSchema } from "./schema";
 import { UnitField } from "./SchemaFields";
 import { NameField } from "./SchemaCard";
 import { useFieldText } from "./useFieldText";
@@ -91,6 +91,8 @@ export function FieldsBody({
   editing,
   locked = false,
   labels,
+  plain = false,
+  top,
 }: {
   unit: Unit;
   schema: FieldSchema;
@@ -99,6 +101,10 @@ export function FieldsBody({
   locked?: boolean;
   /** Подписи вместо подписей схемы */
   labels?: Readonly<Record<string, string>> | undefined;
+  /** Обычная сетка полей, без строк-переключателей */
+  plain?: boolean;
+  /** Отступ полей сверху */
+  top?: number;
 }) {
   const t = useT();
   const row = useFieldRow(unit);
@@ -116,23 +122,40 @@ export function FieldsBody({
         )}
       />
     );
+  const field = ([name, p]: Entry) =>
+    name === NAME ? (
+      <NameField key={name} unit={unit} />
+    ) : (
+      <UnitField
+        key={name}
+        unit={unit}
+        parent={schema}
+        path={["properties", name]}
+        schema={p}
+        locked={locked}
+        label={labels?.[name]}
+      />
+    );
+  // Переключатели подряд — столбиком: стоят на одной вертикали
+  const isSwitch = ([, p]: Entry) => widgetOf(p) === "switch" && !isReadOnly(p);
+  const runs: Entry[][] = [];
+  for (const entry of fields) {
+    const last = runs.at(-1);
+    if (last?.[0] && isSwitch(last[0]) && isSwitch(entry)) last.push(entry);
+    else runs.push([entry]);
+  }
   return (
-    <div className="g g-form">
-      {fields.map(([name, p]) =>
-        name === NAME ? (
-          <NameField key={name} unit={unit} />
+    <div className={plain ? "g" : "g g-form"} style={top ? { marginBlockStart: top } : undefined}>
+      {runs.map((run) => {
+        const cells = run.map(field);
+        return run.length > 1 && !plain ? (
+          <div key={run[0]?.[0]} className="sw-grp">
+            {cells}
+          </div>
         ) : (
-          <UnitField
-            key={name}
-            unit={unit}
-            parent={schema}
-            path={["properties", name]}
-            schema={p}
-            locked={locked}
-            label={labels?.[name]}
-          />
-        ),
-      )}
+          cells
+        );
+      })}
     </div>
   );
 }

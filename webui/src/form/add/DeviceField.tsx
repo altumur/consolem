@@ -1,10 +1,10 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
 import type { MessageKey } from "../../core/i18n/languages";
 import { useText } from "../../core/i18n/useText";
 import { useSystem } from "../../core/kinds/SystemProvider";
-import { Icon } from "../../ui/Icon";
 import { Suggest } from "../../ui/Suggest";
+import { PasswordInput } from "../PasswordInput";
 import { RefField } from "../RefField";
 import { isGbt, modelSchema, modelsOf, RECORD, vendorsOf, withModel, withVendor, type Device } from "./device";
 import type { Issue } from "./issues";
@@ -121,7 +121,15 @@ export function DeviceField({ name, device, facts, serverId, issues, disabled, c
       case "schedule":
         return options([["", "—"], ...facts.schedules.map((s) => [s.id, s.name] as const)]);
       case "password":
-        return <Password id={id} value={device.password} disabled={disabled} onChange={put} />;
+        return (
+          <PasswordInput
+            id={id}
+            className="dev-inline-input dev-pass-input"
+            value={device.password}
+            disabled={disabled}
+            onChange={put}
+          />
+        );
       default:
         return (
           <input
@@ -161,44 +169,3 @@ export function DeviceField({ name, device, facts, serverId, issues, disabled, c
   );
 }
 const addressHint = (examples: readonly (string | number)[] | undefined) => String(examples?.[0] ?? "192.168.1.100");
-
-function Password({
-  id,
-  value,
-  disabled,
-  onChange,
-}: {
-  id: string;
-  value: string;
-  disabled: boolean | undefined;
-  onChange: (value: string) => void;
-}) {
-  const t = useT();
-  const [shown, setShown] = useState(false);
-  const label = t(shown ? "add.hidePassword" : "add.showPassword");
-  return (
-    <div className="dev-pass-wrap">
-      <input
-        id={id}
-        className="dev-inline-input dev-pass-input"
-        type={shown ? "text" : "password"}
-        autoComplete="new-password"
-        placeholder="****"
-        value={value}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.value)}
-      />
-      <button
-        type="button"
-        className={shown ? "dev-pass-toggle on" : "dev-pass-toggle"}
-        aria-pressed={shown}
-        aria-label={label}
-        title={label}
-        disabled={disabled}
-        onClick={() => setShown(!shown)}
-      >
-        <Icon name="eye" />
-      </button>
-    </div>
-  );
-}

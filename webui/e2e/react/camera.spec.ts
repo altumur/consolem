@@ -8,13 +8,13 @@ test("камера, «Подключение»: изменить, отменит
   const conn = page.getByRole("region", { name: "Подключение" });
   await expect(conn.getByText("192.168.2.21")).toBeVisible();
   await conn.getByRole("button", { name: "Изменить" }).click();
-  await conn.getByLabel("IP", { exact: true }).fill("192.168.2.99");
+  await conn.getByLabel("IP-адрес", { exact: true }).fill("192.168.2.99");
   await conn.getByRole("button", { name: "Отменить" }).click();
   await expect(conn.getByText("192.168.2.21")).toBeVisible();
   await expect(page.getByText("Не применено")).toHaveCount(0);
 
   await conn.getByRole("button", { name: "Изменить" }).click();
-  await conn.getByLabel("IP", { exact: true }).fill("192.168.2.99");
+  await conn.getByLabel("IP-адрес", { exact: true }).fill("192.168.2.99");
   await conn.getByRole("button", { name: "Добавить в план" }).click();
   await expect(conn.getByText("изменено")).toBeVisible();
   await page.getByRole("button", { name: "Показать план (1)" }).click();
@@ -42,6 +42,6 @@ test("камера: производитель RTSP — вместо IP адре
   const conn = page.getByRole("region", { name: "Подключение" });
   await conn.getByRole("button", { name: "Изменить" }).click();
   await conn.getByLabel("Производитель").fill("RTSP");
-  await expect(conn.getByLabel("Адрес RTSP")).toBeVisible();
-  await expect(conn.getByLabel("IP", { exact: true })).toHaveCount(0);
+  await expect(conn.getByLabel("RTSP", { exact: true })).toBeVisible();
+  await expect(conn.getByLabel("IP-адрес", { exact: true })).toHaveCount(0);
 });

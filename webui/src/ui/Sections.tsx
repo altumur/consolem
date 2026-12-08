@@ -43,13 +43,14 @@ export function Sections({ page, items }: { page: string; items: Section[] }) {
       <div className={toc ? "cs-tocw" : undefined}>
         {toc && (
           <nav className="cs-toc" aria-label={t("sections.toc")}>
-            <div className="cs-toc-h">{t("sections.toc")}:</div>
+            <div className="cs-toc-h">{`${t("sections.toc")}:`}</div>
             <div className="cs-toc-list">
               {items.map(({ id, title, sum }) => (
                 <button
                   key={id}
                   type="button"
                   className="cs-toc-i"
+                  title={sum ? `${title}: ${sum}` : title}
                   onClick={() => {
                     setOpen([keyOf(id)], true);
                     nodes.current.get(id)?.scrollIntoView({ block: "start", behavior: "smooth" });
