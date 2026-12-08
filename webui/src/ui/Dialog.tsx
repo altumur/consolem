@@ -11,13 +11,15 @@ interface Props {
   /** "full" — почти на весь экран */
   wide?: boolean | "full";
   onClose: () => void;
+  /** Щелчок мимо окна его не закрывает: выбранное не пропадёт случайно */
+  firm?: boolean;
   /** Куда встаёт фокус; нет — на первый элемент окна */
   focus?: RefObject<HTMLElement | null>;
   foot: ReactNode;
   children: ReactNode;
 }
 /** Окно по центру. Esc и щелчок мимо закрывают его, фокус не уходит наружу и возвращается назад. */
-export function Dialog({ title, wide = false, className = "", onClose, focus, foot, children }: Props) {
+export function Dialog({ title, wide = false, className = "", onClose, firm = false, focus, foot, children }: Props) {
   useEffect(() => {
     const add = (n: number) => openDialogs.setState((s) => ({ count: s.count + n }));
     add(1);
@@ -26,6 +28,7 @@ export function Dialog({ title, wide = false, className = "", onClose, focus, fo
   return (
     <Base.Root
       open
+      disablePointerDismissal={firm}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}

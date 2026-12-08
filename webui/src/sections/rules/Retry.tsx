@@ -42,7 +42,7 @@ export function Retry({ rule, fire, text, whyNot, at }: Props) {
   const run = async () => {
     const res = await act(["ruleFires"], () => retry({}));
     if (!res) return;
-    showFire(res.value.id);
+    showFire(res.value);
     toast(t("rules.retried", doneOf(res.value)));
   };
   return (

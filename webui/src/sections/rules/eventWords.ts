@@ -61,7 +61,8 @@ export function useEventWords({ events, named, unit, schedule, schedules }: Tool
     const { min, max, outside } = rangeOf(v);
     const field = label(f).toLowerCase();
     const unitWord = measure(f);
-    if (!f.load && typeof v === "number") return [field, v, unitWord].filter(isSet).join(" ");
+    if (f.load && typeof v === "number") return `${v} %`;
+    if (typeof v === "number") return [field, v, unitWord].filter(isSet).join(" ");
     const which = min === undefined ? "max" : max === undefined ? "min" : "both";
     const values = { field, min: min ?? 0, max: max ?? 0 };
     if (f.load) return t(`rules.mf.${outside ? "out" : "in"}.${which}`, values);
@@ -83,11 +84,15 @@ export function useEventWords({ events, named, unit, schedule, schedules }: Tool
     const set = eventFields(eventOf(events, x), x.match).filter((f) => isSet(x.match[f.name]));
     // Порог нагрузки сам говорит направление
     const load = set.some((f) => f.load);
-    return set
-      .filter((f) => !(load && f.name === "trend"))
-      .map((f) => phrase(f, x.match[f.name]))
-      .filter(Boolean)
-      .join(" ");
+    return (
+      set
+        .filter((f) => !(load && f.name === "trend"))
+        .map((f) => ({ f, text: phrase(f, x.match[f.name]) }))
+        .filter(({ text: said }) => said)
+        // «начало, расписание «Ночь»»
+        .map(({ f, text: said }, i) => `${i ? (f.type === "sched" ? ", " : " ") : ""}${said}`)
+        .join("")
+    );
   };
   /** Что ещё найдёт событие в списке: значения его полей */
   const find = (o: EventOption): string => {

@@ -23,6 +23,8 @@ export interface SectionScreen {
   Aside?: ComponentType;
   /** Содержимое <main> */
   Main: ComponentType;
+  /** Куда ведёт кнопка рельса, если не в начало раздела */
+  home?: () => Place;
   /** Работает всё время, пока раздел есть на рельсе */
   Background?: ComponentType;
   /** Что общий поиск находит в разделе: страницы, настройки; из прочитанного — роли, правила */

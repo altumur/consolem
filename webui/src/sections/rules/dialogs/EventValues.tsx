@@ -42,12 +42,12 @@ export function EventValues({ trigger, words, onChange }: Props) {
       <div className="sub">{t("rules.testValues")}</div>
       <div className="rl-ckf">
         {fields.map((f) => {
-          const label = words.fields.label(f);
+          const label = f.load ? t("rules.mf.valueName") : words.fields.label(f);
           const number = isNumber(f.type);
           if (number || f.type === "text")
             return (
               <div key={f.name} className="rl-f rl-ft">
-                <span className="rl-lb">{words.fields.labelUnit(f)}</span>
+                <span className="rl-lb">{f.load ? t("rules.mf.value") : words.fields.labelUnit(f)}</span>
                 <CommitInput
                   type={number ? "number" : "text"}
                   aria-label={label}

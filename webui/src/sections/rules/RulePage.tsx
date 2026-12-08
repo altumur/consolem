@@ -6,7 +6,7 @@ import { ifMatch } from "../../core/api/request";
 import { usePending } from "../../core/deletion/deletion";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
-import { nav } from "../../core/nav/nav";
+import { pageOption } from "../../core/nav/rulesPage";
 import { Button } from "../../ui/Button";
 import { ButtonChevron } from "../../ui/Chevron";
 import { Menu } from "../../ui/Menu";
@@ -28,16 +28,9 @@ import { asTree, RuleIcon, useRuleMenu } from "./RuleRow";
 import { StatusBand } from "./StatusBand";
 import { useNow } from "../../core/now";
 import { useSave } from "./editor/useSave";
-import { usePage, view } from "./view";
+import { askDraft, dropDraft, usePage, useView, view } from "./view";
 import { useRuleWords } from "./words";
 
-interface Draft {
-  /** Правило, с которого начали правку */
-  base: Rule;
-  content: RuleContent;
-  /** Номер возвращаемой версии */
-  restored?: number;
-}
 const TABS = ["cfg", "runs", "pass", "hist"] as const;
 
 /** Карточка правила. */
@@ -47,20 +40,20 @@ export function RulePage({ rule }: { rule: Rule }) {
   const { tab: wanted, openTab } = usePage();
   const tab = TABS.find((x) => x === wanted) ?? "cfg";
   const now = useNow(30_000);
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const option = pageOption({ type: "rule", id: rule.id });
+  const draft = useView((s) => (s.kept?.option === option ? s.kept : null));
   const [plan, setPlan] = useState(false);
   const [dialog, setDialog] = useState<"test" | "run" | null>(null);
   const act = useAct();
   const { save, error, clearError } = useSave();
   // Правка ложится на свежее правило: чужие поля не теряются, а версия для сервера верна
   const was = contentOf(rule);
-  const content = draft ? rebase(contentOf(draft.base), draft.content, was) : was;
+  const content = draft?.base ? rebase(contentOf(draft.base), draft.content, was) : was;
   const dirty = JSON.stringify(content) !== JSON.stringify(was);
   useEffect(() => {
-    if (!dirty) return;
-    view.setState({ draft: { id: rule.id } });
-    return () => view.setState({ draft: null });
-  }, [dirty, rule.id]);
+    if (dirty) view.setState({ draft: { id: rule.id, option } });
+    else if (view.getState().draft?.option === option) dropDraft();
+  }, [dirty, rule.id, option]);
   const words = useRuleWords([content, was]);
   const menu = useRuleMenu(rule, now);
   const pending = usePending(rule.id);
@@ -69,11 +62,11 @@ export function RulePage({ rule }: { rule: Rule }) {
 
   const edit = (next: RuleContent) => {
     clearError();
-    setDraft({ ...draft, base: rule, content: next });
+    view.setState({ kept: { ...draft, option, base: rule, content: next } });
   };
   const reset = () => {
     clearError();
-    setDraft(null);
+    dropDraft();
   };
   const restore = (v: RuleVersion) => {
     const back = contentOf(v.rule);
@@ -82,7 +75,7 @@ export function RulePage({ rule }: { rule: Rule }) {
       return;
     }
     clearError();
-    setDraft({ base: rule, content: back, restored: v.number });
+    view.setState({ kept: { option, base: rule, content: back, restored: v.number } });
     openTab({ type: "rule", id: rule.id }, "cfg");
     setPlan(true);
   };
@@ -102,7 +95,7 @@ export function RulePage({ rule }: { rule: Rule }) {
     const saved = await save(() => putRule(rule.id, body, ifMatch(rule.version)));
     setPlan(false);
     if (!saved) return;
-    setDraft(null);
+    dropDraft();
     toast(t("rules.applied", { name: saved.name }), { label: t("common.undo"), run: () => void undo(saved, was) });
   };
 
@@ -228,7 +221,7 @@ export function RulePage({ rule }: { rule: Rule }) {
             name={rule.name}
             versions={versions.data ?? []}
             whyNot={pending ? t("rules.why.pending") : undefined}
-            onRestore={can("putRule") ? (v) => (dirty ? nav.setState({ held: () => restore(v) }) : restore(v)) : null}
+            onRestore={can("putRule") ? (v) => askDraft(() => restore(v)) : null}
           />
         )}
       </div>

@@ -1,11 +1,11 @@
+import { useEffect } from "react";
 import type { RuleContent } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { Button } from "../../../ui/Button";
 import { toast } from "../../../ui/toasts";
 import type { Change } from "../changes";
-import { LeaveGuard } from "../parts";
-import { ChangeItem } from "../ChangeTable";
 import { useChanges } from "../useChanges";
+import { view } from "../view";
 import type { RuleWords } from "../words";
 import { PlanDialog } from "./PlanDialog";
 
@@ -23,8 +23,7 @@ interface Props {
   creating?: boolean;
 }
 const SHOWN = 2;
-const LISTED = 5;
-/** Подвал правки: сколько изменено, сброс, план и вопрос при уходе. */
+/** Подвал правки: сколько изменено, сброс и план. */
 export function RuleFoot({ was, content, words, problems, open, onOpen, onReset, onApply, creating = false }: Props) {
   const t = useT();
   const diff = useChanges(words)(was, content);
@@ -36,6 +35,10 @@ export function RuleFoot({ was, content, words, problems, open, onOpen, onReset,
   const name = t("rules.f.name");
   const changes = creating ? [created, ...diff.filter((c) => c.label !== name)] : diff;
   const n = changes.length;
+  const unapplied = JSON.stringify({ name: content.name, changes });
+  useEffect(() => {
+    view.setState({ unapplied: JSON.parse(unapplied) as ReturnType<typeof view.getState>["unapplied"] });
+  }, [unapplied]);
   return (
     <div className="main-actions bk-foot card-foot">
       <span className="sub bk-foot-text">
@@ -69,14 +72,6 @@ export function RuleFoot({ was, content, words, problems, open, onOpen, onReset,
           onApply={onApply}
         />
       )}
-      <LeaveGuard dirty title={t("rules.leave.ruleTitle")}>
-        <p>{t("rules.leave.rule", { name: content.name, n })}</p>
-        <ul className="bk-del">
-          {changes.slice(0, LISTED).map((c, i) => (
-            <ChangeItem key={i} change={c} />
-          ))}
-        </ul>
-      </LeaveGuard>
     </div>
   );
 }

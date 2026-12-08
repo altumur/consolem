@@ -10,7 +10,7 @@ import { Card, FilterChips } from "./parts";
 import { Retry, retryable } from "./Retry";
 import { useStamps } from "./stamps";
 import { traceUnits, useTraceText } from "./useTraceText";
-import { toggleFire, useView, view, type TraceFilter } from "./view";
+import { fireKey, toggleFire, useView, view, type TraceFilter } from "./view";
 import { useUnits, type RuleWords } from "./words";
 
 const TESTS: Record<TraceFilter, (f: RuleFire) => boolean> = {
@@ -50,7 +50,7 @@ export function FiresTab({ rule, fires, words, whyNot }: Props) {
     ),
   );
   const pages = usePages(found);
-  const failed = found.filter((f) => open.has(f.id) && !f.logOnly && f.steps.some(retryable));
+  const failed = found.filter((f) => open.has(fireKey(f)) && !f.logOnly && f.steps.some(retryable));
   return (
     <Card title={t("rules.fires")}>
       <p className="sub">{t("rules.fires.kept")}</p>
@@ -89,10 +89,10 @@ export function FiresTab({ rule, fires, words, whyNot }: Props) {
                 <th>{t("rules.fires.result")}</th>
               </tr>
               {pages.rows.map((f) => {
-                const on = open.has(f.id);
+                const on = open.has(fireKey(f));
                 return (
                   <Fragment key={f.id}>
-                    <tr className={on ? "rl-fr on" : "rl-fr"} onClick={() => toggleFire(f.id)}>
+                    <tr className={on ? "rl-fr on" : "rl-fr"} onClick={() => toggleFire(fireKey(f))}>
                       <td>
                         <button type="button" className="rl-fb" aria-expanded={on} title={stamp(f.at)}>
                           {clock(f.at)}

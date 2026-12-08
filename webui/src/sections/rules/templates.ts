@@ -17,6 +17,7 @@ const IDS = [
   "face",
   "aclose",
   "aconf",
+  "schrec",
   "lost",
   "off",
   "tamp",
@@ -33,7 +34,7 @@ const IDS = [
 ] as const;
 type Id = (typeof IDS)[number];
 const GROUPS: Record<Group, readonly Id[]> = {
-  guard: ["mrec", "door", "night", "line", "plate", "face", "aclose", "aconf"],
+  guard: ["mrec", "door", "night", "line", "plate", "face", "aclose", "aconf", "schrec"],
   state: ["lost", "off", "tamp", "vol", "srv"],
   replica: ["rgap", "revt"],
   copies: ["rheld", "rarch"],
@@ -90,6 +91,10 @@ const MAKE: Record<Id, Make> = {
   }),
   aclose: ({ on }) => ({ triggers: [on("alarm.closed")], steps: [act("preset", {}, true)] }),
   aconf: ({ on, mail }) => ({ triggers: [on("alarm.confirmed")], steps: [mail("aconf", true)] }),
+  schrec: ({ on }) => ({
+    triggers: [on("sched.edge", { edge: "start" })],
+    steps: [act("record", { duration: "min", minutes: 15 })],
+  }),
   lost: ({ on }) => ({ triggers: [on("silent")], steps: [act("record", { duration: "min", minutes: 15 })] }),
   off: ({ on, mail }) => ({
     triggers: [on("device.lost")],

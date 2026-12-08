@@ -84,7 +84,7 @@ export function Console() {
           domain={<DomainSwitch />}
           user={<UserMenu />}
           onOpen={(app) => {
-            go({ app });
+            go(SECTIONS[app]?.home?.() ?? { app });
           }}
         />
         {hardware ? <Tree note={<Unavailable />} /> : section?.Aside && <section.Aside />}

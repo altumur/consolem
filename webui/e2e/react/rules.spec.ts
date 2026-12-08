@@ -339,3 +339,66 @@ test("событие расписания: поиск по имени, выбо�
   await page.getByRole("button", { name: "Посмотреть…" }).click();
   await expect(page.getByRole("dialog")).toContainText("Рабочие дни");
 });
+
+test("черновик правила: ждёт в другом разделе, другое правило — с вопросом", async ({ page, openApp }) => {
+  await openApp();
+  await openRules(page);
+  await row(page, "Сирена по двери").click();
+  const rate = page.getByLabel("Запусков в минуту");
+  await rate.fill("9");
+  const rail = page.getByRole("navigation", { name: "Разделы" });
+  await rail.getByRole("tab", { name: "Оборудование" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await rail.getByRole("tab", { name: "Автоматизация" }).click();
+  await expect(rate).toHaveValue("9");
+  // «Обзор» черновик не трогает
+  await page.getByRole("treeitem", { name: /^Обзор/ }).click();
+  await expect(page.getByRole("heading", { name: "Обзор" })).toBeVisible();
+  await row(page, "Открыть шлагбаум").click();
+  const ask = page.getByRole("dialog", { name: "Изменения не применены" });
+  await expect(ask.getByText("«Сирена по двери» не применено: 1 изменение")).toBeVisible();
+  await ask.getByRole("button", { name: "Остаться" }).click();
+  await row(page, "Сирена по двери").click();
+  await expect(rate).toHaveValue("9");
+  await row(page, "Открыть шлагбаум").click();
+  await ask.getByRole("button", { name: "Сбросить и перейти" }).click();
+  await expect(page.getByRole("heading", { name: "Открыть шлагбаум" })).toBeVisible();
+  // «Назад» ведёт на правило уже без правки
+  await page.goBack();
+  await page.goBack();
+  await row(page, "Сирена по двери").click();
+  await expect(rate).toHaveValue("6");
+});
+
+test("новое правило из шаблона: черновик ждёт, окно выбора держит выбор", async ({ page, openApp }) => {
+  await openApp();
+  await openRules(page);
+  await page.getByRole("button", { name: "Правило", exact: true }).click();
+  const height = async () => (await page.getByRole("dialog").boundingBox())?.height;
+  const first = await height();
+  await page.getByRole("button", { name: "Далее" }).click();
+  expect(await height()).toBe(first);
+  await page.getByRole("radio", { name: /Начало расписания — запись/ }).click();
+  await page.getByRole("button", { name: "Создать правило" }).click();
+  await page.getByLabel("Название").fill("Ночная запись");
+  await page.getByLabel("Название").press("Tab");
+  await page.getByRole("treeitem", { name: /^Обзор/ }).click();
+  await page.getByRole("treeitem", { name: /Ночная запись/ }).click();
+  await expect(page.getByLabel("Название")).toHaveValue("Ночная запись");
+
+  // Сервер находят по имени камеры; щелчок мимо окна выбор не сбрасывает
+  await page.getByRole("button", { name: /^Выбрать сервер/ }).click();
+  const pick = page.getByRole("dialog");
+  await pick.getByPlaceholder("Имя сервера или его камеры…").fill("Главный вход");
+  await pick.getByRole("checkbox", { name: /есть камера «Главный вход»/ }).click();
+  await page.mouse.click(5, 5);
+  await expect(pick.getByRole("checkbox", { name: /есть камера «Главный вход»/ })).toBeChecked();
+  await pick.getByRole("button", { name: "Готово" }).click();
+
+  // Ещё одно новое правило — с вопросом о первом
+  await page.getByRole("button", { name: "Правило", exact: true }).click();
+  await page.getByRole("button", { name: "Далее" }).click();
+  await page.getByRole("button", { name: "Создать правило" }).click();
+  await page.getByRole("button", { name: "Сбросить и перейти" }).click();
+  await expect(page.getByLabel("Название")).toHaveValue("Новое правило");
+});
