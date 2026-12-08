@@ -41,7 +41,7 @@ test("выборка: галочка папки, план с пропущенн�
 
 test("выборка: открыть объект и вернуться; Ctrl и Shift; Esc снимает", async ({ page }) => {
   const rows = page.locator("[role=treeitem]");
-  await rows.filter({ hasText: "2a. Запасной вход" }).click({ modifiers: ["Control"] });
+  await rows.filter({ hasText: "2a. Запасной вход" }).click({ modifiers: ["ControlOrMeta"] });
   await rows
     .filter({ hasText: "1. Главный вход" })
     .first()

@@ -44,3 +44,26 @@ jobs:
       - run: pnpm build
         if: matrix.part != 1
       - run: pnpm exec vite build --mode e2e && pnpm exec playwright test --shard=${{ matrix.part }}/4
+  # Safari ближе всего к настоящему на Mac: WebKit на Linux не умеет живое видео
+  safari:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: webui
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: webui/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: webui/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        env:
+          HUSKY: 0
+      - run: pnpm exec playwright install webkit
+        timeout-minutes: 10
+      - run: pnpm build && pnpm exec vite build --mode e2e && pnpm exec playwright test --project=new-webkit

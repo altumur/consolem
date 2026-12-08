@@ -6,6 +6,7 @@ const CAMERA = "30000013-0000-4000-8000-000000000000";
 
 test("камера, «Просмотр»: живое, пауза, архив по шкале, снова живое", async ({ page, openApp }) => {
   await openApp(`#node=${CAMERA}&tab=view`);
+  test.skip(await page.evaluate(() => !("RTCPeerConnection" in globalThis)), "в этом браузере нет WebRTC");
   const frame = page.getByRole("group", { name: "Видео." });
   await expect(frame.getByText("Остановлено")).toBeVisible();
   await page.getByRole("button", { name: "Смотреть", exact: true }).click();

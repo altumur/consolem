@@ -64,6 +64,7 @@ test("камера: новое правило — черновик, где ка�
 
 test("камера, «Видео»: видео идёт, выбрать поток, живое под маской", async ({ page, openApp }) => {
   await openApp(`#node=${CAMERA}&tab=vid`);
+  test.skip(await page.evaluate(() => !("RTCPeerConnection" in globalThis)), "в этом браузере нет WebRTC");
   await expect(page.getByText(/^Идёт · через/)).toBeVisible();
   const second = page.getByRole("radio", { name: /Второй/ });
   await second.click();
