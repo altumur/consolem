@@ -60,14 +60,18 @@ test("вся тема: глава за главой", async ({ page, openApp }) 
 
 test("показ не меняет хранилище браузера и не обращается к серверу", async ({ page, openApp }) => {
   await openApp();
+  await expect(page.getByRole("treeitem").first()).toBeVisible();
   const keys = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
   const was = await keys();
   const asked: string[] = [];
+  // Запросы первой страницы ещё идут: считаем только те, что отправил показ
+  await page.goto("about:blank");
   page.on("request", (r) => ["fetch", "eventsource", "websocket"].includes(r.resourceType()) && asked.push(r.url()));
   await openApp("?demo&tour=bulk&ch=bulk.apply&play");
   await play(page);
   expect(asked).toEqual([]);
   await openApp();
+  await expect(page.getByRole("treeitem").first()).toBeVisible();
   expect(await keys()).toBe(was);
 });
 
