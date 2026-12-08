@@ -5196,6 +5196,7 @@
   "log.conditionCount": "{n, plural, one {# условие} few {# условия} other {# условий}}",
   "log.conditions": "Условия поиска",
   "log.conditionsHead": "Условия:",
+  "log.conditionsShow": "Показать условия над списком",
   "log.csv": "Экспорт CSV",
   "log.csv.change": "Было → стало",
   "log.csv.code": "Код события",

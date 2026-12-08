@@ -112,7 +112,16 @@ function Field() {
             }}
             onKeyDown={onKeyDown}
           />
-          {count > 0 && <span className="pja-cnt">{t("log.conditionCount", { n: count })}</span>}
+          {count > 0 && (
+            <button
+              type="button"
+              className="pja-cnt"
+              title={t("log.conditionsShow")}
+              onClick={() => journal.setState((s) => ({ asked: s.asked + 1 }))}
+            >
+              {t("log.conditionCount", { n: count })}
+            </button>
+          )}
           <span className="pja-hint" aria-hidden="true">
             {"Ctrl K"}
           </span>

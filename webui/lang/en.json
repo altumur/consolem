@@ -5196,6 +5196,7 @@
   "log.conditionCount": "{n, plural, one {# condition} other {# conditions}}",
   "log.conditions": "Search conditions",
   "log.conditionsHead": "Conditions:",
+  "log.conditionsShow": "Show the conditions above the list",
   "log.csv": "Export CSV",
   "log.csv.change": "Before → after",
   "log.csv.code": "Event code",
