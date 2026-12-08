@@ -61,6 +61,7 @@ export function RoleExceptions({ role, locked }: Props) {
       ) : (
         <Card title={t("access.titleIn", { title: t("access.exceptions"), domain })} head={add}>
           <List
+            name="acc:exceptions"
             items={items}
             unit="access.unit.exceptions"
             text={(x) => [x.short, x.name, kind(x).name]}

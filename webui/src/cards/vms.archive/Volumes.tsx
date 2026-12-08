@@ -46,6 +46,7 @@ export function Volumes({ unit, volumes }: { unit: Unit; volumes: readonly Unit[
   return (
     <>
       <ListCard
+        name={`avol:${unit.uid}`}
         title={t("arc.volumes")}
         items={lines}
         keyOf={(v) => v.id}

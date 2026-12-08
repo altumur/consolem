@@ -18,6 +18,7 @@ export function Members({ units, items }: Pick<Selected, "units" | "items">) {
   });
   return (
     <ListCard
+      name="bulk:list"
       title={t("bulk.members")}
       items={rows}
       keyOf={({ unit }) => unit.uid}

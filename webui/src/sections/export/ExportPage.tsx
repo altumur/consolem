@@ -3,7 +3,7 @@ import type { ExportReference } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
-import { dropSecrets, setDraft, useDraft } from "../../form/export/draft";
+import { dropSecrets, ORDER_TAB, setDraft, startDraft, useDraft } from "../../form/export/draft";
 import { newOrder } from "../../form/export/order";
 import { OrderBody, OrderFoot, OrderTabs } from "../../form/export/OrderForm";
 import { useOrder, useReference } from "../../form/export/useOrder";
@@ -52,11 +52,12 @@ function NewOrder({ reference }: { reference: ExportReference }) {
   const order = draft ?? first;
   useEffect(() => dropSecrets, []);
   const ordering = useOrder({
+    tabName: ORDER_TAB,
     order,
     reference,
     onChange: setDraft,
     onDone: (job) => {
-      setDraft(null);
+      startDraft(null);
       go({ app: "exp", job: job.id });
     },
   });
@@ -72,7 +73,7 @@ function NewOrder({ reference }: { reference: ExportReference }) {
         <OrderFoot
           ordering={ordering}
           onCancel={() => {
-            setDraft(newOrder({}, reference, Date.now()));
+            startDraft(newOrder({}, reference, Date.now()));
           }}
         />
       </div>

@@ -1,4 +1,5 @@
-import { Fragment, useId, useState } from "react";
+import { useKept } from "../../core/kept";
+import { Fragment, useId } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { useNav } from "../../core/nav/nav";
 import { useWatchRows } from "../../core/units/Live";
@@ -43,10 +44,15 @@ export function DeviceTable({ items, columns, name, serverId, domainId, more, bu
   const go = useNav((s) => s.go);
   const mark = useMark();
   const marked = useSelection((s) => s.ids);
-  const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<Filter>({});
-  const [group, setGroup] = useState<GroupBy>("");
-  const [sort, setSort] = useState<{ by: DeviceColumn; back: boolean }>({ by: columns[0] ?? "name", back: false });
+  const owner = `${serverId ?? domainId}:cams`;
+  const [q, setQ] = useKept("lan.q", "", owner);
+  const [filter, setFilter] = useKept<Filter>("lan.filter", {}, owner);
+  const [group, setGroup] = useKept<GroupBy>("lan.group", "", owner);
+  const [sort, setSort] = useKept<{ by: DeviceColumn; back: boolean }>(
+    "lan.sort",
+    { by: columns[0] ?? "name", back: false },
+    owner,
+  );
   const ofServer = serverId !== undefined;
   const [table, widths] = useWidths(ofServer ? "cameras" : "domain", columns, ofServer);
   const facts = useCameraFacts(items, serverId, domainId);
@@ -58,7 +64,7 @@ export function DeviceTable({ items, columns, name, serverId, domainId, more, bu
     ...sort,
     group,
   });
-  const pages = usePages(sorted);
+  const pages = usePages(sorted, `lan:${owner}`);
   const folders = useNames([...new Set(pages.rows.flatMap((i) => i.at ?? []))]);
   const cell = (item: Item, column: DeviceColumn) =>
     cellOf(item, column, (x, c) =>

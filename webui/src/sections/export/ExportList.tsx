@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Export } from "../../core/api/gen/contract.schemas";
 import { usePending } from "../../core/deletion/deletion";
-import { setDraft } from "../../form/export/draft";
+import { startDraft } from "../../form/export/draft";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
@@ -36,7 +36,7 @@ export function ExportList() {
             className="w"
             style={{ marginBlockStart: 6 }}
             onClick={() => {
-              if (reference) setDraft(newOrder({}, reference, Date.now()));
+              if (reference) startDraft(newOrder({}, reference, Date.now()));
               go({ app: "exp" });
             }}
           >

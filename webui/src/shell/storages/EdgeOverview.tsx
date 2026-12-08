@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useKept, useKeptQuery } from "../../core/kept";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { isOf } from "../../core/kinds/abilities";
@@ -20,8 +20,8 @@ const serverShort = (name: string) => name.replace(/^(Сервер|Server)\s*[�
 export function EdgeOverview({ place }: { place: Unit }) {
   const t = useT();
   const system = useSystem();
-  const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<EdgeFilter>({});
+  const [q, setQ] = useKeptQuery(`eo:${place.uid}`);
+  const [filter, setFilter] = useKept<EdgeFilter>("eo.filter", {}, place.uid);
   const onServer = isOf(system, place.kind, "vms.server/1");
   const { list, ready, error, retry } = useEdges(
     onServer ? (place.domainId ?? null) : place.uid,

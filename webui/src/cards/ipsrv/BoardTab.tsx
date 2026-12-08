@@ -5,6 +5,7 @@ import { shown, type Path } from "../../core/draft/draft";
 import { editUnit, useDrafts } from "../../core/draft/drafts";
 import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
+import { useKeptQuery } from "../../core/kept";
 import { EditSections, type EditSection } from "../../form/EditSections";
 import { Switch } from "../../form/Field";
 import { pathsOf } from "../../form/FieldList";
@@ -23,7 +24,7 @@ const PATH = ["properties", RANGES];
 /** «Плата ввода-вывода»: опрос и допуски каналов. */
 export function BoardTab({ unit, schema, parts }: TabProps) {
   const t = useT();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useKeptQuery("ipsrg");
   const fields = entries(schema).filter(([, p]) => p["x-ui-tab"]?.key === BOARD_TAB);
   const ranges = fields.find(([name]) => name === RANGES)?.[1];
   const plain = fields.filter(([name]) => name !== RANGES);

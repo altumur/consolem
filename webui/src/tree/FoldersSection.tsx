@@ -1,5 +1,6 @@
+import { useKeptQuery } from "../core/kept";
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { getTreePaths } from "../core/api/gen/contract";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import { useT } from "../core/i18n/I18n";
@@ -24,12 +25,13 @@ export function FoldersSection({ unit, note }: { unit: Unit; note?: ReactNode })
   const go = useNav((s) => s.go);
   const place = useNav((s) => s.place);
   const move = useFolderMove();
-  const [q, setQ] = useState("");
+  const name = `devfld:${unit.uid}`;
+  const [q, setQ] = useKeptQuery(name);
   const { all, groups } = useAllFolders();
   const direct = unit.folders ?? [];
   const rows = useFoldersOf(unit, all);
   const found = rows?.filter((f) => matches(q, f.name)) ?? [];
-  const pages = usePages(found);
+  const pages = usePages(found, name);
   const list = usePageHeight(pages);
   const open = (uid: string) => go(nodePlace(place, uid), { link: true });
   return (

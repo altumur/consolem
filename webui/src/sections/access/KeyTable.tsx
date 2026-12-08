@@ -32,18 +32,21 @@ export function useKeys(userId?: string) {
 interface Props {
   keys: readonly AccessKey[];
   empty: string;
+  /** Имя списка */
+  name: string;
   /** Показать, чей ключ */
   owner?: boolean;
   /** Под строками */
   children?: ReactNode;
 }
-export function KeyTable({ keys, empty, owner = false, children }: Props) {
+export function KeyTable({ name, keys, empty, owner = false, children }: Props) {
   const t = useT();
   const { server } = useAccess();
   const [revoking, setRevoking] = useState<AccessKey | null>(null);
   return (
     <>
       <List
+        name={name}
         className="ca-tbl acc-key-tbl"
         unit="access.unit.keys"
         items={keys}

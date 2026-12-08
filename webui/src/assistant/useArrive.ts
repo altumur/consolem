@@ -5,7 +5,7 @@ import { useT } from "../core/i18n/I18n";
 import { useProblemText } from "../core/i18n/useProblemText";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { nav } from "../core/nav/nav";
-import { setDraft } from "../form/export/draft";
+import { startDraft } from "../form/export/draft";
 import { fromRequest } from "../form/export/order";
 import { REFERENCE } from "../form/export/useOrder";
 import { setPicked } from "../tree/filter";
@@ -107,7 +107,7 @@ export function useArrive() {
     if (!order) return;
     try {
       const reference = await client.query({ ...REFERENCE, staleTime: Infinity });
-      setDraft(fromRequest({ ...order, idempotencyKey: "" }, t("exp.byAssistant"), reference, Date.now()));
+      startDraft(fromRequest({ ...order, idempotencyKey: "" }, t("exp.byAssistant"), reference, Date.now()));
     } catch (e) {
       toast(problemText(e));
       return;

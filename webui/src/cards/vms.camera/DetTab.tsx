@@ -3,6 +3,7 @@ import { useTypeText } from "../../form/detectors/useTypeText";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { usePending } from "../../core/deletion/deletion";
 import { useT } from "../../core/i18n/I18n";
+import { useKeptQuery } from "../../core/kept";
 import { canDelete } from "../../core/kinds/abilities";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
@@ -105,10 +106,11 @@ function Empty({ unit }: { unit: Unit }) {
 function DetectorList({ camera, detectors }: { camera: Unit; detectors: Unit[] }) {
   const t = useT();
   const typeText = useDetectorType(camera);
-  const [query, setQuery] = useState("");
+  const name = `det:${camera.uid}`;
+  const [query, setQuery] = useKeptQuery(name);
   const [removing, setRemoving] = useState<Unit | null>(null);
   const found = detectors.filter((d) => matches(query, d.name, typeText(d)));
-  const pages = usePages(found);
+  const pages = usePages(found, name);
   return (
     <>
       <SearchBox

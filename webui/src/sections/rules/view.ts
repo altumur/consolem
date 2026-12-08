@@ -1,5 +1,7 @@
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
+import { keep } from "../../core/kept";
+import { readStored, writeStored } from "../../core/stored";
 import { leaveGuards } from "../../core/draft/leave";
 import type { Rule, RuleContent, RuleFire, ScheduleWrite } from "../../core/api/gen/contract.schemas";
 import { nav, useNav } from "../../core/nav/nav";
@@ -44,6 +46,8 @@ interface View {
   newRun: number;
   /** Выбранное в окне «Новое правило» */
   newRule: Partial<NewRule>;
+  /** Это окно только что закрыли: строка внизу моргает */
+  newHidden: boolean;
   /** Группа особых дней, к которой привела ссылка */
   dayGroup: string | null;
   /** Последнее открытое расписание */
@@ -71,6 +75,7 @@ export interface NewRule {
   q: string;
 }
 export type TraceFilter = "all" | "fail" | "skip" | "watch";
+const NEW_RULE = "cfg.wz.newRule";
 export const view = createStore<View>(() => ({
   filter: "all",
   marked: new Set(),
@@ -81,12 +86,16 @@ export const view = createStore<View>(() => ({
   kept: null,
   unapplied: { name: "", changes: [] },
   newRun: 0,
-  newRule: {},
+  newRule: (readStored(NEW_RULE) as Partial<NewRule> | null) ?? {},
+  newHidden: false,
   dayGroup: null,
   schedule: null,
   newSchedule: null,
   ownSchedules: [],
 }));
+view.subscribe(({ newRule }, was) => {
+  if (newRule !== was.newRule) writeStored(NEW_RULE, Object.keys(newRule).length ? newRule : null);
+});
 leaveGuards.add(() => view.getState().draft !== null);
 export const dropDraft = () => view.setState({ draft: null, kept: null, ownSchedules: [] });
 /** Действие бросит черновик правила: сначала спросить. */
@@ -142,6 +151,8 @@ export function toggleFire(id: string) {
 /** Запуск кончился — его строка сворачивается: под своим ключом он открыт только до перемены. */
 export const fireKey = (f: RuleFire) => `${f.id}|${f.result}`;
 /** Новый запуск — сразу раскрытым. */
-export const showFire = (f: RuleFire) =>
+export const showFire = (f: RuleFire) => {
+  keep(`fires:${f.ruleId}.q`, "");
   view.setState((s) => ({ trace: "all", openFires: new Set(s.openFires).add(fireKey(f)) }));
+};
 export const clearMarks = () => view.setState({ marked: new Set() });

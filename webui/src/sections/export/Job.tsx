@@ -3,7 +3,7 @@ import { useState } from "react";
 import { cancelExport, deleteExport } from "../../core/api/gen/contract";
 import type { Export, ExportReference } from "../../core/api/gen/contract.schemas";
 import { scheduleDelete, usePending } from "../../core/deletion/deletion";
-import { setDraft } from "../../form/export/draft";
+import { startDraft } from "../../form/export/draft";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
 import { useSystem } from "../../core/kinds/SystemProvider";
@@ -184,7 +184,7 @@ function Actions({ job, reference, title }: ActionsProps) {
         <Button
           small
           onClick={() => {
-            setDraft(fromRequest(job.request, t("exp.againFrom"), reference, Date.now()));
+            startDraft(fromRequest(job.request, t("exp.againFrom"), reference, Date.now()));
             go({ app: "exp" });
           }}
         >

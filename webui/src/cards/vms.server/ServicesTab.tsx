@@ -28,6 +28,7 @@ export function ServicesTab({ unit }: { unit: Unit }) {
     <>
       {asFields(kinds.get(unit.kind)?.schema).properties?.["selfDiag"] && <SelfDiag unit={unit} />}
       <ListCard
+        name={`svc:${unit.uid}`}
         title={t("server.services")}
         items={services}
         keyOf={(u) => u.uid}

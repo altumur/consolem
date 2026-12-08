@@ -4,6 +4,7 @@ import { useIntl } from "react-intl";
 import { listUnitEntries } from "../../core/api/gen/contract";
 import type { ListEntry, Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
+import { useKeptQuery } from "../../core/kept";
 import { useNav } from "../../core/nav/nav";
 import { Icon } from "../../ui/Icon";
 import { Pager } from "../../ui/Pager";
@@ -23,9 +24,10 @@ export function ListEntries({ list, kind, users }: Props) {
   const go = useNav((s) => s.go);
   const { source, syncedAt, entryCount } = list.properties;
   const count = Number(entryCount ?? 0);
-  const [q, setQ] = useState("");
+  const name = `lstent:${list.uid}`;
+  const [q, setQ] = useKeptQuery(name);
   const [total, setTotal] = useState(count);
-  const pages = usePageOf(total);
+  const pages = usePageOf(total, name);
   const { at, size } = pages;
   const read = useQuery({
     queryKey: ["entries", list.uid, q.trim(), at, size],

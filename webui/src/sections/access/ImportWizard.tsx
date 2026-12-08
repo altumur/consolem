@@ -109,6 +109,7 @@ function Check({ result, separator }: { result: ImportResult; separator: keyof t
       />
       <Card title={t("access.import.table")}>
         <List
+          name="acc:import"
           items={filter === "all" ? rows : rows.filter((r) => r.status === filter)}
           text={(r) => [r.login, r.name, ...r.notes.map((x) => t(x.text, x.values))]}
           placeholder={t("access.import.find")}

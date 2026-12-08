@@ -4,6 +4,7 @@ import { shown } from "../../core/draft/draft";
 import { editUnit, useDrafts } from "../../core/draft/drafts";
 import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
+import { useKeptQuery } from "../../core/kept";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import type { FieldSchema } from "../../form/schema";
 import { Button } from "../../ui/Button";
@@ -22,7 +23,7 @@ export function AudioFiles({ unit, schema }: { unit: Unit; schema: FieldSchema }
   const { can } = useSystem();
   const files = asFiles(useDrafts((s) => shown(unit, s.drafts[unit.uid], PATH)));
   const [adding, setAdding] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useKeptQuery(`spkf:${unit.uid}`);
   const field = schema.properties?.["audioFiles"];
   if (!field) return null;
   const canEdit = can("patchUnit") && (unit.writable?.includes("audioFiles") ?? true);

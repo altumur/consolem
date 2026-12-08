@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useState } from "react";
+import { useKeptQuery } from "../../core/kept";
+import { Fragment, useEffect } from "react";
 import type { Rule, RuleFire } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { matches } from "../../ui/pages";
@@ -37,7 +38,8 @@ export function FiresTab({ rule, fires, words, whyNot }: Props) {
   const open = useView((s) => s.openFires);
   const filter = useView((s) => s.trace);
   useEffect(() => () => view.setState({ trace: "all" }), []);
-  const [q, setQ] = useState("");
+  const name = `fires:${rule.id}`;
+  const [q, setQ] = useKeptQuery(name);
   const picked = fires.filter(TESTS[filter]);
   const found = picked.filter((f) =>
     matches(
@@ -49,7 +51,7 @@ export function FiresTab({ rule, fires, words, whyNot }: Props) {
       ...f.steps.flatMap((s) => [text.step(s), s.deviceId && nameOf(s.deviceId), text.message(s.reason)]),
     ),
   );
-  const pages = usePages(found);
+  const pages = usePages(found, name);
   const failed = found.filter((f) => open.has(fireKey(f)) && !f.logOnly && f.steps.some(retryable));
   return (
     <Card title={t("rules.fires")}>

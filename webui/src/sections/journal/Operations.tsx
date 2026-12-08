@@ -1,5 +1,6 @@
+import { useKeptQuery } from "../../core/kept";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { getOperation, listOperations, redoOperation, revertOperation } from "../../core/api/gen/contract";
 import type { Operation } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
@@ -28,7 +29,7 @@ export function Operations() {
   const { kinds } = useSystem();
   const { listen } = useLive();
   const { data, error } = useQuery({ queryKey: KEY, staleTime: 0, queryFn: () => listOperations() });
-  const [q, setQ] = useState("");
+  const [q, setQ] = useKeptQuery("log:ops");
   const list = data?.items ?? [];
   const names = useNamesOf(useObjects(list.flatMap((op) => op.items.flatMap((x) => (x.kind ? [] : x.targetId)))));
   useEffect(

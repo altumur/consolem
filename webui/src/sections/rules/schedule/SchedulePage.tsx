@@ -7,6 +7,7 @@ import { nav } from "../../../core/nav/nav";
 import { wallDate, wallNow } from "../../../core/zone";
 import { Button } from "../../../ui/Button";
 import { ButtonChevron } from "../../../ui/Chevron";
+import { openDialogs } from "../../../ui/Dialog";
 import { Icon } from "../../../ui/Icon";
 import { Menu, type MenuEntry } from "../../../ui/Menu";
 import { toast } from "../../../ui/toasts";
@@ -22,7 +23,7 @@ import { MainCard } from "./MainCard";
 import { blankSchedule } from "../../../core/schedules";
 import { isActive, NAME_MAX, writeOf } from "./math";
 import { SpecialDays } from "./SpecialDays";
-import { undoKeys, useScheduleDraft } from "./useScheduleDraft";
+import { useScheduleDraft, useUndoKeys } from "./useScheduleDraft";
 import { useSaveSchedule } from "./useSaveSchedule";
 import { useScheduleText } from "./useScheduleText";
 import { UsesCard } from "./UsesCard";
@@ -40,6 +41,7 @@ export function SchedulePage({ schedule }: { schedule: Schedule | null }) {
   const pending = usePending(schedule?.id ?? "");
   const [first] = useState(() => (schedule ? writeOf(schedule) : blankSchedule(t("rules.sch.newName"), wallNow())));
   const { draft, base, setBase, dirty } = useScheduleDraft(schedule, first);
+  useUndoKeys(draft, () => openDialogs.getState().count === 0);
   const s = draft.value;
   const builtin = schedule?.builtin ?? false;
   const editable = !builtin && !pending && can(schedule ? "putSchedule" : "createSchedule");
@@ -168,7 +170,7 @@ export function SchedulePage({ schedule }: { schedule: Schedule | null }) {
           </>
         }
       />
-      <div className="sc" onKeyDown={undoKeys(draft)}>
+      <div className="sc">
         <div className="sch-ed">
           {builtin && <div className="nt">{t("rules.sch.builtinNote")}</div>}
           {pending && <div className="nt err">{t("rules.sch.pending")}</div>}

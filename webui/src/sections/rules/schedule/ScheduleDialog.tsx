@@ -14,7 +14,7 @@ import { CalendarCard } from "./CalendarCard";
 import { MainCard } from "./MainCard";
 import { writeOf } from "./math";
 import { SpecialDays } from "./SpecialDays";
-import { undoKeys, useScheduleDraft } from "./useScheduleDraft";
+import { useScheduleDraft, useUndoKeys } from "./useScheduleDraft";
 import { useSaveSchedule } from "./useSaveSchedule";
 import { UsesCard } from "./UsesCard";
 import { usesOf, type Use } from "./uses";
@@ -43,6 +43,7 @@ export function ScheduleDialog(props: Props) {
   // Что сделать, когда закроют без сохранения
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
   const [busy, setBusy] = useState(false);
+  useUndoKeys(draft, () => leaving === null);
   const s = draft.value;
   const builtin = schedule?.builtin ?? false;
   const editable = !builtin && !pending && can(schedule ? "putSchedule" : "createSchedule");
@@ -98,7 +99,7 @@ export function ScheduleDialog(props: Props) {
           </>
         }
       >
-        <div onKeyDown={undoKeys(draft)}>
+        <div>
           {schedule && editable && !s.owner && others.length > 0 && (
             <div className="nt">
               {t(from ? "rules.sch.sharedHere" : "rules.sch.sharedNote", {

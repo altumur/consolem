@@ -1,4 +1,5 @@
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { useKept, useKeptQuery } from "../../core/kept";
+import { type MouseEvent, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { useNav } from "../../core/nav/nav";
 import { nodePlace } from "../../core/nav/usualTab";
@@ -21,6 +22,8 @@ import { useWidths } from "./useWidths";
 const COLUMNS: readonly Column[] = ["name", "kindName", "ip", "server", "model", "state"];
 
 interface Props {
+  /** Чья таблица */
+  uid: string;
   items: readonly Item[];
   /** Имя владельца — имя файла CSV */
   name: string;
@@ -36,22 +39,23 @@ interface Props {
   first?: ReactNode;
 }
 /** Таблица объектов: поиск, отбор, сортировка, выбор, страницы. */
-export function ObjectTable({ items, name, nestedIn, more, busy, tools, bar, first }: Props) {
+export function ObjectTable({ uid, items, name, nestedIn, more, busy, tools, bar, first }: Props) {
   const t = useT();
+  const list = `fld:${uid}`;
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
   const mark = useMark();
   const marked = useSelection((s) => s.ids);
-  const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<Filter>({});
-  const [sort, setSort] = useState<{ by: Column; back: boolean }>({ by: "name", back: false });
-  const [current, setCurrent] = useState<string | null>(null);
+  const [q, setQ] = useKeptQuery(list);
+  const [filter, setFilter] = useKept<Filter>("fld.filter", {}, uid);
+  const [sort, setSort] = useKept<{ by: Column; back: boolean }>("fld.sort", { by: "name", back: false });
+  const [current, setCurrent] = useKept<string | null>("fld.current", null, uid);
   const [table, widths] = useWidths("folder", COLUMNS);
   const saveTable = useSaveTable(name);
 
   const scope = search(items, q);
   const found = sortItems(filterItems(scope, filter), sort.by, sort.back);
-  const pages = usePages(found);
+  const pages = usePages(found, list);
   const note = useRowNotes(pages.rows, nestedIn);
   const picked = items.filter((i) => marked.has(i.node.id));
   const selected = picked.length ? picked : found.filter((i) => i.node.id === current);

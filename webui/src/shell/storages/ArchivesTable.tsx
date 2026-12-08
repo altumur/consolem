@@ -1,5 +1,5 @@
+import { useKept, useKeptQuery } from "../../core/kept";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
@@ -38,9 +38,10 @@ export function ArchivesTable({ place }: { place: Unit }) {
   const system = useSystem();
   const problemText = useProblemText();
   const { kindFull } = useArchiveWords();
-  const [filter, setFilter] = useState<Filter>("all");
-  const [sort, setSort] = useState<{ by: Column; desc: boolean }>({ by: "owner", desc: false });
-  const [q, setQ] = useState("");
+  const [filter, setFilter] = useKept<Filter>("astor.filter", "all");
+  const [sort, setSort] = useKept<{ by: Column; desc: boolean }>("astor.sort", { by: "owner", desc: false });
+  const name = `astor:${place.uid}`;
+  const [q, setQ] = useKeptQuery(name);
   const marked = useSelection((s) => s.ids);
   const of = isOf(system, place.kind, "vms.server/1") ? "server" : "domain";
   const { archives, volumes, ready, error } = useStorages(of === "server" ? (place.domainId ?? null) : place.uid);
@@ -67,7 +68,7 @@ export function ArchivesTable({ place }: { place: Unit }) {
         ...volumes.filter((v) => v.parentId === l.archive.uid).map((v) => str(v.properties["disk"])),
       ),
   );
-  const pages = usePages(sortArchives(found, sort.by, sort.desc));
+  const pages = usePages(sortArchives(found, sort.by, sort.desc), name);
   const shown = pages.rows.map((l) => l.archive.uid);
   return (
     <section className="card">

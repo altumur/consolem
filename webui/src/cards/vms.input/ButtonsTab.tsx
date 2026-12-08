@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useKeptQuery } from "../../core/kept";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
@@ -18,7 +18,7 @@ export function ButtonsTab({ unit, schema }: { unit: Unit; schema: FieldSchema }
   const text = useText();
   const { actionName, fnName } = useWords();
   const pad = usePad(unit, schema);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useKeptQuery(`kbq:${unit.uid}`);
   const { catalog, now, fn, changed } = pad;
   const inFn = catalog.filter((a) => a.function === fn);
   const rows = inFn.filter((a) => matches(query, actionName(a), now[a.id] ?? ""));

@@ -37,7 +37,7 @@ export function UserKeys({ user }: { user: User }) {
         title={t("access.keys")}
         head={max !== undefined && <span className="sub">{t("access.keysCount", { n: keys.length, max })}</span>}
       >
-        <KeyTable keys={keys} empty={t("access.noUserKeys")}>
+        <KeyTable name={`acc:keys:${user.id}`} keys={keys} empty={t("access.noUserKeys")}>
           {can("createAccessKey") && <Issue user={user} count={keys.length} max={max} />}
         </KeyTable>
       </Card>

@@ -2,7 +2,6 @@ import { openDialog, useView } from "../view";
 import { CheckDialog } from "./CheckDialog";
 import { DeleteDialog } from "./DeleteDialog";
 import { MuteDialog } from "./MuteDialog";
-import { NewDialog, NewDock } from "./NewDialog";
 import { StateDialog } from "./StateDialog";
 import { TurnOnDialog } from "./TurnOnDialog";
 
@@ -11,8 +10,6 @@ export function RuleDialogs() {
   const dialog = useView((s) => s.dialog);
   const close = () => openDialog(null);
   switch (dialog?.type) {
-    case "new":
-      return <NewDialog />;
     case "check":
       return <CheckDialog onClose={close} />;
     case "mute":
@@ -23,7 +20,9 @@ export function RuleDialogs() {
       return <TurnOnDialog id={dialog.id} onClose={close} />;
     case "state":
       return <StateDialog ids={dialog.ids} mode={dialog.mode} onClose={close} />;
+    // «Новое правило» живёт вне раздела: DraftKeeper
+    case "new":
     case undefined:
-      return <NewDock />;
+      return null;
   }
 }

@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useKeptQuery } from "../../core/kept";
+import { type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
 import type { MessageKey } from "../../core/i18n/languages";
 import { Pager } from "../../ui/Pager";
@@ -8,6 +9,8 @@ import { usePageHeight } from "../../ui/usePageHeight";
 import { usePages } from "../../ui/usePages";
 
 interface Props<T> {
+  /** Имя списка: его поиск и страницу помнят до перезагрузки */
+  name: string;
   items: readonly T[];
   /** По чему искать */
   text: (item: T) => readonly (string | null | undefined)[];
@@ -31,6 +34,7 @@ interface Props<T> {
 }
 /** Список с поиском и страницами. */
 export function List<T>({
+  name,
   items,
   text,
   placeholder,
@@ -45,9 +49,9 @@ export function List<T>({
   search: searchable = true,
 }: Props<T>) {
   const t = useT();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useKeptQuery(name);
   const found = q.trim() ? items.filter((x) => matches(q.trim(), ...text(x))) : items;
-  const pages = usePages(found);
+  const pages = usePages(found, name);
   const list = usePageHeight(pages);
   const rows = pages.rows.map(row);
   const search = searchable && items.length > 0 && (

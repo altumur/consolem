@@ -6,7 +6,7 @@ import { editedRoles } from "./changes";
 import type { User } from "./model";
 import { Card, ListPage } from "./Page";
 import { activeHolders, isEmptyRole } from "./people";
-import { useGo } from "./useGo";
+import { useCompare, useGo } from "./useGo";
 import { useWords } from "./useWords";
 import { startWizard } from "./wizardStore";
 
@@ -75,11 +75,11 @@ function Logins({ users }: { users: readonly User[] }) {
 /** «Сравнить роли» и «Новая роль». */
 export function RoleActions({ roleId }: { roleId?: string }) {
   const t = useT();
-  const go = useGo();
+  const compare = useCompare();
   const { can } = useSystem();
   return (
     <>
-      <Button small onClick={() => go("cmp", roleId)}>
+      <Button small onClick={() => compare(roleId)}>
         {t("access.compare")}
       </Button>
       {can("applyAccess") && (

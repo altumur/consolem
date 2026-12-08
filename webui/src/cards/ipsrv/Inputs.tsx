@@ -1,10 +1,11 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { shown } from "../../core/draft/draft";
 import { editUnit, useDrafts } from "../../core/draft/drafts";
 import { setOwnSteps, useOwnSteps } from "../../core/draft/ownStep";
 import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
+import { useKeptQuery } from "../../core/kept";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
 import { canSwitch, ENABLED, isOn } from "../../form/enabled";
@@ -35,7 +36,7 @@ export const useInputCount = (unit: Unit, sensors: readonly Unit[]) =>
 export function Inputs({ unit, sensors }: { unit: Unit; sensors: readonly Unit[] }) {
   const t = useT();
   const { can } = useSystem();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useKeptQuery("ipsin");
   const added = useOwnSteps(unit.uid, ADD).map(({ item }): NewInput => {
     const { name = "", properties = {} } = item.createUnit ?? {};
     return { name, norm: String(properties["norm"]), alarmResetSec: Number(properties["alarmResetSec"]) };

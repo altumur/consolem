@@ -81,6 +81,7 @@ function Contents({ folder }: { folder: Folder }) {
       <Card title={t("access.folderObjects")}>
         {targets ? (
           <List
+            name={`acc:folder:${folder.id}`}
             items={targets.filter((x) => x.folders.some(inside))}
             text={(x) => [x.name, kindOf(x).name]}
             unit="access.unit.objects"

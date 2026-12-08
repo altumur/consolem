@@ -4,7 +4,7 @@ import { planSize, useAdd } from "../form/add/store";
 import { useWizard } from "../form/detectors/wizard/draft";
 import { useArchiveWizard } from "../form/storage/newArchive/draft";
 import { useAnyWizard } from "../sections/access/wizardStore";
-import { useAddServers } from "../tree/servers/openAddServers";
+import { useServersBegun } from "../tree/servers/openAddServers";
 import { lazyPart } from "../ui/lazyPart";
 
 // Окна и страницы, которых нет на экране при запуске: отдельные файлы сборки
@@ -37,7 +37,7 @@ const Access = lazyPart(async () => (await import("../sections/access/Wizards"))
 export function Wizards() {
   const adding = useAdd((s) => s.open || planSize(s) > 0);
   const detectors = useWizard((s) => s.draft !== null);
-  const servers = useAddServers() !== null;
+  const servers = useServersBegun();
   const archive = useArchiveWizard((s) => s.draft !== null);
   const access = useAnyWizard();
   return (

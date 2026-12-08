@@ -1,3 +1,4 @@
+import { useKeptQuery } from "../../core/kept";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Unit } from "../../core/api/gen/contract.schemas";
@@ -21,7 +22,8 @@ export function Unallocated({ domainId }: { domainId: string }) {
   const t = useT();
   const system = useSystem();
   const read = useQuery(unitsQuery({ implements: "vms.server/1", domainId }));
-  const [q, setQ] = useState("");
+  const name = `unalloc:${domainId}`;
+  const [q, setQ] = useKeptQuery(name);
   const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
   // Принятый сервер остаётся в списке: строки не прыгают под рукой
   const [added, setAdded] = useState<ReadonlySet<string>>(new Set());
@@ -35,7 +37,7 @@ export function Unallocated({ domainId }: { domainId: string }) {
   const allowed = system.can("createOperation");
   const servers = read.data?.filter((s) => !isAllocated(s) || added.has(s.uid));
   const found = (servers ?? []).filter((s) => matches(q, s.name, s.properties["ip"]));
-  const pages = usePages(found);
+  const pages = usePages(found, name);
   const free = found.filter((s) => !isAllocated(s));
   const picked = free.filter((s) => marked.has(s.uid));
   const flip = (uid: string, on: boolean) =>

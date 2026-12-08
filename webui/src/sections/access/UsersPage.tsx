@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useKept } from "../../core/kept";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Button } from "../../ui/Button";
@@ -24,10 +24,11 @@ export function UsersPage() {
   const { can, feature } = useSystem();
   const { state, today, myId } = useAccess();
   const { staleDays, expiringSoonDays } = useAccessReference();
-  const [filter, setFilter] = useState<Filter>("all");
-  const [roleId, setRoleId] = useState("");
-  const [source, setSource] = useState("");
-  const [groupId, setGroupId] = useState("");
+  const [filter, setFilter] = useKept<Filter>("acc:users.filter", "all");
+  const [wantedRole, setRoleId] = useKept("acc:users.role", "");
+  const roleId = roleOf(state, wantedRole) ? wantedRole : "";
+  const [source, setSource] = useKept("acc:users.source", "");
+  const [groupId, setGroupId] = useKept("acc:users.group", "");
   const ends = (u: User) => [u.expiresDate, ...allRoleIds(state, u).map((id) => roleEnd(state, u, id))];
   const tests: Record<Filter, (u: User) => boolean> = {
     all: () => true,
@@ -133,6 +134,7 @@ function UserTable({ users, selection }: { users: readonly User[]; selection: Re
   return (
     <Card title={t("access.users")}>
       <List
+        name="acc:users"
         items={users}
         text={(u) => [
           u.login,

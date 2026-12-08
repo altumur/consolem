@@ -10,7 +10,7 @@ import { DeleteRole } from "./Delete";
 import { startGroup } from "./GroupDialog";
 import { useGroupActions } from "./GroupPage";
 import { groupOf, roleOf, userOf, type AccessRole, type User, type UserGroup } from "./model";
-import { useGo } from "./useGo";
+import { useCompare, useGo } from "./useGo";
 import { useUserActions } from "./UserPage";
 import { startWizard } from "./wizardStore";
 
@@ -35,7 +35,7 @@ function NodeMenu({ node, draw }: Props) {
 }
 function RoleMenu({ role, draw }: { role: AccessRole; draw: Draw }) {
   const t = useT();
-  const go = useGo();
+  const compare = useCompare();
   const { can } = useSystem();
   const [deleting, setDeleting] = useState(false);
   const remove: MenuEntry[] =
@@ -46,7 +46,7 @@ function RoleMenu({ role, draw }: { role: AccessRole; draw: Draw }) {
           { id: "delete", label: t("access.deleteRole"), danger: true, onPick: () => setDeleting(true) },
         ];
   return draw(
-    [{ id: "compare", label: t("access.compare"), onPick: () => go("cmp", role.id) }, ...remove],
+    [{ id: "compare", label: t("access.compare"), onPick: () => compare(role.id) }, ...remove],
     deleting && <DeleteRole role={role} onClose={() => setDeleting(false)} />,
   );
 }

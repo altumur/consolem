@@ -1,3 +1,4 @@
+import { useKept } from "../../../core/kept";
 import { Fragment, useState, type ReactNode } from "react";
 import type { DiscoveryCandidate, Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
@@ -42,11 +43,12 @@ export function CamerasTable({ place, targets, found, bar }: Props) {
   const t = useT();
   const problemText = useProblemText();
   const go = useNav((s) => s.go);
-  const [filter, setFilter] = useState<Filter>("all");
-  const [facet, setFacet] = useState<Facet>({});
-  const [q, setQ] = useState("");
+  const owner = `${place.uid}:rec`;
+  const [filter, setFilter] = useKept<Filter>("lan.chip", "all", owner);
+  const [facet, setFacet] = useKept<Facet>("lan.filter", {}, owner);
+  const [q, setQ] = useKept("lan.q", "", owner);
   const table = useCameraTable(place, targets, q);
-  const [sort, setSort] = useState<{ by: Sort; desc: boolean }>({ by: "name", desc: false });
+  const [sort, setSort] = useKept<{ by: Sort; desc: boolean }>("lan.sort", { by: "name", desc: false }, owner);
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const onServer = targets.length > 1 || targets[0] !== place.uid;
   const days = (id: string) => Number(table.archive(id)?.properties["retentionDays"] ?? 0);
@@ -70,7 +72,7 @@ export function CamerasTable({ place, targets, found, bar }: Props) {
     ...lines.map((line) => ({ id: line.unit.uid, line })),
     ...net.map((candidate) => ({ id: candidate.id, candidate })),
   ];
-  const pages = usePages(rows);
+  const pages = usePages(rows, `lan:${owner}`);
   const rules = useRulesOf(pages.rows.flatMap((r) => ("line" in r ? r.line.unit : [])));
   const free = (r: Row) => "line" in r || !!found?.canPut(r.candidate);
   const ids = (list: readonly Row[]) => list.filter(free).map((r) => r.id);

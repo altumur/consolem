@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useKept } from "../../core/kept";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Button } from "../../ui/Button";
@@ -30,7 +30,7 @@ export function GroupsPage() {
   const go = useGo();
   const { can, feature } = useSystem();
   const { state, server } = useAccess();
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useKept<Filter>("acc:groups.filter", "all");
   const catalogs = feature("accessCatalogs");
   const edited = editedIds(server.groups, state.groups);
   return (
@@ -61,6 +61,7 @@ export function GroupsPage() {
       />
       <Card title={t("access.groups")}>
         <List
+          name="acc:groups"
           items={state.groups.filter(FILTERS[filter])}
           text={(g) => [
             g.name,
