@@ -2,15 +2,17 @@ import type { ListUnitsParams } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { kindsOfView } from "../../core/units/lists";
-import { ObjectTable } from "./ObjectTable";
-import { SelectedBar } from "./SelectedBar";
+import { DOMAIN_COLUMNS, SERVER_COLUMNS } from "./columns";
+import { DeviceTable } from "./DeviceTable";
 import { useContents } from "./useContents";
 
-/** Устройства домена или сервера одной таблицей. */
+/** Устройства домена или камеры сервера одной таблицей. */
 export function DeviceList({ name, where }: { name: string; where: Pick<ListUnitsParams, "domainId" | "serverId"> }) {
   const t = useT();
   const system = useSystem();
-  const read = useContents({ type: "units", params: { ...where, kind: kindsOfView(system, "cam") } });
+  const ofServer = where.serverId !== undefined;
+  const what = ofServer ? { implements: "vms.camera/1" } : { kind: kindsOfView(system, "cam") };
+  const read = useContents({ type: "units", params: { ...where, ...what } });
   return (
     <section className="card">
       <div className="ch">{t("contents.devicesTitle")}</div>
@@ -22,12 +24,12 @@ export function DeviceList({ name, where }: { name: string; where: Pick<ListUnit
         ) : !read.items ? (
           <p className="sub">{t("common.loading")}</p>
         ) : read.items.length ? (
-          <ObjectTable
+          <DeviceTable
             items={read.items}
+            columns={ofServer ? SERVER_COLUMNS : DOMAIN_COLUMNS}
             name={name}
             more={read.more}
             busy={read.busy}
-            bar={(selected) => <SelectedBar selected={selected} of="units" />}
           />
         ) : (
           <p className="sub">{t("contents.noDevices")}</p>

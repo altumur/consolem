@@ -9,6 +9,8 @@ import { DetectorWizard } from "../form/detectors/wizard/DetectorWizard";
 import { SectionPage } from "../subsystem/SectionPage";
 import { SessionClosed } from "../tree/servers/SessionClosed";
 import { SelectionPage } from "../tree/bulk/SelectionPage";
+import { DetectorsPage } from "../tree/detectors/DetectorsPage";
+import { useDetectorScope } from "../tree/detectors/useDetectorScope";
 import { useSelectionShown } from "../tree/selection";
 import { Tree } from "../tree/Tree";
 import { Splitter } from "../ui/Splitter";
@@ -103,7 +105,9 @@ function Hardware({ uid }: { uid: string | undefined }) {
   const domain = useDomainChoice();
   const open = uid ?? domain ?? domains.data?.[0]?.uid;
   const selecting = useSelectionShown();
+  const detectors = useDetectorScope(open);
   if (selecting) return <SelectionPage fullScreen={<FullScreenButton />} />;
+  if (detectors) return <DetectorsPage key={open} scope={detectors} fullScreen={<FullScreenButton />} />;
   if (open === undefined) return null;
   const group = groupPlace(open);
   return group ? <GroupPage key={open} group={group} /> : <UnitPage uid={open} />;
