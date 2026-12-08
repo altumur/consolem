@@ -42,10 +42,10 @@ export function useSliceCounts(slice: SliceId, group: Grouping): (id: SliceId) =
   const detectors = useQuery({
     ...firstUnitsQuery({ kind: own || NO_KINDS, ...(domainId !== null && { domainId }) }, SLICE_READ_MAX),
   }).data;
-  // Прочитанный срез помнит число и после перехода в другой
+  // Прочитанный срез помнит число и после перехода в другой; «ОПС/СКД» читается сразу: оценки сервера у него нет
   const read = {
     cam: useSliceFill("cam", group, slice === "cam"),
-    acfa: useSliceFill("acfa", group, slice === "acfa"),
+    acfa: useSliceFill("acfa", group),
   };
 
   const totals = domains?.map(summaryOf).flatMap((s) => (s ? [s.total] : []));
@@ -69,6 +69,9 @@ export function useSliceCounts(slice: SliceId, group: Grouping): (id: SliceId) =
     const fill = id === "cam" || id === "acfa" ? read[id] : null;
     if (fill) return { text: formatNumber(fill.count), hint: t("slice.read", { n: fill.count }) };
     if (id === "cam") return about(cameras, "slice.aboutCams");
+    const known = (read.cam?.count ?? 0) + (read.acfa?.count ?? 0) + (servers?.length ?? 0);
+    if (id === "all" && read.cam && cameras !== undefined && servers && known > cameras + servers.length)
+      return { text: `${formatNumber(known)}+`, hint: t("slice.more", { n: known }) };
     if (id === "all") return about(cameras && servers && cameras + servers.length, "slice.aboutAll");
     return { text: "", hint: id === "acfa" ? t("slice.unread") : "" };
   };
