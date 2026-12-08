@@ -527,7 +527,7 @@ function dwAllGo(id,f){
 function dwPanelHtml(cam,d,k,c){
   const id=d.id,on=d.enabled!==false;
   const head=`<section class="dw-sec dw-head"><div class="dw-name"><input type="text" value="${escHtml(locName(d))}" aria-label="${i18n("Имя")}" readonly><div class="sw ${on?"on":""}" role="switch" aria-checked="${on}" aria-label="${i18n("Включён")}"${pfa(d,"enabled")} ${onEv("click",["detEnable",`${id}`])}></div></div>
-    <p class="sub">${escHtml(i18n(DW_KINDS.find(x=>x[0]===k)?.[1]||(k==="people"?"Счётчик людей":"")||detKindText(d,cam)))} · ${i18n(d.builtin?"на камере":"на сервере")}${cam?` · ${escHtml(locName(cam))}`:""}</p>
+    <p class="sub">${escHtml(i18n(DW_KINDS.find(x=>x[0]===k)?.[1]||detKindText(d,cam)))} · ${i18n(d.builtin?"на камере":"на сервере")}${cam?` · ${escHtml(locName(cam))}`:""}</p>
     <div class="dw-state" data-dw-st>${dwStateHtml(d)}</div></section>`;
   // Вкладки столбца: «Детектор», «Поддетекторы» (у видов с поддетекторами), «Автоматизация» — правила с детектором (в «Оборудовании»)
   const hasR=app==="hw",hasS=dwHasSubs(d);
@@ -850,7 +850,7 @@ function detFieldsHtml(cam,d,nameLb,noSensFld,basic){
     :pfw(d,"builtin",fldRo("Размещение",i18n(d.builtin?"Встроенный":"Серверный")));
   // Прототип 144: вид вне списка типов (детектор с analyticsKind: счётчики, уровень воды) — тип только для чтения,
   // иначе список показывает чужой тип, которого у детектора нет
-  const kind=d.builtin?fldRo("Тип",detKindText(d,cam)):d.kind&&!DET_TYPES.includes(d.kind)?fldRo("Тип",dwKindOf(d)==="people"?i18n("Счётчик людей"):detKindText(d,cam)):sl("Тип",DET_TYPES,d.kind||DET_TYPES[0]);
+  const kind=d.builtin?fldRo("Тип",detKindText(d,cam)):d.kind&&!DET_TYPES.includes(d.kind)?fldRo("Тип",detKindText(d,cam)):sl("Тип",DET_TYPES,d.kind||DET_TYPES[0]);
   const noSens=!!opt&&opt.sensitivityMin==null;
   const sens=noSens||noSensFld?"":pfw(d,"sensitivity",fld(opt?`Чувствительность`:"Чувствительность",d.sens||""));
   const streams=!d.builtin&&cam?pfw(d,"stream",sl("Поток",camStreams(cam).map(s=>s.id),d.stream||camStreams(cam)[0].id)):"";

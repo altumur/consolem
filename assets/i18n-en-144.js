@@ -49,4 +49,9 @@ Object.assign(window.I18N_EN,{
 "Средний человек в кадре. По этому размеру детектор считает людей в группе. Чтобы изменить размер, тянуть угол рамки на кадре.":"An average person in the frame. The detector uses this size to count the people in a group. To change the size, drag the corner of the box on the frame.",
 "Размер не задан: детектор считает людей без калибровки. Задать средний размер человека в кадре.":"The size is not set: the detector counts people without calibration. Set the average size of a person in the frame.",
 "Уровень воды":"Water level",
+"Убрать с кадра":"Remove from the frame",
+"Прямоугольника нет: счётчик не считает людей. Задать прямоугольник и сектора на кадре.":"There is no rectangle: the counter does not count people. Set the rectangle and the sectors on the frame.",
+"Шкалы нет: детектор не меряет уровень воды. Задать шкалу и линии на кадре.":"There is no scale: the detector does not measure the water level. Set the scale and the lines on the frame.",
+"Прямоугольник и сектора":"Rectangle and sectors",
+"Основания реек лежат на одной прямой: сервер не примет такие рейки. Сдвинуть основание одной рейки.":"The bases of the rods are on one straight line: the server does not accept these rods. Move the base of one rod.",
 });
