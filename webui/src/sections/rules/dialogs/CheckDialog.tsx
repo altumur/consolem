@@ -5,7 +5,6 @@ import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
 import { GROUPS, type Finding } from "../audit";
 import { useTill } from "../idle";
-import { useRuleIssue } from "../ruleIssue";
 import { useAudit } from "../useAudit";
 import { usePage } from "../view";
 
@@ -14,15 +13,14 @@ export function CheckDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
   const intl = useIntl();
   const till = useTill();
-  const issueOf = useRuleIssue();
   const { total, found } = useAudit();
   const { open } = usePage();
   const what = ({ code, rule, values }: Finding) =>
     t(`rules.find.${code}.what`, {
-      reason: issueOf(rule),
-      since: rule.mute?.since
-        ? till(rule.mute.since)
-        : intl.formatDate(rule.logOnlySince ?? undefined, { day: "2-digit", month: "2-digit" }),
+      since:
+        code === "mute" && rule.mute?.since
+          ? till(rule.mute.since)
+          : intl.formatDate(rule.logOnlySince ?? undefined, { day: "2-digit", month: "2-digit" }),
       till: rule.mute ? till(rule.mute.until) : "",
       by: [rule.mute?.by, rule.mute?.reason].filter(Boolean).join(": "),
       ...values,

@@ -43,6 +43,8 @@ export interface WizardDraft {
   values: Values;
   zones: Readonly<Record<string, Drawn>>;
   rule: RuleChoice;
+  /** С новым правилом что-то не так: «Далее» ждёт */
+  ruleBroken?: boolean;
   enabled: boolean;
 }
 interface State {

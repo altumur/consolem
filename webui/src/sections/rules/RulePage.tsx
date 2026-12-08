@@ -17,13 +17,13 @@ import { ConfigTab } from "./editor/ConfigTab";
 import { RuleFoot } from "./editor/RuleFoot";
 import { FiresTab } from "./FiresTab";
 import { HistoryTab } from "./HistoryTab";
-import { contentOf, isBroken } from "./model";
+import { contentOf } from "./model";
 import { PageHead } from "./parts";
 import { PassportTab } from "./PassportTab";
 import { firesQuery, useAct, versionsQuery } from "./queries";
 import { Problems } from "./Problems";
 import { rebase } from "./rebase";
-import { useProblems, useRuleIssue } from "./ruleIssue";
+import { useProblems, useServerWord } from "./ruleIssue";
 import { asTree, RuleIcon, useRuleMenu } from "./RuleRow";
 import { StatusBand } from "./StatusBand";
 import { useNow } from "../../core/now";
@@ -55,7 +55,6 @@ export function RulePage({ rule }: { rule: Rule }) {
     else if (view.getState().draft?.option === option) dropDraft();
   }, [dirty, rule.id, option]);
   const words = useRuleWords([content, was]);
-  const menu = useRuleMenu(rule, now);
   const pending = usePending(rule.id);
   const fires = useQuery({ ...firesQuery(rule.id), enabled: can("listRuleFires") });
   const versions = useQuery({ ...versionsQuery(rule.id), enabled: can("listRuleVersions") });
@@ -100,12 +99,13 @@ export function RulePage({ rule }: { rule: Rule }) {
   };
 
   const editable = can("putRule") && !pending;
-  const problemsOf = useProblems(words);
-  const issueOf = useRuleIssue();
-  const seen = problemsOf(content, rule.id);
+  const check = useProblems(words, [content]);
+  const serverWord = useServerWord();
+  const seen = check.of(content, rule.id);
   // Сервер знает больше: пока правки нет, показываем и его слово
-  const problems = !seen.length && !dirty && isBroken(rule) ? [issueOf(rule)] : seen;
+  const problems = !seen.length && !dirty ? serverWord(rule) : seen;
   const broken = problems.length > 0;
+  const menu = useRuleMenu(rule, now, broken);
   const whyNoTest = pending ? t("rules.why.pending") : broken ? t("rules.why.test") : null;
   const whyNoRun = pending
     ? t("rules.why.pending")
@@ -121,7 +121,7 @@ export function RulePage({ rule }: { rule: Rule }) {
       <PageHead
         title={
           <span className="rl-h1" title={rule.name}>
-            <RuleIcon rule={rule} size={14} /> {rule.name}
+            <RuleIcon rule={rule} issues={problems} size={14} /> {rule.name}
           </span>
         }
         sub={<Summary text={words.summary(content)} full={words.summary(content, true)} />}
@@ -231,6 +231,7 @@ export function RulePage({ rule }: { rule: Rule }) {
           content={content}
           words={words}
           problems={problems}
+          crosses={check.crosses(content)}
           open={plan}
           onOpen={setPlan}
           onReset={reset}

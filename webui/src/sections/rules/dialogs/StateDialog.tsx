@@ -5,8 +5,9 @@ import { useDeletions } from "../../../core/deletion/deletion";
 import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
 import { Icon } from "../../../ui/Icon";
-import { isBroken, modeOf, type RuleMode } from "../model";
+import { modeOf, type RuleMode } from "../model";
 import { useLists } from "../queries";
+import { useIssues } from "../ruleIssue";
 import { useRuleActions } from "../useRuleActions";
 import { clearMarks, useView } from "../view";
 import { wideSteps } from "../wide";
@@ -26,13 +27,14 @@ export function StateDialog({ ids, mode, onClose }: Props) {
   const pending = useDeletions();
   const list = rules.filter((r) => ids.includes(r.id));
   const words = useRuleWords(list);
+  const issuesOf = useIssues(words, list);
   const [sure, setSure] = useState(false);
   const draft = useView((s) => s.draft);
   const skip = (r: Rule) => {
     if (r.id === draft?.id) return t("rules.skip.draft");
     if (pending.some((p) => p.ids.includes(r.id))) return t("rules.skip.pending");
     if (modeOf(r) === mode) return t(`rules.skip.${mode}`);
-    return mode !== "off" && isBroken(r) ? t("rules.skip.broken") : null;
+    return mode !== "off" && issuesOf(r).length ? t("rules.skip.broken") : null;
   };
   const go = list.filter((r) => skip(r) === null).map((r) => r.id);
   const wide = mode === "work" ? list.filter((r) => skip(r) === null && wideSteps(r, words).length) : [];

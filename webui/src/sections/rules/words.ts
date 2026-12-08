@@ -58,27 +58,34 @@ export interface UnitBrief {
   name: string;
   kind: string;
   parentId: string | null;
+  domainId: string | null | undefined;
 }
 /** Имя и вид объектов, которые называют правила. */
-export function useUnits(ids: readonly string[]): ReadonlyMap<string, UnitBrief> {
+export const useUnits = (ids: readonly string[]): ReadonlyMap<string, UnitBrief> => useUnitsRead(ids).found;
+interface UnitsRead {
+  found: ReadonlyMap<string, UnitBrief>;
+  /** Объекты, которых на сервере нет */
+  missing: ReadonlySet<string>;
+}
+function useUnitsRead(ids: readonly string[]): UnitsRead {
   const { limits } = useSystem();
   const { data } = useQuery({
     queryKey: ["names", "rules", ids],
     enabled: ids.length > 0,
     staleTime: 60_000,
     placeholderData: (was) => was,
-    queryFn: async () => {
+    queryFn: async (): Promise<UnitsRead> => {
       const found = new Map<string, UnitBrief>();
       for (let i = 0; i < ids.length; i += limits.idsMax) {
-        const { items } = await listUnits({ ids: ids.slice(i, i + limits.idsMax).join(",") });
-        for (const { uid, name, kind, parentId } of items) found.set(uid, { name, kind, parentId });
+        const { items } = await listUnits({ ids: ids.slice(i, i + limits.idsMax).join(","), limit: limits.idsMax });
+        for (const { uid, name, kind, parentId, domainId } of items) found.set(uid, { name, kind, parentId, domainId });
       }
-      return found;
+      return { found, missing: new Set(ids.filter((id) => !found.has(id))) };
     },
   });
   return data ?? NO_UNITS;
 }
-const NO_UNITS: ReadonlyMap<string, UnitBrief> = new Map();
+const NO_UNITS: UnitsRead = { found: new Map(), missing: new Set() };
 
 /** Правило словами: события, условия, действия. */
 export function useRuleWords(
@@ -93,7 +100,7 @@ export function useRuleWords(
   const { rules, schedules } = useLists();
   const reference = useReference();
   const roles = useRoles();
-  const units = useUnits(unitIds(contents));
+  const { found: units, missing } = useUnitsRead(unitIds(contents));
   const events = useMemo(() => eventOptions(kinds), [kinds]);
   const actions = useMemo(() => actionOptions(kinds), [kinds]);
   const all = useMemo(() => [...kinds.values()].filter((k) => k.events?.length).map((k) => k.kind), [kinds]);
@@ -268,6 +275,7 @@ export function useRuleWords(
   return {
     ...targets,
     units,
+    missing,
     targetKind,
     eventKinds,
     actionKinds,

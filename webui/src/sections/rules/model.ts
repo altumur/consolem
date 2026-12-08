@@ -78,7 +78,7 @@ export function moved<T>(list: readonly T[], i: number, by: number): T[] {
   return list.toSpliced(i, 1).toSpliced(i + by, 0, item);
 }
 
-function targetsOf(c: RuleContent): (RuleTarget | null | undefined)[] {
+export function targetsOf(c: RuleContent): (RuleTarget | null | undefined)[] {
   return [
     ...c.triggers.map((t) => t.target),
     ...c.conditions.map((x) => x.target),
@@ -97,6 +97,13 @@ function targetsOf(c: RuleContent): (RuleTarget | null | undefined)[] {
 }
 /** Имена удалённых устройств, на которые ссылается правило. */
 export const goneNames = (c: RuleContent): string[] => [...new Set(targetsOf(c).flatMap((x) => x?.gone ?? []))];
+/** Цели, которых сервер не нашёл: области и отдельные устройства. */
+export function lostTargets(c: RuleContent, missing: ReadonlySet<string>) {
+  const lost = targetsOf(c)
+    .flatMap((x) => x?.include ?? [])
+    .filter((i) => missing.has(i.uid));
+  return { areas: lost.flatMap((i) => i.area ?? []), device: lost.some((i) => i.area === undefined) };
+}
 // Поля, где записан объект: уточнение события и параметры команды
 const UNIT_FIELDS = ["detector", "listId", "sourceId", "archive", "archiveId", "cameraIds"];
 function fieldUnits(values: Readonly<Record<string, unknown>>): string[] {
@@ -139,12 +146,12 @@ export function errorPlace(field: string | undefined, issue: string): ErrorPlace
 
 export type RuleFilter = "all" | "work" | "watch" | "off" | "err" | "never" | "muted";
 export const FILTERS: readonly RuleFilter[] = ["all", "work", "watch", "off", "err", "never", "muted"];
-export function passes(r: Rule, filter: RuleFilter, fired: boolean, now: number): boolean {
+export function passes(r: Rule, filter: RuleFilter, fired: boolean, now: number, broken: boolean): boolean {
   switch (filter) {
     case "all":
       return true;
     case "err":
-      return isBroken(r);
+      return broken;
     case "never":
       return !fired;
     case "muted":

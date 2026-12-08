@@ -107,9 +107,10 @@ export function NewRulePage({ start, template, copy, unit }: Props) {
       run: () => void undoCreate(saved.id),
     });
   };
-  const problems = useProblems(words)(content, null);
+  const check = useProblems(words, [content]);
+  const problems = check.of(content, null);
   const [at] = useState(() => new Date().toISOString());
-  const rule = draftRule(content, problems.length > 0, me, at);
+  const rule = draftRule(content, me, at);
   const draft = JSON.stringify(rule);
   useEffect(() => {
     view.setState({ draft: { id: null, option, rule: JSON.parse(draft) as Rule } });
@@ -125,7 +126,7 @@ export function NewRulePage({ start, template, copy, unit }: Props) {
       <PageHead
         title={
           <span className="rl-h1" title={content.name}>
-            <RuleIcon rule={rule} size={14} /> {content.name}
+            <RuleIcon rule={rule} issues={problems} size={14} /> {content.name}
           </span>
         }
         sub={<Summary text={words.summary(content)} full={words.summary(content, true)} />}
@@ -169,6 +170,7 @@ export function NewRulePage({ start, template, copy, unit }: Props) {
         content={content}
         words={words}
         problems={problems}
+        crosses={check.crosses(content)}
         open={plan}
         onOpen={setPlan}
         onReset={drop}
@@ -186,7 +188,7 @@ const MONDAY = { days: [1], time: "10:00" };
 const OFF = { enabled: false, logOnly: false, logOnlySince: null };
 
 /** Черновик как правило: его показывают значок, список слева и вкладки. */
-const draftRule = (content: RuleContent, broken: boolean, by: string, at: string): Rule => ({
+const draftRule = (content: RuleContent, by: string, at: string): Rule => ({
   ...content,
   id: "",
   version: "",
@@ -196,5 +198,4 @@ const draftRule = (content: RuleContent, broken: boolean, by: string, at: string
   changedAt: at,
   createdBy: by,
   changedBy: by,
-  ...(broken && { status: { state: "refused", reason: "" } }),
 });

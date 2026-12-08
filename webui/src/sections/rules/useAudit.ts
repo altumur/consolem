@@ -8,7 +8,9 @@ import { useNow } from "../../core/now";
 import { findings, type Plant } from "./audit";
 import { allSteps, isUnitStep, type UnitStep } from "./model";
 import { useLists } from "./queries";
+import { useIssues } from "./ruleIssue";
 import { fired, useFires } from "./useFires";
+import { useView } from "./view";
 import { useRuleWords, type RuleWords } from "./words";
 
 /** Устройства и все, под кем они стоят. */
@@ -42,7 +44,9 @@ export function useAudit() {
   const rules = all.filter((r) => !deletions.some((p) => p.ids.includes(r.id)));
   const now = useNow(30_000);
   const fires = useFires(all.map((r) => r.id));
-  const words = useRuleWords(all);
+  const kept = useView((s) => s.kept?.content);
+  const words = useRuleWords(kept ? [...all, kept] : all);
+  const issues = useIssues(words, all);
   // Что проверяют действия и события: остальное читать незачем
   const steps = all.flatMap((r) => allSteps(r.steps).filter(isUnitStep));
   const inputs = all.flatMap((r) => r.triggers.filter((x) => x.event === "io.input"));
@@ -66,6 +70,7 @@ export function useAudit() {
   const isPlace = (u: Unit) =>
     !!kinds.get(u.kind)?.implements?.some((p) => ["vms.server/1", "core.domain/1", "core.folder/1"].includes(p));
   const plant: Plant = {
+    issues,
     ofStep: (s) => stepDevices(words, s),
     ofTrigger: (x) => triggerDevices(words, x),
     name: (uid) => units.get(uid)?.name ?? words.unit(uid),

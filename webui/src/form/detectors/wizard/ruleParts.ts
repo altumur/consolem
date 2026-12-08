@@ -5,6 +5,7 @@ import { ruleOf } from "./rules";
 import type { WizardPlan } from "./usePlan";
 
 type Rules = ComponentType<{ rules: readonly RuleCreate[] }>;
+type OnBroken = (broken: boolean) => void;
 /** Что мастер берёт у «Автоматизации»: правило словами и его редактор. */
 export interface RuleParts {
   /** События правил */
@@ -13,7 +14,9 @@ export interface RuleParts {
   Plan: Rules;
   /** Действия одной строкой */
   Actions: Rules;
-  Editor: ComponentType<{ rule: RuleCreate; onChange: (own: OwnRule) => void }>;
+  Editor: ComponentType<{ rule: RuleCreate; onChange: (own: OwnRule) => void; onBroken: OnBroken }>;
+  /** Что не так с правилом */
+  Issues: ComponentType<{ rule: RuleCreate; onBroken: OnBroken }>;
 }
 export const RulePartsContext = createContext<RuleParts | null>(null);
 export function useRuleParts(): RuleParts {

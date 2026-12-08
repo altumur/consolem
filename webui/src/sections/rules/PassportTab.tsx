@@ -17,7 +17,9 @@ export const ruleServersQuery = queryOptions({
   queryKey: ["units", "rules", "servers"],
   queryFn: async () => {
     const all = await allPages((page) => listUnits({ implements: "vms.server/1", limit: 1000, ...page }));
-    return all.filter((s) => s.properties["allocated"] !== false).map(({ uid, name }) => ({ uid, name }));
+    return all
+      .filter((s) => s.properties["allocated"] !== false)
+      .map(({ uid, name, domainId }) => ({ uid, name, domainId }));
   },
 });
 
