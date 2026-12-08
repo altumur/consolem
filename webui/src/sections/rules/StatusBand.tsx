@@ -3,6 +3,7 @@ import { useIntl } from "react-intl";
 import type { Rule } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
+import { wallDate } from "../../core/zone";
 import { Icon } from "../../ui/Icon";
 import { isMuted } from "./model";
 import { useLists } from "./queries";
@@ -30,14 +31,14 @@ export function StatusBand({ rule, now }: { rule: Rule; now: number }) {
   );
   /** «20:00», «20:00 завтра», «20:00 14 дек.» */
   const when = (at: string) => {
-    const day = iso(new Date(at));
+    const day = iso(wallDate(Date.parse(at)));
     const time = intl.formatDate(at, { hour: "2-digit", minute: "2-digit" });
-    if (day === iso(new Date(now))) return time;
-    if (day === iso(addDays(new Date(now), 1))) return t("rules.tomorrow", { time });
+    if (day === iso(wallDate(now))) return time;
+    if (day === iso(addDays(wallDate(now), 1))) return t("rules.tomorrow", { time });
     return `${time} ${intl.formatDate(at, { day: "numeric", month: "short" })}`;
   };
   const mutedTill = (at: string) =>
-    iso(new Date(at)) === iso(new Date(now))
+    iso(wallDate(Date.parse(at))) === iso(wallDate(now))
       ? intl.formatDate(at, { hour: "2-digit", minute: "2-digit" })
       : `${intl.formatDate(at, { day: "2-digit", month: "2-digit" })} ${intl.formatDate(at, { hour: "2-digit", minute: "2-digit" })}`;
   const parts: { id: string; text: ReactNode }[] = [];

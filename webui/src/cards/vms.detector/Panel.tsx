@@ -56,7 +56,7 @@ export function Panel(props: Props) {
   if (apps.some((a) => a.id === "rules")) tabs.push({ id: "rules", label: t("rail.automation"), n: rules.length });
   return (
     <>
-      <Head unit={unit} camera={camera} settings={settings} blocked={clash.blocked} />
+      <Head unit={unit} camera={camera} settings={settings} list={list} blocked={clash.blocked} />
       <ClashNote unit={unit} clash={clash} />
       {tabs.length > 1 && (
         <div className="tabs dw-ptabs" role="tablist">
@@ -82,10 +82,14 @@ export function Panel(props: Props) {
   );
 }
 
-function Head({ unit, camera, settings, blocked }: Pick<Props, "unit" | "camera" | "settings"> & { blocked: boolean }) {
+type HeadProps = Pick<Props, "unit" | "camera" | "settings" | "list"> & { blocked: boolean };
+function Head({ unit, camera, settings, list, blocked }: HeadProps) {
   const t = useT();
   const type = useTypeText()(unit);
-  const edits = useDrafts((s) => s.drafts[unit.uid]?.edits.length ?? 0);
+  const ids = [unit.uid, ...list.subs.map((s) => s.id)];
+  const edits = useDrafts((s) =>
+    ids.reduce((n, id) => n + (s.drafts[id]?.edits.length ?? 0) + (s.steps[id]?.length ?? 0), 0),
+  );
   const on = settings.values["enabled"] !== false;
   const license = useDetectorLicense(unit, on);
   return (
@@ -132,12 +136,14 @@ function DetectorTab(props: Props) {
   const type = useTypeText()(unit);
   const { family, builtin } = settings;
   const fields = { unit, schema, camera, settings };
+  // Схема прячет чужие поля — значит, у этого вида она своя
+  const own = Object.values(schema.properties ?? {}).some((p) => p["x-hidden"]);
   const all = (
     <section className="dw-sec dw-all">
       <div className="dw-all-t">
         <b>{t("det.all")}</b>
         <p className="sub">
-          {t("det.all.form", { what: t(builtin ? "det.all.camera" : "det.all.server"), rest: "all" })}
+          {t("det.all.form", { what: t(builtin ? "det.all.camera" : "det.all.server"), rest: own ? "own" : "all" })}
         </p>
       </div>
       <Button small onClick={onAll}>

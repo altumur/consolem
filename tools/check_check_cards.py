@@ -249,6 +249,17 @@ with tmpdir() as d:
     put(d, "assets/tour.js", "const tourStep = () => camTab({});\n")
     c, out = run(d)
     ok(c == 0, "правило 2: та же сцепка строкой долга {from: assets/tour.js, to: camTab} — проходит (%s)" % out.strip()[:200])
+# Копия тем обучения у прототипа (assets/tour-demos-NN.js) берёт терпимые связи assets/tour-demos.js, но не больше
+with tmpdir() as d:
+    make(d, body='<script src="assets/tour-demos-7.js"></script>\n', links=(("assets/tour-demos.js", "camTab"),))
+    put(d, "assets/tour-demos-7.js", "const tourStep = () => camTab({});\n")
+    c, out = run(d)
+    ok(c == 0, "правило 2: копия тем прототипа — терпимые связи assets/tour-demos.js (%s)" % out.strip()[:200])
+with tmpdir() as d:
+    make(d, body='<script src="assets/tour-demos-7.js"></script>\n', links=(("assets/tour-demos.js", "camTab"),))
+    put(d, "assets/tour-demos-7.js", "const tourStep = () => camTab({}) + srvTab({});\n")
+    c, out = run(d)
+    ok(c == 1 and "srvTab" in out, "правило 2: новая сцепка в копии тем прототипа — отказ (%s)" % out.strip()[:200])
 
 # ── в cards/ — только .js без подкаталогов ──
 for bad in ("cards/sub/x.js", "cards/x.mjs"):

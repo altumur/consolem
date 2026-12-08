@@ -3,13 +3,14 @@ import type { Rule } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { isMuted } from "./model";
 import { useLists } from "./queries";
+import { localInput, todayIso } from "../../core/zone";
 
 /** «18:00» — если сегодня, иначе «24.10 18:00». */
 export function useTill() {
   const intl = useIntl();
   return (at: string) => {
     const time = intl.formatTime(at);
-    const today = new Date(at).toDateString() === new Date().toDateString();
+    const today = localInput(Date.parse(at)).slice(0, 10) === todayIso();
     return today ? time : `${intl.formatDate(at, { day: "2-digit", month: "2-digit" })} ${time}`;
   };
 }

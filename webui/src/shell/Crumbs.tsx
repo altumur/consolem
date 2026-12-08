@@ -3,6 +3,8 @@ import { useT } from "../core/i18n/I18n";
 import { isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
+import { nodePlace } from "../core/nav/usualTab";
+import { showSelection, useSelection, useSelectionShown } from "../tree/selection";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { kindIcon } from "../ui/kindIcon";
@@ -22,30 +24,52 @@ export function Crumbs({ unit }: { unit: Unit }) {
   const { kinds } = useSystem();
   const steps = useCrumbs(unit);
   const title = useTitle(unit);
+  const peek = usePeek();
   if (steps.length) return <CrumbLine steps={steps} name={unit.name} title={title} />;
   const code = kinds.get(unit.kind)?.icon ?? unit.kind;
   const icon = kindIcon(code);
   return (
-    <h1 className="hd-ti">
-      <span className="hd-ic">
-        <span className={`ici ici-${code}`}>{icon && <Icon name={icon} />}</span>
-      </span>
-      {title}
-    </h1>
+    <>
+      {peek}
+      <h1 className="hd-ti">
+        <span className="hd-ic">
+          <span className={`ici ici-${code}`}>{icon && <Icon name={icon} />}</span>
+        </span>
+        {title}
+      </h1>
+    </>
   );
 }
 
 export function CrumbLine({ steps, name, title }: { steps: readonly Crumb[]; name: string; title: string }) {
   const t = useT();
+  const peek = usePeek();
   const open = useOpenCrumb();
   const labels = { path: t("card.crumbs"), more: t("card.crumbsMore") };
-  return <PathLine steps={steps} name={name} title={title} labels={labels} onOpen={open} />;
+  return <PathLine before={peek} steps={steps} name={name} title={title} labels={labels} onOpen={open} />;
 }
 
 function useOpenCrumb() {
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
-  return ({ id, tab = "gen" }: Crumb) => go({ ...place, app: "hw", node: id, tab }, { link: true });
+  return ({ id, tab }: Crumb) => go({ ...nodePlace(place, id), ...(tab && { tab }) }, { link: true });
+}
+
+/** Объект открыт поверх выборки: дорога назад к ней. */
+function usePeek() {
+  const t = useT();
+  const n = useSelection((s) => s.ids.size);
+  const shown = useSelectionShown();
+  if (n < 2 || shown) return null;
+  return (
+    <span className="cr-it cr-sel-it">
+      <button type="button" className="cr-link cr-sel" title={t("bulk.crumbHint")} onClick={showSelection}>
+        <Icon name="square-check" size={13} />
+        {t("bulk.crumb", { n })}
+      </button>
+      <span className="cr-sep">/</span>
+    </span>
+  );
 }
 
 /** «Вверх» у папки; из верхней папки — к папкам домена. */

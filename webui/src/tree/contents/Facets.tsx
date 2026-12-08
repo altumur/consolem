@@ -4,7 +4,7 @@ import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import type { Binding } from "../../form/storage/archiveCameras";
-import { facets, type Dim, type Filter, type Item, type State } from "./items";
+import { facets, type Dim, type Faceted, type Filter, type State } from "./items";
 
 /** Отбор над таблицей: «все» или значения, которые есть в строках. */
 export function Facets({
@@ -16,7 +16,7 @@ export function Facets({
   table,
   onChange,
 }: {
-  items: readonly Item[];
+  items: readonly Faceted[];
   /** Сколько строк осталось */
   shown: number;
   filter: Filter;

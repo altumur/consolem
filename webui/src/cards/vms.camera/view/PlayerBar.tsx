@@ -9,7 +9,7 @@ import { Talk, TALK_RETRIES, type TalkState } from "../../../core/video/talk";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { ExportButtons, type ExportWhat } from "./ExportButtons";
-import { useLiveWords } from "./useLiveWords";
+import { useLiveWords } from "../../../form/frame/useLiveWords";
 
 interface Props {
   unit: Unit;

@@ -29,7 +29,8 @@ export function CameraRow({ line, table, onServer, rules, days, checked, onCheck
   const name = unit.name;
   const editable = table.canEdit(line);
   const whyNot = table.whyNot(line);
-  const hub = onServer ? undefined : table.recorder(line);
+  // Камера регистратора: адрес — его, у неё только номер канала
+  const hub = onServer && str(unit.properties["ip"]) ? undefined : table.recorder(line);
   const address = hub
     ? [channelOf(unit) && t("acam.channel", { n: channelOf(unit) }), hub.name, hub.ip]
     : [str(unit.properties["ip"]), str(unit.properties["model"])];

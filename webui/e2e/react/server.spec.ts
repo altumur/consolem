@@ -54,7 +54,7 @@ test("сервер, «Службы»: самодиагностика выклю�
   await page.getByRole("switch", { name: "Самодиагностика включена" }).click();
   await expect(page.getByText("Самодиагностика выключена, поэтому")).toBeVisible();
   await (await apply(page, 1)).done();
-  await expect(page.getByText("Применено: 1 изменение")).toBeVisible();
+  await expect(page.getByText(/^Применено: .*: 1 изменение/)).toBeVisible();
   expect((await read(stand.url, SERVER)).properties["selfDiag"]).toBe(false);
 });
 
@@ -68,7 +68,7 @@ test("сервер, «Сеть»: план предупреждает о пер�
   const { plan, done } = await apply(page, 3);
   await expect(plan.getByText("перезапустится. На время перезапуска")).toBeVisible();
   await done();
-  await expect(page.getByText("Применено: 3 изменения")).toBeVisible();
+  await expect(page.getByText(/^Применено: .*: 3 изменения/)).toBeVisible();
   expect((await read(stand.url, SERVER)).properties).toMatchObject({ portRangeSize: 20, networkInterface: "eth0" });
 });
 
@@ -81,7 +81,7 @@ test("сервер, «Веб»: занятый порт, новый адрес �
   const { plan, done } = await apply(page, 1);
   await expect(plan.getByText("Новый адрес: https://10.20.1.10/ · http://10.20.1.10:8080/")).toBeVisible();
   await done();
-  await expect(page.getByText("Применено: 1 изменение")).toBeVisible();
+  await expect(page.getByText(/^Применено: .*: 1 изменение/)).toBeVisible();
   expect((await read(stand.url, SERVER)).properties["webServer"]).toMatchObject({ httpPort: 8080, httpsPort: 443 });
 });
 

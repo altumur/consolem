@@ -99,11 +99,17 @@ test("регистратор: «Отправлять настройки устр
 test("регистратор: замена устройства", async ({ page, openApp, stand }) => {
   await openApp(`#node=${RECORDER}&tab=gen`);
   await edit(page, "Подключение");
-  await page.getByRole("button", { name: "Заменить устройство…" }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("Каналы, камеры и архив останутся.")).toBeVisible();
-  await dialog.getByLabel("Новая модель").fill("NVR5232");
-  await dialog.getByRole("button", { name: "Выполнить" }).click();
+  await expect(page.getByText("Каналы, камеры и архив останутся.")).toBeVisible();
+  const address = page.getByLabel("IP-адрес");
+  await address.fill("0.0.0.0");
+  await expect(page.getByText("Адрес 0.0.0.0 и :: не подходят.")).toBeVisible();
+  await address.fill("192.168.1.101");
+  await page.getByLabel("Модель", { exact: true }).fill("NVR5232");
+  await page.keyboard.press("Tab");
+  await page.getByRole("button", { name: "Добавить в план" }).click();
+  await expect(page.getByText("192.168.1.101:80")).toBeVisible();
+  await apply(page);
+  await expect.poll(async () => (await read(stand.url, RECORDER)).properties["ip"]).toBe("192.168.1.101");
   await expect.poll(async () => (await read(stand.url, RECORDER)).properties["model"]).toBe("NVR5232");
 });
 

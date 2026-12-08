@@ -3,11 +3,13 @@ import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useDomainChoice, useDomains } from "../../core/domain/domain";
 import { useT } from "../../core/i18n/I18n";
 import { useNav } from "../../core/nav/nav";
+import { nodePlace } from "../../core/nav/usualTab";
 import { Button } from "../../ui/Button";
 import { ButtonChevron } from "../../ui/Chevron";
 import { Icon } from "../../ui/Icon";
 import { Menu, type MenuEntry } from "../../ui/Menu";
 import { useAllFolders } from "../useAllFolders";
+import { ZonesButton } from "./ZonesButton";
 import { MenuLabel } from "./MenuLabel";
 import { useScopeText } from "./Scope";
 
@@ -53,12 +55,12 @@ export function Head({ units, tabs, tab, onTab, switched, foldered, onEnable, on
         <button
           type="button"
           className="cr-link"
-          onClick={() => first && go({ ...place, app: "hw", node: first.uid, tab: "gen" }, { link: true })}
+          onClick={() => first && go(nodePlace(place, first.uid), { link: true })}
         >
           {domain?.name ?? t("rail.allDomains")}
         </button>
         <span className="cr-sep">/</span>
-        <span className="cr-cur">{t("bulk.crumb")}</span>
+        <span className="cr-cur">{t("bulk.selection")}</span>
       </div>
       <div className="hd-act">
         <h1 className="hd-ti" style={{ marginInlineEnd: "auto" }}>
@@ -87,6 +89,7 @@ export function Head({ units, tabs, tab, onTab, switched, foldered, onEnable, on
             items={folders}
           />
         )}
+        <ZonesButton units={units} />
         {tabs && (
           <Button small title={t("bulk.toRecordHint")} onClick={() => onTab("arch")}>
             {t("bulk.toRecord")}

@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
+import { FormattedMessage } from "react-intl";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { editUnit, useDrafts } from "../../core/draft/drafts";
 import { useT } from "../../core/i18n/I18n";
@@ -13,6 +14,7 @@ import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { matches } from "../../ui/pages";
 import { SearchBox } from "../../ui/SearchBox";
+import { toast } from "../../ui/toasts";
 import { LinkCell, Signal } from "./LinkCell";
 import { channelNo } from "./parts";
 import { recordOf, useModeText } from "./record";
@@ -26,6 +28,7 @@ export function VideoTable({ cameras }: { cameras: readonly Unit[] }) {
   const modeText = useModeText();
   const drafts = useDrafts((s) => s.drafts);
   const mark = useMark();
+  const go = useNav((s) => s.go);
   const ids = useSelection((s) => s.ids);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>({});
@@ -68,6 +71,11 @@ export function VideoTable({ cameras }: { cameras: readonly Unit[] }) {
     );
   };
   const setUp = () => {
+    const [only] = picked;
+    if (only && picked.length === 1) {
+      go({ app: "hw", node: only.uid, tab: "gen" }, { link: true });
+      return;
+    }
     mark(
       picked.map((c) => c.uid),
       true,
@@ -75,27 +83,35 @@ export function VideoTable({ cameras }: { cameras: readonly Unit[] }) {
     );
     showSelection();
   };
-  const enable = (on: boolean) => picked.filter((c) => canSwitch(system, c)).forEach((c) => editUnit(c, ENABLED, on));
+  const enable = (on: boolean) => {
+    const list = picked.filter((c) => canSwitch(system, c) && isCameraOn(c) !== on);
+    list.forEach((c) => editUnit(c, ENABLED, on));
+    const said = list.length ? (on ? "ips.enabled" : "ips.disabled") : on ? "ips.allOn" : "ips.allOff";
+    toast(t(said, { n: list.length }));
+  };
   return (
     <>
       <div className="ips-bar">
         <SearchBox placeholder={t("ips.findChannel")} value={query} onChange={setQuery} />
       </div>
-      <Facets list={found} facets={facets} filter={filter} onChange={setFilter} className="" max={6} />
+      <Facets list={found} facets={facets} filter={filter} onChange={setFilter} className="" max={6} always />
       {picked.length > 0 && (
         <div className="ips-sel">
-          <span>{t("ips.picked", { n: picked.length, total: cameras.length })}</span>
+          <span>
+            <FormattedMessage
+              id="ips.picked"
+              values={{ n: picked.length, total: cameras.length, b: (x: ReactNode) => <b key="n">{x}</b> }}
+            />
+          </span>
           <Button small onClick={() => enable(true)}>
             {t("cam.io.enable")}
           </Button>
           <Button small onClick={() => enable(false)}>
             {t("cam.io.disable")}
           </Button>
-          {picked.length > 1 && (
-            <Button small primary onClick={setUp}>
-              {t("ips.setUp")}
-            </Button>
-          )}
+          <Button small primary onClick={setUp}>
+            {t("ips.setUp")}
+          </Button>
           <button type="button" className="lk lk-act" onClick={clearSelection}>
             {t("cam.io.unpick")}
           </button>

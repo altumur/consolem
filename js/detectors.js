@@ -142,6 +142,9 @@ function dwKindOf(d){
   if(code==="other"&&d.analyticsKind==="operatorControl")return"operatorControl";
   // Счётчик посетителей (профиль vms.detector/1 1.8): секторы zone и zoneTo, счёт людей в помещении
   if(code==="other"&&d.analyticsKind==="visitorsCounter")return"visitors";
+  // Уровень воды и счётчик людей (профиль vms.detector/1 1.15): шкала waterGauge, прямоугольник с секторами peopleZone
+  if(code==="other"&&d.analyticsKind==="waterLevel")return"water";
+  if(code==="other"&&d.analyticsKind==="peopleCounter")return"people";
   if(code==="other"&&DET_AK_CLASH[d.analyticsKind])return"face";
   return DW_CODES.has(code)?code:"other";
 }
@@ -152,28 +155,42 @@ const dwCls=a=>Array.isArray(a)?DW_ALL.filter(x=>a.includes(x)):DW_ALL.slice();
 const dwCopy=pts=>pts.map(q=>[q[0],q[1]]);
 function dwPolyOf(z){if(!z||!z.points?.length)return null;if(z.shape==="rect"){const[[x0,y0],[x1,y1]]=z.points;return[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]}return dwCopy(z.points)}
 // Имя зоны на кадре и в списке: язык — на момент показа
-function dwAreaName(a){return a.sec?`${i18n("Область")} ${a.sec}`:`${i18n(a.type==="ex"?"Исключение":"Зона")} ${a.n}`}
+function dwAreaName(a){return a.name?a.name:a.sec?`${i18n("Область")} ${a.sec}`:`${i18n(a.type==="ex"?"Исключение":"Зона")} ${a.n}`}
 // Чувствительность, которую окно показывает, когда у объекта её нет: 50, у встроенного — в границах шаблона камеры
 function dwSensDef(d){const o=d._opt||detOption(find(d.id)?.p,d);return Math.min(o?.sensitivityMax??100,Math.max(o?.sensitivityMin??1,50))}
+// Пробелы F130–F133, F202: название, описание, передняя сторона и пересечение границы зоны (контракт 0.15.0).
+// Нет поля — пусто: без названия, без передней стороны, зона — область
+function dwZoneMetaOf(z){return{name:z?.name||"",desc:z?.description||"",front:Number.isInteger(z?.frontEdge)?z.frontEdge:null,cross:z?.crossing||null}}
+// Модель → поля зоны: уходит только заданное. Передняя сторона и пересечение — только у многоугольника
+function dwZoneMetaPut(o,m){
+  // Сначала убрать прежние поля (копия zraw несёт их с сервера): пустое поле не уходит, и сервер его снимает
+  delete o.name;delete o.description;delete o.frontEdge;delete o.crossing;
+  if(m?.name)o.name=m.name;if(m?.desc)o.description=m.desc;
+  if(o.shape!=="line"&&o.shape!=="polyline"&&o.shape!=="rect"&&m?.front!=null&&m.front<o.points.length)o.frontEdge=m.front;
+  if(o.shape!=="line"&&o.shape!=="polyline"&&o.shape!=="rect"&&m?.cross)o.crossing=m.cross;
+  return o;
+}
 // Объект детектора → модель окна. Нет поля — прежнее поведение: без ограничения размера, все классы, умолчания сервера
 function dwFromUnit(d){
-  const z=d.zone,line=z?.shape==="line"&&z.points?.length>1,lc=dwKindOf(d)==="linecross",vc=dwKindOf(d)==="visitors",poly=z&&!line&&!lc?dwPolyOf(z):null,areas=[];
-  if(poly)areas.push(vc?{id:"z0",type:"in",n:1,sec:1,pts:poly}:{id:"z0",type:"in",n:1,pts:poly});
+  const z=d.zone,line=(z?.shape==="line"||z?.shape==="polyline")&&z.points?.length>1,lc=dwKindOf(d)==="linecross",vc=dwKindOf(d)==="visitors",poly=z&&!line&&!lc?dwPolyOf(z):null,areas=[];
+  if(poly)areas.push(vc?{id:"z0",type:"in",n:1,sec:1,pts:poly}:{id:"z0",type:"in",n:1,pts:poly,...dwZoneMetaOf(z)});
   // Счётчик посетителей: zone — область 1, zoneTo — область 2; зон сверх них у счётчика нет
   if(vc&&d.zoneTo?.points?.length)areas.push({id:"z2",type:"s2",n:1,sec:2,pts:dwCopy(d.zoneTo.points)});
   if(!vc)(d.extraZones||[]).forEach((x,i)=>{
     const n=areas.filter(a=>a.type===x.type).length+1;
-    areas.push({id:"z"+(i+1),type:x.type,n,pts:dwCopy(x.points)});
+    areas.push({id:"z"+(i+1),type:x.type,n,pts:dwCopy(x.points),...dwZoneMetaOf(x)});
   });
   const os=d.objectSize||{},pw=d.plateWidth||{},has=d.sens!=null&&d.sens!==""&&Number.isFinite(+d.sens),sd=dwSensDef(d);
   // Зона, которую окно этого вида не показывает (у линии — область, у остальных — линия), остаётся как есть (zother)
-  return{areas,zraw:z?.shape==="rect"?JSON.parse(JSON.stringify(z)):null,zother:z&&(lc?!line:line)?JSON.parse(JSON.stringify(z)):null,line:line?dwCopy(z.points):null,dir:d.direction||"both",
+  return{areas,zraw:z?.shape==="rect"?JSON.parse(JSON.stringify(z)):null,zother:z&&(lc?!line:line)?JSON.parse(JSON.stringify(z)):null,line:line?dwCopy(z.points):null,lmeta:line?dwZoneMetaOf(z):{name:"",desc:""},dir:d.direction||"both",
     min:(os.min||[0,0]).slice(),max:(os.max||[1,1]).slice(),minAt:[.1,.97],maxAt:[.5,.97],
     sens:has?+d.sens:sd,sensNo:!has,sensDef:sd,delay:d.minDurationSec??0,classes:dwCls(d.classes),conf:d.confidence??60,
     count:d.crowdMin??4,hold:d.crowdHoldSec??10,stay:d.stillSec??60,pw:[pw.min??0,pw.max??1],arc:dwArcOf(d),
     subs:dwSubUnits(d).filter(s=>DW_SUBN[s.props?.subdetectorKind]).map(dwSubFromUnit),
     // Счёт людей в помещении: нет поля — выключен, порог 10000, начальное число 0
     vc:{on:d.indoorCount===true,max:d.indoorMax??10000,start:d.indoorStart??0},
+    // Рейки и расчёт по рейкам (профиль 1.10); место рамки человека на кадре — только окно; сектора и шкала (профиль 1.15): нет поля — null
+    rods:dwRodsOf(d),ocal:d.objectCalibration===true,hsAt:[.3,.96],pc:dwPcOf(d),wl:dwWlOf(d),
     // Тонкая настройка: поля схемы как есть; нет поля — undefined
     fine:Object.fromEntries(["cameraPosition","detectUnattendedObjects","minTriggers","scanWindow","similarSearch","similarTrackSec","humanSize","speedCalibArea","analysisFps","alarmEndSec","frameWidth","abandonedSensitivity","objectSpeed","autoSensitivity","longTimeUnattended","longTimeIdleSec","checkLists","lists","externalRecognizer"].map(f=>[f,d[f]==null?undefined:JSON.parse(JSON.stringify(d[f]))]))};
 }
@@ -197,12 +214,14 @@ function dwDetProps(c,k,d){
   const o={};
   if(k==="other")return o;
   if(k==="visitors")return dwVcProps(c,d);
+  if(k==="people"){if(dwHas(d,"peopleZone")&&(c.pc||d.peopleZone!=null))o.peopleZone=c.pc?{rect:dwCopy(c.pc.rect),entryDeg:c.pc.a.slice()}:null;return o}
+  if(k==="water"){const w=c.wl;if(dwHas(d,"waterGauge")&&(w||d.waterGauge!=null))o.waterGauge=w?{scale:dwCopy(w.scale),eventLine:dwCopy(w.top),warningLine:dwCopy(w.bot),max:w.maxTop,min:w.minBot,step:w.step,visibleMin:w.visLo,visibleMax:w.visHi}:null;return o}
   const ins=c.areas.filter(a=>a.type==="in"),first=k==="linecross"?null:ins[0],rest=c.areas.filter(a=>a!==first);
   // Прямоугольник, который не трогали, остаётся прямоугольником
-  const zone=k==="linecross"?(c.line?{shape:"line",points:dwCopy(c.line)}:c.zother?JSON.parse(JSON.stringify(c.zother)):null)
-    :first?(c.zraw&&JSON.stringify(dwPolyOf(c.zraw))===JSON.stringify(first.pts)?JSON.parse(JSON.stringify(c.zraw)):{shape:"polygon",points:dwCopy(first.pts)}):c.zother?JSON.parse(JSON.stringify(c.zother)):null;
+  const zone=k==="linecross"?(c.line?dwZoneMetaPut({shape:c.line.length>2?"polyline":"line",points:dwCopy(c.line)},c.lmeta):c.zother?JSON.parse(JSON.stringify(c.zother)):null)
+    :first?dwZoneMetaPut(c.zraw&&first.front==null&&!first.cross&&JSON.stringify(dwPolyOf(c.zraw))===JSON.stringify(first.pts)?JSON.parse(JSON.stringify(c.zraw)):{shape:"polygon",points:dwCopy(first.pts)},first):c.zother?JSON.parse(JSON.stringify(c.zother)):null;
   o.zone=zone;
-  if(dwHas(d,"extraZones"))o.extraZones=rest.length?rest.map(a=>({type:a.type,points:dwCopy(a.pts)})):null;
+  if(dwHas(d,"extraZones"))o.extraZones=rest.length?rest.map(a=>dwZoneMetaPut({type:a.type,points:dwCopy(a.pts)},a)):null;
   if(k==="linecross"&&dwHas(d,"direction"))o.direction=c.dir;
   if(DW_SIZE.has(k)&&dwHas(d,"objectSize")){
     const s={};if(c.min[0]||c.min[1])s.min=c.min.slice();if(c.max[0]!==1||c.max[1]!==1)s.max=c.max.slice();
@@ -216,6 +235,8 @@ function dwDetProps(c,k,d){
   if(k==="lpr"&&dwHas(d,"plateWidth")){const s={};if(c.pw[0]>0)s.min=c.pw[0];if(c.pw[1]<1)s.max=c.pw[1];o.plateWidth=Object.keys(s).length?s:null}
   if(k==="crowd"){if(dwHas(d,"crowdMin"))o.crowdMin=c.count;if(dwHas(d,"crowdHoldSec"))o.crowdHoldSec=c.hold}
   if(k==="abandoned"&&dwHas(d,"stillSec"))o.stillSec=c.stay;
+  // Рейки: пустой список снимает поле, расчёт по рейкам уходит, когда он включён или уже есть на сервере
+  if(dwRodsOn(d)){if(c.rods.length||d.levelingRods!=null)o.levelingRods=c.rods.length?c.rods.map(r=>({points:dwCopy(r.pts),heightM:r.h})):null;if(dwHas(d,"objectCalibration")&&(c.ocal||d.objectCalibration!=null))o.objectCalibration=c.ocal}
   // «Архив и показ» (0.13.0): уходит только значение не по умолчанию; возврат к умолчанию снимает поле (null в правке)
   if(c.arc)DW_ARC_F.forEach(([f,,,def])=>{if(DW_ARC_K.has(k)&&dwHas(d,f)&&c.arc[f]!==def)o[f]=c.arc[f]});
   // Тонкая настройка: поле семейства уходит, когда задано; снятое — null
@@ -277,7 +298,7 @@ function dwRng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;retu
 // Подпись состояния объекта: меняется, когда пришла новая версия детектора или поддетектора, или записи дочитаны
 function dwSig(d){return[hwVer.get(d.id),dwKindOf(d),d._row?1:0,dwSubUnits(d).map(s=>s.id+":"+hwVer.get(s.id)+(s._row?"r":"")).join(",")].join("|")}
 // Что сервер знает о записи, а пользователь не правит: всегда из свежей модели. Что только у окна (рамки размеров) — из черновика
-const DW_SRV=new Set(["zraw","zother","sensNo","sensDef"]),DW_UI=new Set(["minAt","maxAt"]);
+const DW_SRV=new Set(["zraw","zother","sensNo","sensDef"]),DW_UI=new Set(["minAt","maxAt","hsAt"]);
 // Черновик c поверх свежей модели, как hwFresh у карточки: поле, которое пользователь изменил (c ≠ base), остаётся из
 // черновика, остальное берёт свежее значение. Поддетекторы — по id: новый на сервере добавляется; ушедший с сервера уходит,
 // если пользователь его не трогал; удалённый пользователем остаётся удалённым; созданный в черновике остаётся.
@@ -457,17 +478,26 @@ function dwSceneInner(){
     <rect x="13" y="38" width="3" height="18" fill="#5b4632"/><ellipse cx="14.5" cy="34" rx="12" ry="11" fill="#3f6b45"/><ellipse cx="9" cy="40" rx="7" ry="6" fill="#4c7d52"/><ellipse cx="20" cy="29" rx="7" ry="6" fill="#4c7d52"/>`;
 }
 const dwP=([x,y])=>`${(x*DW_X).toFixed(1)},${(y*DW_Y).toFixed(1)}`;
-// dir "off" — направления нет в версии сервера (правило 2 версии профиля): только линия, без стрелки и сторон A и B
+// dir "off" — направления нет в версии сервера (правило 2 версии профиля): только линия, без стрелки и сторон A и B.
+// Пробелы F131, F132, F200, F201: линия из 2 и больше точек (zone.shape polyline). Стрелки направления — у каждого
+// отрезка, стороны A и B подписаны у каждого отрезка: так видно, куда «вперёд» на каждом изгибе. У выбранной линии детектора — «+» в середине каждого отрезка
 function dwLineSvg(l,dir,id,col,name){
-  const[a,b]=l.map(([x,y])=>[x*DW_X,y*DW_Y]),dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L;
-  const m=[(a[0]+b[0])/2,(a[1]+b[1])/2],s=7,p0=[m[0]-nx*s,m[1]-ny*s],p1=[m[0]+nx*s,m[1]+ny*s];
-  const head=(p,q)=>{const ux=(q[0]-p[0])/s/2,uy=(q[1]-p[1])/s/2;return`<path d="M${q[0]-ux*3-uy*2} ${q[1]-uy*3+ux*2} L${q[0]} ${q[1]} L${q[0]-ux*3+uy*2} ${q[1]-uy*3-ux*2}" fill="none" stroke="${col}" stroke-width=".9"/>`};
-  const arr=dir==="ba"?head(p1,p0):dir==="both"?head(p0,p1)+head(p1,p0):head(p0,p1);
-  const lb=(p,t)=>`<text class="dw-tx" x="${(p[0]+(p===p0?-nx:nx)*3).toFixed(1)}" y="${(p[1]+(p===p0?-ny:ny)*3+1).toFixed(1)}" text-anchor="middle">${t}</text>`;
-  return`<line class="dw-l" data-b="${id}" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${col}"/>
-    ${dir==="off"?"":`<line x1="${p0[0]}" y1="${p0[1]}" x2="${p1[0]}" y2="${p1[1]}" stroke="${col}" stroke-width=".9" stroke-dasharray="1.5 1"/>${arr}${lb(p0,"A")}${lb(p1,"B")}`}
-    ${name?`<text class="dw-tx" x="${(b[0]+1.5).toFixed(1)}" y="${(b[1]-1).toFixed(1)}">${escHtml(name)}</text>`:""}
-    ${dw.tool?"":[a,b].map((p,i)=>`<circle class="dw-hd" data-h="${id}:${i}" cx="${p[0]}" cy="${p[1]}" r="1.7" style="--c:${col}"/>`).join("")}`;
+  const P=l.map(([x,y])=>[x*DW_X,y*DW_Y]),s=7;
+  const head=(p,q)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1])||1,ux=(q[0]-p[0])/L,uy=(q[1]-p[1])/L;return`<path d="M${q[0]-ux*3-uy*2} ${q[1]-uy*3+ux*2} L${q[0]} ${q[1]} L${q[0]-ux*3+uy*2} ${q[1]-uy*3-ux*2}" fill="none" stroke="${col}" stroke-width=".9"/>`};
+  let dirs="";
+  if(dir!=="off")for(let i=0;i<P.length-1;i++){
+    const a=P[i],b=P[i+1],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L,ss=P.length>2?Math.min(s,L*.8):s,m=[(a[0]+b[0])/2,(a[1]+b[1])/2],p0=[m[0]-nx*ss,m[1]-ny*ss],p1=[m[0]+nx*ss,m[1]+ny*ss];
+    const arr=dir==="ba"?head(p1,p0):dir==="both"?head(p0,p1)+head(p1,p0):head(p0,p1);
+    const lb=(p,t,sg)=>`<text class="dw-tx" x="${(p[0]+sg*nx*3).toFixed(1)}" y="${(p[1]+sg*ny*3+1).toFixed(1)}" text-anchor="middle">${t}</text>`;
+    dirs+=`<line x1="${p0[0]}" y1="${p0[1]}" x2="${p1[0]}" y2="${p1[1]}" stroke="${col}" stroke-width=".9" stroke-dasharray="1.5 1"/>${arr}${lb(p0,"A",-1)+lb(p1,"B",1)}`;
+  }
+  const z=P[P.length-1],lsel=id==="line"&&dw.sel==="line",pk=id==="line"?"line:L":id;
+  const mids=lsel&&!dw.tool&&l.length<DW_PMAX?P.slice(0,-1).map((p,i)=>{const q=P[i+1],x=(p[0]+q[0])/2,y=(p[1]+q[1])/2;
+    return`<g class="dw-mid" data-m="line:L:${i}" style="--c:${col}"><title>${i18n("Добавить точку: щёлкнуть или тянуть")}</title><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.3"/><path d="M${(x-.75).toFixed(2)} ${y.toFixed(2)}h1.5M${x.toFixed(2)} ${(y-.75).toFixed(2)}v1.5"/></g>`}).join(""):"";
+  return`<polyline class="dw-l${lsel?" sel":""}" data-b="${id}" points="${P.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ")}" fill="none" stroke="${col}"/>
+    ${dirs}
+    ${name?`<text class="dw-tx" x="${(z[0]+1.5).toFixed(1)}" y="${(z[1]-1).toFixed(1)}">${escHtml(name)}</text>`:""}${mids}
+    ${dw.tool?"":P.map((p,i)=>{const on=dw.pt&&dw.pt.b===pk&&dw.pt.i===i;return`<circle class="dw-hd${on?" on":""}" data-h="${pk}:${i}" cx="${p[0]}" cy="${p[1]}" r="${on?2.3:1.7}" style="--c:${col}"/>`}).join("")}`;
 }
 // Правка точек зоны (пробел C2 против Axxon One). Точек — от 3 до 64: столько принимает схема вида det (extraZones)
 const DW_PMAX=64;
@@ -483,10 +513,40 @@ function dwMidSvg(pts,b,col){
 }
 // Многоугольник, который пользователь рисует щелчками: точки, стороны и сторона к курсору
 function dwPolySvg(){
-  const p=dw.poly,col=p.type==="ex"||p.type==="subx"?"var(--dw-ex)":p.type==="cal"?"var(--dw-cal)":p.type==="s2"?"var(--dw-s2)":"var(--dw-in)",all=p.q?[...p.pts,p.q]:p.pts,close=p.type!=="cal"&&p.pts.length>=3;
+  const p=dw.poly,col=p.type==="line"?"var(--dw-ln)":p.type==="ex"||p.type==="subx"?"var(--dw-ex)":p.type==="cal"?"var(--dw-cal)":p.type==="s2"?"var(--dw-s2)":"var(--dw-in)",all=p.q?[...p.pts,p.q]:p.pts,close=p.type!=="cal"&&p.type!=="line"&&p.pts.length>=3;
   return`<polyline class="dw-pl" points="${all.map(dwP).join(" ")}" style="--c:${col}"/>`+
     p.pts.map((q,i)=>`<circle class="dw-pd${i===0&&close?" first":""}" cx="${(q[0]*DW_X).toFixed(1)}" cy="${(q[1]*DW_Y).toFixed(1)}" r="${i===0&&close?2.2:1.3}" style="--c:${col}"/>`).join("");
 }
+// Пробелы F133, F202: передняя сторона — уголок от середины стороны к серединам соседних сторон, как в Axxon One
+// (веб-клиент, frontEdge.ts); пересечение границы — стрелки поперёк каждой стороны: внутрь, наружу или в обе стороны
+function dwZoneDecoSvg(a,col){
+  const P=a.pts.map(([x,y])=>[x*DW_X,y*DW_Y]),n=P.length;if(n<3)return"";
+  const at=i=>P[((i%n)+n)%n],mid=(p,q)=>[(p[0]+q[0])/2,(p[1]+q[1])/2];let h="";
+  if(a.front!=null&&a.front<n){
+    const f=a.front,m=mid(at(f),at(f+1)),pr=mid(at(f-1),at(f)),nx=mid(at(f+1),at(f+2)),p=at(f),q=at(f+1);
+    h+=`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="${col}" stroke-width="1.6" pointer-events="none"/>`;
+    h+=`<path d="M${pr[0].toFixed(1)} ${pr[1].toFixed(1)}L${m[0].toFixed(1)} ${m[1].toFixed(1)}L${nx[0].toFixed(1)} ${nx[1].toFixed(1)}" fill="none" stroke="${col}" stroke-width=".8" stroke-dasharray="2 1" pointer-events="none"/>`;
+    // Подпись «передняя» у середины стороны, внутри зоны: по одному уголку человек сторону не находит (проход за человека)
+    const cx=P.reduce((s,p)=>s+p[0],0)/n,cy=P.reduce((s,p)=>s+p[1],0)/n,dx=cx-m[0],dy=cy-m[1],L=Math.hypot(dx,dy)||1;
+    h+=`<text class="dw-tx" x="${(m[0]+dx/L*5).toFixed(1)}" y="${(m[1]+dy/L*5+1).toFixed(1)}" text-anchor="middle" style="fill:${col}">${i18n("передняя")}</text>`;
+  }
+  if(a.cross){
+    const inside=(x,y)=>{let r=false;for(let i=0,j=n-1;i<n;j=i++){const[xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)r=!r}return r};
+    // Стрелки — как у линии (dwLineSvg): пунктир поперёк стороны длиной до 14 единиц кадра, наконечник 3 × 2
+    const head=(p,q)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1])||1,ux=(q[0]-p[0])/L,uy=(q[1]-p[1])/L;return`<path d="M${(q[0]-ux*3-uy*2).toFixed(2)} ${(q[1]-uy*3+ux*2).toFixed(2)}L${q[0].toFixed(2)} ${q[1].toFixed(2)}L${(q[0]-ux*3+uy*2).toFixed(2)} ${(q[1]-uy*3-ux*2).toFixed(2)}" fill="none" stroke="${col}" stroke-width=".9"/>`};
+    // Короткая сторона (меньше 8 единиц) — без стрелок, но самая длинная сторона — всегда со стрелками: малая зона тоже показывает направление
+    const len=i=>Math.hypot(at(i+1)[0]-at(i)[0],at(i+1)[1]-at(i)[1]);let lg=0;for(let i=1;i<n;i++)if(len(i)>len(lg))lg=i;
+    for(let i=0;i<n;i++){
+      const p=at(i),q=at(i+1),L=len(i);if(L<8&&i!==lg)continue;
+      let nx=-(q[1]-p[1])/L,ny=(q[0]-p[0])/L;const m=mid(p,q);if(!inside(m[0]+nx*.5,m[1]+ny*.5)){nx=-nx;ny=-ny}
+      const s=Math.min(7,L*.4),o=[m[0]-nx*s,m[1]-ny*s],ii=[m[0]+nx*s,m[1]+ny*s];
+      h+=`<g pointer-events="none"><line x1="${o[0].toFixed(2)}" y1="${o[1].toFixed(2)}" x2="${ii[0].toFixed(2)}" y2="${ii[1].toFixed(2)}" stroke="${col}" stroke-width=".9" stroke-dasharray="1.5 1"/>${a.cross==="out"?head(ii,o):a.cross==="both"?head(o,ii)+head(ii,o):head(o,ii)}</g>`;
+    }
+  }
+  return h;
+}
+// Номера точек выбранной зоны: по ним человек находит «Сторону 2–3» в панели
+function dwPtNumSvg(pts){return pts.map((p,i)=>`<text class="dw-tx" x="${(p[0]*DW_X+2).toFixed(1)}" y="${(p[1]*DW_Y-1.6).toFixed(1)}" style="fill:var(--dw-ln)">${i+1}</text>`).join("")}
 function dwGeoSvg(d){
   const k=dwKindOf(d);if(dwNoFrame(d,k))return"";
   const c=dwC(d);let h="";
@@ -495,7 +555,8 @@ function dwGeoSvg(d){
   // Подсветку наведения на чип держит dw.foHov: перерисовка кадра её не теряет
   setTimeout(()=>{if(dw.foHov)dwFocusHov(dw.foHov)},0);
   // Правило 2 версии профиля: зону детектора, зону и направление поддетектора, которых нет в версии сервера, кадр не рисует
-  const zOff=nodeFieldOff(d,"zone"),sOff=(x,f)=>{if(!profHideSet.size)return false;const u=dwSubUnits(d).find(y=>y.id===x.id);return kindFieldOff(u?nodeKind(u):"subdet",f)};
+  // У счётчика людей и уровня воды своя фигура вместо зоны: зону окно не рисует и не отправляет
+  const zOff=k==="people"||k==="water"||nodeFieldOff(d,"zone"),sOff=(x,f)=>{if(!profHideSet.size)return false;const u=dwSubUnits(d).find(y=>y.id===x.id);return kindFieldOff(u?nodeKind(u):"subdet",f)};
   if(!zOff)c.areas.forEach(a=>{
     const ex=a.type==="ex";
     h+=`<polygon class="dw-a${ex?" ex":""}${a.type==="s2"?" s2":""}${dw.sel===a.id?" sel":""}${dd?" dim":""}" data-fo="det" data-b="area:${a.id}" points="${a.pts.map(dwP).join(" ")}"/>`;
@@ -503,9 +564,11 @@ function dwGeoSvg(d){
     const top=a.pts.reduce((m,p)=>p[1]<m[1]||(p[1]===m[1]&&p[0]<m[0])?p:m,a.pts[0]);
     h+=`<text class="dw-tx" x="${(top[0]*DW_X+1.5).toFixed(1)}" y="${(top[1]*DW_Y+4).toFixed(1)}">${escHtml(dwAreaName(a))}</text>`;
     const col=ex?"var(--dw-ex)":a.type==="s2"?"var(--dw-s2)":"var(--dw-in)";
+    if(a.type==="in")h+=dwZoneDecoSvg(a,col);
     if(!dw.tool){if(dw.sel===a.id)h+=dwMidSvg(a.pts,`area:${a.id}`,col);a.pts.forEach((p,i)=>h+=dwHdSvg(`area:${a.id}`,i,p,col,1.7))}
+    if(!dw.tool&&dw.sel===a.id)h+=dwPtNumSvg(a.pts);
   });
-  if(c.line&&!zOff)h+=dd?`<line class="dw-l dim" data-fo="det" x1="${c.line[0][0]*DW_X}" y1="${c.line[0][1]*DW_Y}" x2="${c.line[1][0]*DW_X}" y2="${c.line[1][1]*DW_Y}" stroke="var(--dw-ln)"/>`:dwLineSvg(c.line,c.dir,"line","var(--dw-ln)");
+  if(c.line&&!zOff)h+=dd?`<polyline class="dw-l dim" data-fo="det" points="${c.line.map(dwP).join(" ")}" fill="none" stroke="var(--dw-ln)"/>`:dwLineSvg(c.line,c.dir,"line","var(--dw-ln)",c.lmeta?.name);
   // Область калибровки скорости (speedCalibArea): углы тянут по одному, область — целиком
   const cal=dwCalOn(d)&&c.fine?.speedCalibArea;
   if(cal){
@@ -535,6 +598,7 @@ function dwGeoSvg(d){
         return`<text class="dw-tx" x="${(end?rx*DW_X:lx*DW_X+1).toFixed(1)}"${end?' text-anchor="end"':""} y="${(Math.min(ly*DW_Y+3.6,DW_Y-1)).toFixed(1)}" style="fill:var(--dw-ex)">${escHtml(i18n("Исключение")+" "+(j+1)+" · "+s.name)}</text>`})()}`;
       if(hd){if(dw.sel===b)h+=dwMidSvg(x.pts,b,"var(--dw-ex)");x.pts.forEach((q,k2)=>h+=dwHdSvg(b,k2,q,"var(--dw-ex)",1.5))}});
   });
+  h+=dwShapesSvg(d,k,c);
   // Рамки размеров — свой слой «Показать»: видны при любом фокусе чипов
   if(dw.lay.size&&DW_SIZE.has(k))["min","max"].forEach(m=>{
     const[w,hh]=c[m],[x,y]=c[m+"At"],X=(x-w/2)*DW_X,Y=(y-hh)*DW_Y;
@@ -662,7 +726,11 @@ function dwCmpHtml(d,C){
   const sw=n=>i18n(plural(n,"сработка|сработки|сработок"));
   const dl=fc==null?null:fc-nb;
   // Плитки: цвет полосы слева — тот же, что у ряда на шкале
-  const tile=(cls,l,n,s,x="")=>`<div class="dw-k ${cls}"><span class="dw-k-l">${l}</span><span class="dw-k-v"><b>${n}</b>${x}</span><span class="dw-k-s">${s}</span></div>`;
+  // Подпись под числом лежит поверх невидимой самой длинной подписи прогноза: плитки одной высоты в любом состоянии
+  const gh=[i18n("столько же, сколько с прежними настройками"),i18n("больше, чем с прежними настройками"),i18n("меньше, чем с прежними настройками"),i18n("Появится после «Применить»"),`${i18n("Появится через")} 30 ${i18n("с")}`,i18n("Применить настройки через план")].map(s=>`<span class="dw-k-gh" aria-hidden="true">${s}</span>`).join("");
+  // Заголовок плитки — так же, поверх невидимых заголовков всех состояний («Прогноз на» → «Итог за»)
+  const lgh=[i18n("Прежние настройки"),i18n("Текущие настройки"),i18n("Новые настройки"),`${i18n("Прогноз на")} ${per} ${i18n("мин")}`,`${i18n("Итог за")} ${per} ${i18n("мин")}`].map(s=>`<span class="dw-k-gh" aria-hidden="true">${s}</span>`).join("");
+  const tile=(cls,l,n,s,x="")=>`<div class="dw-k ${cls}"><span class="dw-k-l"><span>${l}</span>${lgh}</span><span class="dw-k-v"><b>${n}</b>${x||`<span class="dw-dl dw-k-gh" aria-hidden="true">±0</span>`}</span><span class="dw-k-s"><span>${s}</span>${gh}</span></div>`;
   const kpi=`<div class="dw-kpi">
     ${tile("b0",i18n(ap?"Прежние настройки":"Текущие настройки"),nb,`${sw(nb)} ${i18n("за")} ${per} ${i18n("мин")}`)}
     ${ap?tile("b1",i18n("Новые настройки"),after.length,`${sw(after.length)} ${i18n("за")} ${dwDur(el)}`):tile("b1 off",i18n("Новые настройки"),"—",i18n("Применить настройки через план"))}
@@ -847,6 +915,8 @@ function dwLicGo(id){
 }
 // ── План и «Применить»: как у карточки объекта (cardFootHtml → cardPlanOpen → очередь) ──
 const DW_DIR_RU={ab:"A → B",ba:"B → A",both:"В обе стороны"};
+const DW_CROSS_RU={"":"Нет","in":"Внутрь","out":"Наружу","both":"В обе стороны"};
+function dwFrontText(a){return a.front==null?i18n("Нет"):`${i18n("Сторона")} ${a.front+1}–${(a.front+1)%a.pts.length+1}`}
 function dwDiffRows(d){
   const c=dwC(d),s=dwSaved(d),out=[];
   const ne=(a,b)=>JSON.stringify(a)!==JSON.stringify(b),pc=v=>(v*100).toFixed(1).replace(/\.0$/,"");
@@ -860,8 +930,16 @@ function dwDiffRows(d){
     if(c.vc.on!==s.vc.on)row(["vc"],"Считать людей в помещении",i18n(s.vc.on?"вкл":"выкл"),i18n(c.vc.on?"вкл":"выкл"));
     if(c.vc.max!==s.vc.max)row(["vc"],"Порог людей в помещении",s.vc.max,c.vc.max);
     if(c.vc.start!==s.vc.start)row(["vc"],"Людей в помещении сейчас",s.vc.start,c.vc.start);
-  }else if(ne(c.areas,s.areas)){const a=zn(s.areas),b=zn(c.areas);row(["areas"],"Зоны",a,a===b?i18n("другие точки на кадре"):b)}
-  if(ne(c.line,s.line))row(["line"],"Линия A → B",s.line?i18n("есть"):"—",c.line?i18n("другие точки на кадре"):"—");
+  }else if(ne(c.areas,s.areas)){const a=zn(s.areas),b=zn(c.areas),pt=x=>JSON.stringify(x.map(y=>y.pts));if(a!==b||pt(c.areas)!==pt(s.areas))row(["areas"],"Зоны",a,a!==b?b:i18n("другие точки на кадре"))}
+  // Название, описание, передняя сторона и пересечение границы — строка плана на каждое поле зоны: человек видит, что уйдёт
+  if(dwKindOf(d)!=="visitors")c.areas.forEach(a=>{const o=s.areas.find(x=>x.id===a.id);if(!o)return;const zl=`${i18n("Зона")} «${dwAreaName(a)}»`;
+    if((o.name||"")!==(a.name||""))row(["areas"],`${zl}: ${i18n("название")}`,o.name||"—",a.name||"—");
+    if((o.desc||"")!==(a.desc||""))row(["areas"],`${zl}: ${i18n("описание")}`,o.desc||"—",a.desc||"—");
+    if(o.front!==a.front)row(["areas"],`${zl}: ${i18n("передняя сторона")}`,dwFrontText(o),dwFrontText(a));
+    if((o.cross||null)!==(a.cross||null))row(["areas"],`${zl}: ${i18n("пересечение границы")}`,i18n(DW_CROSS_RU[o.cross||""]),i18n(DW_CROSS_RU[a.cross||""]))});
+  if(ne(c.line,s.line))row(["line"],"Линия A → B",s.line?`${s.line.length} ${i18n(plural(s.line.length,"точка|точки|точек"))}`:"—",c.line?`${c.line.length} ${i18n(plural(c.line.length,"точка|точки|точек"))}, ${i18n("другие точки на кадре")}`:"—");
+  if(ne(c.lmeta?.name||"",s.lmeta?.name||""))row(["lmeta"],"Название линии",s.lmeta?.name||"—",c.lmeta?.name||"—");
+  if(ne(c.lmeta?.desc||"",s.lmeta?.desc||""))row(["lmeta"],"Описание линии",s.lmeta?.desc||"—",c.lmeta?.desc||"—");
   if(c.dir!==s.dir)row(["dir"],"Направление",i18n(DW_DIR_RU[s.dir]),i18n(DW_DIR_RU[c.dir]));
   const sz=(a,none)=>a[0]===none&&a[1]===none?i18n("без ограничения"):`${pc(a[0])} × ${pc(a[1])} % ${i18n("кадра")}`;
   if(ne(c.min,s.min))row(["min","minAt"],"Размер объекта не меньше",sz(s.min,0),sz(c.min,0));
@@ -875,6 +953,7 @@ function dwDiffRows(d){
   if(c.hold!==s.hold)row(["hold"],"Группа стоит дольше",`${s.hold} ${i18n("с")}`,`${c.hold} ${i18n("с")}`);
   if(c.stay!==s.stay)row(["stay"],"Предмет лежит дольше",`${s.stay} ${i18n("с")}`,`${c.stay} ${i18n("с")}`);
   nnDiffRows(d,dwKindOf(d),row);
+  dwShapeRows(d,c,s,row);
   // Тонкая настройка: поле семейства — строка плана, когда значение изменилось
   if(c.fine&&s.fine)DW_FINE.forEach(x=>{if(x.t==="stream"||!x.fam.includes(dwKindOf(d)))return;if(ne(c.fine[x.f],s.fine[x.f])){const t=v=>{const o={...c.fine};c.fine[x.f]=v;const r=dwFineText(d,x);c.fine=o;return r};row(["fine"],x.l,t(s.fine[x.f]),dwFineText(d,x))}});
   if(dwKindOf(d)==="meta")metaDiffRows(d,row);
@@ -922,6 +1001,8 @@ function dwSteps(n,cr){
   // Свойства детектора: что отличается от сохранённых. Зоны уходят вместе: zone — первая зона, extraZones — остальные
   const np=dwDetProps(c,k,n),pp=dwPropsPatch(np,dwDetProps(s,k,n));
   if("zone" in pp||"extraZones" in pp){pp.zone=np.zone;if("extraZones" in np)pp.extraZones=np.extraZones}
+  // Сервер сливает zone по JSON Merge Patch: поле, которое было у зоны и которого теперь нет (пустое название), уходит как null
+  const sz=dwDetProps(s,k,n).zone;if(pp.zone&&sz)Object.keys(sz).forEach(f=>{if(!(f in pp.zone))pp.zone[f]=null});
   if("zoneTo" in pp)pp.zoneTo=np.zoneTo;
   if(k==="meta")Object.assign(pp,metaPatch(n));
   const items=[],names=[],made=[];
@@ -1217,7 +1298,7 @@ const DW_FINE=[
   {f:"scanWindow",l:"Сканирующее окно",fam:["neural"],t:"wh",unit:"пикс.",help:"Сервер разбирает кадр окнами этого размера, чтобы найти мелкие и дальние объекты. Пустые поля выключают окно."},
   {f:"similarSearch",l:"Поиск похожих",fam:["neural"],t:"sw",def:false,help:"Трекер собирает признаки людей для поиска похожих. Нагрузка на сервер растёт."},
   {f:"similarTrackSec",l:"Время обработки похожих треков",fam:["neural"],t:"num",min:0,max:3600,def:0,unit:"с",dep:"similarSearch"},
-  {f:"humanSize",l:"Размер человека",fam:["crowd"],t:"whf",unit:"% кадра",help:"Средний размер человека в кадре. По нему детектор считает людей в группе. Пустые поля выключают калибровку."},
+  {f:"humanSize",l:"Размер человека",fam:["crowd"],t:"whf",own:true,unit:"% кадра",help:"Средний размер человека в кадре. По нему детектор считает людей в группе. Пустые поля выключают калибровку."},
   // Списки (пробел C17): свой раздел окна «Проверка по спискам», не «Тонкая настройка»
   {f:"checkLists",l:"Проверять по спискам",fam:["face","lpr"],t:"lst",own:true,def:false},
   {f:"lists",l:"Списки",fam:["face","lpr"],t:"lst",own:true},
@@ -1366,6 +1447,7 @@ function dwRefresh(){
   root.querySelectorAll("[data-dw-nolim]").forEach(el=>{el.hidden=!(el.dataset.dwNolim==="min"?dwNoMin(c):dwNoMax(c))});
   root.querySelectorAll("[data-dw-size]").forEach(el=>{if(el===document.activeElement)return;const[a,i]=el.dataset.dwSize.split(".");el.value=Math.round(c[a][+i]*1000)/10});
   root.querySelectorAll("[data-dw-pt]").forEach(el=>{if(el===document.activeElement)return;const[kd,zid,i,ax]=el.dataset.dwPt.split(":"),p=dwPtsOf(c,kd,zid)?.[+i];if(p)el.value=Math.round(p[+ax]*1000)/10});
+  dwShapeLive(root,c);
   const p=root.querySelector("[data-dw-prev]");if(p)p.innerHTML=dwPrevHtml(d);
   const s=root.querySelector("[data-dw-st]");if(s)s.innerHTML=dwStateHtml(d);
   root.querySelectorAll("[data-dw-sub]").forEach(el=>{const sb=c.subs.find(x=>x.id===el.dataset.dwSub),nn=el.querySelector(".dw-sub-n");if(sb&&nn&&sb.kind!=="mask")nn.textContent=`${dwEval(c,dwKindOf(d)).fires.filter(f=>f.sub===sb.id).length} ${i18n("сраб.")}`});
@@ -1456,8 +1538,9 @@ function dwSubCreate(did){
 function dwRevert(id){if(dw.sent[id])return;nnRevert(id);metaDrop(id);const d=detNodeOf(id);dw.cfg[id]=dwClone(dwSaved(d));if(dwCardRows(d).length)cardRestore();gear();toast("Консоль сбросила изменения")}
 // Рисование и правка на кадре: инструмент — протяжкой; без инструмента — точки и фигуры тянутся мышью
 function dwXY(st,e){const r=st.getBoundingClientRect();if(!r.width||!r.height)return null;return[+Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)).toFixed(4),+Math.min(1,Math.max(0,(e.clientY-r.top)/r.height)).toFixed(4)]}
-// Точки зоны: area — зона детектора, sub и sub2 — области поддетектора (у линии точек зоны нет)
+// Точки зоны: area — зона детектора, sub и sub2 — области поддетектора (line — точки линии детектора)
 function dwPtsOf(c,kd,id){
+  if(kd==="line")return c.line||null;
   if(kd==="area")return c.areas.find(x=>x.id===id)?.pts||null;
   if(kd==="subx")return dwSubX(c,id).x?.pts||null;
   const s=c.subs.find(x=>x.id===id);if(!s||s.kind==="line")return null;
@@ -1473,6 +1556,187 @@ const DW_ESC={is:()=>!!dwRoot()&&!!(dw.poly||dw.tool),off(){dw.poly=null;dw.tool
 onStart(()=>escLayerAdd(1550,DW_ESC));
 // Открыт слой выше окна детектора (диалог, меню, список): клавиши окна молчат
 function dwLayerAbove(){const i=ESC_LAYERS.indexOf(DW_ESC);return ESC_LAYERS.slice(0,i).some(x=>{try{return x.is()}catch(err){return false}})}
+// ── Фигуры на кадре (прототип 144, профиль vms.detector/1 1.15): нивелирные рейки, размер человека, сектора счётчика людей, шкала уровня воды ──
+// Рейка (C7, F199): вертикальный отрезок, первая точка — основание, вторая — верх, X у обеих общий; высота — в метрах.
+// Счётчик людей (peopleZone) и уровень воды (waterGauge) — профиль vms.detector/1 1.15
+const DW_ROD_MAX=32,DW_ROD_AT=[[.22,.95],[.5,.8],[.76,.92],[.36,.86],[.64,.98],[.12,.84]];
+// Основания реек на одной прямой — как sameLine сервера (api/profiles.js)
+function dwRodsLine(rods){const p=rods.map(r=>r.pts[0]);return p.length>=3&&p.every(q=>Math.abs((p[1][0]-p[0][0])*(q[1]-p[0][1])-(p[1][1]-p[0][1])*(q[0]-p[0][0]))<1e-9)}
+function dwRodsOn(d){const k=dwKindOf(d);return(k==="tracker"||k==="neural")&&!d.builtin&&dwHas(d,"levelingRods")}
+function dwRodsOf(d){return(d.levelingRods||[]).map(r=>({pts:dwCopy(r.points),h:r.heightM}))}
+// Углы лучей — от направления вверх по часовой стрелке, как в Axxon One (SectoredRectangle). «Вход» — от луча 1 до луча 2
+function dwPcDef(){return{rect:[[.3,.6],[.62,.97]],a:[270,90]}}
+function dwWlDef(){return{scale:[[.8,.26],[.84,.26],[.84,.62],[.8,.62]],top:[[.72,.34],[.92,.34]],bot:[[.72,.47],[.92,.47]],maxTop:20,minBot:0,step:1,visLo:0,visHi:1}}
+const dwM=v=>`${v} ${i18n("м")}`;
+// Объект → модель окна; нет поля — null: на кадре ничего, в панели — «Задать на кадре»
+function dwPcOf(d){const z=d.peopleZone;return z?.rect?.length===2?{rect:dwCopy(z.rect),a:(z.entryDeg||[270,90]).slice()}:null}
+// Отметка линии в единицах шкалы: верх шкалы — max, низ — min, по середине линии; шкала без высоты — null
+function dwWlLevel(w,l){const t=(w.scale[0][1]+w.scale[1][1])/2,b=(w.scale[2][1]+w.scale[3][1])/2,y=(l[0][1]+l[1][1])/2;return Math.abs(b-t)<1e-6?null:Math.round((w.minBot+(b-y)/(b-t)*(w.maxTop-w.minBot))*100)/100}
+function dwWlOf(d){const g=d.waterGauge;return g?.scale?.length===4?{scale:dwCopy(g.scale),top:dwCopy(g.eventLine),bot:dwCopy(g.warningLine),maxTop:g.max??20,minBot:g.min??0,step:g.step??1,visLo:g.visibleMin??0,visHi:g.visibleMax??1}:null}
+// Фигуры вида на кадре: рисует dwGeoSvg после зон
+function dwShapesSvg(d,k,c){
+  let h="";const X=p=>(p[0]*DW_X).toFixed(1),Y=p=>(p[1]*DW_Y).toFixed(1);
+  const hd=(id,p,col,t)=>dw.tool?"":`<circle class="dw-hd" data-h="${id}" cx="${X(p)}" cy="${Y(p)}" r="1.7" style="--c:${col}"><title>${i18n(t)}</title></circle>`;
+  const tx=(p,t,col,end)=>`<text class="dw-tx" x="${X(p)}" y="${Y(p)}"${end?' text-anchor="end"':""} style="fill:${col}">${escHtml(t)}</text>`;
+  if(dwRodsOn(d))c.rods.forEach((r,i)=>{
+    const[b,t]=r.pts,top=[b[0],t[1]],on=dw.sel===`rod:${i}`;
+    h+=`<line class="dw-rod${on?" sel":""}" data-b="rod:${i}" x1="${X(b)}" y1="${Y(b)}" x2="${X(b)}" y2="${Y(top)}"/>`
+      +`<line class="dw-rod-t" x1="${(b[0]*DW_X-1.6).toFixed(1)}" y1="${Y(b)}" x2="${(b[0]*DW_X+1.6).toFixed(1)}" y2="${Y(b)}"/>`
+      +tx([b[0]+.012,t[1]+.04],`${i18n("Рейка")} ${i+1} · ${dwM(r.h)}`,"var(--dw-cal)")
+      +hd(`rod:${i}:0`,b,"var(--dw-cal)","Основание рейки")+hd(`rod:${i}:1`,top,"var(--dw-cal)","Верх рейки");
+  });
+  const hs=k==="crowd"&&!d.builtin&&dwHas(d,"humanSize")?c.fine?.humanSize:null;
+  if(hs){const[w,hh]=hs,[x,y]=c.hsAt,x0=x-w/2,y0=y-hh;
+    h+=`<rect class="dw-hs" data-b="hs" x="${X([x0])}" y="${Y([0,y0])}" width="${(w*DW_X).toFixed(1)}" height="${(hh*DW_Y).toFixed(1)}"/>`
+      +tx([x0,y0-.015],i18n("Человек"),"var(--dw-ln)")+hd("hs:c",[x0+w,y0],"var(--dw-ln)","Тянуть угол, чтобы изменить размер");}
+  if(k==="people"&&c.pc){
+    const[[x0,y0],[x1,y1]]=c.pc.rect,cx=(x0+x1)/2*DW_X,cy=(y0+y1)/2*DW_Y,R=Math.min(Math.abs(x1-x0)*DW_X,Math.abs(y1-y0)*DW_Y)*.46;
+    const pt=(a,r=R)=>[cx+r*Math.sin(a*Math.PI/180),cy-r*Math.cos(a*Math.PI/180)],f=v=>v.toFixed(1);
+    const wedge=(a,b,cls,lb)=>{const s=((b-a)%360+360)%360||360,p=pt(a),q=pt(b),m=pt(a+s/2,R*.6);
+      return`<path class="dw-pcs ${cls}" d="M${f(cx)} ${f(cy)} L${f(p[0])} ${f(p[1])} A${f(R)} ${f(R)} 0 ${s>180?1:0} 1 ${f(q[0])} ${f(q[1])} Z"/><text class="dw-tx dw-pct" x="${f(m[0])}" y="${f(m[1]+1)}" text-anchor="middle">${i18n(lb)}</text>`};
+    const[a0,a1]=c.pc.a;
+    h+=`<rect class="dw-pcr${dw.sel==="pc"?" sel":""}" data-b="pc" x="${X([Math.min(x0,x1)])}" y="${Y([0,Math.min(y0,y1)])}" width="${(Math.abs(x1-x0)*DW_X).toFixed(1)}" height="${(Math.abs(y1-y0)*DW_Y).toFixed(1)}"/>`
+      +wedge(a0,a1,"in","Входят")+wedge(a1,a0,"out","Выходят")
+      +[a0,a1].map((a,i)=>{const p=pt(a);return`<line class="dw-pcl" x1="${f(cx)}" y1="${f(cy)}" x2="${f(p[0])}" y2="${f(p[1])}"/>`+(dw.tool?"":`<circle class="dw-hd" data-h="pc:a${i}" cx="${f(p[0])}" cy="${f(p[1])}" r="1.7" style="--c:var(--dw-ln)"><title>${i18n("Луч")} ${i+1}: ${a}°</title></circle>`)}).join("")
+      +tx([Math.min(x0,x1),Math.min(y0,y1)-.015],i18n("Счётчик людей"),"var(--dw-in)")
+      +hd("pc:c0",[x0,y0],"var(--dw-in)","Угол области")+hd("pc:c1",[x1,y1],"var(--dw-in)","Угол области");
+  }
+  if(k==="water"&&c.wl){
+    const w=c.wl,[p0,p1,p2,p3]=w.scale,L=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+    h+=`<polygon class="dw-wls${dw.sel==="wl:s"?" sel":""}" data-b="wl:s" points="${w.scale.map(dwP).join(" ")}"/>`;
+    for(let i=0;i<=10;i++){const l=L(p0,p3,i/10),r=L(l,L(p1,p2,i/10),i%5?.35:.7);h+=`<line class="dw-wlk" x1="${X(l)}" y1="${Y(l)}" x2="${X(r)}" y2="${Y(r)}"/>`}
+    h+=tx([p0[0],p0[1]-.015],i18n("Мерная шкала"),"var(--dw-cal)");
+    [["t",w.top,"ev","Верхняя линия: событие"],["b",w.bot,"warn","Нижняя линия: предупреждение"]].forEach(([n,l,cls,lb])=>{
+      h+=`<line class="dw-wll ${cls}${dw.sel==="wl:"+n?" sel":""}" data-b="wl:${n}" x1="${X(l[0])}" y1="${Y(l[0])}" x2="${X(l[1])}" y2="${Y(l[1])}"/>`
+        +tx([Math.min(l[0][0],l[1][0])-.01,(l[0][1]+l[1][1])/2+.012],`${i18n(lb)} · ${dwWlLevel(w,l)??"—"}`,cls==="ev"?"var(--dw-ex)":"var(--dw-s2)",true)});
+    w.scale.forEach((p,i)=>h+=hd(`wl:s:${i}`,p,"var(--dw-cal)","Угол шкалы"));
+    w.top.forEach((p,i)=>h+=hd(`wl:t:${i}`,p,"var(--dw-ex)","Конец верхней линии"));
+    w.bot.forEach((p,i)=>h+=hd(`wl:b:${i}`,p,"var(--dw-s2)","Конец нижней линии"));
+  }
+  return h;
+}
+// Протяжка фигуры: ручка (h) или вся фигура (b). Ответ — функция движения или null
+function dwShapeMove(d,c,h,b,p0){
+  const cl=v=>+Math.min(1,Math.max(0,v)).toFixed(4),key=h||b,[kd,a,i]=key.split(":");
+  const shift=(get,set)=>{const o=JSON.parse(JSON.stringify(get()));return q=>{const dx=q[0]-p0[0],dy=q[1]-p0[1];set(o.map(p=>[cl(p[0]+dx),cl(p[1]+dy)]))}};
+  if(kd==="rod"){const r=c.rods[+a];if(!r)return null;dw.sel=`rod:${a}`;
+    if(h&&i==="0")return q=>{const x=cl(q[0]),y=Math.max(.04,cl(q[1]));r.pts[0]=[x,y];r.pts[1]=[x,Math.min(r.pts[1][1],y-.03)]};
+    if(h&&i==="1")return q=>{r.pts[1]=[r.pts[0][0],Math.max(0,Math.min(cl(q[1]),r.pts[0][1]-.03))]};
+    return shift(()=>r.pts,v=>{r.pts=[v[0],[v[0][0],v[1][1]]]})}
+  if(kd==="hs"){const at=c.hsAt;dw.sel="hs";
+    if(h)return q=>{c.fine.humanSize=[Math.abs(q[0]-at[0])*2,at[1]-q[1]].map(x=>+Math.min(1,Math.max(.01,x)).toFixed(4))};
+    return shift(()=>[c.hsAt],v=>{c.hsAt=v[0]})}
+  if(kd==="pc"){if(!c.pc)return null;dw.sel="pc";
+    if(h&&a==="c0")return q=>{c.pc.rect[0]=[cl(q[0]),cl(q[1])]};
+    if(h&&a==="c1")return q=>{c.pc.rect[1]=[cl(q[0]),cl(q[1])]};
+    if(h&&(a==="a0"||a==="a1"))return q=>{const[[x0,y0],[x1,y1]]=c.pc.rect,dx=(q[0]-(x0+x1)/2)*DW_X,dy=(q[1]-(y0+y1)/2)*DW_Y;
+      c.pc.a[+a[1]]=(Math.round(Math.atan2(dx,-dy)*180/Math.PI)+360)%360};
+    return shift(()=>c.pc.rect,v=>{c.pc.rect=v})}
+  if(kd==="wl"){if(!c.wl)return null;const f={s:"scale",t:"top",b:"bot"}[a];if(!f)return null;dw.sel=`wl:${a}`;
+    if(h)return q=>{c.wl[f][+i]=[cl(q[0]),cl(q[1])]};
+    return shift(()=>c.wl[f],v=>{c.wl[f]=v})}
+  return null;
+}
+// ── Фигуры на кадре: разделы панели ──
+function dwRodsSec(d,c){
+  if(!dwRodsOn(d))return"";
+  const id=d.id,n=c.rods.length;
+  const sw=dwHas(d,"objectCalibration")?`<div class="dw-f"><label class="dw-swl"><span class="sw ${c.ocal?"on":""}" role="switch" aria-checked="${c.ocal}" ${onEv("click",["dwOcal",id])}></span>${i18n("Считать размер объектов по рейкам")}</label>${dwHelp("Детектор считает размер объекта в метрах по рейкам, а не по рамкам «Размер объекта».")}</div>`:"";
+  const warn=n&&n<3?`<div class="nt part" role="status" data-dw-rods-few>${i18n("Сервер не примет одну или две рейки. Добавить рейки, чтобы их было не меньше трёх, или удалить все рейки.")}</div>`
+    :dwRodsLine(c.rods)?`<div class="nt part" role="status" data-dw-rods-line>${i18n("Основания реек лежат на одной прямой: сервер не примет такие рейки. Сдвинуть основание одной рейки.")}</div>`
+    :c.ocal&&!n?`<div class="nt part" role="status" data-dw-rods-few>${i18n("Детектор не ведёт треки, пока реек меньше трёх. Добавить рейки или выключить расчёт по рейкам.")}</div>`:"";
+  const rows=c.rods.map((r,i)=>`<div class="dw-rod-r${dw.sel===`rod:${i}`?" on":""}" data-dw-rod="${i}"><button type="button" class="lk" ${onEv("click",["dwRodPick",id,i])}>${i18n("Рейка")} ${i+1}</button><span class="dw-in"><input type="number" min="0.1" max="10" step="0.1" value="${r.h}" aria-label="${i18n("Высота рейки")}" ${onEv("input",["dwRodH",id,i,onEv.value])}><span>${i18n("м")}</span></span><button type="button" class="btn s dw-del" aria-label="${i18n("Удалить рейку")}" data-tip="${i18n("Удалить рейку")}" ${onEv("click",["dwRodDel",id,i])}>${lu("trash",14)}</button></div>`).join("");
+  const add=n<DW_ROD_MAX?`<button type="button" class="btn s" data-dw-rod-add ${onEv("click",["dwRodAdd",id])}>${lu("plus",14)}${i18n("Рейка")}</button>`:"";
+  return dwSec("Калибровка перспективы",sw+warn+dwHelp("Рейка — объект известной высоты в кадре. Поставить основание рейки на землю, а верх — на верх объекта, и ввести высоту. Рейки ставят в разных местах кадра, ближе к камере и дальше. Основания не должны лежать на одной прямой.")
+    +(n?`<div class="dw-rods">${rows}</div>`:`<p class="sub">${i18n("Реек нет.")}</p>`)+`<div class="dw-row">${add}</div>`,"",` data-dw-rods-sec`);
+}
+function dwOcal(id){const d=detNodeOf(id);if(!d||dwRoRefuse(id))return;const c=dwC(d);c.ocal=!c.ocal;gear()}
+function dwRodPick(id,i){dw.sel=`rod:${i}`;gear()}
+function dwRodAdd(id){
+  const d=detNodeOf(id);if(!d||dwRoRefuse(id))return;const c=dwC(d),n=c.rods.length;if(n>=DW_ROD_MAX)return;
+  // Места по умолчанию: основания не на одной прямой (иначе сервер откажет: collinear), дальняя рейка короче
+  const at=DW_ROD_AT[n%DW_ROD_AT.length],x=+(at[0]+Math.floor(n/DW_ROD_AT.length)*.03).toFixed(3),y=at[1],hh=+(.12+(y-.75)*.9).toFixed(3);
+  c.rods.push({pts:[[x,y],[x,+(y-hh).toFixed(3)]],h:1.7});dw.sel=`rod:${n}`;gear();dwStageShow();
+}
+function dwRodDel(id,i){const d=detNodeOf(id);if(!d||dwRoRefuse(id))return;dwC(d).rods.splice(i,1);dw.sel=null;gear()}
+function dwRodH(id,i,v){
+  const n=Math.round(+v*10)/10,d=detNodeOf(id);if(!d||v===""||!Number.isFinite(n)||n<.1||n>10)return;
+  const r=dwC(d).rods[i];if(!r)return;r.h=n;dwPaintGeo();dwSoon();
+}
+function dwHsSec(d,c){
+  if(dwKindOf(d)!=="crowd"||d.builtin||!dwHas(d,"humanSize"))return"";
+  const id=d.id,v=c.fine?.humanSize,pc=n=>n==null?"":Math.round(n*1000)/10,a=v||[null,null];
+  return dwSec("Размер человека",`<div class="dw-f" data-dw-fine="humanSize"><div class="dw-sz-r"><span>${i18n("Ширина × высота")}</span><span class="dw-in"><input type="number" min="0" max="100" step="0.5" value="${pc(a[0])}" placeholder="—" aria-label="${i18n("Ширина")}" data-dw-hs-i="0" ${onEv("input",["dwFineWh",id,"humanSize",0,onEv.value])}><span>×</span><input type="number" min="0" max="100" step="0.5" value="${pc(a[1])}" placeholder="—" aria-label="${i18n("Высота")}" data-dw-hs-i="1" ${onEv("input",["dwFineWh",id,"humanSize",1,onEv.value])}><span>% ${i18n("кадра")}</span></span></div>
+    ${dwHelp(v?"Средний человек в кадре. По этому размеру детектор считает людей в группе. Чтобы изменить размер, тянуть угол рамки на кадре.":"Размер не задан: детектор считает людей без калибровки. Задать средний размер человека в кадре.")}
+    <div class="dw-row">${v?`<button type="button" class="btn s" data-dw-hs-off ${onEv("click",["dwHsSet",id,0])}>${lu("trash",14)}${i18n("Убрать с кадра")}</button>`:`<button type="button" class="btn s" data-dw-hs-on ${onEv("click",["dwHsSet",id,1])}>${lu("plus",14)}${i18n("Задать на кадре")}</button>`}</div></div>`,"",` data-dw-hs-sec`);
+}
+// Новая фигура выбрана и видна: кадр уходит вверх при прокрутке формы, без этого «Задать на кадре» не даёт видимого отклика
+function dwStageShow(){requestAnimationFrame(()=>document.getElementById("main")?.querySelector(".dw-stage")?.scrollIntoView({block:"nearest"}))}
+function dwHsSet(id,on){const d=detNodeOf(id);if(!d||dwRoRefuse(id))return;dwFinePut(d,"humanSize",on?[.05,.28]:null);dw.sel=on?"hs":null;gear();if(on)dwStageShow()}
+// Нет поля — пояснение и «Задать на кадре»; есть — «Убрать с кадра» под полями
+function dwShapeBtn(id,f,on,what){return`<div class="dw-row">${on?`<button type="button" class="btn s" data-dw-shape-off="${f}" ${onEv("click",["dwShapeSet",id,f,0])}>${lu("trash",14)}${i18n("Убрать с кадра")}</button>`:`<button type="button" class="btn s" data-dw-shape-on="${f}" ${onEv("click",["dwShapeSet",id,f,1])}>${lu("plus",14)}${i18n("Задать на кадре")}</button>`}</div>`}
+function dwShapeSet(id,f,on){const d=detNodeOf(id);if(!d||dwRoRefuse(id))return;const c=dwC(d);c[f]=on?(f==="pc"?dwPcDef():dwWlDef()):null;dw.sel=on?(f==="pc"?"pc":"wl:s"):null;gear();if(on)dwStageShow()}
+function dwPcHtml(d,c){
+  if(!c.pc)return`<p class="sub" data-dw-pc-none>${i18n("Прямоугольника нет: счётчик не считает людей. Задать прямоугольник и сектора на кадре.")}</p>`+dwShapeBtn(d.id,"pc",false);
+  const id=d.id,[a0,a1]=c.pc.a,num=(i,v,l)=>`<span class="dw-in"><input type="number" min="0" max="359" value="${v}" aria-label="${i18n(l)}" ${onEv("input",["dwPcA",id,i,onEv.value])}><span>°</span></span>`;
+  return`<div class="dw-f"><div class="dw-sz-r"><span class="dw-pc-k in">${i18n("Сектор «Вход»")}</span><span class="dw-in-g">${num(0,a0,"Луч 1")} – ${num(1,a1,"Луч 2")}</span></div>
+    <div class="dw-sz-r"><span class="dw-pc-k out">${i18n("Сектор «Выход»")}</span><span class="sub" data-dw-pc-out>${a1}° – ${a0}°</span></div>
+    <div data-dw-shape-warn="pc">${dwShapeWarn(c,"pc")}</div>
+    ${dwHelp("Счётчик считает людей, которые проходят через прямоугольник. Человек идёт в направлении сектора «Вход» — это вход, в направлении сектора «Выход» — выход. Сектор «Вход» идёт от луча 1 до луча 2 по часовой стрелке. Угол луча — от направления вверх по часовой стрелке. Лучи и углы прямоугольника тянуть мышью на кадре.")}</div>`+dwShapeBtn(id,"pc",true);
+}
+function dwPcA(id,i,v){const n=Math.round(+v),d=detNodeOf(id);if(!d||v===""||!Number.isFinite(n))return;dwC(d).pc.a[i]=((n%360)+360)%360;dwPaintGeo();dwSoon()}
+const DW_WL_F=[["maxTop","Наибольшее значение шкалы",-1000,1000,"any"],["minBot","Наименьшее значение шкалы",-1000,1000,"any"],["step","Цена деления",.001,1000,"any"],["visLo","Видимый низ шкалы",-1000,1000,"any"],["visHi","Видимый верх шкалы",-1000,1000,"any"]];
+function dwWlHtml(d,c){
+  if(!c.wl)return`<p class="sub" data-dw-wl-none>${i18n("Шкалы нет: детектор не меряет уровень воды. Задать шкалу и линии на кадре.")}</p>`+dwShapeBtn(d.id,"wl",false);
+  const id=d.id,w=c.wl;
+  return`<div class="dw-f"><div class="dw-wl-k"><span class="dw-wl-sw ev"></span>${i18n("Вода выше верхней линии — событие.")}</div><div class="dw-wl-k"><span class="dw-wl-sw warn"></span>${i18n("Вода выше нижней линии — предупреждение.")}</div>
+    ${dwHelp("Поставить четыре угла шкалы по мерной рейке в кадре. Линию тянуть за конец или за середину, или ввести её отметку: консоль ставит линию на эту отметку шкалы.")}</div>
+    ${[["top","Отметка верхней линии"],["bot","Отметка нижней линии"]].map(([n,l])=>`<div class="dw-f dw-num" data-dw-wl-lv="${n}"><label>${i18n(l)}</label><span class="dw-in"><input type="number" step="any" min="${Math.min(w.minBot,w.maxTop)}" max="${Math.max(w.minBot,w.maxTop)}" value="${dwWlLevel(w,w[n])??""}" ${onEv("input",["dwWlLv",id,n,onEv.value])}></span></div>`).join("")}
+    ${DW_WL_F.map(([k,l,mn,mx,st])=>`<div class="dw-f dw-num" data-dw-wl="${k}"><label>${i18n(l)}</label><span class="dw-in"><input type="number" min="${mn}" max="${mx}" step="${st}" value="${w[k]}" ${onEv("input",["dwWlN",id,k,onEv.value])}></span></div>`).join("")}
+    <div data-dw-shape-warn="wl">${dwShapeWarn(c,"wl")}</div>
+    ${dwHelp("Значения — в единицах шкалы, как на рейке в кадре. Видимый низ и верх — значения, которые видно в кадре при обычном уровне воды.")}${dwShapeBtn(id,"wl",true)}`;
+}
+// Отказы сервера до «Применить»: равные лучи, прямоугольник без ширины, границы шкалы (profiles.js, detB2Err)
+function dwShapeWarn(c,f){
+  const w=t=>`<div class="nt part" role="status">${i18n(t)}</div>`;
+  if(f==="pc"&&c.pc){const[[x0,y0],[x1,y1]]=c.pc.rect;return(c.pc.a[0]===c.pc.a[1]?w("Лучи совпадают: секторов нет, сервер не примет. Повернуть один луч."):"")+(x0===x1||y0===y1?w("У прямоугольника нет ширины или высоты: сервер не примет. Растянуть прямоугольник."):"")}
+  if(f==="wl"&&c.wl)return(c.wl.minBot>=c.wl.maxTop?w("Наименьшее значение шкалы не меньше наибольшего: сервер не примет."):"")+(c.wl.visLo>c.wl.visHi?w("Видимый низ шкалы выше видимого верха: сервер не примет."):"");
+  return"";
+}
+// Поля панели идут за кадром: размер человека при перетаскивании, сектор «Выход», отметки линий, предупреждения
+function dwShapeLive(root,c){
+  const hs=c.fine?.humanSize;root.querySelectorAll("[data-dw-hs-i]").forEach(el=>{if(el!==document.activeElement&&hs)el.value=Math.round(hs[+el.dataset.dwHsI]*1000)/10});
+  const po=root.querySelector("[data-dw-pc-out]");if(po&&c.pc)po.textContent=`${c.pc.a[1]}° – ${c.pc.a[0]}°`;
+  const w=c.wl;if(w)root.querySelectorAll("[data-dw-wl-lv] input").forEach(el=>{if(el===document.activeElement)return;const v=dwWlLevel(w,w[el.closest("[data-dw-wl-lv]").dataset.dwWlLv]);el.value=v??"";el.min=Math.min(w.minBot,w.maxTop);el.max=Math.max(w.minBot,w.maxTop)});
+  root.querySelectorAll("[data-dw-shape-warn]").forEach(el=>{const h=dwShapeWarn(c,el.dataset.dwShapeWarn);if(el.innerHTML!==h)el.innerHTML=h});
+}
+function dwWlLv(id,n,v){
+  const d=detNodeOf(id),x=+v;if(!d||v===""||!Number.isFinite(x)||dwRoRefuse(id))return;const w=dwC(d).wl;if(!w||!w[n]||w.maxTop===w.minBot)return;
+  const t=(w.scale[0][1]+w.scale[1][1])/2,b=(w.scale[2][1]+w.scale[3][1])/2,y=+Math.min(1,Math.max(0,b-(x-w.minBot)/(w.maxTop-w.minBot)*(b-t))).toFixed(4);
+  w[n]=w[n].map(p=>[p[0],y]);dwSoon();
+}
+function dwWlN(id,k,v){const x=DW_WL_F.find(y=>y[0]===k),n=+v,d=detNodeOf(id);if(!d||!x||v===""||!Number.isFinite(n)||n<x[2]||n>x[3])return;dwC(d).wl[k]=n;dwSoon()}
+// Строки плана фигур: рейки и расчёт по рейкам, сектора счётчика людей, шкала уровня воды
+function dwShapeRows(d,c,s,row){
+  const ne=(a,b)=>JSON.stringify(a)!==JSON.stringify(b),k=dwKindOf(d);
+  if(dwRodsOn(d)){
+    const t=a=>a.length?`${a.length} ${i18n(plural(a.length,"рейка|рейки|реек"))}`:"—";
+    if(ne(c.rods,s.rods))row(["rods"],"Рейки калибровки",t(s.rods),t(c.rods)===t(s.rods)?i18n("другие точки или высоты"):t(c.rods));
+    if(c.ocal!==s.ocal)row(["ocal"],"Размер объектов по рейкам",i18n(s.ocal?"вкл":"выкл"),i18n(c.ocal?"вкл":"выкл"));
+  }
+  if(k==="people"&&ne(c.pc,s.pc)&&(!c.pc||!s.pc))row(["pc"],"Прямоугольник и сектора",s.pc?i18n("есть"):"—",c.pc?i18n("консоль добавит"):"—");
+  else if(k==="people"&&c.pc&&s.pc){
+    if(ne(c.pc.rect,s.pc.rect))row(["pc"],"Область счётчика",i18n("есть"),i18n("другие точки на кадре"));
+    if(ne(c.pc.a,s.pc.a))row(["pc"],"Сектор «Вход»",`${s.pc.a[0]}°–${s.pc.a[1]}°`,`${c.pc.a[0]}°–${c.pc.a[1]}°`);
+  }
+  if(k==="water"&&ne(c.wl,s.wl)&&(!c.wl||!s.wl))row(["wl"],"Шкала и линии",s.wl?i18n("есть"):"—",c.wl?i18n("консоль добавит"):"—");
+  else if(k==="water"&&c.wl&&s.wl){
+    [["scale","Мерная шкала"],["top","Верхняя линия"],["bot","Нижняя линия"]].forEach(([f,l])=>{if(!ne(c.wl[f],s.wl[f]))return;
+      const a=f==="scale"?null:dwWlLevel(s.wl,s.wl[f]),b=f==="scale"?null:dwWlLevel(c.wl,c.wl[f]);
+      if(a!=null&&b!=null&&a!==b)row(["wl"],f==="top"?"Отметка верхней линии":"Отметка нижней линии",a,b);else row(["wl"],l,i18n("есть"),i18n("другие точки на кадре"))});
+    DW_WL_F.forEach(([f,l])=>{if(c.wl[f]!==s.wl[f])row(["wl"],l,s.wl[f],c.wl[f])});
+  }
+}
 // ── Срез «Детекторы»: главный объект — детектор ──────────────────────────────
 // Строка перечня (DeviceRow) не называет вид, зону и модель камеры, поэтому список читает полные записи
 // детекторов и их камер; на большом домене это много запросов (нужен запрос к API).
@@ -1701,8 +1965,9 @@ function treeDetKinds(){
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({detFacet,detFacetClear,detFacetMore,detFromCam,detKindPick,detOpen,detSort,detSrvAdd,detSubOpen,detSubToggle,
   detToCam,dwApply,dwArcGoKeep,dwArcSet,dwCalDraw,dwClass,dwDir,dwFineNum,dwFineQuad,dwFineRng,dwFineSet,dwFineSw,
-  dwFineToggle,dwFineWh,dwFocusHov,dwLicGo,dwPer,dwPlan,dwPtabSet,dwPv,dwRevert,dwSet,dwSubBack,dwSubCreate,dwSubDel,
-  dwSubMenu,dwSubOn,dwSubPick,dwSubTreeDel,dwSubTreeOn,lstKindSet,lstPick});
+  dwFineToggle,dwFineWh,dwFocusHov,dwHsSet,dwLicGo,dwOcal,dwPcA,dwPer,dwPlan,dwPtabSet,dwPv,dwRevert,dwRodAdd,
+  dwRodDel,dwRodH,dwRodPick,dwSet,dwShapeSet,dwSubBack,dwSubCreate,dwSubDel,dwSubMenu,dwSubOn,dwSubPick,dwSubTreeDel,
+  dwSubTreeOn,dwWlLv,dwWlN,lstKindSet,lstPick});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {app,DET_SRV_KINDS,detSrvObj,domainFilterSet,group,i18n,ic,locName,lu,onEv,onReg,onStart,open,searchMatchCache,
   sel,selFolder,selSet,slice,sysSet,tabSet,treeAnchorSet,treeMatchCache,treeSel,TW_OPEN,TW_SHUT,WIZ,
@@ -1745,24 +2010,28 @@ export {camTreeCtx,detAll,detBackCam,detBackSet,detCols,detEnter,detF,detFacet,d
   detFacetPaint,detFound,detFromCam,detKindChk,detKindIds,detKindLabel,detKindPick,detListHtml,detListOn,detLoad,
   detLoadState,detNeedsLine,detOpen,detPlaceText,detRowHtml,detRows,detScope,detSort,detSorted,detSortKey,detSrvAdd,
   detStateHtml,detStateWord,detSubOpen,detSubRowsHtml,detSubToggle,detToCam,detZoneText,dl,DL_COL,DL_DIMS,DL_SORT,dw,
-  DW_ALL,DW_ARC_F,DW_ARC_K,DW_CLS,DW_CODES,DW_DIR_RU,DW_ESC,DW_FINE,DW_FINE_KEY,DW_KINDS,DW_PIX,DW_PMAX,DW_SIZE,
-  DW_SRV,DW_SUB_OK,DW_SUBC,DW_SUBH,DW_SUBK,DW_SUBN,DW_SUBP,DW_T,DW_T0,DW_UI,DW_X,DW_Y,dwApply,dwArcDays,dwArcDomain,
-  dwArcGoKeep,dwArcHas,dwArcHtml,dwArcOf,dwArcSet,dwArcSw,dwAreaName,dwAt,dwBarHtml,dwBusy,dwC,dwCalDraw,dwCalOn,
-  dwCardRows,dwChanged,dwChecks,dwChips,dwClass,dwClock,dwClone,dwCls,dwCmpData,dwCmpHtml,dwCmpStripHtml,dwCopy,
-  dwCross,dwD,dwDetProps,dwDiffRows,dwDir,dwDirHtml,dwDirOk,dwDur,dwEval,dwFail,dwFineChanged,dwFineCount,
-  dwFineCountPaint,dwFineFieldHtml,dwFineGet,dwFineHtml,dwFineList,dwFineNum,dwFineOpenGet,dwFinePut,dwFineQuad,
-  dwFineRng,dwFineSet,dwFineSw,dwFineText,dwFineToggle,dwFineWh,dwFireColor,dwFireLabel,dwFiresIn,dwFocusHov,
-  dwFocusKey,dwFootHtml,dwFromUnit,dwGeoSvg,dwHas,dwHasSubs,dwHdSvg,dwHelp,dwHidden,dwIn,dwKindOf,dwLayerAbove,
-  dwLicGo,dwLicHtml,dwLineSvg,dwListsText,dwLoaded,dwMasked,dwMidSvg,dwNoFrame,dwNoMax,dwNoMin,dwNum,dwObjFires,
-  dwObjSvg,dwP,dwPaintGeo,dwPaintObj,dwPer,dwPlan,dwPolyOf,dwPolySvg,dwPrevHtml,dwPropsPatch,dwPtab,dwPtabSet,dwPtsOf,
-  dwPv,dwPwText,dwRange,dwRebase,dwRefresh,dwRevert,dwRng,dwRoot,dwRoRefuse,dwRun,dwSaved,dwScene,dwSceneCache,
-  dwSceneInner,dwSceneSvg,dwSec,dwSensDef,dwSensUi,dwSet,dwSide,dwSig,dwSilSvg,dwSizeHtml,dwSoon,dwStateHtml,dwSteps,
-  dwStripHtml,dwSubBack,dwSubCreate,dwSubCtx,dwSubDel,dwSubFromUnit,dwSubHost,dwSubMenu,dwSubNew,dwSubOf,dwSubOkKey,
-  dwSubOkLoad,dwSubOkOf,dwSubOn,dwSubPick,dwSubProps,dwSubsEnsure,dwSubsOk,dwSubStep,dwSubToolDrop,dwSubTreeDel,
-  dwSubTreeOn,dwSubUnits,dwSubX,dwSync,dwThumb,dwVcProps,dwVcSec,dwWhenList,dwWhy,dwXY,facetHit,facetRowsHtml,
-  isSubdetKind,listsTabHtml,LST_COMBO_MS,LST_KINDS,LST_LAT,LST_PL,LST_SRC,LST_T,lstById,lstComboFetch,lstComboRows,
-  lstCount,lstEnsure,lstEnt,lstEntGet,lstEntLast,lstEntNm,lstEntOne,lstEntPath,lstEntriesCard,lstEntriesSrv,lstEntRow,
-  lstEntryOpts,lstEntText,lstKindOfDet,lstKindSet,lstNum,lstOf,lstOn,lstPick,lstPlateKeys,lstRowHtml,lstStore,
-  lstUsers,lstWhen,META_BASE,META_DEF,META_DRAFT,META_LBL,META_UNIT,metaDiffRows,metaDrop,metaPatch,metaQs,metaRebase,
-  metaSaved,metaVal,nn,NN_FILES,NN_PROC,NN_STDK,nnBase,nnCommit,nnD,nnDiffRows,nnFile,nnInit,nnPickText,nnProblem,
-  nnProcName,nnRevert,nnS,nnSlotOf,recExtList,recExtName,scopeBlockHtml,treeDetKinds};
+  DW_ALL,DW_ARC_F,DW_ARC_K,DW_CLS,DW_CODES,DW_CROSS_RU,DW_DIR_RU,DW_ESC,DW_FINE,DW_FINE_KEY,DW_KINDS,DW_PIX,DW_PMAX,
+  DW_ROD_AT,DW_ROD_MAX,DW_SIZE,DW_SRV,DW_SUB_OK,DW_SUBC,DW_SUBH,DW_SUBK,DW_SUBN,DW_SUBP,DW_T,DW_T0,DW_UI,DW_WL_F,DW_X,
+  DW_Y,dwApply,dwArcDays,dwArcDomain,dwArcGoKeep,dwArcHas,dwArcHtml,dwArcOf,dwArcSet,dwArcSw,dwAreaName,dwAt,
+  dwBarHtml,dwBusy,dwC,dwCalDraw,dwCalOn,dwCardRows,dwChanged,dwChecks,dwChips,dwClass,dwClock,dwClone,dwCls,
+  dwCmpData,dwCmpHtml,dwCmpStripHtml,dwCopy,dwCross,dwD,dwDetProps,dwDiffRows,dwDir,dwDirHtml,dwDirOk,dwDur,dwEval,
+  dwFail,dwFineChanged,dwFineCount,dwFineCountPaint,dwFineFieldHtml,dwFineGet,dwFineHtml,dwFineList,dwFineNum,
+  dwFineOpenGet,dwFinePut,dwFineQuad,dwFineRng,dwFineSet,dwFineSw,dwFineText,dwFineToggle,dwFineWh,dwFireColor,
+  dwFireLabel,dwFiresIn,dwFocusHov,dwFocusKey,dwFootHtml,dwFromUnit,dwFrontText,dwGeoSvg,dwHas,dwHasSubs,dwHdSvg,
+  dwHelp,dwHidden,dwHsSec,dwHsSet,dwIn,dwKindOf,dwLayerAbove,dwLicGo,dwLicHtml,dwLineSvg,dwListsText,dwLoaded,dwM,
+  dwMasked,dwMidSvg,dwNoFrame,dwNoMax,dwNoMin,dwNum,dwObjFires,dwObjSvg,dwOcal,dwP,dwPaintGeo,dwPaintObj,dwPcA,
+  dwPcDef,dwPcHtml,dwPcOf,dwPer,dwPlan,dwPolyOf,dwPolySvg,dwPrevHtml,dwPropsPatch,dwPtab,dwPtabSet,dwPtNumSvg,dwPtsOf,
+  dwPv,dwPwText,dwRange,dwRebase,dwRefresh,dwRevert,dwRng,dwRodAdd,dwRodDel,dwRodH,dwRodPick,dwRodsLine,dwRodsOf,
+  dwRodsOn,dwRodsSec,dwRoot,dwRoRefuse,dwRun,dwSaved,dwScene,dwSceneCache,dwSceneInner,dwSceneSvg,dwSec,dwSensDef,
+  dwSensUi,dwSet,dwShapeBtn,dwShapeLive,dwShapeMove,dwShapeRows,dwShapeSet,dwShapesSvg,dwShapeWarn,dwSide,dwSig,
+  dwSilSvg,dwSizeHtml,dwSoon,dwStageShow,dwStateHtml,dwSteps,dwStripHtml,dwSubBack,dwSubCreate,dwSubCtx,dwSubDel,
+  dwSubFromUnit,dwSubHost,dwSubMenu,dwSubNew,dwSubOf,dwSubOkKey,dwSubOkLoad,dwSubOkOf,dwSubOn,dwSubPick,dwSubProps,
+  dwSubsEnsure,dwSubsOk,dwSubStep,dwSubToolDrop,dwSubTreeDel,dwSubTreeOn,dwSubUnits,dwSubX,dwSync,dwThumb,dwVcProps,
+  dwVcSec,dwWhenList,dwWhy,dwWlDef,dwWlHtml,dwWlLevel,dwWlLv,dwWlN,dwWlOf,dwXY,dwZoneDecoSvg,dwZoneMetaOf,
+  dwZoneMetaPut,facetHit,facetRowsHtml,isSubdetKind,listsTabHtml,LST_COMBO_MS,LST_KINDS,LST_LAT,LST_PL,LST_SRC,LST_T,
+  lstById,lstComboFetch,lstComboRows,lstCount,lstEnsure,lstEnt,lstEntGet,lstEntLast,lstEntNm,lstEntOne,lstEntPath,
+  lstEntriesCard,lstEntriesSrv,lstEntRow,lstEntryOpts,lstEntText,lstKindOfDet,lstKindSet,lstNum,lstOf,lstOn,lstPick,
+  lstPlateKeys,lstRowHtml,lstStore,lstUsers,lstWhen,META_BASE,META_DEF,META_DRAFT,META_LBL,META_UNIT,metaDiffRows,
+  metaDrop,metaPatch,metaQs,metaRebase,metaSaved,metaVal,nn,NN_FILES,NN_PROC,NN_STDK,nnBase,nnCommit,nnD,nnDiffRows,
+  nnFile,nnInit,nnPickText,nnProblem,nnProcName,nnRevert,nnS,nnSlotOf,recExtList,recExtName,scopeBlockHtml,
+  treeDetKinds};

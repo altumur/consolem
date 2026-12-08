@@ -28,7 +28,7 @@ export function useRowMenu() {
     if (node.group) {
       const place = groupPlace(id);
       if (place?.group !== "unalloc" || !canAddServers(system)) return [];
-      return [menuItem("servers", t("addto.serversMenu"), () => openAddServers(place.domainId), { icon: "plus" })];
+      return [menuItem("servers", t("addto.serversMenu"), () => openAddServers(place.ownerId), { icon: "plus" })];
     }
     if (marked.size > 1 && marked.has(id)) {
       const ids = [...marked];

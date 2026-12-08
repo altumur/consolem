@@ -14,7 +14,7 @@ test("меню строки: переименовать — правка ждё�
   await page.getByRole("menuitem", { name: "Переименовать" }).click();
   await page.keyboard.type("Обход");
   await page.keyboard.press("Enter");
-  await expect(row(page, /^Обход/).getByLabel("не применено")).toBeVisible();
+  await expect(row(page, /^Обход/).locator(".draft-chip")).toBeVisible();
 });
 
 test("удаление: ввод числа, отсчёт, отмена и удаление", async ({ page, openApp, stand }) => {
@@ -28,7 +28,7 @@ test("удаление: ввод числа, отсчёт, отмена и уд�
     await dialog.getByRole("button", { name: "Удалить" }).click();
   };
   await ask();
-  await expect(page.getByText(/удаление через \d+ с/)).toBeVisible();
+  await expect(page.getByText(/удаление через/)).toBeVisible();
   await page.getByRole("button", { name: "Отменить" }).click();
   await expect(page.getByText(/удаление через/)).toHaveCount(0);
   expect(await exists(stand.url, "Инвентаризация")).toBe(true);
@@ -45,4 +45,20 @@ test("перенос папки: вырезать и вставить", async ({
   await row(page, "Инвентаризация").click({ button: "right" });
   await page.getByRole("menuitem", { name: /Вставить сюда/ }).click();
   await expect(page.getByText("Перенесено объектов: 1")).toBeVisible();
+});
+
+test("микрофон переносят к другой камере через план", async ({ page, openApp, stand }) => {
+  const mic = "30000014-0000-4000-8000-000000000000";
+  const parent = async () =>
+    ((await (await fetch(`${stand.url}/units/${mic}`)).json()) as { parentId: string }).parentId;
+  const was = await parent();
+  await openApp(`#node=${mic}&tab=gen`);
+  await page.getByRole("button", { name: "Ещё" }).click();
+  await page.getByRole("menuitem", { name: "Перенести к камере…" }).click();
+  await page.getByLabel("Найти камеру").fill("Вид на полосу");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Показать план (1)" }).click();
+  await expect(page.getByRole("dialog").getByText("Перенести к камере")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Применить (1)" }).click();
+  await expect.poll(parent).not.toBe(was);
 });

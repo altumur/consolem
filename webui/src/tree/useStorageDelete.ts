@@ -7,7 +7,7 @@ import { unitsQuery } from "../core/units/lists";
 import { unitQuery } from "../core/units/queries";
 import { useStorages } from "../form/storage/useVolumes";
 
-/** Удаление хранилища или тома словами; другой объект — null. */
+/** Удаление хранилища, тома или папки словами; другой объект — null. */
 export function useStorageDelete(unit: Unit | undefined) {
   const t = useT();
   const system = useSystem();
@@ -19,6 +19,16 @@ export function useStorageDelete(unit: Unit | undefined) {
     enabled: archive !== null,
   }).data;
   const owner = useQuery({ ...unitQuery(volume?.parentId ?? ""), enabled: volume?.parentId != null }).data;
+  const folder = unit && isOf(system, unit.kind, "core.folder/1") ? unit : null;
+  const inside = useQuery({ ...unitsQuery({ folderId: folder?.uid ?? "" }), enabled: folder !== null }).data;
+  if (folder) {
+    const kept = inside?.filter((u) => !isOf(system, u.kind, "core.folder/1")).length;
+    return {
+      title: t("delete.folder"),
+      text: t("delete.folder.text", { name: folder.name }),
+      warn: kept ? t("delete.folder.stay", { n: kept }) : null,
+    };
+  }
   if (archive) {
     const n = volumes.filter((v) => v.parentId === archive.uid).length;
     return {

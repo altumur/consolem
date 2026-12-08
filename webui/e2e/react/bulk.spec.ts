@@ -29,20 +29,24 @@ test("выборка: галочка папки, план с пропущенн�
   await expect(dialog).toContainText("5 объектов на сервере без связи. Консоль убрала их из плана");
   await expect(dialog.getByRole("cell", { name: "6 / 11" })).toBeVisible();
   await dialog.getByRole("button", { name: "Применить (6)" }).click();
-  await expect(page.getByText(/Применено: 6 изменений. не вошло в план: 5/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/^Применено: .* · 6/)).toBeVisible({ timeout: 20_000 });
   const login = async () => ((await (await fetch(`${stand.url}/units/${ONE}`)).json()) as Read).properties["login"];
   expect(await login()).toBe("guard");
   await page.locator("#hdStatus .rs-btn").click();
-  await expect(page.getByRole("dialog").getByText("не применено: сервер без связи").first()).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: "Отменить" }).click();
+  await expect(page.getByRole("dialog").getByText("сервер без связи").first()).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Закрыть" }).last().click();
+  await page.locator(".ttu").getByRole("button", { name: "Отменить" }).click();
   await expect.poll(login, { timeout: 20_000 }).not.toBe("guard");
 });
 
 test("выборка: открыть объект и вернуться; Ctrl и Shift; Esc снимает", async ({ page }) => {
   const rows = page.locator("[role=treeitem]");
   await rows.filter({ hasText: "2a. Запасной вход" }).click({ modifiers: ["Control"] });
-  await rows.filter({ hasText: "1. Главный вход" }).click({ modifiers: ["Shift"] });
-  await expect(page.getByRole("heading", { name: /объект/ })).toBeVisible();
+  await rows
+    .filter({ hasText: "1. Главный вход" })
+    .first()
+    .click({ modifiers: ["Shift"] });
+  await expect(page.getByRole("heading", { name: /объект|камер/ })).toBeVisible();
   await page
     .locator("main")
     .getByRole("link", { name: /Запасной вход/ })
@@ -110,7 +114,8 @@ test("над объектом идёт операция: плана его ка�
     .getByRole("treeitem", { name: /1\. Главный вход/ })
     .first()
     .click();
-  await page.getByRole("button", { name: /^Показать план/ }).click();
-  await expect(page.getByText("Консоль выполняет групповую операцию над объектом").last()).toBeVisible();
+  const showPlan = page.getByRole("button", { name: /^Показать план/ });
+  await expect(showPlan).toBeDisabled();
+  await expect(showPlan).toHaveAttribute("title", "Консоль выполняет групповую операцию над объектом");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });

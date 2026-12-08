@@ -3,6 +3,7 @@ import type { Schedule, ScheduleWrite } from "../../../core/api/gen/contract.sch
 import { usePending } from "../../../core/deletion/deletion";
 import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
+import { wallDate } from "../../../core/zone";
 import { Button } from "../../../ui/Button";
 import { Confirm } from "../../../ui/Confirm";
 import { Dialog } from "../../../ui/Dialog";
@@ -36,7 +37,7 @@ export function ScheduleDialog(props: Props) {
   const { rules, modes } = useLists();
   const { open } = usePage();
   const write = useSaveSchedule();
-  const now = new Date(useNow(30_000));
+  const now = wallDate(useNow(30_000));
   const pending = usePending(schedule?.id ?? "");
   const { draft, base, dirty } = useScheduleDraft(schedule, props.schedule ? writeOf(props.schedule) : props.first);
   // Что сделать, когда закроют без сохранения

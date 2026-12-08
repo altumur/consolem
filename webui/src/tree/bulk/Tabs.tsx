@@ -16,6 +16,7 @@ import { setChange, useBulk } from "./draft";
 import { hasField } from "./fields";
 import { useSetScope } from "./Scope";
 import { tally } from "./scope";
+import { useReplicaSources } from "./useReplicaSources";
 import { useArchives, useDetectors } from "./useSelected";
 
 interface Props {
@@ -78,8 +79,8 @@ export function VideoTab({ units }: Props) {
   );
 }
 
-// Источник репликации у каждой камеры свой, резерв — только у дополнительных хранилищ
-const GROUP_MODES = ["none", "always", "motion", "sched"];
+// Резерв — только у дополнительных хранилищ
+const GROUP_MODES = ["none", "always", "motion", "sched", "replica"];
 
 /** Архив и режим записи. */
 export function ArchiveTab({ units }: Props) {
@@ -92,6 +93,7 @@ export function ArchiveTab({ units }: Props) {
   const schedules = useQuery({ ...schedulesQuery, enabled: system.can("listSchedules") }).data ?? [];
   const { recordMode: mode, archiveId, preRecordSec, recordScheduleId } = useFields(units);
   const total = units.length;
+  const replicas = useReplicaSources(units, archives);
   // Хранилище сервера — только его камерам; у сетевого сервера нет
   const fits = (a: Unit) =>
     units.filter(({ domainId, properties: { serverId } }) =>
@@ -123,7 +125,7 @@ export function ArchiveTab({ units }: Props) {
             label={t("bulk.archive.mode")}
             said={(v) => valueText(mode, v)}
             options={GROUP_MODES.filter((m) => mode.enum?.includes(m) && (m !== "sched" || schedules.length)).map(
-              (m) => ({ value: m, label: valueText(mode, m) }),
+              (m) => ({ value: m, label: valueText(mode, m), disabled: m === "replica" && !replicas.byEdge }),
             )}
           />
         )}
@@ -140,7 +142,9 @@ export function ArchiveTab({ units }: Props) {
           <BulkField units={units} name="preRecordSec" title={t("bulk.archive.pre")} schema={preRecordSec} />
         )}
       </div>
-      <p className="sub">{t("bulk.archiveNote")}</p>
+      <p className="sub">
+        {t("bulk.archiveNote")} {replicas.n < total && t("bulk.noReplica", { n: replicas.n, total })}
+      </p>
     </Card>
   );
 }

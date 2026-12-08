@@ -66,7 +66,7 @@ test("тур: новый — через план; закрыть с правка
   await page.locator(".cv-te").getByRole("button", { name: "Добавить в план" }).click();
   await page.getByRole("button", { name: "Показать план (1)" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Применить (1)" }).click();
-  await expect(page.getByText("Применено: 1 изменение")).toBeVisible();
+  await expect(page.getByText(/^Применено: .*: 1 изменение/)).toBeVisible();
   const tours = (await props(stand.url))["tours"] as Tour[];
   expect(tours.map((t) => [t.name, t.steps.length])).toEqual([
     ["Обход входа", 2],
@@ -88,7 +88,7 @@ test("слежение: порядок — в план, обзорную кам�
   await expect(track.getByText("привязка есть у 2 из 2")).toBeVisible();
   await page.getByRole("button", { name: "Показать план (1)" }).click();
   await dialog.getByRole("button", { name: "Применить (1)" }).click();
-  await expect(page.getByText("Применено: 1 изменение")).toBeVisible();
+  await expect(page.getByText(/^Применено: .*: 1 изменение/)).toBeVisible();
   expect((await props(stand.url))["tagTrack"]).toMatchObject({ mode: "auto", overviews: [{}, {}] });
 });
 

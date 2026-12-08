@@ -3,10 +3,11 @@ import { useState } from "react";
 import { getUnitRecordingDays } from "../../../core/api/gen/contract";
 import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
+import { wallDate, wallMs } from "../../../core/zone";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { toast } from "../../../ui/toasts";
-import { dayStart, useTime } from "./time";
+import { dayStart, useTime } from "../../../form/frame/time";
 import type { Timeline } from "./useTimeline";
 
 /** Сутки шкалы: соседние — стрелками, любые — по календарю записи. */
@@ -89,14 +90,14 @@ function Month({ uid, start, now, day, onPick }: MonthProps) {
   const t = useT();
   const time = useTime();
   const problemText = useProblemText();
-  const [first, setFirst] = useState(() => new Date(new Date(start).getFullYear(), new Date(start).getMonth(), 1));
+  const [first, setFirst] = useState(() => new Date(wallDate(start).getFullYear(), wallDate(start).getMonth(), 1));
   const monthOf = (shift: number) => new Date(first.getFullYear(), first.getMonth() + shift, 1);
   const today = dayStart(now);
   const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-  const last = Math.min(new Date(first.getFullYear(), first.getMonth(), days).getTime(), today);
+  const last = Math.min(wallMs(new Date(first.getFullYear(), first.getMonth(), days)), today);
   const read = useQuery({
     queryKey: ["recordingDays", uid, first.getTime(), last],
-    queryFn: () => getUnitRecordingDays(uid, { from: isoDay(first), to: isoDay(new Date(last)) }),
+    queryFn: () => getUnitRecordingDays(uid, { from: isoDay(first), to: isoDay(wallDate(last)) }),
   });
   const recorded = new Map(read.data?.days.map((d) => [d.date, d.recorded]));
   const monday = (first.getDay() + 6) % 7;
@@ -112,12 +113,12 @@ function Month({ uid, start, now, day, onPick }: MonthProps) {
         >
           <Icon name="chevron-left" size={16} />
         </button>
-        <span className="vw-cal-mon">{time.month(first.getTime())}</span>
+        <span className="vw-cal-mon">{time.month(wallMs(first))}</span>
         <button
           type="button"
           className="vw-cb"
           aria-label={t("view.cal.nextMonth")}
-          disabled={monthOf(1).getTime() > today}
+          disabled={wallMs(monthOf(1)) > today}
           onClick={() => setFirst(monthOf(1))}
         >
           <Icon name="chevron-right" size={16} />
@@ -127,12 +128,12 @@ function Month({ uid, start, now, day, onPick }: MonthProps) {
         {[1, 2, 3, 4, 5, 6, 7].map((d) => (
           <span key={d} className="vw-cal-dow">
             {/* 1 января 2024 года — понедельник */}
-            {capital(time.weekday(new Date(2024, 0, d).getTime()))}
+            {capital(time.weekday(wallMs(new Date(2024, 0, d))))}
           </span>
         ))}
         {Array.from({ length: days }, (_, i) => {
           const date = new Date(first.getFullYear(), first.getMonth(), i + 1);
-          const at = date.getTime();
+          const at = wallMs(date);
           const has = recorded.get(isoDay(date));
           const future = at > today;
           const state = future ? "fut" : has === undefined ? "unk" : has ? "rec" : "no";

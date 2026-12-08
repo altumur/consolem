@@ -1,9 +1,13 @@
 /* Сценарии интерфейса: поля условия события по схеме (пробелы D4, D6, D7, D8) — число и диапазон «от — до», да/нет,
    пол числом, текст с подсказками, выбор расписания, поле диска только у метрики «диск», нагрузка с «выходом из диапазона»,
-   порог обрыва. Нагрузку и порог описывает сам сценарий: числовые percent и thresholdSec — в данных вида после перехода.
-   Запуск — tools/check_ui.py. */
+   порог обрыва. percent и thresholdSec — целые числа в данных вида (ответ владельца контракта о пробелах, раздел 2).
+   Перенесено из прототипа 143. На странице без полей события по схеме (прототип, начатый до переноса) проверять нечего.
+   Запуск: python3 tools/check_ui.py tests/ui-usloviya-polya.js */
 with (appScope) {
 UiCheck(async ({ ok, until }) => {
+  let has = false;
+  try { has = typeof evFieldHtml === "function"; } catch (e) { has = false; }
+  if (!has) { ok(true, "на этой странице нет полей события по схеме: проверять нечего"); return; }
   const CAM = "30000013-0000-4000-8000-000000000000";
   goApp("rules");
   const fire = (el, v) => { el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); };
@@ -86,7 +90,15 @@ UiCheck(async ({ ok, until }) => {
   const sch = SCHEDS.find((s) => !s._gone && !s.own);
   const ssel = selWith("Расписание: любое");
   ok(ssel && ssel.options[0].value === "" && sch && [...ssel.options].some((o) => o.value === sch.id), "расписание: «любое» первым, дальше библиотека");
-  fire(ssel, sch.id); paint();
+  // Как schPickHtml: «местное» расписание другого правила в списке не видно, свои — в группе «Только здесь»
+  const alien = { ...sch, id: "sAlien143", name: "Чужое местное", builtin: false, own: { k: "rule", id: "rAlien143" } };
+  const mineS = { ...sch, id: "sMine143", name: "Своё местное", builtin: false, own: { k: "rule", id: curRule().id } };
+  SCHEDS.push(alien, mineS); paint();
+  const ss2 = selWith("Расписание: любое");
+  ok(ss2 && ![...ss2.options].some((o) => o.value === alien.id), "чужое местное расписание не предлагается");
+  ok(ss2 && [...ss2.querySelectorAll("optgroup")].some((g) => g.label === "Только здесь" && [...g.children].some((o) => o.value === mineS.id)), "своё местное — в «Только здесь»");
+  SCHEDS.splice(SCHEDS.indexOf(alien), 2); paint();
+  fire(selWith("Расписание: любое"), sch.id); paint();   // после перерисовки — новый элемент
   ok(mt().scheduleId === sch.id, "в match — uid расписания");
   ok([...main().querySelectorAll("button")].some((b) => b.textContent.trim() === "Посмотреть…"), "рядом «Посмотреть…»");
   ok(main().textContent.includes(schText(sch)), "под строкой — текст расписания");
@@ -95,7 +107,7 @@ UiCheck(async ({ ok, until }) => {
   ok(main().textContent.includes("Расписание удалено. Выберите другое расписание."), "расписания нет в библиотеке — об этом сказано");
   close();
 
-  // D6: диск — только у метрики «диск»; прежний percent (строки в enum) остаётся выбором
+  // D6: диск — только у метрики «диск»; порог — число
   open("load.high");
   ok(!byLabel("Диск"), "метрика не выбрана — поля диска нет");
   fire(selWith("Что: диск"), "disk"); paint();
@@ -104,35 +116,45 @@ UiCheck(async ({ ok, until }) => {
   ok(mt().disk === "D:\\", "диск записан: " + JSON.stringify(mt().disk));
   fire(selWith("Что: процессор"), "cpu"); paint();
   ok(!byLabel("Диск") && !("disk" in mt()), "метрика сменилась — поле диска и его значение сняты");
-  const pc = selWith("Порог: 80%");
-  ok(!!pc, "процент в данных строкой — выбор, как раньше");
-  fire(pc, "80");
-  ok(mt().percent === "80", "значение — строка того же типа, что в enum");
+  const pc = byLabel("Значение, %");
+  ok(pc && pc.type === "number" && pc.max === "100", "порог — поле числа, пределы из данных вида");
+  fire(pc, "80"); paint();
+  ok(JSON.stringify(mt().percent) === '{"min":80}', "значение — число: " + JSON.stringify(mt().percent));
   close();
 
-  // D6 и D7: числовые поля. Описание событий меняет сам сценарий: percent и thresholdSec — integer, как после перехода данных
+  // D6 и D7: числовые поля из данных вида. Варианты, которых в данных нет (целое без виджета, да/нет без подписей), сценарий
+  // описывает сам и в конце возвращает описание
   const srv = KINDS.get("server"), cam = KINDS.get("camera"), srvWas = srv.events, camWas = cam.events;
   const lab = (id, t) => ({ key: "t." + id, text: t, lang: "ru" });
   const patch = (list, id, name, p) => list.map((e) => (e.id !== id ? e : { ...e, params: { ...e.params, properties: { ...e.params.properties, [name]: p } } }));
-  srv.events = patch(srvWas, "load.high", "percent", { type: "integer", minimum: 0, maximum: 100, "x-label": lab("percent", "Порог") });
-  cam.events = patch(camWas, "device.lost", "thresholdSec", { type: "integer", minimum: 0, maximum: 3600, "x-ui-widget": "number", "x-ui-unit": "с", "x-label": lab("thr", "Порог обрыва") });
-  ruleCatFromKinds();
   try {
     open("load.high", { metric: "cpu", trend: "leave" });
     ok(byLabel("Мин, %") && byLabel("Макс, %") && !byLabel("Значение, %"), "выход из диапазона: Мин и Макс");
     fire(byLabel("Мин, %"), "20"); paint(); fire(byLabel("Макс, %"), "80"); paint();
     ok(JSON.stringify(mt().percent) === '{"min":20,"max":80,"outside":true}', "Мин и Макс пишут {min, max, outside: true}: " + JSON.stringify(mt().percent));
-    ok(/нагрузка вне диапазона от 20 до 80 %/.test(phrase()) && !/вышло из диапазона/.test(phrase()), "итог без повтора тренда: " + phrase());
+    ok(/вне диапазона от 20 до 80 %/.test(phrase()) && !/вышло из диапазона/.test(phrase()), "итог без повтора тренда: " + phrase());
     fire(byLabel("Мин, %"), "90"); paint();
     ok(/Мин больше Макс/.test(err()), "Мин больше Макс: " + err());
     fire(byLabel("Мин, %"), "20"); paint();
+    ok(/Граница входит/.test(byLabel("Мин, %").closest(".rl-fn").dataset.tip), "подсказка выхода — о границе выхода");
+    // Нет признака matchOutside — форма не предлагает Мин и Макс, правило с outside — вне каталога
+    const featWas = RULE_REF.features;
+    RULE_REF.features = featWas.filter((f) => f !== "matchOutside"); paint();
+    ok(!byLabel("Мин, %") && main().textContent.includes("«Вне диапазона»: нет в этой системе"), "без matchOutside: границ выхода нет, сказано почему");
+    ok(/Вне диапазона в условии события/.test(ruleOutOfCat(curRule())), "без matchOutside: правило вне каталога: " + ruleOutOfCat(curRule()));
+    RULE_REF.features = featWas; paint();
     fire(selWith("Как меняется: растёт"), "up"); paint();
-    ok(byLabel("Значение, %") && !byLabel("Мин, %") && JSON.stringify(mt().percent) === '{"min":20}', "рост: одно значение, пишет {min} без outside: " + JSON.stringify(mt().percent));
-    ok(/нагрузка выше 20 %/.test(phrase()), "итог при росте: " + phrase());
+    ok(byLabel("Значение, %") && !byLabel("Мин, %") && !("percent" in mt()), "из выхода в рост: границы выхода не переносятся: " + JSON.stringify(mt().percent));
+    fire(byLabel("Значение, %"), "20"); paint();
+    ok(JSON.stringify(mt().percent) === '{"min":20}', "рост: одно значение, пишет {min} без outside: " + JSON.stringify(mt().percent));
+    ok(/≥ 20 %/.test(phrase()), "итог при росте: " + phrase());
     fire(selWith("Как меняется: падает"), "down"); paint();
-    ok(JSON.stringify(mt().percent) === '{"max":20}' && /нагрузка ниже 20 %/.test(phrase()), "спад: {max}, «ниже»: " + JSON.stringify(mt().percent) + " " + phrase());
+    ok(JSON.stringify(mt().percent) === '{"max":20}' && /≤ 20 %/.test(phrase()), "спад: {max}, «≤»: " + JSON.stringify(mt().percent) + " " + phrase());
     fire(byLabel("Значение, %"), "150"); paint();
     ok(err() === "Введите число от 0 до 100.", "предел из схемы: " + err());
+    fire(byLabel("Значение, %"), "20"); paint();
+    fire(selWith("Как меняется: вышло из диапазона"), "leave"); paint();
+    ok(!("percent" in mt()) && byLabel("Мин, %").value === "", "из спада в выход: значение снято, смысл не перевернулся: " + JSON.stringify(mt().percent));
     close();
 
     // D7: порог обрыва — одно число (x-ui-widget number); без виджета — диапазон
@@ -209,6 +231,13 @@ UiCheck(async ({ ok, until }) => {
   ok(hit === "watch" && rck.rec.res === "skip", `возраст 60 — «выполнилось бы», возраст 30 — «пропущено»: ${hit} → ${rck.rec.res}`);
   closeBulkModal();
   ok(evSample({ ft: "range" }, { min: 20, max: 80, outside: true }) === 81 && evSample({ ft: "range" }, { min: 80 }) === 80, "выход из диапазона — значение за границей");
+  ok(evSample({ ft: "range", sch: { type: "integer" } }, { min: 18, max: 19 }) === 19 && evSample({ ft: "range", sch: { type: "number" } }, { min: 18, max: 19 }) === 18.5, "середина у целого поля — целое число");
+  // Ссылка на объект (x-ref) и дата (format) — не свободный текст
+  ok(evFt({ type: "string", "x-ref": { kinds: ["archive"] } }) === "" && evFt({ type: "string", format: "date-time" }) === "" && evFt({ type: "string" }) === "text", "x-ref и date-time — не текст");
+  const repl = TRIGGER_KINDS.find((k) => k.match.some((m) => m.sch && (m.sch["x-ref"] || m.sch.format)));
+  ok(!repl || !repl.match.some((m) => m.ft === "text" && (m.sch["x-ref"] || m.sch.format)), "у событий с uid и датой нет поля текста: " + (repl ? repl.kind : "нет таких"));
+  // Слова поиска — только значения полей, без подписей («С», «По»)
+  ok(TRIGGER_KINDS.every((k) => !trigFind(k).split("|").some((w) => k.match.some((m) => i18n(m.label) === w && !Object.values(m.names || {}).includes(m.label)))), "в словах поиска нет подписей полей");
 
   // «Добавить событие…»: список с поиском, «диск» находит нагрузку сервера
   const add = [...main().querySelectorAll("select")].find((x) => x.options[0]?.textContent === "Добавить событие…");

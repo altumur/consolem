@@ -26,11 +26,11 @@ export function ClearFolder({ uid, onClose }: { uid: string; onClose: () => void
       title={t("folder.clear.title")}
       action={t("folder.clear.do")}
       count={own.length}
+      warn={t("folder.clear.stay")}
       onClose={onClose}
       onConfirm={() => void move({ ids: own.map((u) => u.uid), how: "remove" }, uid)}
     >
-      <p>{t("folder.clear.what", { n: own.length })}</p>
-      <p className="sub">{t("folder.clear.stay")}</p>
+      {t("folder.clear.what", { n: own.length })}
     </Confirm>
   );
 }

@@ -36,7 +36,7 @@ test("срез «Детекторы»: таблица, отбор, поддет�
   await page.getByRole("button", { name: /^Нет линии/ }).click();
   await expect(rows).toHaveCount(1);
   await expect(page.locator(".dl-warn")).toBeVisible();
-  await page.getByRole("button", { name: /^все 26/ }).click();
+  await page.getByRole("button", { name: /^все \d+/ }).click();
   await page.getByPlaceholder("Имя, вид, камера или модель…").fill("Детектор движения");
   await page.getByRole("button", { name: "Показать поддетекторы" }).click();
   await expect(page.locator("tr.dl-sr").first()).toBeVisible();

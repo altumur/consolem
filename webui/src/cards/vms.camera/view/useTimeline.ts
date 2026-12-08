@@ -14,7 +14,7 @@ import { useSystem } from "../../../core/kinds/SystemProvider";
 import type { Player } from "../../../core/video/player";
 import { toSpan, type Span } from "../../../core/video/spans";
 import { around, covers, DAY, HOUR, scaled, type Range } from "./ticks";
-import { dayStart } from "./time";
+import { dayStart } from "../../../form/frame/time";
 
 export const WINDOWS = { hour: HOUR, hours6: 6 * HOUR, day: DAY, all: null };
 export type Window = keyof typeof WINDOWS;

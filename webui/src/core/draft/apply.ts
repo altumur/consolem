@@ -6,9 +6,8 @@ import { ApiError } from "../api/problem";
 import { ifMatch } from "../api/request";
 import { unitKey } from "../units/queries";
 import type { System } from "../kinds/system";
-import { track } from "../ops/queue";
 import { plan, toPatch, type Draft, type PlanRow } from "./draft";
-import { drafts, dropDraft, dropEdits, dropSteps, setErrors, type DraftStep } from "./drafts";
+import { dropDraft, dropEdits, dropPaths, dropSteps, setErrors, type DraftStep } from "./drafts";
 
 export interface UnitPlan {
   unit: Unit;
@@ -30,13 +29,13 @@ export interface Outcome {
   ok: UnitPlan[];
   failed: { unit: Unit; error: unknown }[];
   steps: StepOutcome[];
-  /** Что откатывает «Отменить» */
-  operationId: string | null;
+  /** Правки ушли операцией: её показали */
+  shown: boolean;
 }
 type Can = System["can"];
 
 /** План: правки против свежих объектов. Чужие правки и удаление видны до записи. */
-export async function makePlan(client: QueryClient, all: Draft[]): Promise<Plan> {
+export async function makePlan(client: QueryClient, all: Draft[], steps: DraftStep[]): Promise<Plan> {
   const units: UnitPlan[] = [];
   const gone: Draft[] = [];
   await Promise.all(
@@ -55,7 +54,6 @@ export async function makePlan(client: QueryClient, all: Draft[]): Promise<Plan>
       }
     }),
   );
-  const steps = Object.values(drafts.getState().steps).flat();
   return { units: parentsFirst(units), gone, steps };
 }
 
@@ -83,13 +81,16 @@ export async function checkPlan(can: Can, units: UnitPlan[]): Promise<boolean> {
   return items.every((i) => i.ok || !i.errors?.some((e) => e.field));
 }
 
+/** Показать операцию и дождаться её конца: её шаги — объекты, за ними шаги страниц. */
+type Show = (operation: Operation, units: UnitPlan[], steps: DraftStep[]) => Promise<Operation>;
+
 /** Применить: одной операцией, чтобы откатить её одним «Отменить». Нет операций у системы — правкой каждого объекта. */
-export function createApply(client: QueryClient, { can, feature }: Pick<System, "can" | "feature">) {
+export function createApply(client: QueryClient, { can, feature }: Pick<System, "can" | "feature">, show: Show) {
   // Камера стала писать по движению — правило записи заводит сервер
   const params = feature("autoRules") ? { autoRules: true } : undefined;
   const run = createAction<OperationRequest, Operation>((body) => createOperation(body, params));
-  return async ({ units, steps: all }: Pick<Plan, "units" | "steps">, title: string): Promise<Outcome> => {
-    const out: Outcome = { ok: [], failed: [], steps: [], operationId: null };
+  return async ({ units, steps: all }: Pick<Plan, "units" | "steps">): Promise<Outcome> => {
+    const out: Outcome = { ok: [], failed: [], steps: [], shown: false };
     for (const step of all.filter((s) => s.alone)) {
       const { uid, action = "", params = {} } = step.item;
       await runUnitAction(uid, action, { idempotencyKey: crypto.randomUUID(), params });
@@ -101,7 +102,10 @@ export function createApply(client: QueryClient, { can, feature }: Pick<System, 
     if (!units.length && !steps.length) return out;
     const settle = (at: UnitPlan, error: unknown) => {
       if (error === null) {
-        dropEdits(at.unit.uid);
+        dropPaths(
+          at.unit.uid,
+          at.rows.map((r) => r.path),
+        );
         out.ok.push(at);
       } else out.failed.push({ unit: at.unit, error });
       void client.invalidateQueries({ queryKey: unitKey(at.unit.uid) });
@@ -130,11 +134,8 @@ export function createApply(client: QueryClient, { can, feature }: Pick<System, 
       });
       // Сервер принял операцию: второй раз эти шаги не нужны, даже если итог не прочитается
       dropSteps(steps);
-      const names = [
-        ...steps.map((s) => [s.item.uid, s.label] as const),
-        ...units.map(({ unit }) => [unit.uid, unit.name] as const),
-      ];
-      operation = await track(title, operation, new Map(names));
+      out.shown = true;
+      operation = await show(operation, units, steps);
     } catch (e) {
       // До запуска отклонена вся операция: поля называет указатель /items/{i}/patch/…
       const problem = e instanceof ApiError ? e.problem : null;
@@ -154,7 +155,6 @@ export function createApply(client: QueryClient, { can, feature }: Pick<System, 
       if (problem && item.params?.field) setErrors(at.unit.uid, [{ ...problem, field: item.params.field }]);
       settle(at, item.state === "ok" ? null : (problem ?? { code: "other" }));
     }
-    out.operationId = operation.ok > 0 ? operation.id : null;
     return out;
   };
 }

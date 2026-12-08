@@ -1,43 +1,44 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
-import { revertOperation } from "../core/api/gen/contract";
-import type { Unit } from "../core/api/gen/contract.schemas";
+import { useEffect, useEffectEvent, useState } from "react";
+import type { Operation, Unit } from "../core/api/gen/contract.schemas";
 import { checkPlan, createApply, makePlan, type Plan, type UnitPlan } from "../core/draft/apply";
-import type { PlanRow } from "../core/draft/draft";
-import { drafts, type DraftStep } from "../core/draft/drafts";
+import { cardUids, drafts, type DraftStep } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
 import { useProblemText } from "../core/i18n/useProblemText";
 import { useSystem } from "../core/kinds/SystemProvider";
-import { unitKey } from "../core/units/queries";
-import { busyOf, queue, track } from "../core/ops/queue";
-import { asFields, type FieldSchema } from "../form/schema";
-import { useNames } from "../form/RefField";
-import { refOf } from "../form/schema";
-import { useFieldText } from "../form/useFieldText";
-import { useValueText } from "../form/useValueText";
+import { useNav } from "../core/nav/nav";
+import { nodePlace } from "../core/nav/usualTab";
+import { busyOf, queue, type JobRow } from "../core/ops/queue";
+import { unitKey, unitQuery } from "../core/units/queries";
+import { useJob } from "../form/useJob";
 import { applyWithPage, flushPage, tellPageErrors } from "../subsystem/openPage";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
+import { Icon } from "../ui/Icon";
 import { toast } from "../ui/toasts";
 import { cardFor } from "./cardFor";
 import { CARDS } from "./cards";
+import { PlanTable } from "./PlanTable";
 
-/** План: что изменится во всех объектах черновика. Применяет и даёт отменить. */
-export function PlanDialog({ onClose }: { onClose: () => void }) {
+/** План карточки uid: что изменится; без uid — план всех правок вкладки. Применяет и даёт отменить. */
+export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void }) {
   const t = useT();
   const client = useQueryClient();
   const system = useSystem();
   const problemText = useProblemText();
+  const place = useNav((s) => s.place);
+  const go = useNav((s) => s.go);
+  const job = useJob();
   const [busy, setBusy] = useState(false);
-  const apply = useMemo(() => createApply(client, system), [client, system]);
   const prepared = useQuery({
-    queryKey: ["plan"],
+    queryKey: ["plan", uid],
     staleTime: 0,
     gcTime: 0,
     queryFn: async () => {
       if (!(await flushPage())) toast(t("page.noFlush"));
-      if (isBusy()) return { plan: NO_PLAN, refused: "note.busy" as const };
-      const plan = await makePlan(client, Object.values(drafts.getState().drafts));
+      const { own, steps } = draftsOf(uid);
+      if (isBusy(own.map((d) => d.base.uid))) return { plan: NO_PLAN, refused: "note.busy" as const };
+      const plan = await makePlan(client, own, steps);
       return { plan, refused: (await checkPlan(system.can, plan.units)) ? null : ("plan.invalid" as const) };
     },
   });
@@ -56,49 +57,52 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
     settled();
   }, [prepared.data, prepared.error]);
 
-  const undo = async (id: string) => {
-    try {
-      const op = await track(t("queue.revertTitle", { title: t("plan.title", { n: 1 }) }), await revertOperation(id));
-      void client.invalidateQueries({ queryKey: ["unit"] });
-      const failed = op.items.find((i) => i.state === "fail");
-      toast(failed ? problemText({ code: failed.code ?? "" }) : t("plan.reverted"));
-    } catch (e) {
-      toast(problemText(e));
-    }
-  };
+  const units = plan?.units ?? [];
+  const steps = plan?.steps ?? [];
+  const clash = units.some((u) => u.rows.some((r) => r.theirs));
+  // Строка, которую изменили не здесь, ждёт решения в черновике
+  const sent = units
+    .map(({ unit, rows }) => ({ unit, rows: rows.filter((r) => !r.theirs) }))
+    .filter((u) => u.rows.length);
+  const count = (list: readonly UnitPlan[]) => list.reduce((sum, u) => sum + u.rows.length, steps.length);
+  const total = count(units);
+  const ready = count(sent);
+  const unit = useQuery({ ...unitQuery(uid ?? ""), enabled: uid !== undefined }).data;
+  const name = unit?.name ?? "";
+  const objects = new Set([...units.map((u) => u.unit.uid), ...steps.map((s) => s.owner)]).size;
+
   const submit = async () => {
-    if (isBusy()) {
+    if (isBusy(sent.map((u) => u.unit.uid))) {
       toast(t("note.busy"));
       return;
     }
     setBusy(true);
+    const show = (op: Operation, items: UnitPlan[], more: DraftStep[]) => {
+      const stepOf = (of: string, n: number) =>
+        uid === undefined ? t("plan.step", { name: of, n }) : t("plan.step", { name, n: ready });
+      const rows: JobRow[] = [
+        ...items.flatMap(({ unit: u, rows: list }, item) =>
+          list.map(() => ({ uid: u.uid, name: u.name, step: stepOf(u.name, list.length), item })),
+        ),
+        ...more.map((s, i) => ({ uid: s.item.uid, name: s.label, step: stepOf(s.label, 1), item: items.length + i })),
+      ];
+      onClose();
+      return job.run(uid === undefined ? t("plan.objects", { n: objects }) : t("plan.named", { name }), op, rows);
+    };
     try {
-      const {
-        ok,
-        failed,
-        steps: done,
-        operationId,
-      } = await applyWithPage(() => apply({ units, steps }, t("plan.title", { n: total })));
-      const n = ok.reduce((sum, u) => sum + u.rows.length, 0) + done.filter((s) => s.state === "ok").length;
-      const first = failed[0];
-      const refused = first
-        ? [
-            t("plan.failed", { name: first.unit.name, reason: problemText(first.error) }),
-            ...(failed.length > 1 ? [t("plan.failedCount", { n: failed.length })] : []),
-          ].join(". ")
-        : "";
-      const badStep = done.find((s) => s.state !== "ok");
-      const refusedStep = badStep
-        ? t("plan.failed", {
-            name: steps.find((s) => s.owner === badStep.owner && s.step === badStep.step)?.label ?? "",
-            reason: problemText({ code: badStep.code ?? "" }),
-          })
-        : "";
-      const action =
-        operationId !== null && system.can("revertOperation")
-          ? { label: t("common.undo"), run: () => void undo(operationId) }
-          : undefined;
-      toast([n > 0 && t("plan.applied", { n }), refused, refusedStep].filter(Boolean).join(". "), action);
+      const out = await applyWithPage(() => createApply(client, system, show)({ units: sent, steps }));
+      const n = count(out.ok) - steps.length + out.steps.filter((s) => s.state === "ok").length;
+      const [first] = out.failed;
+      // Об операции скажет её конец
+      if (!out.shown)
+        toast(
+          [
+            n > 0 && t("plan.applied", { n }),
+            first && t("plan.failed", { name: first.unit.name, reason: problemText(first.error) }),
+          ]
+            .filter(Boolean)
+            .join(". "),
+        );
       onClose();
     } catch (e) {
       toast(problemText(e));
@@ -108,23 +112,26 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
     }
   };
 
-  const units = plan?.units ?? [];
-  const steps = plan?.steps ?? [];
   const byStepsOnly = [...new Set(steps.map((s) => s.owner))]
-    .filter((uid) => !units.some((u) => u.unit.uid === uid))
-    .flatMap((uid) => client.getQueryData<Unit>(unitKey(uid)) ?? [])
-    .map((unit): UnitPlan => ({ unit, rows: [] }));
-  const total = units.reduce((sum, u) => sum + u.rows.length, steps.length);
+    .filter((id) => !units.some((u) => u.unit.uid === id))
+    .flatMap((id) => client.getQueryData<Unit>(unitKey(id)) ?? [])
+    .map((u): UnitPlan => ({ unit: u, rows: [] }));
   return (
     <Dialog
       wide
-      title={t("plan.title", { n: total })}
+      title={uid === undefined ? t("plan.titleAll", { objects, n: total }) : t("plan.titleOf", { name, n: total })}
       onClose={onClose}
       foot={
         <>
           <Button onClick={onClose}>{t("common.back")}</Button>
-          <Button primary busy={busy} disabled={!total} onClick={() => void submit()}>
-            {t("plan.apply", { n: total })}
+          <Button
+            primary
+            busy={busy}
+            disabled={!ready}
+            title={total && !ready ? t("plan.settle") : undefined}
+            onClick={() => void submit()}
+          >
+            {uid === undefined ? t("plan.applyAll", { n: objects }) : t("plan.apply", { n: ready })}
           </Button>
         </>
       }
@@ -133,14 +140,30 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
         t("common.loading")
       ) : total ? (
         <>
-          <PlanTable units={units} steps={steps} />
-          {[...units, ...byStepsOnly].map(({ unit, rows }) => {
-            const Note = cardFor(system, unit, CARDS)?.PlanNote;
-            return Note && <Note key={unit.uid} unit={unit} rows={rows} />;
-          })}
+          {clash && (
+            <div className="nt bk-warn">
+              <Icon name="triangle-alert" /> {t(uid === undefined ? "plan.clashAll" : "plan.clash")}
+            </div>
+          )}
+          <PlanTable
+            units={units}
+            steps={steps}
+            uid={uid}
+            clash={clash}
+            onOpen={(id) => {
+              onClose();
+              go(nodePlace(place, id), { link: true });
+            }}
+            onSettle={() => void prepared.refetch()}
+          />
+          {unit && <ServerOff unit={unit} />}
           <p className="sub" style={{ marginBlock: "10px 0" }}>
-            {t("plan.note")}
+            {t(uid === undefined ? "plan.noteAll" : "plan.note")}
           </p>
+          {[...units, ...byStepsOnly].map(({ unit: u, rows }) => {
+            const Note = cardFor(system, u, CARDS)?.PlanNote;
+            return Note && <Note key={u.uid} unit={u} rows={rows} />;
+          })}
         </>
       ) : (
         t("plan.empty")
@@ -150,87 +173,27 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
 }
 
 const NO_PLAN: Plan = { units: [], gone: [], steps: [] };
+/** Правки карточки: её объекта и того, что внутри него. */
+function draftsOf(uid: string | undefined) {
+  const all = drafts.getState();
+  if (uid === undefined) return { own: Object.values(all.drafts), steps: Object.values(all.steps).flat() };
+  return { own: cardUids(all.drafts, uid).flatMap((id) => all.drafts[id] ?? []), steps: [...(all.steps[uid] ?? [])] };
+}
 /** Над объектом черновика идёт групповая операция. */
-const isBusy = () => {
+const isBusy = (uids: readonly string[]) => {
   const busy = busyOf(queue.getState().job);
-  return Object.keys(drafts.getState().drafts).some((uid) => busy.has(uid));
+  return uids.some((uid) => busy.has(uid));
 };
 
-function PlanTable({ units, steps }: { units: UnitPlan[]; steps: DraftStep[] }) {
+/** Сервер объекта без связи: правка не применится. */
+function ServerOff({ unit: { uid, properties } }: { unit: Unit }) {
   const t = useT();
-  const many = units.length > 1;
+  const id = typeof properties["serverId"] === "string" ? properties["serverId"] : "";
+  const server = useQuery({ ...unitQuery(id), enabled: id !== "" && id !== uid }).data;
+  if (server?.status?.link !== "offline") return null;
   return (
-    <table className="bk-table">
-      <thead>
-        <tr>
-          {many && <th>{t("plan.object")}</th>}
-          <th>{t("plan.param")}</th>
-          <th>{t("plan.was")}</th>
-          <th>{t("plan.will")}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {units.flatMap((u) =>
-          u.rows.map((row) => <Change key={`${u.unit.uid}${row.path.join("/")}`} plan={u} row={row} many={many} />),
-        )}
-        {steps.map(({ owner, step, label, result }) => (
-          <tr key={`${owner}${step}`}>
-            {many && <td />}
-            <td>{label}</td>
-            <td className="bk-note">—</td>
-            <td>
-              <b>{result}</b>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className="nt bk-warn">
+      <Icon name="triangle-alert" /> {t("plan.serverOff", { name: server.name })}
+    </div>
   );
-}
-
-function Change({ plan: { unit }, row, many }: { plan: UnitPlan; row: PlanRow; many: boolean }) {
-  const t = useT();
-  const fieldText = useFieldText();
-  const valueText = useValueText();
-  const system = useSystem();
-  const card = cardFor(system, unit, CARDS);
-  const Value = card?.planValues?.[row.path[1] ?? ""];
-  const kind = system.kinds.get(unit.kind);
-  const words = card?.planText?.(row.path, kind);
-  const schema: FieldSchema = {
-    ...(words?.label && { "x-label": words.label }),
-    ...(words?.values && { "x-enum-labels": words.values }),
-    ...fieldAt(asFields(kind?.schema), row.path),
-  };
-  const values = [row.from, row.to, row.theirs?.value];
-  const names = useNames(
-    refOf(schema) ? (values.flat().filter((v) => typeof v === "string" && v !== "") as string[]) : [],
-  );
-  const named = (v: unknown): unknown =>
-    Array.isArray(v) ? v.map(named) : typeof v === "string" ? (names.get(v) ?? v) : v;
-  const show = (v: unknown) =>
-    Value ? <Value value={v} /> : valueText(schema, named(v), unit.secrets?.[row.path.at(-1) ?? ""]);
-  return (
-    <tr>
-      {many && <td>{unit.name}</td>}
-      <td>{row.path[0] === "name" ? t("card.name") : fieldText.label(row.path.at(-1) ?? "", schema)}</td>
-      <td className="bk-note">{show(row.from)}</td>
-      <td>
-        <b>{show(row.to)}</b>
-        {/* Список масок или туров: снаружи то же самое, изменилось внутри */}
-        {!Value && show(row.to) === show(row.from) && !schema.writeOnly && (
-          <span className="sub"> {t("plan.inside")}</span>
-        )}
-        {row.theirs && (
-          <div className="bk-bad">
-            {t("plan.theirs")} {show(row.theirs.value)}
-          </div>
-        )}
-      </td>
-    </tr>
-  );
-}
-
-function fieldAt(schema: FieldSchema, path: readonly string[]): FieldSchema {
-  return path.slice(1).reduce<FieldSchema>((s, key) => s.properties?.[key] ?? {}, schema);
 }

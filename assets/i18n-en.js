@@ -1602,8 +1602,6 @@ window.I18N_EN={
 "Простое правило: «Если» и «То»":"Simple rule: “If” and “Then”",
 "Простое правило отвечает на два вопроса: что случилось и что сделать.":"A simple rule answers two questions: what happened and what to do.",
 "Соберём правило сами. Выбираем «С нуля»: событие и действие вы зададите сами.":"Let us build the rule ourselves. Choose “From scratch”: you set the event and the action.",
-"Блок «Если» говорит, что случилось. Добавляем событие.":"The “If” block says what happened. Add an event.",
-"Система предложила движение. Вид события можно сменить в этом списке.":"The system suggests motion. You can change the event type in this list.",
 "Осталось сказать, на какой камере ждать движение.":"Now say which camera to watch for motion.",
 "Находим камеру по названию.":"Find the camera by name.",
 "Отмечаем камеру.":"Select the camera.",
@@ -1642,7 +1640,6 @@ window.I18N_EN={
 "Закрываем проверку.":"Close the check.",
 "Изменения вступают в силу только после плана. Открываем его.":"Changes take effect only after the plan. Open it.",
 "План перечисляет, что изменится. Применяем.":"The plan lists what will change. Apply it.",
-"Правило сохранено, но ещё выключено. Сначала включите «Только журнал» и посмотрите запуски, затем выберите «Работает».":"The rule is saved but still off. First turn on “Log only” and look at the runs, then choose “Running”.",
 "Похожее правило можно собрать быстрее. Снова создаём новое правило.":"You can build a similar rule faster. Create a new rule again.",
 "Как работают мастера создания":"How creation wizards work",
 "Все мастера устроены одинаково. Освоив один, вы умеете пользоваться всеми.":"All wizards work the same way. When you learn one, you can use all of them.",
@@ -2773,11 +2770,9 @@ window.I18N_EN={
 "Идём к шаблонам.":"Go to the templates.",
 "Шаблоны репликации стоят в группе «Репликация со встроенного хранилища».":"The replication templates are in the group “Replication from built-in storage”.",
 "Выбираем «Связь вернулась: забрать пропуски с карты».":"Select “Link is back: pull the gaps from the card”.",
-"Создаём правило. Консоль создаёт его выключенным: правило не сработает, пока вы его не включите.":"Create the rule. The console creates it turned off, so the rule does not run until you turn it on.",
 "Правило ждёт событие «Камера: связь восстановлена». Осталось выбрать камеру, у которой ждать возврата связи.":"The rule waits for the event “Camera: link restored”. Now select the camera to wait for the link on.",
 "Правило выполняет действие «Начать репликацию». Поле «Что забрать» говорит: пропуски, пока не было связи. Камеру действие берёт из события.":"The rule does the action “Start replication”. The field “What to pull” says: gaps while there was no link. The action takes the camera from the event.",
 "Чтобы сохранить правило, покажем план изменений.":"To save the rule, show the plan of changes.",
-"Консоль сохранила правило выключенным. Включите его здесь, когда будете готовы.":"The console saved the rule turned off. Turn it on here when you are ready.",
 "Правило видно и на странице встроенного хранилища камеры. Откроем её.":"The rule is also shown on the page of the built-in storage of the camera. Open it.",
 "Итог: общий вид у сервера показывает состояние всех хранилищ, страница хранилища настраивает одну камеру, а правило забирает пропуски само.":"Result: the overview of a server shows the state of all storages, the page of a storage sets up one camera, and the rule pulls the gaps by itself.",
 "Связь вернулась: забрать пропуски с карты":"Link is back: pull the gaps from the card",
@@ -5791,4 +5786,140 @@ window.I18N_EN={
 ,"прореживание кадров":"frame skipping"
 ,"датчик":"sensor"
 ,"У записи «По запросу» сервер забирает записи только по правилу или по кнопке «Забрать период», поэтому отставания у неё нет.":"For an On request record, the server pulls recordings only by a rule or by the Pull a period button, so it has no lag."
+,"Входят":"In"
+,"Выходят":"Out"
+,"Мерная шкала":"Gauge scale"
+,"Луч 1":"Ray 1"
+,"Луч 2":"Ray 2"
+,"рейка":"rod"
+,"рейки":"rods"
+,"реек":"rods"
+,"Шкала и линии уровня воды":"Water level scale and lines"
+,"Лучи совпадают: секторов нет, сервер не примет. Повернуть один луч.":"The rays are the same: there are no sectors, and the server will not accept them. Turn one ray."
+,"У прямоугольника нет ширины или высоты: сервер не примет. Растянуть прямоугольник.":"The rectangle has no width or height: the server will not accept it. Stretch the rectangle."
+,"Наименьшее значение шкалы не меньше наибольшего: сервер не примет.":"The lowest scale value is not less than the highest: the server will not accept it."
+,"Видимый низ шкалы выше видимого верха: сервер не примет.":"The visible bottom of the scale is above the visible top: the server will not accept it."
+,"Счётчик считает людей, которые проходят через прямоугольник. Человек идёт в направлении сектора «Вход» — это вход, в направлении сектора «Выход» — выход. Сектор «Вход» идёт от луча 1 до луча 2 по часовой стрелке. Угол луча — от направления вверх по часовой стрелке. Лучи и углы прямоугольника тянуть мышью на кадре.":"The counter counts people who go through the rectangle. A person who moves in the direction of the “Entry” sector enters, and a person who moves in the direction of the “Exit” sector exits. The “Entry” sector goes from ray 1 to ray 2 clockwise. The ray angle is measured clockwise from the up direction. Drag the rays and the rectangle corners on the frame."
+,"Тянуть углы шкалы, чтобы шкала совпала с мерной рейкой в кадре. Линию тянуть за конец или за середину, или ввести её отметку справа.":"Drag the corners of the scale to make the scale match the gauge staff in the image. Drag a line by its end or by its middle, or type its mark on the right."
+,"Поставить четыре угла шкалы по мерной рейке в кадре. Линию тянуть за конец или за середину, или ввести её отметку: консоль ставит линию на эту отметку шкалы.":"Put the four corners of the scale on the gauge staff in the image. Drag a line by its end or by its middle, or type its mark: the console puts the line at this mark of the scale."
+,"Отметка верхней линии":"Upper line mark"
+,"Отметка нижней линии":"Lower line mark"
+,"Верхняя линия":"Upper line"
+,"Верхняя линия: событие":"Upper line: event"
+,"Видимый верх шкалы":"Visible top of the scale"
+,"Видимый низ шкалы":"Visible bottom of the scale"
+,"Вода выше верхней линии — событие.":"Water above the upper line is an event."
+,"Вода выше нижней линии — предупреждение.":"Water above the lower line is a warning."
+,"Высота рейки":"Rod height"
+,"Детектор не ведёт треки, пока реек меньше трёх. Добавить рейки или выключить расчёт по рейкам.":"The detector does not track objects while there are fewer than three rods. Add rods or turn off the calculation by rods."
+,"Детектор считает размер объекта в метрах по рейкам, а не по рамкам «Размер объекта».":"The detector calculates the object size in meters from the rods, not from the “Object size” boxes."
+,"Задать на кадре":"Set on the frame"
+,"Значения — в единицах шкалы, как на рейке в кадре. Видимый низ и верх — значения, которые видно в кадре при обычном уровне воды.":"The values are in scale units, as on the rod in the frame. The visible bottom and top are the values that you see in the frame at the usual water level."
+,"Калибровка перспективы":"Perspective calibration"
+,"Луч":"Ray"
+,"Наибольшее значение шкалы":"Maximum scale value"
+,"Наименьшее значение шкалы":"Minimum scale value"
+,"Нижняя линия":"Lower line"
+,"Нижняя линия: предупреждение":"Lower line: warning"
+,"Реек нет.":"There are no rods."
+,"Рейка":"Rod"
+,"Рейка — объект известной высоты в кадре. Поставить основание рейки на землю, а верх — на верх объекта, и ввести высоту. Рейки ставят в разных местах кадра, ближе к камере и дальше. Основания не должны лежать на одной прямой.":"A rod is an object of known height in the frame. Put the base of the rod on the ground and the top on the top of the object, then enter the height. Put rods in different parts of the frame, near the camera and far from it. The bases must not be on one straight line."
+,"Сектор «Вход»":"“Entry” sector"
+,"Сектор «Выход»":"“Exit” sector"
+,"Сервер не примет одну или две рейки. Добавить рейки, чтобы их было не меньше трёх, или удалить все рейки.":"The server does not accept one or two rods. Add rods so that there are at least three, or delete all rods."
+,"Считать размер объектов по рейкам":"Calculate object size by rods"
+,"Счётчик людей":"People counter"
+,"Удалить рейку":"Delete the rod"
+,"Цена деления":"Scale division"
+,"Ширина × высота":"Width × height"
+,"другие точки или высоты":"other points or heights"
+,"м":"m"
+,"Основание рейки":"Base of the rod"
+,"Верх рейки":"Top of the rod"
+,"Тянуть угол, чтобы изменить размер":"Drag the corner to change the size"
+,"Угол области":"Area corner"
+,"Угол шкалы":"Scale corner"
+,"Конец верхней линии":"End of the upper line"
+,"Конец нижней линии":"End of the lower line"
+,"вход":"entry"
+,"Рейки калибровки":"Calibration rods"
+,"Тянуть нижний конец рейки на землю, а верхний — на верх объекта известной высоты. Чтобы сдвинуть рейку целиком, тянуть её середину. Высоту ввести справа.":"Drag the lower end of the rod to the ground and the upper end to the top of an object of known height. To move the whole rod, drag its middle. Type the height on the right."
+,"Тянуть угол рамки, чтобы рамка совпала с человеком в кадре. Чтобы сдвинуть рамку, тянуть её внутри.":"Drag a corner of the frame to make the frame match a person in the image. To move the frame, drag inside it."
+,"Тянуть углы области, чтобы задать, где детектор считает людей. Тянуть концы лучей, чтобы задать сектор «Вход».":"Drag the corners of the area to set where the detector counts people. Drag the ends of the rays to set the “Entry” sector."
+,"Размер объектов по рейкам":"Object size by rods"
+,"Область счётчика":"Counter area"
+,"Область и направления":"Area and directions"
+,"Шкала и линии":"Scale and lines"
+,"Средний человек в кадре. По этому размеру детектор считает людей в группе. Чтобы изменить размер, тянуть угол рамки на кадре.":"An average person in the frame. The detector uses this size to count the people in a group. To change the size, drag the corner of the box on the frame."
+,"Размер не задан: детектор считает людей без калибровки. Задать средний размер человека в кадре.":"The size is not set: the detector counts people without calibration. Set the average size of a person in the frame."
+,"Уровень воды":"Water level"
+,"Убрать с кадра":"Remove from the frame"
+,"Прямоугольника нет: счётчик не считает людей. Задать прямоугольник и сектора на кадре.":"There is no rectangle: the counter does not count people. Set the rectangle and the sectors on the frame."
+,"Шкалы нет: детектор не меряет уровень воды. Задать шкалу и линии на кадре.":"There is no scale: the detector does not measure the water level. Set the scale and the lines on the frame."
+,"Прямоугольник и сектора":"Rectangle and sectors"
+,"Основания реек лежат на одной прямой: сервер не примет такие рейки. Сдвинуть основание одной рейки.":"The bases of the rods are on one straight line: the server does not accept these rods. Move the base of one rod."
+,"В линии должно быть не меньше двух точек":"A line must have at least two points"
+,"В линии должно быть не меньше двух точек. Чтобы нарисовать линию заново, нажать «Нарисовать линию заново»":"A line must have at least two points. To draw the line again, click “Draw the line again”"
+,"В линии не может быть больше 64 точек":"A line cannot have more than 64 points"
+,"Зона больше не имеет передней стороны: вы удалили точку этой стороны":"The zone has no front side now: you deleted a point of this side"
+,"Внутрь":"Inward"
+,"Наружу":"Outward"
+,"Детектор считает эту сторону зоны передней, например въезд на место парковки. Кадр отмечает переднюю сторону уголком. Номера точек показаны на кадре.":"The detector uses this side as the front side of the zone, for example the entry to a parking space. The frame marks the front side with a chevron. The frame shows the point numbers."
+,"Название линии":"Line name"
+,"Описание линии":"Line description"
+,"Передняя сторона":"Front side"
+,"Пересечение границы":"Boundary crossing"
+,"Протянуть мышью от точки A к точке B. Чтобы нарисовать ломаную линию, щёлкать по кадру точку за точкой.":"Drag the mouse from point A to point B. To draw a polyline, click the frame point by point."
+,"Сторона":"Side"
+,"Чтобы добавить точку линии, щёлкнуть по кадру. Чтобы закончить линию, дважды щёлкнуть или нажать Enter. Правый щелчок убирает последнюю точку, Esc отменяет линию.":"To add a point to the line, click the frame. To end the line, double-click or press Enter. A right-click removes the last point. Esc cancels the line."
+,"Чтобы закончить линию, поставить не меньше двух точек":"To end the line, set at least two points"
+,"детектор ждёт пересечения границы":"the detector waits for a boundary crossing"
+,"название":"name"
+,"описание":"description"
+,"передняя сторона":"front side"
+,"пересечение границы":"boundary crossing"
+,"передняя":"front"
+,"Детектор сработает, когда объект войдёт в зону снаружи. Кадр показывает направление стрелками.":"The detector triggers when an object enters the zone from outside. The frame shows the direction with arrows."
+,"Детектор сработает, когда объект выйдет из зоны наружу. Кадр показывает направление стрелками.":"The detector triggers when an object leaves the zone. The frame shows the direction with arrows."
+,"Детектор сработает, когда объект войдёт в зону или выйдет из неё. Кадр показывает направление стрелками.":"The detector triggers when an object enters or leaves the zone. The frame shows the direction with arrows."
+,"Детектор ищет объекты внутри зоны. Чтобы детектор срабатывал, только когда объект входит в зону или выходит из неё, выбрать направление.":"The detector looks for objects inside the zone. To make the detector trigger only when an object enters or leaves the zone, select a direction.",
+// Поля условия события по схеме (D4, D6, D7, D8, из прототипа 143)
+"Значение, %":"Value, %",
+"Мин, %":"Min, %",
+"Макс, %":"Max, %",
+"Введите число от {min} до {max}.":"Enter a number from {min} to {max}.",
+"Введите число не меньше {min}.":"Enter a number that is {min} or more.",
+"Введите число не больше {max}.":"Enter a number that is {max} or less.",
+"Значение «от» больше значения «до». Исправьте границы.":"The \"from\" value is greater than the \"to\" value. Correct the limits.",
+"Мин больше Макс. Исправьте границы.":"Min is greater than Max. Correct the limits.",
+"Расписание удалено. Выберите другое расписание.":"The schedule was deleted. Select another schedule.",
+"{field} от {min} до {max}":"{field} from {min} to {max}",
+"{field} от {min}":"{field} from {min}",
+"{field} до {max}":"{field} to {max}",
+"в диапазоне от {min} до {max} %":"in the range from {min} to {max} %",
+"вне диапазона от {min} до {max} %":"outside the range from {min} to {max} %",
+"Диск":"Disk",
+"Границы входят в диапазон.":"The range includes both bounds.",
+"Граница входит в диапазон. Правило сработает, когда значение выйдет за границу.":"The range includes its bounds. The rule starts when the value goes past a bound.",
+"есть значение":"has the value",
+"Добавить событие…":"Add an event…",
+"новые серверы":"new servers",
+"серверов":"servers",
+"Значения в событии. Консоль подставила значения, при которых правило сработает.":"Values in the event. The console set values that make the rule start.",
+"Лицо в списке — тревога":"Face in a list — alarm",
+"Камера узнала лицо из списка. Камера создаёт тревогу с высоким приоритетом":"The camera recognized a face from a list. The camera makes a high-priority alarm",
+"лет":"years",
+"Вне диапазона":"Outside the range",
+"Вне диапазона в условии события":"Outside the range in the event condition",
+"Создаём правило. Оно создаётся в состоянии «Работает» и начнёт работать после «Применить».":"We create the rule. The rule is created in the “Running” state and starts to work after “Apply”.",
+"Блок «Если» говорит, что случилось. Открываем список «Добавить событие…».":"The “If” block tells what happened. We open the “Add an event…” list.",
+"Вводим часть названия события.":"We type a part of the event name.",
+"Событие добавлено. Вид события можно сменить в этом списке.":"The event is added. You can change the event type in this list.",
+"Правило сохранено и работает. Чтобы сначала посмотреть запуски, выберите «Только журнал».":"The rule is saved and it works. To see the runs first, select “Log only”.",
+"Короткий список, до семи пунктов, остаётся обычным: его быстрее выбрать глазами. Теперь выберите камеру и примените правило.":"A short list, up to seven items, stays a usual list: it is faster to select by eye. Now select a camera and apply the rule.",
+"Начинаем с шаблона «Движение — запись». Добавляем второе событие в блок «Если»: открываем список «Добавить событие…».":"We start with the “Motion — record” template. We add a second event to the “If” block: we open the “Add an event…” list.",
+"Вводим часть названия.":"We type a part of the name.",
+"Остался короткий список. Выбираем «Детектор: дым».":"A short list stays. We select “Detector: smoke”.",
+"Создаём правило. Консоль создаёт его в состоянии «Работает»: правило начнёт работать после «Применить».":"We create the rule. The console creates it in the “Running” state: the rule starts to work after “Apply”.",
+"Консоль сохранила правило, и оно работает. Выключить его можно здесь.":"The console saved the rule, and it works. You can turn it off here."
 };

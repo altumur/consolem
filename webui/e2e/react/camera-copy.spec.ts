@@ -22,7 +22,7 @@ test("камера: «Применить к другим…» — выбор, п
   await dialog.getByRole("button", { name: "Показать план (1)" }).click();
   await expect(dialog.getByRole("row", { name: /Ворота №1 Надписи на кадре видео/ })).toBeVisible();
   await dialog.getByRole("button", { name: "Применить (1)" }).click();
-  await expect(page.getByText("Применено: 1 изменение")).toBeVisible();
+  await expect(page.getByText(/^Применено: .* · 1/)).toBeVisible();
   const read = async () =>
     (
       (await (await fetch(`${stand.url}/units/30000121-0000-4000-8000-000000000000`)).json()) as {
@@ -46,7 +46,7 @@ test("камера: «Применить к другим…» — детекто
   await dialog.getByRole("button", { name: "Показать план (2)" }).click();
   await expect(dialog.getByText(/детектор «/).first()).toBeVisible();
   await dialog.getByRole("button", { name: /Применить/ }).click();
-  await expect(page.getByText("Применено: 2 изменения")).toBeVisible();
+  await expect(page.getByText(/^Применено: .* · 2/)).toBeVisible();
 });
 
 test("оповещатель: «Применить к другим…» — таким же объектам", async ({ page, openApp }) => {
@@ -57,7 +57,7 @@ test("оповещатель: «Применить к другим…» — та
   await dialog.getByRole("checkbox", { name: /Email — дежурная смена/ }).check();
   await dialog.getByRole("button", { name: "Показать план (1)" }).click();
   await dialog.getByRole("button", { name: "Применить (4)" }).click();
-  await expect(page.getByText("Применено: 1 изменение")).toBeVisible();
+  await expect(page.getByText(/^Применено: .* · 4/)).toBeVisible();
 });
 
 test("камера: «Применить к другим…» — отбор по серверу и папке", async ({ page, openApp }) => {

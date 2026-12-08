@@ -46,6 +46,9 @@ export function MetaSections({ settings: { values, set, locked, label } }: Props
             <li>{t("det.meta.how3")}</li>
             <li>{t("det.meta.how4")}</li>
           </ol>
+          <p className="sub">
+            <FormattedMessage id="det.meta.howExample" values={{ i: (p) => <i>{p}</i> }} />
+          </p>
         </details>
       </Section>
       <Section title={t("det.conditions")}>
@@ -72,7 +75,7 @@ export function MetaSections({ settings: { values, set, locked, label } }: Props
         <NumberRow
           label={t("det.meta.checks")}
           help={t("det.meta.fps")}
-          unit={t("det.fps")}
+          unit={t("det.meta.fpsUnit")}
           min={0.016}
           max={100}
           step={0.001}
@@ -89,25 +92,27 @@ export function MetaSections({ settings: { values, set, locked, label } }: Props
           disabled={locked}
           onChange={(v) => set("metaSearch", v, false)}
         />
-        <SwitchRow
-          label={label("metaSkipSimilar")}
-          help={t("det.meta.skipHelp")}
-          on={skip}
-          disabled={locked || !search}
-          onChange={(v) => set("metaSkipSimilar", v, true)}
-        />
-        {search && skip && (
-          <RangeRow
-            label={label("metaDiff")}
-            help={t("det.meta.diff")}
-            unit="%"
-            min={0}
-            max={100}
-            disabled={locked}
-            value={num("metaDiff", 25)}
-            onChange={(v) => set("metaDiff", v, 25)}
+        <div className={search ? "mq-sub" : "mq-sub off"}>
+          <SwitchRow
+            label={label("metaSkipSimilar")}
+            help={t("det.meta.skipHelp")}
+            on={skip}
+            disabled={locked || !search}
+            onChange={(v) => set("metaSkipSimilar", v, true)}
           />
-        )}
+          {search && skip && (
+            <RangeRow
+              label={label("metaDiff")}
+              help={t("det.meta.diff")}
+              unit="%"
+              min={0}
+              max={100}
+              disabled={locked}
+              value={num("metaDiff", 25)}
+              onChange={(v) => set("metaDiff", v, 25)}
+            />
+          )}
+        </div>
       </Section>
     </>
   );

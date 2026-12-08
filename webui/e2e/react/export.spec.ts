@@ -102,7 +102,7 @@ test("готовый экспорт виден из другого раздел�
   await go(page).click();
   await page.getByRole("tab", { name: "Журнал" }).click();
   await expect(page.getByText(/Экспорт готов/)).toBeVisible({ timeout: 20_000 });
-  await page.locator("#tst").getByRole("button", { name: "Показать" }).click();
+  await page.locator(".ttu").getByRole("button", { name: "Показать" }).click();
   await expect(page.getByRole("heading", { name: /видео MKV/ })).toBeVisible();
 });
 

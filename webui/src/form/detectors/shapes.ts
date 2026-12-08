@@ -178,7 +178,8 @@ export function subShapes({ id, name, values, set }: Sub, index: number, t: T): 
         ...common,
         key: `${id}/1`,
         look: kind === "mask" ? "mask" : "sub",
-        name: second ? t("det.sub.areaOn", { name, n: 1 }) : name,
+        name: second ? `1 · ${name}` : name,
+        row: kind === "a2a" ? t("det.visit.area", { n: 1 }) : t("det.sub.area"),
         set: (points) => set("zone", { shape: "polygon", points }),
       },
       polygonOf(values["zone"]),
@@ -192,7 +193,8 @@ export function subShapes({ id, name, values, set }: Sub, index: number, t: T): 
           ...common,
           key: `${id}/2`,
           look: "sub",
-          name: t("det.sub.areaOn", { name, n: 2 }),
+          name: "2",
+          row: t("det.visit.area", { n: 2 }),
           set: (points) => set("zoneTo", { points }),
         },
         second,
@@ -208,6 +210,7 @@ function subExclusions({ id, name, values, set }: Pick<Sub, "id" | "name" | "val
   const extra = areasOf({ extraZones: values["extraZones"] });
   const save = (next: readonly Area[]) =>
     set("extraZones", next.length ? next.map(({ type, points, raw }) => ({ ...raw, type, points })) : undefined);
+  const exName = (n: number) => ({ row: t("det.zone.ex", { n }), name: `${t("det.zone.ex", { n })} · ${name}` });
   const shapes = extra.flatMap(({ type, points }, i): Shape[] =>
     type === "in"
       ? []
@@ -217,7 +220,7 @@ function subExclusions({ id, name, values, set }: Pick<Sub, "id" | "name" | "val
             key: `${id}/x${i}`,
             look: "ex",
             color: color("ex"),
-            name: t("det.zone.ex", { n: extra.slice(0, i + 1).filter((a) => a.type === "ex").length }),
+            ...exName(extra.slice(0, i + 1).filter((a) => a.type === "ex").length),
             points,
             set: (next) => save(extra.map((a, j) => (j === i ? { ...a, points: next } : a))),
             remove: () => save(extra.filter((_, j) => j !== i)),

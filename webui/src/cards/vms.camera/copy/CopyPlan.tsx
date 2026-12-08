@@ -1,12 +1,11 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { createAction } from "../../../core/api/action";
-import { createOperation, revertOperation } from "../../../core/api/gen/contract";
+import { createOperation } from "../../../core/api/gen/contract";
 import type { Operation, OperationItemRequest, OperationRequest, Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
 import { useSystem } from "../../../core/kinds/SystemProvider";
-import { track } from "../../../core/ops/queue";
+import { useJob } from "../../../form/useJob";
 import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
 import { toast } from "../../../ui/toasts";
@@ -28,7 +27,7 @@ interface Props {
 /** План копирования: что получит каждый объект. */
 export function CopyPlan({ title, rows, onBack, onClose }: Props) {
   const t = useT();
-  const client = useQueryClient();
+  const job = useJob();
   const system = useSystem();
   const problemText = useProblemText();
   const [busy, setBusy] = useState(false);
@@ -37,20 +36,7 @@ export function CopyPlan({ title, rows, onBack, onClose }: Props) {
     return createAction<OperationRequest, Operation>((body) => createOperation(body, params));
   }, [system]);
   const steps = rows.flatMap((c) => c.items);
-  const names = new Map(rows.map(({ to }) => [to.uid, to.name]));
 
-  const refresh = () => {
-    for (const key of ["unit", "units", "tree"]) void client.invalidateQueries({ queryKey: [key] });
-  };
-  const undo = async (id: string) => {
-    try {
-      await track(t("queue.revertTitle", { title }), await revertOperation(id), names);
-      refresh();
-      toast(t("plan.reverted"));
-    } catch (e) {
-      toast(problemText(e));
-    }
-  };
   const apply = async () => {
     setBusy(true);
     try {
@@ -60,23 +46,11 @@ export function CopyPlan({ title, rows, onBack, onClose }: Props) {
         wait: true,
       });
       onClose();
-      const { id, ok, items } = await track(title, started, names);
-      refresh();
-      const failed = items.filter((i) => i.state === "fail");
-      const first = failed[0];
-      toast(
-        [
-          ok > 0 && t("plan.applied", { n: ok }),
-          first &&
-            t("plan.failed", {
-              name: names.get(first.targetId) ?? "",
-              reason: problemText({ code: first.code ?? "", ...(first.params && { params: first.params }) }),
-            }),
-          failed.length > 1 && t("plan.failedCount", { n: failed.length }),
-        ]
-          .filter(Boolean)
-          .join(". "),
-        ok > 0 && system.can("revertOperation") ? { label: t("common.undo"), run: () => void undo(id) } : undefined,
+      let item = 0;
+      await job.run(
+        title,
+        started,
+        rows.flatMap(({ to, items }) => items.map(() => ({ uid: to.uid, name: to.name, step: title, item: item++ }))),
       );
     } catch (e) {
       toast(problemText(e));

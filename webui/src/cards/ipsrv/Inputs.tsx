@@ -131,7 +131,7 @@ export function Inputs({ unit, sensors }: { unit: Unit; sensors: readonly Unit[]
         </table>
       </div>
       <p className="sub ips-rg-err" />
-      <div className="ips-foot">{t("ips.shown", { n: rows.length + added.length, total })}</div>
+      <div className="ips-foot">{t("ips.shownOf", { n: rows.length + added.length, total })}</div>
     </>
   );
 }

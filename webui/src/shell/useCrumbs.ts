@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { getTreePaths } from "../core/api/gen/contract";
+import { useStore } from "zustand";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import { useT } from "../core/i18n/I18n";
 import { isOf } from "../core/kinds/abilities";
@@ -7,6 +8,7 @@ import { useSystem } from "../core/kinds/SystemProvider";
 import type { System } from "../core/kinds/system";
 import { unitQuery } from "../core/units/queries";
 import { SERVICES } from "../tree/handKinds";
+import { treeState } from "../tree/treeState";
 
 /** Шаг пути: node и tab — что откроет щелчок. */
 export interface Crumb {
@@ -20,18 +22,20 @@ interface Step {
   name: string;
 }
 
-/** Путь в раскладке: сервер отвечает сразу за все её цепочки, берём первую. */
+/** Путь в раскладке. Цепочек несколько — та, по которой объект открыли в дереве, иначе самая короткая. */
 function useChain(uid: string, layout: string, on: boolean): Step[] {
   const { layouts, can } = useSystem();
   const known = layouts.some((l) => l.id === layout);
-  return (
+  const picked = useStore(treeState, (s) => s.picked);
+  const chains =
     useQuery({
       queryKey: ["path", layout, uid],
       enabled: on && known && can("getTreePaths"),
       staleTime: 60_000,
       queryFn: () => getTreePaths({ layout, ids: uid }),
-    }).data?.items[0]?.chains[0] ?? []
-  );
+    }).data?.items[0]?.chains ?? [];
+  const own = picked === null ? undefined : chains.find((c) => picked.endsWith(c.map((s) => s.id).join("/")));
+  return own ?? chains.reduce<Step[] | null>((a, b) => (a && a.length <= b.length ? a : b), null) ?? [];
 }
 
 const uidOf = (value: unknown) => (typeof value === "string" ? value : "");

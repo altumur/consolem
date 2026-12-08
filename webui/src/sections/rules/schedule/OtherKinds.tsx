@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { useIntl } from "react-intl";
 import { useT } from "../../../core/i18n/I18n";
+import { wallMs } from "../../../core/zone";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { NumberInput } from "../parts";
@@ -105,7 +106,7 @@ export function DatesEditor({ schedule, now, onChange }: EditorProps) {
                   disabled={!onChange}
                   onChange={(e) => set(dates.map((x, n) => (n === i ? { ...x, date: e.target.value } : x)))}
                 />
-                <span className="sub">{date && intl.formatDate(dateOf(date), { weekday: "long" })}</span>
+                <span className="sub">{date && intl.formatDate(wallMs(dateOf(date)), { weekday: "long" })}</span>
                 {onChange && (
                   <button type="button" className="lk lk-act" onClick={() => set(dates.toSpliced(i, 1))}>
                     {t("rules.sch.dropDate")}

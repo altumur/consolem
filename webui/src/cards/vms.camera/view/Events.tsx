@@ -5,7 +5,7 @@ import type { JournalEvent, Unit } from "../../../core/api/gen/contract.schemas"
 import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { useStreamMessages } from "../../../core/units/Live";
-import { useTime } from "./time";
+import { useTime } from "../../../form/frame/time";
 import { eventMs, type Timeline } from "./useTimeline";
 
 const FEED_MAX = 30;

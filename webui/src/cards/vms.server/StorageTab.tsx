@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { hasProfile } from "../../core/kinds/system";
@@ -7,9 +7,9 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { unitsQuery } from "../../core/units/lists";
 import { archiveSpec } from "../../form/storage/archive";
 import { CamerasTable } from "../../form/storage/cameras/CamerasTable";
-import { Choice } from "../../form/storage/inputs";
 import { NewArchiveButton } from "../../form/storage/newArchive/NewArchiveButton";
 import { useStorages } from "../../form/storage/useVolumes";
+import { Combo } from "../../ui/Combo";
 import { ListCard } from "../../ui/ListCard";
 import { StorageRow } from "./StorageRow";
 
@@ -45,6 +45,7 @@ export function StorageTab({ unit }: { unit: Unit }) {
 /** «Запись камер сервера»: камеры пишут в любое из его хранилищ. */
 function Recording({ unit, archives }: { unit: Unit; archives: readonly Unit[] }) {
   const t = useT();
+  const id = useId();
   const system = useSystem();
   const [picked, setPicked] = useState("");
   const targets = archives.filter(
@@ -55,21 +56,23 @@ function Recording({ unit, archives }: { unit: Unit; archives: readonly Unit[] }
     <section className="card">
       <div className="ch">{t("server.records")}</div>
       <div className="cb">
-        {targets.length > 1 && first && (
-          <div className="g">
-            <Choice
-              label="acam.defaultTarget"
-              value={first.uid}
-              options={targets.map((a) => ({ id: a.uid, label: a.name }))}
-              onChange={setPicked}
-            />
-          </div>
-        )}
-        {first ? (
-          <CamerasTable place={unit} targets={[first.uid, ...targets.filter((a) => a !== first).map((a) => a.uid)]} />
-        ) : (
-          <p className="sub">{t("acam.noTargets")}</p>
-        )}
+        <CamerasTable
+          place={unit}
+          targets={first ? [first.uid, ...targets.filter((a) => a !== first).map((a) => a.uid)] : []}
+          bar={
+            <div className="lan-arch">
+              <label htmlFor={id}>{t("acam.target")}</label>
+              <Combo
+                id={id}
+                value={first?.uid ?? ""}
+                options={targets.map((a) => ({ value: a.uid, label: a.name }))}
+                placeholder={t("acam.noArchives")}
+                disabled={!first}
+                onChange={setPicked}
+              />
+            </div>
+          }
+        />
       </div>
     </section>
   );

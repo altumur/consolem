@@ -79,7 +79,7 @@ export function ClashNote({ unit, clash: { units, blocked } }: { unit: Unit; cla
             {!isOn(u) && (
               <>
                 {" "}
-                <span className="sub">{`(${t("common.off")})`}</span>
+                <span className="sub">{`(${t("det.clash.off")})`}</span>
               </>
             )}
           </span>
