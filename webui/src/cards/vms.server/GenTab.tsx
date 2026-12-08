@@ -1,0 +1,170 @@
+import { useQuery } from "@tanstack/react-query";
+import type { Unit } from "../../core/api/gen/contract.schemas";
+import { shown } from "../../core/draft/draft";
+import { editUnit, useDrafts } from "../../core/draft/drafts";
+import { useT } from "../../core/i18n/I18n";
+import { isOf } from "../../core/kinds/abilities";
+import { hasProfile } from "../../core/kinds/system";
+import { useSystem } from "../../core/kinds/SystemProvider";
+import { useNav } from "../../core/nav/nav";
+import { unitsQuery } from "../../core/units/lists";
+import { Chips } from "../../form/Chips";
+import { LinkBadge } from "../../form/LinkBadge";
+import { useNames } from "../../form/RefField";
+import { asFields } from "../../form/schema";
+import { NameField } from "../../form/SchemaCard";
+import { Sections } from "../../ui/Sections";
+import { Tiles, type Tile } from "../../ui/Tiles";
+import { hasLogs, Logs } from "./Logs";
+import { Prop, useLocked } from "./Prop";
+import { useServices } from "./useServices";
+import { useStateText, Versions } from "./Versions";
+import { useWebText } from "./web/useWebText";
+
+/** Вкладка «Общие». */
+export function GenTab({ unit }: { unit: Unit }) {
+  const t = useT();
+  const { kinds } = useSystem();
+  const state = useStateText(unit);
+  const { version, logLevel } = unit.properties;
+  return (
+    <Sections
+      page="server"
+      items={[
+        { id: "gen", title: t("server.tab.gen"), sum: state, body: <General unit={unit} /> },
+        {
+          id: "ver",
+          title: t("server.ver.title"),
+          sum: typeof version === "string" ? version : undefined,
+          body: <Versions unit={unit} />,
+        },
+        ...(hasLogs(unit, kinds.get(unit.kind))
+          ? [
+              {
+                id: "log",
+                title: t("server.log.title"),
+                sum: typeof logLevel === "string" ? logLevel : undefined,
+                body: <Logs unit={unit} />,
+              },
+            ]
+          : []),
+      ]}
+    />
+  );
+}
+
+function General({ unit }: { unit: Unit }) {
+  const t = useT();
+  const { feature } = useSystem();
+  const go = useNav((s) => s.go);
+  const domainId = unit.domainId ?? "";
+  const domain = useNames(domainId ? [domainId] : []).get(domainId) ?? "—";
+  const offline = unit.status?.link === "offline";
+  return (
+    <>
+      <LinkBadge unit={unit} of="server" /> <span className="sub">{t(offline ? "server.lost" : "server.works")}</span>
+      <div className="g" style={{ marginBlock: 10 }}>
+        <NameField unit={unit} />
+        <Prop unit={unit} name="ip" />
+        {feature("serverRoles") && <Prop unit={unit} name="role" />}
+      </div>
+      <Load unit={unit} offline={offline} />
+      <Labels unit={unit} />
+      <Places unit={unit} />
+      <p className="sub" style={{ marginBlockStart: 10 }}>
+        {t("server.domain", { name: domain })}
+      </p>
+      <p className="sub">
+        {t("server.devicesWhere")}{" "}
+        <button type="button" className="lk" onClick={() => go({ app: "hw" }, { link: true })}>
+          {t("server.devices")}
+        </button>
+        . {t("server.devicesHow")}
+      </p>
+    </>
+  );
+}
+
+const LOADS = ["cpu", "ram", "net", "disk"] as const;
+function Load({ unit, offline }: { unit: Unit; offline: boolean }) {
+  const t = useT();
+  const telemetry = unit.status?.observed?.["telemetry"] as Partial<Record<string, number>> | undefined;
+  const value = (n: number | undefined) => (offline || n === undefined ? "—" : `${n}%`);
+  return (
+    <>
+      <Tiles items={LOADS.map((id) => ({ id, label: t(`server.load.${id}`), value: value(telemetry?.[id]) }))} />
+      {offline && <p className="sub">{t("server.noLoad")}</p>}
+    </>
+  );
+}
+
+const LABELS = ["properties", "labels"];
+function Labels({ unit }: { unit: Unit }) {
+  const t = useT();
+  const { kinds } = useSystem();
+  const locked = useLocked();
+  const draft = useDrafts((s) => s.drafts[unit.uid]);
+  const schema = asFields(kinds.get(unit.kind)?.schema).properties?.["labels"];
+  if (!schema) return null;
+  const now = shown(unit, draft, LABELS);
+  const value = Array.isArray(now) ? now.map(String) : [];
+  const set = (next: string[]) => {
+    if (!locked) editUnit(unit, LABELS, next);
+  };
+  const add = (input: HTMLInputElement) => {
+    const label = input.value.trim();
+    input.value = "";
+    if (label && !value.includes(label)) set([...value, label]);
+  };
+  return (
+    <>
+      <div className="sub" style={{ marginBlock: "10px 6px" }}>
+        {t("server.labels")}
+      </div>
+      <Chips
+        label={t("server.labels")}
+        options={(schema.items?.examples ?? []).map((x) => ({ id: String(x), label: String(x) }))}
+        value={value}
+        onChange={set}
+      />
+      {!locked && (
+        <div className="g" style={{ marginBlock: "6px 10px" }}>
+          <input
+            type="text"
+            placeholder={t("server.newLabel")}
+            aria-label={t("server.newLabel")}
+            onBlur={(e) => add(e.target)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") add(e.currentTarget);
+            }}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+function Places({ unit }: { unit: Unit }) {
+  const t = useT();
+  const system = useSystem();
+  const place = useNav((s) => s.place);
+  const go = useNav((s) => s.go);
+  const web = useWebText(unit);
+  const services = useServices(unit);
+  const cameras = useQuery({
+    ...unitsQuery({ implements: "vms.camera/1", serverId: unit.uid }),
+    enabled: hasProfile(system.kinds, "vms.camera/1"),
+  }).data;
+  const tab = (id: string) => () => go({ ...place, app: "hw", node: unit.uid, tab: id });
+  const gpu = unit.status?.observed?.["gpu"] as { model?: string } | null | undefined;
+  const records = ({ properties: { archiveId, recordMode } }: Unit) =>
+    !!archiveId && !!recordMode && recordMode !== "none";
+  const tiles: Tile[] = [
+    { id: "svc", label: t("server.services"), value: services?.length ?? "…", onOpen: tab("svc") },
+    { id: "rec", label: t("server.recording"), value: cameras?.filter(records).length ?? "…", onOpen: tab("disk") },
+    { id: "gpu", label: t("server.gpu"), value: gpu?.model ?? t("common.no") },
+  ];
+  if (isOf(system, unit.kind, "vms.webserver/1"))
+    tiles.push({ id: "web", label: t("web.title"), value: web.tile, onOpen: tab("web") });
+  return <Tiles items={tiles} />;
+}

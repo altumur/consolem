@@ -123,6 +123,10 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
       ) : total ? (
         <>
           <PlanTable units={units} steps={steps} />
+          {units.map(({ unit, rows }) => {
+            const Note = cardFor(system, unit, CARDS)?.PlanNote;
+            return Note && <Note key={unit.uid} unit={unit} rows={rows} />;
+          })}
           <p className="sub" style={{ marginBlock: "10px 0" }}>
             {t("plan.note")}
           </p>

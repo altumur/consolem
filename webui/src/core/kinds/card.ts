@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { Unit } from "../api/gen/contract.schemas";
+import type { PlanRow } from "../draft/draft";
 import type { MessageKey } from "../i18n/languages";
 import type { System } from "./system";
 
@@ -14,4 +15,6 @@ export interface ProfileCard {
   HeadActions?: ComponentType<{ unit: Unit }>;
   /** Значения свойств в плане, которые по схеме не прочитать */
   planValues?: Readonly<Record<string, ComponentType<{ value: unknown }>>>;
+  /** Под таблицей плана: чем грозят правки объекта */
+  PlanNote?: ComponentType<{ unit: Unit; rows: readonly PlanRow[] }>;
 }

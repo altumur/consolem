@@ -1,0 +1,32 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { listUnits } from "../../core/api/gen/contract";
+
+interface Wanted {
+  implements?: readonly string[] | undefined;
+  kinds?: readonly string[] | null | undefined;
+  /** Только под этим объектом */
+  parent?: string | undefined;
+  q?: string;
+}
+const FOUND = 100;
+
+/** Объекты по профилю, виду и словам: первая сотня, остальное — поиском. */
+export function useUnitsOf(wanted: Wanted | null) {
+  const { data } = useQuery({
+    queryKey: ["units", "rules", wanted],
+    enabled: wanted !== null,
+    staleTime: 10_000,
+    placeholderData: keepPreviousData,
+    queryFn: async () =>
+      (
+        await listUnits({
+          limit: FOUND,
+          ...(wanted?.implements && { implements: wanted.implements.join(",") }),
+          ...(wanted?.kinds && { kind: wanted.kinds.join(",") }),
+          ...(wanted?.parent && { parentId: wanted.parent }),
+          ...(wanted?.q && { q: wanted.q }),
+        })
+      ).items,
+  });
+  return data ?? [];
+}

@@ -1,0 +1,82 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { createAction } from "../../core/api/action";
+import { createUnits } from "../../core/api/gen/contract";
+import type { UnitsCreateRequest, UnitsCreateResult } from "../../core/api/gen/contract.schemas";
+import { useT } from "../../core/i18n/I18n";
+import { useProblemText } from "../../core/i18n/useProblemText";
+import type { System } from "../../core/kinds/system";
+import { useSystem } from "../../core/kinds/SystemProvider";
+import { Icon } from "../../ui/Icon";
+import { toast } from "../../ui/toasts";
+
+const folderKind = ({ kinds }: System) =>
+  [...kinds.values()].find((k) => k.implements?.includes("core.folder/1") && k.capabilities?.includes("create"))?.kind;
+export const canAddFolder = (system: System) => system.can("createUnits") && folderKind(system) !== undefined;
+
+/** Строка новой папки: имя вводят прямо в таблице. */
+export function NewFolderRow({
+  parentId,
+  domainId,
+  onClose,
+}: {
+  /** null — в корне домена */
+  parentId: string | null;
+  domainId: string;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const client = useQueryClient();
+  const system = useSystem();
+  const problemText = useProblemText();
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [create] = useState(() => createAction<UnitsCreateRequest, UnitsCreateResult>((body) => createUnits(body)));
+  const submit = async () => {
+    if (busy) return;
+    if (!name.trim()) {
+      onClose();
+      return;
+    }
+    setBusy(true);
+    try {
+      const item = { kind: folderKind(system) ?? "", name: name.trim(), properties: {} };
+      const { failed } = await create({ items: [{ ...item, ...(parentId === null ? { domainId } : { parentId }) }] });
+      if (failed[0]) {
+        toast(problemText(failed[0]));
+        setBusy(false);
+        return;
+      }
+      void client.invalidateQueries({ queryKey: ["tree"] });
+      void client.invalidateQueries({ queryKey: ["units"] });
+      onClose();
+    } catch (e) {
+      toast(problemText(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <tr className="gtbl-r fl-r">
+      <td className="lan-chk" />
+      <td className="fl-nm" colSpan={6}>
+        <span className="fl-nm-ic">
+          <Icon name="folder" />
+        </span>
+        <input
+          type="text"
+          autoFocus
+          value={name}
+          disabled={busy}
+          placeholder={t("contents.newFolder")}
+          aria-label={t("contents.newFolder")}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={() => void submit()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void submit();
+            if (e.key === "Escape") onClose();
+          }}
+        />
+      </td>
+    </tr>
+  );
+}

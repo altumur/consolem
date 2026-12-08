@@ -18,6 +18,10 @@ export const canDelete = (system: Can, kind: string) =>
   hasAbility(system, kind, "delete") &&
   !isOf(system, kind, "vms.server/1") &&
   !isOf(system, kind, "core.domain/1");
+export const canExclude = (system: Can, kind: string) =>
+  system.can("createOperation") && isOf(system, kind, "vms.server/1") && hasAbility(system, kind, "move");
+export const canDeleteDomain = (system: Can, kind: string) =>
+  system.can("deleteUnit") && isOf(system, kind, "core.domain/1") && hasAbility(system, kind, "delete");
 /** Объект лежит в папках. */
 export const inFolders = (system: Can, kind: string) =>
   system.can("createOperation") && hasAbility(system, kind, "folders");

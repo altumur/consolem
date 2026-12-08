@@ -23,7 +23,7 @@ test("дерево: срезы, раскрытие, клавиши, выбор",
   await page.keyboard.press("ArrowLeft");
   await expect(row("Домен 1")).toHaveAttribute("aria-selected", "true");
 
-  await page.getByRole("button", { name: "Папки" }).click();
+  await page.locator("#viewBtn").click();
   await expect(row("Нераспределённые серверы")).toBeVisible();
   await page.goBack();
   await expect(tree).toBeVisible();

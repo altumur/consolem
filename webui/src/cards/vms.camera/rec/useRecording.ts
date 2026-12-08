@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { listLicenses, listSchedules, listUnits } from "../../../core/api/gen/contract";
+import { listLicenses, listUnits } from "../../../core/api/gen/contract";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { editUnit, useDrafts } from "../../../core/draft/drafts";
 import { isOf } from "../../../core/kinds/abilities";
+import { schedulesQuery } from "../../../core/schedules";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { useNames } from "../../../form/RefField";
 import { draftValues } from "../../../form/useUnitSchema";
@@ -34,10 +35,9 @@ export function useRecording(unit: Unit) {
     queryFn: () => listUnits({ implements: "vms.archive/1", limit: limits.pageMax, ...domain }),
   });
   const schedules = useQuery({
-    queryKey: ["schedules"],
+    ...schedulesQuery,
     enabled: can("listSchedules"),
     staleTime: 60_000,
-    queryFn: () => listSchedules(),
   });
   const licenses = useQuery({
     queryKey: ["licenses", domainId],
@@ -81,7 +81,7 @@ export function useRecording(unit: Unit) {
     /** Куда ещё можно писать; main — только то, что бывает основным */
     choices: (main: boolean) =>
       reach.filter((a) => context.modes(a.uid).some((m) => !main || m !== "backup")).map((a) => a.uid),
-    schedules: schedules.data?.items.filter((s) => !s.owner) ?? [],
+    schedules: schedules.data?.filter((s) => !s.owner) ?? [],
     /** Лицензии на репликацию заняты: новой не включить */
     noLicense:
       !replicates &&
@@ -91,7 +91,7 @@ export function useRecording(unit: Unit) {
     set: (next: Row[]) => {
       const values = toProps(next, unit);
       const scheduled = next.some((r) => !r.readOnly && r.recordMode === "sched");
-      const first = schedules.data?.items.find((s) => !s.owner)?.id;
+      const first = schedules.data?.find((s) => !s.owner)?.id;
       values["recordScheduleId"] = scheduled ? (props["recordScheduleId"] ?? first) : undefined;
       for (const [name, value] of Object.entries(values)) editUnit(unit, ["properties", name], value);
     },

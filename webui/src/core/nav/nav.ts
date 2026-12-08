@@ -7,6 +7,10 @@ interface NavState extends Trail {
   place: Place;
   /** Номер перехода по ссылке: сменился — место, куда пришли, моргает */
   flash: number;
+  /** Правка не сохранена: уйти в это место — сначала спросить */
+  guard: ((to: Place) => boolean) | null;
+  /** Переход, который ждёт ответа человека */
+  held: (() => void) | null;
   go: (place: Place, how?: { link?: boolean }) => void;
   /** Шаг по истории: −1 — назад */
   step: (by: number) => void;
@@ -21,8 +25,19 @@ export function createNav(win: Pick<Window, "history" | "location" | "addEventLi
     ...visit({ steps: [], pos: -1 }, start),
     place: start,
     flash: 0,
+    guard: null,
+    held: null,
     go(place, how) {
       const before = get();
+      if (before.guard?.(place)) {
+        set({
+          held: () => {
+            set({ guard: null, held: null });
+            get().go(place, how);
+          },
+        });
+        return;
+      }
       const trail = visit(before, place, how?.link);
       set({ ...trail, place, ...(how?.link && { flash: before.flash + 1 }) });
       if (trail.steps.length !== before.steps.length || trail.pos !== before.pos)
@@ -39,6 +54,18 @@ export function createNav(win: Pick<Window, "history" | "location" | "addEventLi
     const pos = typeof state === "object" && state && "nav" in state ? Number(state.nav) : NaN;
     const trail = jump(store.getState(), pos);
     const step = trail.steps[trail.pos];
+    const { pos: was, guard } = store.getState();
+    if (step && pos !== was && guard?.(step.place)) {
+      // Браузер уже перешёл: вернуть его и спросить
+      win.history.go(was - pos);
+      store.setState({
+        held: () => {
+          store.setState({ guard: null, held: null });
+          win.history.go(pos - was);
+        },
+      });
+      return;
+    }
     if (step) store.setState({ ...trail, place: step.place });
   });
   return store;
