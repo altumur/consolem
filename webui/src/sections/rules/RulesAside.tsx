@@ -1,12 +1,16 @@
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import type { Rule, RuleFire } from "../../core/api/gen/contract.schemas";
+import { useTreeFilter } from "../../tree/filter";
+import { useFoundHere } from "../../tree/foundCount";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
+import { matches } from "../../ui/pages";
+import { pageOption } from "../../core/nav/rulesPage";
 import { FILTERS, isBroken, passes } from "./model";
 import { useLists } from "./queries";
 import { NewRuleRow, RuleRow } from "./RuleRow";
-import { SpecialRows } from "./SpecialRows";
+import { SpecialRows, useSpecial } from "./SpecialRows";
 import { useAudit } from "./useAudit";
 import { fired, useFires } from "./useFires";
 import { useNow } from "../../core/now";
@@ -20,19 +24,25 @@ export function RulesAside() {
   const t = useT();
   const { rules } = useLists();
   const filter = useView((s) => s.filter);
-  const fresh = useView((s) => s.draft?.rule);
+  const q = useTreeFilter((s) => s.q);
+  const draft = useView((s) => s.draft?.rule);
   const fires = useFires(rules.map((r) => r.id));
   const now = useNow(30_000);
-  const words = useRuleWords(rules);
+  const words = useRuleWords(draft ? [...rules, draft] : rules);
+  const found = (r: Rule) => !q || matches(q, r.name, words.summary(r, true));
+  const fresh = draft && found(draft) ? draft : undefined;
   const { page } = usePage();
   const opened = page.type === "rule" ? page.id : "";
   // Открытое правило не пропадает из списка, даже если правка увела его из отбора
-  const shown = rules.filter((r) => r.id === opened || passes(r, filter, fired(fires, r.id), now));
+  const shown = rules.filter((r) => (r.id === opened || passes(r, filter, fired(fires, r.id), now)) && found(r));
+  const special = useSpecial(q);
+  const places = [...special.places, ...shown.map(({ id }) => pageOption({ type: "rule", id }))];
+  useFoundHere(places.length + (fresh ? 1 : 0), places);
   return (
     <aside id="aside" data-chrome="">
-      <Head rules={fresh ? [...rules, fresh] : rules} now={now} fires={fires} />
+      <Head rules={draft ? [...rules, draft] : rules} now={now} fires={fires} />
       <div className="tree" id="tree" role="tree" aria-label={t("rail.automation")}>
-        <SpecialRows />
+        <SpecialRows found={special} q={q} />
         {STARTS.map((start) => {
           const list = shown.filter((r) => r.start === start);
           const added = fresh?.start === start ? fresh : undefined;
@@ -50,7 +60,7 @@ export function RulesAside() {
                 </span>
               </div>
               {list.map((r) => (
-                <RuleRow key={r.id} rule={r} fires={fires.get(r.id)} now={now} title={words.summary(r)} />
+                <RuleRow key={r.id} rule={r} fires={fires.get(r.id)} now={now} title={words.summary(r)} q={q} />
               ))}
               {added && <NewRuleRow rule={added} />}
             </div>

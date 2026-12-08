@@ -5,7 +5,8 @@ import { drafts, editUnit } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { Button } from "../ui/Button";
-import { Sections, type Section } from "../ui/Sections";
+import { Sections, type Section, type SectionFocus } from "../ui/Sections";
+import { setOpenEdit, useOpenEdits } from "./openEdits";
 
 export interface EditSection extends Omit<Section, "body"> {
   /** Места правок. Есть — раздел открывает поля по «Изменить», «Отменить» возвращает эти места */
@@ -21,23 +22,22 @@ export interface EditSection extends Omit<Section, "body"> {
   body: ReactNode | ((editing: boolean, edit: () => void) => ReactNode);
 }
 
-interface Start {
-  now: readonly unknown[];
-  back: (() => void) | undefined;
-}
 /** Разделы карточки: значения текстом, поля — по «Изменить». Правка идёт в общий черновик. */
 export function EditSections({ unit, page, items }: { unit: Unit; page: string; items: EditSection[] }) {
   const t = useT();
   const { can } = useSystem();
-  // Раздел в правке → значения, с которых её начали
-  const [open, setOpen] = useState<ReadonlyMap<string, Start>>(new Map());
-  const close = (id: string) => setOpen((was) => new Map([...was].filter(([key]) => key !== id)));
+  const open = useOpenEdits(unit.uid, page);
+  const [focus, setFocus] = useState<SectionFocus | null>(null);
+  const close = (id: string) => {
+    setOpenEdit(unit.uid, page, id, null);
+    setFocus({ id, on: "head" });
+  };
   const placesOf = ({ edits = [], kids = [] }: EditSection) => [...edits.map((path) => ({ unit, path })), ...kids];
   const start = (s: EditSection) => {
     const all = drafts.getState().drafts;
     const now = placesOf(s).map((at) => shown(at.unit, all[at.unit.uid], at.path));
     const back = s.keep?.();
-    setOpen((was) => new Map(was).set(s.id, { now, back }));
+    setOpenEdit(unit.uid, page, s.id, { now, back });
   };
   const cancel = (s: EditSection) => {
     const was = open.get(s.id);
@@ -48,6 +48,7 @@ export function EditSections({ unit, page, items }: { unit: Unit; page: string; 
   return (
     <Sections
       page={page}
+      focus={focus}
       items={items.map((s): Section => {
         const editing = open.has(s.id);
         const editable = placesOf(s).length > 0 && can("patchUnit");
@@ -69,7 +70,13 @@ export function EditSections({ unit, page, items }: { unit: Unit; page: string; 
                 </>
               ) : (
                 !s.byBody && (
-                  <Button small onClick={() => start(s)}>
+                  <Button
+                    small
+                    onClick={() => {
+                      start(s);
+                      setFocus({ id: s.id, on: "field" });
+                    }}
+                  >
                     {t("sections.edit")}
                   </Button>
                 )

@@ -7,10 +7,11 @@ import { useText } from "../core/i18n/useText";
 import { isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
-import { unitsByIds } from "../core/units/lists";
+import { unitsByIds, unitsQuery } from "../core/units/lists";
 import { searchKinds, setPicked, setStatus, useTreeFilter } from "../tree/filter";
 import { useTreeView } from "../tree/useTree";
 import { kindIcon } from "../ui/kindIcon";
+import { matches } from "../ui/pages";
 import { toast } from "../ui/toasts";
 import { usePlaceOf } from "./usePlaceOf";
 import type { Target } from "./useSearchTargets";
@@ -19,6 +20,16 @@ const FOUND = 20;
 const RECENT = 6;
 const NOT_IN_FOLDERS = ["vms.server/1", "vms.archive/1", "vms.volume/1"];
 const LAST = ["core.folder/1", "vms.archive/1", "vms.volume/1"];
+
+/** Папки, найденные по пути; known уже найдены. */
+function byPath(q: string, folders: readonly Unit[], known: readonly Unit[]): Unit[] {
+  const at = new Map(folders.map((f) => [f.uid, f]));
+  const path = (f: Unit): string[] => {
+    const above = at.get(f.parentId ?? "");
+    return above ? [...path(above), f.name] : [f.name];
+  };
+  return folders.filter((f) => matches(q, ...path(f)) && !known.some((u) => u.uid === f.uid));
+}
 
 /** Объекты в списке поиска: недавние и найденные в других срезах. */
 export function useObjectTargets(q: string, open: boolean): { recent: Target[]; found: Target[] } {
@@ -44,6 +55,11 @@ export function useObjectTargets(q: string, open: boolean): { recent: Target[]; 
     staleTime: 0,
     queryFn: async () => (await listUnits({ q, kind: elsewhere.join(","), limit: FOUND })).items,
   }).data;
+  // Сервер ищет папку по имени, а человек — и по пути
+  const folders = useQuery({
+    ...unitsQuery({ implements: "core.folder/1" }),
+    enabled: open && q.length > 1 && elsewhere.some((k) => isOf(system, k, "core.folder/1")),
+  }).data;
   const ids = [...new Set(steps.toReversed().flatMap((s) => s.place.node ?? []))]
     .filter((id) => !favorites.some((f) => f.id === id))
     .slice(0, RECENT);
@@ -53,7 +69,7 @@ export function useObjectTargets(q: string, open: boolean): { recent: Target[]; 
     queryFn: () => unitsByIds(ids, limits.idsMax),
   }).data;
 
-  const units = (q ? found : recent) ?? [];
+  const units = (q ? found && [...found, ...byPath(q, folders ?? [], found)] : recent) ?? [];
   const placeOf = usePlaceOf(units);
   const markOf = (u: Unit) =>
     isOf(system, u.kind, "vms.archive/1")

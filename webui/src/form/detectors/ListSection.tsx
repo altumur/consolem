@@ -37,6 +37,7 @@ export function ListSection({ settings: { family, values, has, set, locked, labe
   return (
     <Section title={t("det.lists")}>
       <SwitchRow
+        list
         label={label("checkLists")}
         help={t(`det.lists.help.${kind}`)}
         on={on}

@@ -5,6 +5,7 @@ import type { Snapshot } from "./data";
 export const access: SectionScreen = {
   Aside: lazyPart(async () => (await import("./Aside")).Aside),
   Main: lazyPart(async () => (await import("./Main")).Main),
+  filters: true,
   finds: (_, t, client) => {
     // Права читает сам раздел: до него искать не в чем
     const state = client.getQueryData<Snapshot>(["access"])?.state;
