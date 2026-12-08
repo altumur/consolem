@@ -12,14 +12,24 @@ export function Pager({
   size,
   setPage,
   noun = "",
+  end,
   children,
 }: Omit<Pages<unknown>, "rows"> & {
   /** Что в списке: слово в числе total */
   noun?: string;
+  /** У правого края */
+  end?: ReactNode;
   children?: ReactNode;
 }) {
   const t = useT();
-  if (!total) return children ? <div className="tfoot">{children}</div> : null;
+  if (!total)
+    return children || end ? (
+      <div className="tfoot">
+        {children}
+        <span className="tfoot-gap" />
+        {end}
+      </div>
+    ) : null;
   return (
     <div className="tfoot">
       <span className="sub">
@@ -84,6 +94,7 @@ export function Pager({
           </label>
         </div>
       )}
+      {end}
     </div>
   );
 }

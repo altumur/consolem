@@ -1,10 +1,10 @@
 import { useIntl } from "react-intl";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
-import { DeviceList } from "../../tree/contents/DeviceList";
 import { FolderContents } from "../../tree/contents/FolderContents";
 import { summaryOf } from "../../tree/domainFacts";
 import { Topology } from "../../tree/topology/Topology";
+import { DomainDevices } from "./devices/DomainDevices";
 import { DomainServers } from "./DomainServers";
 import { GenTab } from "./GenTab";
 import { LicenseTab } from "./LicenseTab";
@@ -25,7 +25,7 @@ function Tab({ unit, tab }: { unit: Unit; tab: string }) {
     case "flds":
       return <FolderContents key={uid} of="domain" uid={uid} name={name} domainId={uid} up={null} />;
     case "cams":
-      return <DeviceList key={uid} name={name} where={{ domainId: uid }} />;
+      return <DomainDevices key={uid} unit={unit} />;
     case "srvs":
       return <DomainServers unit={unit} />;
     case "lists":

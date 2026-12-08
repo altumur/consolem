@@ -84,7 +84,7 @@ export function GraphView({ graph, selected, onPick }: Props) {
         role="group"
         aria-label={t("topo.title")}
         viewBox={`${-WIDTH / 2} ${-HEIGHT / 2} ${WIDTH} ${HEIGHT}`}
-        style={{ width: "100%", height: "max(360px, calc(100vh - 290px))", touchAction: "none", cursor: "grab" }}
+        style={{ width: "100%", height: "max(360px, calc(100vh - 349px))", touchAction: "none", cursor: "grab" }}
         onPointerDown={(e) => down(e, null)}
         onPointerMove={move}
         onPointerUp={up}

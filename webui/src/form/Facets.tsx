@@ -3,21 +3,21 @@ import type { Unit } from "../core/api/gen/contract.schemas";
 import { useT } from "../core/i18n/I18n";
 
 /** Признак, по которому сужают список; пустое значение не показываем. */
-export interface Facet {
+export interface Facet<T = Unit> {
   id: string;
   label: string;
-  of: (unit: Unit) => string;
+  of: (item: T) => string;
   text: (value: string) => string;
 }
 /** Выбранные значения: признак → значение. */
 export type Filter = Readonly<Record<string, string>>;
 
-export const fits = (unit: Unit, facets: readonly Facet[], filter: Filter) =>
+export const fits = <T,>(unit: T, facets: readonly Facet<T>[], filter: Filter) =>
   facets.every(({ id, of }) => filter[id] === undefined || of(unit) === filter[id]);
 
-interface Props {
-  list: readonly Unit[];
-  facets: readonly Facet[];
+interface Props<T> {
+  list: readonly T[];
+  facets: readonly Facet<T>[];
   filter: Filter;
   onChange: (filter: Filter) => void;
   className?: string;
@@ -25,7 +25,7 @@ interface Props {
   max?: number;
 }
 /** «Показать: все или уточните» — значения признаков со счётчиками. */
-export function Facets({ list, facets, filter, onChange, className = "pf-scope", max = Infinity }: Props) {
+export function Facets<T>({ list, facets, filter, onChange, className = "pf-scope", max = Infinity }: Props<T>) {
   const t = useT();
   const [open, setOpen] = useState<readonly string[]>([]);
   const without = (id: string) => Object.fromEntries(Object.entries(filter).filter(([key]) => key !== id));
@@ -94,7 +94,7 @@ function Chip({ text, n, on, onPick }: { text: string; n: number; on: boolean; o
   );
 }
 
-function countBy(list: Unit[], of: (unit: Unit) => string, text: (value: string) => string): [string, number][] {
+function countBy<T>(list: T[], of: (item: T) => string, text: (value: string) => string): [string, number][] {
   const counts = new Map<string, number>();
   for (const value of list.map(of)) if (value) counts.set(value, (counts.get(value) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1] || text(a[0]).localeCompare(text(b[0]), undefined, { numeric: true }));
