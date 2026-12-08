@@ -1,8 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import type { Unit } from "../../../core/api/gen/contract.schemas";
+import type { Rule, Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
-import { useText } from "../../../core/i18n/useText";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { useNav } from "../../../core/nav/nav";
 import { pagePlace } from "../../../core/nav/rulesPage";
@@ -13,9 +12,20 @@ import { Icon } from "../../../ui/Icon";
 import { AddToRule } from "./AddToRule";
 import { ruleState } from "./ruleState";
 import { usePlaces } from "../../../form/storage/useRulesOf";
-import { usesOf, type Use } from "./uses";
+import { flatSteps } from "../rec/rules";
+import { usesOf } from "./uses";
+import { useUseText } from "./useUseText";
 
 const ICONS = { on: "circle-play", logOnly: "eye", off: "circle-pause", error: "triangle-alert" } as const;
+
+/** Удалённые объекты, которые правило ещё называет. */
+const goneIn = (rule: Rule) => [
+  ...new Set(
+    [...rule.triggers, ...rule.conditions, ...flatSteps(rule.steps)].flatMap((x) =>
+      "target" in x ? (x.target?.gone ?? []) : [],
+    ),
+  ),
+];
 
 /** «Правила автоматизации»: где участвует камера. Без них о правиле узнают, только когда оно сработает. */
 export function RulesCard({ unit }: { unit: Unit }) {
@@ -25,12 +35,15 @@ export function RulesCard({ unit }: { unit: Unit }) {
   const [adding, setAdding] = useState(false);
   const { data } = useQuery({ ...rulesQuery, enabled: can("listRules") });
   const places = usePlaces(unit);
-  const words = useUseText(unit);
   const kind = kinds.get(unit.kind);
-  if (!data || !kind || !apps.some((a) => a.id === "rules")) return null;
-  const list = data
-    .map((rule) => ({ rule, uses: usesOf(rule, kind, unit.uid, places) }))
+  const list = (kind ? (data ?? []) : [])
+    .map((rule) => ({ rule, uses: kind ? usesOf(rule, kind, unit.uid, places) : [] }))
     .filter(({ uses }) => uses.length > 0);
+  const words = useUseText(
+    unit,
+    list.map(({ rule }) => rule),
+  );
+  if (!data || !kind || !apps.some((a) => a.id === "rules")) return null;
   const create = () => go(pagePlace({ type: "new", start: "event", from: "motion", unit: unit.uid }), { link: true });
   return (
     <Card title={t("cam.rules", { n: list.length })}>
@@ -38,10 +51,15 @@ export function RulesCard({ unit }: { unit: Unit }) {
         <ul className="rl-uses">
           {list.map(({ rule, uses }) => {
             const state = ruleState(rule);
+            const gone = goneIn(rule);
+            const hint =
+              state === "error" && gone.length
+                ? t("cam.rules.gone", { n: gone.length, names: gone.join("», «") })
+                : t(`rec.rules.${state}`);
             return (
               <li key={rule.id}>
-                <span className="rl-ic" role="img" aria-label={t(`rec.rules.${state}`)} title={t(`rec.rules.${state}`)}>
-                  <Icon name={ICONS[state]} size={18} />
+                <span className="rl-ic" role="img" aria-label={hint} title={hint}>
+                  <Icon name={ICONS[state]} />
                 </span>{" "}
                 <button
                   type="button"
@@ -50,7 +68,7 @@ export function RulesCard({ unit }: { unit: Unit }) {
                 >
                   {rule.name}
                 </button>{" "}
-                — <small>{uses.map(words).join("; ")}</small>
+                — <small>{uses.map((u) => words(u, rule)).join("; ")}</small>
               </li>
             );
           })}
@@ -76,16 +94,4 @@ export function RulesCard({ unit }: { unit: Unit }) {
       )}
     </Card>
   );
-}
-
-/** Участие камеры словами: «событие «Движение»». */
-function useUseText(unit: Unit) {
-  const t = useT();
-  const text = useText();
-  const kind = useSystem().kinds.get(unit.kind);
-  return ({ what, code }: Use) => {
-    const list = what === "event" || what === "wait" ? kind?.events : kind?.actions;
-    const name = text(list?.find((x) => x.id === code)?.label) || code;
-    return t(`cam.rules.${what}`, { name });
-  };
 }

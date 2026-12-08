@@ -37,7 +37,13 @@ export function RecordCalendar({ timeline }: { timeline: Timeline }) {
       }}
     >
       <span className="vw-seg vw-dayb">
-        <button type="button" className="vw-segb" aria-label={t("view.cal.prevDay")} onClick={() => step(-1)}>
+        <button
+          type="button"
+          className="vw-segb"
+          title={t("view.cal.prevDay")}
+          aria-label={t("view.cal.prevDay")}
+          onClick={() => step(-1)}
+        >
           <Icon name="chevron-left" />
         </button>
         <button
@@ -52,7 +58,13 @@ export function RecordCalendar({ timeline }: { timeline: Timeline }) {
           <Icon name="calendar-days" />
           {time.date(center)}
         </button>
-        <button type="button" className="vw-segb" aria-label={t("view.cal.nextDay")} onClick={() => step(1)}>
+        <button
+          type="button"
+          className="vw-segb"
+          title={t("view.cal.nextDay")}
+          aria-label={t("view.cal.nextDay")}
+          onClick={() => step(1)}
+        >
           <Icon name="chevron-right" />
         </button>
       </span>
@@ -61,6 +73,7 @@ export function RecordCalendar({ timeline }: { timeline: Timeline }) {
   );
 }
 
+const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 const pad = (n: number) => String(n).padStart(2, "0");
 const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
@@ -114,7 +127,7 @@ function Month({ uid, start, now, day, onPick }: MonthProps) {
         {[1, 2, 3, 4, 5, 6, 7].map((d) => (
           <span key={d} className="vw-cal-dow">
             {/* 1 января 2024 года — понедельник */}
-            {time.weekday(new Date(2024, 0, d).getTime())}
+            {capital(time.weekday(new Date(2024, 0, d).getTime()))}
           </span>
         ))}
         {Array.from({ length: days }, (_, i) => {

@@ -32,15 +32,22 @@ export function Controls({ player, actions, helpOpen }: { player: Player; action
   const { archive, paused, muted } = state;
   const idle = !playing || paused;
   const atLive = playing && !archive;
-  const button = (icon: IconName, label: MessageKey, onClick: () => void, number?: string, size = 18) => (
-    <button type="button" className="vw-cb" title={t(label)} aria-label={t(label)} onClick={onClick}>
-      <Icon name={icon} size={size} />
+  const button = (icon: IconName, label: MessageKey, onClick: () => void, number?: string, main = false) => (
+    <button
+      type="button"
+      className="vw-cb"
+      data-vw-pp={main ? "" : undefined}
+      title={t(label)}
+      aria-label={t(label)}
+      onClick={onClick}
+    >
+      <Icon name={icon} size={18} />
       {number && <small>{number}</small>}
     </button>
   );
   return (
     <div className="vw-ctl">
-      {button(idle ? "play" : "pause", idle ? "view.play" : "view.pause", () => player.toggle(), undefined, 22)}
+      {button(idle ? "play" : "pause", idle ? "view.play" : "view.pause", () => player.toggle(), undefined, true)}
       {playing && can("getUnitTimeline") && (
         <span className="vw-cg">
           {button("skip-back", "view.prevEvent", () => actions.event(-1))}

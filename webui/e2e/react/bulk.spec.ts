@@ -92,7 +92,7 @@ test("над объектом идёт операция: плана его ка�
   });
   const conn = page.getByRole("region", { name: "Подключение" });
   await conn.getByRole("button", { name: "Изменить" }).click();
-  await conn.getByLabel("IP", { exact: true }).fill("10.9.9.9");
+  await conn.getByLabel("IP-адрес", { exact: true }).fill("10.9.9.9");
   await conn.getByRole("button", { name: "Добавить в план" }).click();
   await check(page, FOLDER).click({ force: true });
   await page.getByLabel("Имя пользователя").fill("guard");

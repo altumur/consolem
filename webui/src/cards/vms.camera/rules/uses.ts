@@ -1,11 +1,11 @@
-import type { Rule, RuleTrigger, RuleWaitEvent, UnitKind } from "../../../core/api/gen/contract.schemas";
+import type { Rule, RuleCondition, RuleTrigger, RuleWaitEvent, UnitKind } from "../../../core/api/gen/contract.schemas";
 import { flatSteps, reaches, type Places } from "../rec/rules";
 
+type Values = Readonly<Record<string, unknown>>;
 /** Как правило использует камеру; code — событие или команда вида. */
-export interface Use {
-  what: "event" | "wait" | "condition" | "action" | "fromEvent";
-  code: string;
-}
+export type Use =
+  | { what: "event" | "wait" | "action" | "fromEvent"; code: string; values: Values }
+  | { what: "condition"; code: string; condition: RuleCondition };
 
 /** Где в правиле камера: названа сама, её папка, сервер или домен. */
 export function usesOf(rule: Rule, kind: UnitKind, uid: string, places: Places): Use[] {
@@ -13,18 +13,20 @@ export function usesOf(rule: Rule, kind: UnitKind, uid: string, places: Places):
   const fires = ({ event, kinds, target }: RuleTrigger) =>
     (kinds?.includes(kind.kind) ?? kind.events?.some((e) => e.id === event) === true) && reaches(target, uid, places);
   const uses: Use[] = [];
-  for (const x of rule.triggers) if (fires(x)) uses.push({ what: "event", code: x.event });
-  for (const c of rule.conditions) if (reaches(c.target, uid, places)) uses.push({ what: "condition", code: c.kind });
+  for (const x of rule.triggers) if (fires(x)) uses.push({ what: "event", code: x.event, values: x.match });
+  for (const c of rule.conditions)
+    if (reaches(c.target, uid, places)) uses.push({ what: "condition", code: c.kind, condition: c });
   for (const s of flatSteps(rule.steps)) {
     if ("control" in s) {
       if (s.control !== "waitEvent") continue;
       const { event } = s as RuleWaitEvent;
-      if (fires(event)) uses.push({ what: "wait", code: event.event });
+      if (fires(event)) uses.push({ what: "wait", code: event.event, values: event.match });
       continue;
     }
     if (!("type" in s) || !kind.actions?.some((a) => a.id === s.action)) continue;
-    if (reaches(s.target, uid, places)) uses.push({ what: "action", code: s.action });
-    else if (s.target?.fromEvent && rule.triggers.some(fires)) uses.push({ what: "fromEvent", code: s.action });
+    const step = { code: s.action, values: s.params as Values };
+    if (reaches(s.target, uid, places)) uses.push({ what: "action", ...step });
+    else if (s.target?.fromEvent && rule.triggers.some(fires)) uses.push({ what: "fromEvent", ...step });
   }
   return uses;
 }
