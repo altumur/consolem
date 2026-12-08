@@ -11,7 +11,8 @@ const TRIGGER_KINDS=[
   {sub:"det",kind:"linecross",label:"Детектор: пересечение линии",unitLabel:"Камера",devTypes:["camera"],match:[]},
   {sub:"det",kind:"lpr",label:"Детектор: номер",unitLabel:"Камера",devTypes:["camera"],match:[]},
   {sub:"det",kind:"other",label:"Детектор: другой вид",unitLabel:"Камера",devTypes:["camera"],match:[{id:"template",label:"Встроенный",opts:[],pre:"встроенный",dyn:ruleDetOthers,off:x=>x.detectorKind},{id:"detectorKind",label:"Серверный",opts:[],pre:"серверный",dyn:ruleDetServerKinds,off:x=>x.template}]},
-  {sub:"vms",kind:"text",label:"Источник событий: текст",unitLabel:"Источник",devTypes:["eventsrc"],match:[{id:"word",label:"Сообщение",opts:[],pre:"сообщение",dyn:ruleWordOpts}]},
+  {sub:"vms",kind:"text",label:"Источник событий: текст",unitLabel:"Источник",devTypes:["eventsrc"],match:[{id:"word",label:"Сообщение",opts:[],pre:"сообщение",dyn:ruleWordOpts,hide:mm=>!mm.word&&ruleLineOn()},
+    {id:"line",label:"Текст содержит",opts:[],pre:"текст содержит",ft:"contains",off:()=>!ruleLineOn()}]},
   {sub:"vms",kind:"unit",label:"Единица СКУД: событие",unitLabel:"Единица",devTypes:["acfa_sensor","acfa_lock","acfa_fence"],match:[{id:"word",label:"Слово",opts:[],pre:"слово",dyn:ruleUnitWords}]},
   {sub:"vms",kind:"silent",label:"Обрыв потока камеры",unitLabel:"Камера",devTypes:["camera"],match:[]},
   {sub:"rec",kind:"segment.lost",label:"Пропал сегмент записи",unitLabel:"Камера",devTypes:["camera"],match:[]}];
@@ -90,6 +91,8 @@ function ruleOutOfCat(r){
   if(!ruleFeat("matchRange")&&evs.some(t=>Object.values(t.match||{}).some(rng)))return off("Диапазон в условии события");
   // «Вне диапазона» {min, max, outside: true} (контракт 0.71.0, признак matchOutside)
   if(!ruleFeat("matchOutside")&&evs.some(t=>Object.values(t.match||{}).some(v=>!!v&&typeof v==="object"&&!Array.isArray(v)&&"outside" in v)))return off("Вне диапазона в условии события");
+  // «Содержит» {contains: "<фраза>"} (контракт 0.73.0, признак matchText)
+  if(!ruleFeat("matchText")&&evs.some(t=>Object.values(t.match||{}).some(v=>!!v&&typeof v==="object"&&!Array.isArray(v)&&"contains" in v)))return off("Текст содержит в условии события");
   for(const t of r.when||[]){const k=triggerKind(t);if(!trigDeclared(k))return off(k.label);const p=tgt(t.ref);if(p)return p}
   for(const c of r.cond||[]){const k=condKind(c);if(!condDeclared(k))return off(k.label);const p=c.ref?tgt(c.ref):"";if(p)return p}
   for(const{it:a}of ruleItems(r)){
@@ -410,7 +413,7 @@ function ruleCatFromKinds(){
     if(!k.devTypes0)k.devTypes0=k.devTypes;
     const x=evs.get(k.kind),ps=x?.desc.params?.properties||{};
     k.kinds=x?x.kinds:[];k.devTypes=x?types(x.kinds):k.devTypes0;
-    k.match.forEach(m=>{if(!m.dyn)m.opts=ps[m.id]?.enum||[]});
+    k.match.forEach(m=>{if(!m.dyn)m.opts=ps[m.id]?.enum||[];if(m.ft==="contains")m.sch=ps[m.id]?.type==="string"?ps[m.id]:null});
     // Поле-детектор из описания события (params.detector с x-ref на детекторы) — выбор детектора камеры
     Object.entries(ps).filter(([id,p])=>ruleIsDetRef(p)&&!k.match.some(m=>m.id===id)).forEach(([id,p])=>k.match.push({id,label:propLabel(p,id),opts:[],pre:propLabel(p,id),dyn:ruleDetOf(k.kind),det:true,fromKind:true}));
     k.match=k.match.filter(m=>!m.fromKind||ruleIsDetRef(ps[m.id]));
@@ -2060,7 +2063,7 @@ function ruleEntComboHtml(m,match,on){
   return comboHtml({src:"lstent",ctx:{listId:match.listId},value:match[m.id]||"",on:[mm[1],...args],head:[["",`${i18n(m.label)}: ${i18n(m.any)}`]],ph:i18n("Найти запись: имя или номер…"),inline:false,aria:i18n(m.label)});
 }
 function matchSelsHtml(k,match,on,ref){
-  return k.match.filter(m=>!m.off?.(match||{})).map(m=>m.ft&&m.ft!=="enum"?evFieldHtml(k,m,match||{},on):m.ent?`<div class="rl-f rl-ent">${ruleEntComboHtml(m,match||{},on)}</div>`:`<div class="rl-f">${selHtml([["",m.any?`${i18n(m.label)}: ${i18n(m.any)}`:m.dyn&&(m.off||m.det)?`${i18n(m.label)}: ${i18n("любой")}`:k.gen&&m.label!==m.id?`${i18n(m.label)}: ${i18n("любое")}`:""+i18n("любое")]].concat(m.dyn?m.dyn(ref,match||{}):m.opts.map(o=>[String(o),m.names?evOptName(k,m,o):`${i18n(m.pre).replace(/^./,c=>c.toUpperCase())} ${o}`])),(match||{})[m.id]==null?"":String((match||{})[m.id]),on(m.id),m.pre||m.id)}</div>`).join("");
+  return k.match.filter(m=>!m.off?.(match||{})&&!m.hide?.(match||{})).map(m=>m.ft&&m.ft!=="enum"?evFieldHtml(k,m,match||{},on,ref):m.ent?`<div class="rl-f rl-ent">${ruleEntComboHtml(m,match||{},on)}</div>`:`<div class="rl-f">${selHtml([["",m.any?`${i18n(m.label)}: ${i18n(m.any)}`:m.dyn&&(m.off||m.det)?`${i18n(m.label)}: ${i18n("любой")}`:k.gen&&m.label!==m.id?`${i18n(m.label)}: ${i18n("любое")}`:""+i18n("любое")]].concat(m.dyn?m.dyn(ref,match||{}):m.opts.map(o=>[String(o),m.names?evOptName(k,m,o):`${i18n(m.pre).replace(/^./,c=>c.toUpperCase())} ${o}`])),(match||{})[m.id]==null?"":String((match||{})[m.id]),on(m.id),m.pre||m.id)}</div>`).join("");
 }
 // ── «При условии» ──
 function condRowHtml(c,i){
@@ -2516,6 +2519,7 @@ function ruleCheckEdit(){rck.rec=null;ruleCheckRender()}
 // Поля события при пробном запуске «вручную»: одно значение на поле, как его пришлёт устройство. Консоль ставит значение,
 // при котором правило сработает (середина диапазона, граница выхода); его можно поменять и проверить, что правило не сработает
 function evSample(m,v){
+  if(m.ft==="contains"&&v&&typeof v==="object")return evWords(v.contains).join(" ");   // событие с фразой «содержит»: слова через пробел, как в пробном запуске сервера
   if(!evSet(v)||!(m.ft==="range"||m.ft==="num")||typeof v!=="object")return v;
   const r=evRangeOf(v);
   if(r.outside)return r.max!=null?r.max+1:r.min!=null?r.min-1:undefined;
@@ -2530,9 +2534,10 @@ function evSampleMatch(k,match){
 function ruleCheckEvHtml(k,w,j){
   const ev=w.ev||{},on=id=>["ruleCheckEv",j,id,onEv.value];
   const f=k.match.filter(m=>!m.off?.(ev)&&!m.dyn&&!m.ent&&(m.ft||m.opts.length)).map(m=>{
-    const lb=m.load?i18n("Значение"):i18n(m.label),u=evUnit(m),v=ev[m.id];
+    const lb=m.load?i18n("Значение"):m.ft==="contains"?i18n("Текст"):i18n(m.label),u=evUnit(m),v=ev[m.id];
     if(m.ft==="range"||m.ft==="num")return`<div class="rl-f rl-ft"><span class="rl-lb">${escHtml(u?`${lb}, ${i18n(u)}`:lb)}</span><input type="number" value="${escHtml(v??"")}" aria-label="${escHtml(lb)}" ${onEv("change",on(m.id))}></div>`;
-    if(m.ft==="text")return`<div class="rl-f rl-ft"><span class="rl-lb">${escHtml(lb)}</span><input type="text" value="${escHtml(v??"")}" aria-label="${escHtml(lb)}" ${onEv("change",on(m.id))}></div>`;
+    if(m.ft==="ref")return`<div class="rl-f">${evRefSel(m,v,w.ref,on(m.id),`${lb}: —`)}</div>`;
+    if(m.ft==="text"||m.ft==="contains")return`<div class="rl-f rl-ft"><span class="rl-lb">${escHtml(lb)}</span><input type="text" value="${escHtml(v??"")}" aria-label="${escHtml(lb)}" ${onEv("change",on(m.id))}></div>`;
     if(m.ft==="sched")return`<div class="rl-f">${selHtml([["",`${lb}: —`],...SCHEDS.filter(x=>!x._gone).map(x=>[x.id,`${lb}: ${x.name}`])],v??"",on(m.id),m.label)}</div>`;
     const opts=m.ft==="bool"?[true,false].map(x=>[String(x),evBoolName(m,x)]):m.opts.map(o=>[String(o),m.names?evOptName(k,m,o):`${lb} ${o}`]);
     return`<div class="rl-f">${selHtml([["",`${lb}: —`],...opts],v==null?"":String(v),on(m.id),m.label)}</div>`;
@@ -3226,8 +3231,9 @@ function evFt(p){
   if(t==="integer"||t==="number")return p["x-ui-widget"]==="number"?"num":"range";
   if(t!=="string")return"";
   if(p["x-ui-widget"]==="schedule")return"sched";
-  // Ссылка на объект (x-ref) и дата, время, uuid (format) — не свободный текст: поле остаётся выбором «любое»
-  return p["x-ref"]||["date","date-time","time","uuid"].includes(p.format)?"":"text";
+  // Ссылка на объект (x-ref) — выбор объекта (сначала «любой»); дата, время, uuid (format) — не свободный текст: поле остаётся выбором «любое»
+  if(p["x-ref"])return"ref";
+  return["date","date-time","time","uuid"].includes(p.format)?"":"text";
 }
 // Поля веток if/then описания params: {id, p — схема поля, c — условие if}
 function evThen(params){return[params,...(params?.allOf||[])].filter(x=>x?.if&&x.then?.properties).flatMap(x=>Object.entries(x.then.properties).map(([id,p])=>({id,p,c:x.if})))}
@@ -3259,6 +3265,9 @@ function evPut(k,match,f,v,b){
     const x=b==="="?n:{...(o.min!=null?{min:o.min}:{}),...(o.max!=null?{max:o.max}:{})};
     if(x==null||typeof x==="object"&&!Object.keys(x).length)delete match[f];
     else match[f]=m?.load&&match.trend==="leave"&&ruleFeat("matchOutside")?{...x,outside:true}:x;   // выход из диапазона — {min, max, outside: true}
+  }else if(m?.ft==="contains"){
+    const t=String(v??"").trim();   // «Текст содержит»: фраза — {contains}, пусто — поля нет
+    if(t)match[f]={contains:t};else delete match[f];
   }else{
     const x=evCoerce(m,v);
     if(x===undefined)delete match[f];else match[f]=x;
@@ -3285,8 +3294,14 @@ function evBounds(m,match){
   if(m.load)return{pre:"",list:match.trend==="leave"?[["min",i18n("Мин, %")],["max",i18n("Макс, %")]]:[[match.trend==="down"?"max":"min",i18n("Значение, %")]]};
   return m.ft==="num"?{pre:ul,list:[["=",""]]}:{pre:ul,list:[["min",i18n("от")],["max",i18n("до")]]};
 }
+// Слова фразы «содержит»: каждое {…}; скобок нет — вся фраза (как считает сервер, контракт 0.73.0)
+function evWords(t){
+  const x=typeof t==="string"?t:"",b=[...x.matchAll(/\{\s*(.+?)\s*\}/g)];
+  return(b.length?b.map(y=>y[1]):[x]).map(w=>w.trim()).filter(Boolean);
+}
 function evErr(m,match){
   const v=match[m.id];if(!evSet(v))return"";
+  if(m.ft==="contains")return evWords(v.contains).length?"":i18n("Введите слово или фразу.");
   const r=evRangeOf(v),lo=m.sch?.minimum,hi=m.sch?.maximum;
   if([r.min,r.max].some(x=>x!=null&&(lo!=null&&x<lo||hi!=null&&x>hi)))
     return lo!=null&&hi!=null?i18n("Введите число от {min} до {max}.").replace("{min}",lo).replace("{max}",hi):lo!=null?i18n("Введите число не меньше {min}.").replace("{min}",lo):i18n("Введите число не больше {max}.").replace("{max}",hi);
@@ -3296,7 +3311,7 @@ function evErr(m,match){
 // Ошибка полей события для проверки правила: то же, что видно под полем
 function evMatchProblem(k,match){
   for(const m of k.match){
-    if(m.ft!=="num"&&m.ft!=="range"||m.off?.(match||{}))continue;
+    if(m.ft!=="num"&&m.ft!=="range"&&m.ft!=="contains"||m.off?.(match||{}))continue;
     const e=evErr(m,match||{});if(e)return`«${i18n(k.label)}»: ${e}`;
   }
   return"";
@@ -3306,6 +3321,8 @@ function evPhrase(m,v,match){
   if(m.ft==="bool")return m.names?.[String(v)]?i18n(m.names[String(v)]):`${lb}: ${i18n(v?"да":"нет")}`;   // в итоге — со строчной
   if(m.ft==="sched")return`${lb} «${schById(v)?.name||i18n("— удалено —")}»`;
   if(m.ft==="text")return`${lb} ${v}`;
+  if(m.ft==="contains")return`${lb} «${v.contains}»`;
+  if(m.ft==="ref")return`${lb} «${evRefName(v)||i18n("— удалено —")}»`;   // удалённый объект — «— удалено —»
   const r=evRangeOf(v),lo=r.min!=null,hi=r.max!=null,leave=r.outside===true;
   // Нагрузка: слово «нагрузка» уже в имени события; границы включены — «≥», «≤», выход за границу — «<», «>»
   if(m.load){
@@ -3319,8 +3336,18 @@ function evPhrase(m,v,match){
   return fill(lo&&hi?"{field} от {min} до {max}":lo?"{field} от {min}":"{field} до {max}",{field:lb,...r})+u;
 }
 // Поле события, которое не выбор из enum. on(id, граница) — обработчик записи
-function evFieldHtml(k,m,match,on){
-  const v=match[m.id],lb=i18n(m.label),any=`${lb}: ${i18n("любое")}`;
+function evFieldHtml(k,m,match,on,ref){
+  const v=match[m.id],lb=i18n(m.label),any=`${lb}: ${i18n(m.ft==="ref"?"любой":"любое")}`;
+  if(m.ft==="ref"){
+    // Цель — одна камера, поле — архив: только архивы этой камеры; камера не выбрана — все архивы
+    const hint=(m.sch["x-ref"].implements||[]).includes("vms.archive/1")&&(k.kinds||[]).includes("camera")?`<div class="sub rl-cond-sub">${i18n("Только архивы выбранной камеры. Камера не выбрана — все архивы.")}</div>`:"";
+    return`<div class="rl-f">${evRefSel(m,v,ref,on(m.id),any)}</div>${hint}`;
+  }
+  if(m.ft==="contains"){
+    // Фраза «содержит»: слова в {…} — каждое должно быть в тексте; без скобок — вся фраза. Подсказки — слова источника
+    const id=`evdl${++evDlN}`,words=ruleWordOpts(ref).map(x=>x[0]),err=evErr(m,match);
+    return`<div class="rl-f rl-fn rl-params"><span class="rl-lb">${escHtml(lb)}</span><input type="text" list="${id}" aria-label="${escHtml(lb)}" value="${escHtml(v&&typeof v==="object"&&typeof v.contains==="string"?v.contains:"")}" ${onEv("change",on(m.id))}><datalist id="${id}">${words.map(x=>`<option value="{${escHtml(x)}}">`).join("")}</datalist>${err?`<div class="sub rl-err" role="alert">${escHtml(err)}</div>`:""}</div><div class="sub rl-cond-sub">${i18n("Каждое слово в фигурных скобках должно быть в тексте. Без скобок — вся фраза.")}</div>`;
+  }
   if(m.ft==="bool")return`<div class="rl-f">${selHtml([["",any],["true",evBoolName(m,true)],["false",evBoolName(m,false)]],v==null?"":String(v),on(m.id),m.label)}</div>`;
   if(m.ft==="text"){
     const ex=m.sch.examples||[],id=`evdl${++evDlN}`;
@@ -3339,6 +3366,28 @@ function evFieldHtml(k,m,match,on){
   const dir=m.load&&bd.list.length===1?`<span class="rl-lb">${escHtml(i18n(match.trend==="down"?"или ниже":"или выше"))}</span>`:"";
   return`<div class="rl-fn"${tip}>${bd.pre?`<span class="rl-lb">${escHtml(bd.pre)}</span>`:""}${bd.list.map(inp).join("")}${dir}${err?`<div class="sub rl-err" role="alert">${escHtml(err)}</div>`:""}</div>`;
 }
+// Объекты, из которых выбирает поле-ссылка события (x-ref, механизм sfRefOpts). Цель — одна камера, а ссылка на архивы:
+// только архивы этой камеры. Цель — другой объект: он сам из списка уходит (источник репликации — не сама цель)
+function evRefOpts(m,ref){
+  const one=ref?refNode(ref):null,cam=!!one&&handCam(one),isArch=(m.sch["x-ref"].implements||[]).includes("vms.archive/1");
+  const all=sfRefOpts(m.sch,null,one&&!cam?one:null);
+  if(!isArch)return all;
+  // Хранилища лежат не в дереве устройств (walkAll), а в таблице arch: sfRefOpts их не видит
+  arch.filter(a=>archRowOk(a)&&a!==one&&!all.some(x=>x[0]===a.id)).forEach(a=>all.push([a.id,locName(a)]));
+  if(!cam)return all;
+  const mine=new Set(camArchs(one).map(x=>x.arch));
+  return all.filter(([id])=>mine.has(id));
+}
+// Имя объекта по ссылке поля события (архив — в таблице arch, остальное — в дереве); нет объекта — пусто
+function evRefName(v){const n=archById(v)||find(v)?.n;return n?locName(n):""}
+// Выбор объекта в поле события: первым «любой»; значение вне списка — объект другой камеры (с именем) или удалённый («— удалено —»)
+function evRefSel(m,v,ref,on,any){
+  const list=evRefOpts(m,ref),cur=evSet(v)?String(v):"";
+  const out=cur&&!list.some(x=>x[0]===cur)?[evRefName(cur)?[cur,evRefName(cur)]:[cur,"— удалено —",true]]:[];
+  return selHtml([["",any],...list,...out],cur,on,m.label);
+}
+// «Текст содержит» есть, когда система объявила matchText и событие text описывает строку line
+function ruleLineOn(){return ruleFeat("matchText")&&!!TRIGGER_KINDS.find(x=>x.kind==="text")?.match.find(x=>x.id==="line")?.sch}
 // Выбор расписания поля события — как schPickHtml (js/schedules-modes.js): «местные» расписания — только этого правила,
 // группы «Только здесь», «Общие», «Встроенные»; первым — «любое»
 function evSchedSel(v,on,label,any){
@@ -3415,53 +3464,53 @@ export {ACT_ADD,ACT_DEFAULT,actAlarmSrvNote,actDeclared,actFieldsHtml,ACTION_KIN
   condDevText,condKind,condKindSet,condLabel,condNew,condRowHtml,condSched,condSchedEdit,condSet,CTL_KINDS,
   ctlBranches,ctlDeclared,ctlKind,ctlOuts,ctlSecHtml,curRule,delAction,delCond,delTrigger,detTrig,domainLost,
   edgeRuleArchOpts,escAdd,escDel,escSet,EV_LOAD,evBoolName,evBounds,evCoerce,evDlN,evEntry,evErr,evFieldHtml,evFt,
-  evIfHolds,evMatchProblem,evOptName,evPhrase,evProps,evPut,evRangeOf,evSample,evSampleMatch,evSchedSel,evSchedView,
-  evSet,evThen,evTrendFix,evUnit,HC_CAM_PAGES,hcAddSource,hcArgs,hcCam,hcCamBulk,hcCamFilter,hcCamMode,hcCamOnly,
-  hcCamPages,hcCamQ,hcCamsAll,hcCamsFind,hcCamShown,hcCamsHtml,hcCamsRead,hcCamType,hcDepth,hcHeld,hcPeriod,hcQ,
-  hcSource,hcSourceOk,hcStepHtml,hcStepProblem,hcStepRest,hcTarget,hcTargetOk,hcWin,heldCopyHtml,heldCopyNew,
-  heldCopyOk,heldCopyRowHtml,heldCopyRules,heldCopySteps,itemText,kindOpts,matchExtra,matchExtraHtml,matchExtraParse,
-  matchKey,matchOptLabel,matchPhrase,matchSelsHtml,moveStep,ra,raApply,raCam,raCancel,raCands,raNew,raOpen,raQ,
-  raQPaint,raRender,raSet,raTrig,rck,REF_LAYOUT,REF_MONITOR,refBroken,refBrokenToks,refFieldHtml,refFits,refGone,
-  refGoneName,refIsArea,refIsGroup,refLabel,refMake,refName,refNode,refNodes,refParts,refTokBroken,refToks,rmu,rnw,
-  rnwSet,rpApplyGate,RULE_ACT_SHORT,RULE_AUDIT_GROUPS,RULE_BY_NAME,RULE_CHAIN_MAX,RULE_DAYS,RULE_DEPTH,RULE_DEV_ANY,
-  RULE_DEVTYPES,RULE_ESC_MAX,RULE_ESC_VIA,RULE_FIELD_HINT,RULE_FILTS,RULE_GROUPS,RULE_IC,RULE_KIND_SHORT,RULE_LAYOUTS,
-  RULE_LOGKIND,RULE_MONS,RULE_NEW_STEPS,RULE_NOUNS,RULE_NUM_RANGE,RULE_OFF,RULE_REF,RULE_REPEAT,RULE_REPEAT_NAME,
-  RULE_START_NAME,RULE_STARTS,RULE_STATES,RULE_STEP_SYM,RULE_TPL,RULE_TRACE_FILTS,RULE_WATCH_TIP,RULE_WIDE,ruleActAdd,
-  ruleActSteps,ruleAncestors,ruleAnyOne,ruleApply,ruleApplyNext,ruleArchOf,ruleArchOpts,ruleAreaMemo,ruleAreaName,
-  ruleAreaNote,ruleAreaNotes,ruleAreaOf,ruleAreaOff,ruleAsideSync,ruleAudit,ruleAuditBuild,ruleAuditOpen,ruleAutoName,
-  ruleBrLetter,ruleBroken,ruleByText,ruleCatFromKinds,ruleCheckBr,ruleCheckCands,ruleCheckDevs,ruleCheckDevSel,
-  ruleCheckEdit,ruleCheckEv,ruleCheckEvHtml,ruleCheckLog,ruleCheckOpen,ruleCheckRender,ruleCheckRow,ruleCheckRun,
-  ruleCheckSet,ruleCheckTime,ruleChipsHtml,ruleClockNow,ruleClone,ruleCnt,ruleCntOf,ruleCompOpen,ruleCountItems,
-  ruleCountsText,ruleDaysText,ruleDetKindOpts,ruleDetOf,ruleDetOthers,ruleDetPrune,ruleDetServerKinds,ruleDevDom,
-  ruleDeviceIds,ruleDevLink,ruleDevSrv,ruleDiff,ruleDiffLive,ruleDiffOf,ruleDomains,ruleDotHtml,ruleDownSplit,
-  ruleDraft,ruleDraftBegin,ruleDraftSet,ruleDtHit,ruleDtReal,ruleEdgeOnly,ruleEdit,ruleEndAdd,ruleEndDel,
-  ruleEndEvText,ruleEndFieldHtml,ruleEndMax,ruleEndName,ruleEndNoObj,ruleEndSet,ruleEndsWord,ruleEntComboHtml,
-  ruleEveryOn,ruleEveryRnd,ruleEverySet,ruleEvText,ruleFeat,ruleFieldShown,ruleFilt,ruleFiltOk,ruleFiltPick,
-  ruleFiltSet,ruleFireIn,ruleFireRow,ruleFiresCard,ruleFLabel,ruleFlashLanding,ruleFlashNew,ruleFolderDevs,
-  ruleFootHtml,ruleGoArchive,ruleGoDevice,ruleGoRule,ruleGroupText,ruleGuard,ruleHasEnds,ruleHostId,ruleIcon,ruleIdx,
-  ruleIdxDrop,ruleIdxGet,ruleIsDetRef,ruleIssues,ruleItemHint,ruleLabelToggle,ruleLastIdx,ruleLeaveAsk,ruleListNames,
-  ruleListOps,ruleLogDevice,ruleLogicChips,ruleLogKind,ruleLstField,ruleLstKind,ruleLstPrune,ruleMemo,ruleMuteApply,
-  ruleMuteAt,ruleMuteIc,ruleMuteKey,ruleMuteNow,ruleMuteOk,ruleMuteOpen,ruleMuteOpt,ruleMuteRender,ruleMuteSetTo,
-  ruleMuteSync,ruleMuteTill,ruleMuteUntil,ruleMuteUntilStamp,ruleMuteWhy,ruleNestCount,ruleNewAct,ruleNewCreate,
-  ruleNewGo,ruleNewId,ruleNewMerge,ruleNewOpen,ruleNewRender,ruleNewReturn,ruleNewSet,ruleNewStartDef,ruleNodeById,
-  ruleNounOf,ruleNow,ruleNumPath,ruleOpen,ruleOrd,ruleOrderHtml,ruleOrderMove,ruleOrdList,ruleOutOfCat,ruleParamSet,
-  ruleParamsHtml,rulePickDone,rulePickList,rulePickRef,rulePickSet,rulePickTitle,rulePickType,rulePk,rulePkAll,
-  rulePkAreaCover,rulePkAreaInc,rulePkAreaNames,rulePkChips,rulePkClear,rulePkClick,rulePkComposition,rulePkDevices,
-  rulePkDevShown,rulePkDevTree,rulePkDomains,rulePkDomLabel,rulePkDrop,rulePkEdgeNote,rulePkEx,rulePkFold,
-  rulePkFoldBtn,rulePkFolders,rulePkFoldersToggle,rulePkKey,rulePkOpenOf,rulePkPath,rulePkPrune,rulePkRow,
-  rulePkSearch,rulePkShown,rulePkSrc,rulePkSrvDt,rulePkSrvRow,rulePkSummary,rulePkTail,rulePkTok,rulePkTree,
-  rulePkWinKey,rulePlan,ruleProblem,ruleRefField,ruleRefNoun,ruleRefsMeet,ruleRefTitle,ruleReset,ruleResInfo,
-  ruleRestore,ruleRetryable,ruleRetryWhy,ruleRoleDef,ruleRoleName,ruleRowHtml,ruleSameEvent,rulesApplied,ruleSaving,
-  ruleScanArchOpts,ruleSchedText,ruleSearchFields,ruleSegFocus,ruleSegKey,ruleSeq,ruleSetManual,ruleSiblings,
-  ruleSlotItem,ruleSlotItemOf,ruleSlotKind,ruleSpecial,ruleSrcOk,ruleSrcReplicates,ruleSrvName,ruleSrvShort,ruleStamp,
-  ruleState,ruleStateName,ruleStateSegHtml,ruleStepGood,ruleStepPathText,rulesUI,ruleSummary,ruleTokNodes,
-  ruleTplDeclared,ruleTplFilter,ruleTplIns,ruleTplType,ruleTraceFilt,ruleTraceFiltPick,ruleTraceFiltSet,ruleTraceHtml,
-  ruleTraceKeep,ruleTraceKeepSet,ruleTraceKey,ruleTraceOpen,ruleTraceRetry,ruleTraceToggle,ruleTrigAdd,ruleTypesNeed,
-  ruleTypesRead,ruleUnitOps,ruleUnitWords,ruleUniverse,ruleUnqueue,ruleUsersOf,ruleUsersOfId,ruleUsesCardHtml,
-  ruleUsesFor,ruleVarMenu,ruleWordOpts,SCEN,scenAct,scenCam,scenCamFind,scenCamFld,scenCamSet,scenCancel,scenDelAsk,
-  scenDelRun,scenDid,scenEdit,scenFindT,scenFormHtml,scenLoad,scenNew,scenPick,scenSave,scenSet,scenStateHtml,scenUI,
-  scenWrite,selHtml,setActionField,setCondLogic,setCtlField,setCtlParam,setRuleField,setRuleState,setStepKind,
-  setTriggerExtra,setTriggerField,setTriggerKind,setWevExtra,setWevField,setWevKind,setWhenLogic,srcDeclared,
-  startDeclared,STEP_GROUPS,stepKindSel,stepRowHtml,thenListHtml,tplAttach,tplFieldHtml,tplNightCond,treeRules,
-  TRIG_GROUPS,trigDeclared,trigFind,TRIGGER_KINDS,triggerBare,triggerKind,triggerLabel,triggerRowHtml,trigGroup,
-  trigSelHtml};
+  evIfHolds,evMatchProblem,evOptName,evPhrase,evProps,evPut,evRangeOf,evRefName,evRefOpts,evRefSel,evSample,
+  evSampleMatch,evSchedSel,evSchedView,evSet,evThen,evTrendFix,evUnit,evWords,HC_CAM_PAGES,hcAddSource,hcArgs,hcCam,
+  hcCamBulk,hcCamFilter,hcCamMode,hcCamOnly,hcCamPages,hcCamQ,hcCamsAll,hcCamsFind,hcCamShown,hcCamsHtml,hcCamsRead,
+  hcCamType,hcDepth,hcHeld,hcPeriod,hcQ,hcSource,hcSourceOk,hcStepHtml,hcStepProblem,hcStepRest,hcTarget,hcTargetOk,
+  hcWin,heldCopyHtml,heldCopyNew,heldCopyOk,heldCopyRowHtml,heldCopyRules,heldCopySteps,itemText,kindOpts,matchExtra,
+  matchExtraHtml,matchExtraParse,matchKey,matchOptLabel,matchPhrase,matchSelsHtml,moveStep,ra,raApply,raCam,raCancel,
+  raCands,raNew,raOpen,raQ,raQPaint,raRender,raSet,raTrig,rck,REF_LAYOUT,REF_MONITOR,refBroken,refBrokenToks,
+  refFieldHtml,refFits,refGone,refGoneName,refIsArea,refIsGroup,refLabel,refMake,refName,refNode,refNodes,refParts,
+  refTokBroken,refToks,rmu,rnw,rnwSet,rpApplyGate,RULE_ACT_SHORT,RULE_AUDIT_GROUPS,RULE_BY_NAME,RULE_CHAIN_MAX,
+  RULE_DAYS,RULE_DEPTH,RULE_DEV_ANY,RULE_DEVTYPES,RULE_ESC_MAX,RULE_ESC_VIA,RULE_FIELD_HINT,RULE_FILTS,RULE_GROUPS,
+  RULE_IC,RULE_KIND_SHORT,RULE_LAYOUTS,RULE_LOGKIND,RULE_MONS,RULE_NEW_STEPS,RULE_NOUNS,RULE_NUM_RANGE,RULE_OFF,
+  RULE_REF,RULE_REPEAT,RULE_REPEAT_NAME,RULE_START_NAME,RULE_STARTS,RULE_STATES,RULE_STEP_SYM,RULE_TPL,
+  RULE_TRACE_FILTS,RULE_WATCH_TIP,RULE_WIDE,ruleActAdd,ruleActSteps,ruleAncestors,ruleAnyOne,ruleApply,ruleApplyNext,
+  ruleArchOf,ruleArchOpts,ruleAreaMemo,ruleAreaName,ruleAreaNote,ruleAreaNotes,ruleAreaOf,ruleAreaOff,ruleAsideSync,
+  ruleAudit,ruleAuditBuild,ruleAuditOpen,ruleAutoName,ruleBrLetter,ruleBroken,ruleByText,ruleCatFromKinds,ruleCheckBr,
+  ruleCheckCands,ruleCheckDevs,ruleCheckDevSel,ruleCheckEdit,ruleCheckEv,ruleCheckEvHtml,ruleCheckLog,ruleCheckOpen,
+  ruleCheckRender,ruleCheckRow,ruleCheckRun,ruleCheckSet,ruleCheckTime,ruleChipsHtml,ruleClockNow,ruleClone,ruleCnt,
+  ruleCntOf,ruleCompOpen,ruleCountItems,ruleCountsText,ruleDaysText,ruleDetKindOpts,ruleDetOf,ruleDetOthers,
+  ruleDetPrune,ruleDetServerKinds,ruleDevDom,ruleDeviceIds,ruleDevLink,ruleDevSrv,ruleDiff,ruleDiffLive,ruleDiffOf,
+  ruleDomains,ruleDotHtml,ruleDownSplit,ruleDraft,ruleDraftBegin,ruleDraftSet,ruleDtHit,ruleDtReal,ruleEdgeOnly,
+  ruleEdit,ruleEndAdd,ruleEndDel,ruleEndEvText,ruleEndFieldHtml,ruleEndMax,ruleEndName,ruleEndNoObj,ruleEndSet,
+  ruleEndsWord,ruleEntComboHtml,ruleEveryOn,ruleEveryRnd,ruleEverySet,ruleEvText,ruleFeat,ruleFieldShown,ruleFilt,
+  ruleFiltOk,ruleFiltPick,ruleFiltSet,ruleFireIn,ruleFireRow,ruleFiresCard,ruleFLabel,ruleFlashLanding,ruleFlashNew,
+  ruleFolderDevs,ruleFootHtml,ruleGoArchive,ruleGoDevice,ruleGoRule,ruleGroupText,ruleGuard,ruleHasEnds,ruleHostId,
+  ruleIcon,ruleIdx,ruleIdxDrop,ruleIdxGet,ruleIsDetRef,ruleIssues,ruleItemHint,ruleLabelToggle,ruleLastIdx,
+  ruleLeaveAsk,ruleLineOn,ruleListNames,ruleListOps,ruleLogDevice,ruleLogicChips,ruleLogKind,ruleLstField,ruleLstKind,
+  ruleLstPrune,ruleMemo,ruleMuteApply,ruleMuteAt,ruleMuteIc,ruleMuteKey,ruleMuteNow,ruleMuteOk,ruleMuteOpen,
+  ruleMuteOpt,ruleMuteRender,ruleMuteSetTo,ruleMuteSync,ruleMuteTill,ruleMuteUntil,ruleMuteUntilStamp,ruleMuteWhy,
+  ruleNestCount,ruleNewAct,ruleNewCreate,ruleNewGo,ruleNewId,ruleNewMerge,ruleNewOpen,ruleNewRender,ruleNewReturn,
+  ruleNewSet,ruleNewStartDef,ruleNodeById,ruleNounOf,ruleNow,ruleNumPath,ruleOpen,ruleOrd,ruleOrderHtml,ruleOrderMove,
+  ruleOrdList,ruleOutOfCat,ruleParamSet,ruleParamsHtml,rulePickDone,rulePickList,rulePickRef,rulePickSet,
+  rulePickTitle,rulePickType,rulePk,rulePkAll,rulePkAreaCover,rulePkAreaInc,rulePkAreaNames,rulePkChips,rulePkClear,
+  rulePkClick,rulePkComposition,rulePkDevices,rulePkDevShown,rulePkDevTree,rulePkDomains,rulePkDomLabel,rulePkDrop,
+  rulePkEdgeNote,rulePkEx,rulePkFold,rulePkFoldBtn,rulePkFolders,rulePkFoldersToggle,rulePkKey,rulePkOpenOf,
+  rulePkPath,rulePkPrune,rulePkRow,rulePkSearch,rulePkShown,rulePkSrc,rulePkSrvDt,rulePkSrvRow,rulePkSummary,
+  rulePkTail,rulePkTok,rulePkTree,rulePkWinKey,rulePlan,ruleProblem,ruleRefField,ruleRefNoun,ruleRefsMeet,
+  ruleRefTitle,ruleReset,ruleResInfo,ruleRestore,ruleRetryable,ruleRetryWhy,ruleRoleDef,ruleRoleName,ruleRowHtml,
+  ruleSameEvent,rulesApplied,ruleSaving,ruleScanArchOpts,ruleSchedText,ruleSearchFields,ruleSegFocus,ruleSegKey,
+  ruleSeq,ruleSetManual,ruleSiblings,ruleSlotItem,ruleSlotItemOf,ruleSlotKind,ruleSpecial,ruleSrcOk,ruleSrcReplicates,
+  ruleSrvName,ruleSrvShort,ruleStamp,ruleState,ruleStateName,ruleStateSegHtml,ruleStepGood,ruleStepPathText,rulesUI,
+  ruleSummary,ruleTokNodes,ruleTplDeclared,ruleTplFilter,ruleTplIns,ruleTplType,ruleTraceFilt,ruleTraceFiltPick,
+  ruleTraceFiltSet,ruleTraceHtml,ruleTraceKeep,ruleTraceKeepSet,ruleTraceKey,ruleTraceOpen,ruleTraceRetry,
+  ruleTraceToggle,ruleTrigAdd,ruleTypesNeed,ruleTypesRead,ruleUnitOps,ruleUnitWords,ruleUniverse,ruleUnqueue,
+  ruleUsersOf,ruleUsersOfId,ruleUsesCardHtml,ruleUsesFor,ruleVarMenu,ruleWordOpts,SCEN,scenAct,scenCam,scenCamFind,
+  scenCamFld,scenCamSet,scenCancel,scenDelAsk,scenDelRun,scenDid,scenEdit,scenFindT,scenFormHtml,scenLoad,scenNew,
+  scenPick,scenSave,scenSet,scenStateHtml,scenUI,scenWrite,selHtml,setActionField,setCondLogic,setCtlField,
+  setCtlParam,setRuleField,setRuleState,setStepKind,setTriggerExtra,setTriggerField,setTriggerKind,setWevExtra,
+  setWevField,setWevKind,setWhenLogic,srcDeclared,startDeclared,STEP_GROUPS,stepKindSel,stepRowHtml,thenListHtml,
+  tplAttach,tplFieldHtml,tplNightCond,treeRules,TRIG_GROUPS,trigDeclared,trigFind,TRIGGER_KINDS,triggerBare,
+  triggerKind,triggerLabel,triggerRowHtml,trigGroup,trigSelHtml};
