@@ -133,3 +133,46 @@ test("система без streamsMode: переключателя нет, по
   await expect(page.getByRole("switch", { name: "Отправлять настройки устройству" })).toHaveCount(0);
   await expect(page.locator(".cs-mode")).toHaveCount(0);
 });
+
+test("маска приватности: нарисованное ждёт и после другой вкладки", async ({ page, openApp }) => {
+  await openApp(`#node=${CAMERA}&tab=vid`);
+  const mask = page.getByRole("region", { name: "Маска приватности" });
+  const rows = mask.locator(".pm-row");
+  const n = await rows.count();
+  await mask.getByRole("button", { name: "Прямоугольник" }).click();
+  const frame = mask.getByRole("application");
+  await frame.scrollIntoViewIfNeeded();
+  const box = await frame.boundingBox();
+  if (!box) throw new Error("кадра нет");
+  for (const k of [0.2, 0.6]) await page.mouse.click(box.x + box.width * k, box.y + box.height * k);
+  await expect(rows).toHaveCount(n + 1);
+  await page.getByRole("button", { name: "Архив", exact: true }).first().click();
+  await expect(mask).toHaveCount(0);
+  await page.getByRole("button", { name: "Видео", exact: true }).first().click();
+  await expect(rows).toHaveCount(n + 1);
+  await expect(mask.getByRole("button", { name: "Добавить в план" })).toBeEnabled();
+  await mask.getByRole("button", { name: "Отменить правки" }).click();
+  await expect(rows).toHaveCount(n);
+});
+
+test("надпись на кадре: двойной щелчок выделяет текст, Escape возвращает прежний", async ({ page, openApp }) => {
+  await openApp(`#node=${CAMERA}&tab=vid`);
+  const text = page.getByRole("region", { name: "Наложение текста" });
+  await text.getByRole("button", { name: "Добавить надпись" }).click();
+  await text.getByRole("application").click({ position: { x: 60, y: 60 } });
+  const field = text.locator(".ot-inl");
+  await field.fill("Северный вход");
+  await field.press("Enter");
+  const name = text.locator(".ot-name").last();
+  await text.locator(".ot-a").last().dblclick();
+  await page.keyboard.type("Другое");
+  await expect(field).toHaveValue("Другое");
+  await field.press("Escape");
+  await expect(field).toHaveCount(0);
+  await expect(name).toHaveText("Северный вход");
+  // Ушли из поля — новый текст остаётся
+  await text.locator(".ot-a").last().dblclick();
+  await page.keyboard.type("Южный вход");
+  await text.locator(".pm-h").first().click();
+  await expect(name).toHaveText("Южный вход");
+});
