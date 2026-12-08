@@ -22,6 +22,7 @@ export const learnSection: SectionScreen = {
       </Suspense>
     ),
   }),
+  filters: true,
   finds: (system, t) =>
     topicsOf(system).flatMap((topic) =>
       topic.chapters.map((id) => ({
