@@ -3,6 +3,7 @@ import { useId } from "react";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
+import { isOf } from "../../core/kinds/abilities";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { schedulesQuery } from "../../core/schedules";
 import { useNames } from "../../form/RefField";
@@ -12,38 +13,71 @@ import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import type { Item } from "../contents/items";
 import { modelOf } from "../contents/items";
+import { useAllFolders, type FolderName } from "../useAllFolders";
+import { countKinds, soloText } from "./solo";
 import { BulkField, BulkSelect } from "./BulkField";
 import { bulk, setChange, useBulk } from "./draft";
 import { bulkFields, hasField } from "./fields";
 import { groupBy, type World } from "./plan";
-import { useArchives, useFolders } from "./useSelected";
+import { useArchives } from "./useSelected";
 
 interface Props {
   units: readonly Unit[];
   items: readonly Item[];
   world: World;
 }
-/** Общие параметры: состояние, учётные данные, параметры вида, расположение. */
-export function GeneralTab({ units, world }: Props) {
+/** Общие параметры: раздел есть, если его умеют все. */
+export function GeneralTab({ units, items, world }: Props) {
   const t = useT();
   const system = useSystem();
   const fields = bulkFields(system, units);
   const pick = (...names: string[]) => fields.filter(([name]) => names.includes(name));
-  const rest = fields.filter(([name]) => !["enabled", "login", "password"].includes(name));
-  const kinds = new Set(units.map((u) => u.kind));
-  const solo = units.every((u) => !bulkFields(system, [u]).length);
+  const kinds = countKinds(items);
+  const one = kinds.length === 1 ? kinds[0]?.item : undefined;
+  const params =
+    one && !isOf(system, one.kind, "vms.camera/1")
+      ? fields.filter(([name]) => !["enabled", "login", "password"].includes(name))
+      : [];
+  const without = (has: (u: Unit) => boolean) => {
+    const ids = new Set(units.filter((u) => !has(u)).map((u) => u.uid));
+    return soloText(items.filter((i) => ids.has(i.node.id)));
+  };
+  const lacks = (["state", "access", "place"] as const).flatMap((id) => {
+    const kindsWithout = without(
+      id === "place"
+        ? world.inFolders
+        : (u) => bulkFields(system, [u]).some(([n]) => n === (id === "state" ? "enabled" : "login")),
+    );
+    return kindsWithout ? [t(`bulk.lack.${id}`, { kinds: kindsWithout })] : [];
+  });
+  if (kinds.length > 1) lacks.push(t("bulk.lack.params"));
   return (
     <>
       <Fields title={t("bulk.state")} units={units} fields={pick("enabled")} />
+      <Fields
+        title={t("bulk.paramsOf", { kind: one?.kindName.toLocaleLowerCase() ?? "" })}
+        units={units}
+        fields={params}
+      />
       <Fields title={t("bulk.access")} units={units} fields={pick("login", "password")} note={t("bulk.accessNote")} />
-      <Fields title={t("bulk.params")} units={units} fields={rest} />
-      {units.some(world.inFolders) && <Folders units={units} />}
-      {(kinds.size > 1 || !fields.length) && (
+      {units.every(world.inFolders) && <Folders units={units} />}
+      {lacks.length > 0 && (
         <Card title={t("bulk.hidden")}>
-          <p className="sub">{t(solo ? "bulk.solo" : kinds.size > 1 ? "bulk.manyKinds" : "bulk.noFields")}</p>
+          <ul className="bk-miss">
+            {lacks.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+          <p className="sub" style={{ margin: 0 }}>
+            {t("bulk.manyKinds")}
+          </p>
         </Card>
       )}
-      <p className="sub">{t("bulk.ownNote")}</p>
+      <Card title={t("bulk.own")}>
+        <p className="sub" style={{ margin: 0 }}>
+          {t("bulk.ownNote")}
+        </p>
+      </Card>
     </>
   );
 }
@@ -75,9 +109,10 @@ function Fields({
 function Folders({ units }: { units: readonly Unit[] }) {
   const t = useT();
   const { addTo, removeFrom } = useBulk((s) => s.change);
-  const folders = useFolders();
+  const folders = useAllFolders().all ?? [];
   const domains = new Set(units.map((u) => u.domainId));
-  const here = new Set(units.flatMap((u) => u.folders ?? []));
+  const inside = (uid: string) => units.filter((u) => u.folders?.includes(uid)).length;
+  const here = folders.flatMap((f) => (inside(f.uid) ? [{ ...f, name: `${f.name} (${inside(f.uid)})` }] : []));
   return (
     <Card title={t("bulk.place")}>
       <div className="g">
@@ -90,7 +125,8 @@ function Folders({ units }: { units: readonly Unit[] }) {
         <FolderSelect
           label={t("bulk.removeFrom")}
           value={removeFrom}
-          list={folders.filter((f) => here.has(f.uid))}
+          list={here}
+          hint={here.length ? undefined : t("bulk.noFolders")}
           onChange={(v) => setChange({ removeFrom: v })}
         />
       </div>
@@ -98,32 +134,28 @@ function Folders({ units }: { units: readonly Unit[] }) {
     </Card>
   );
 }
-function FolderSelect({
-  label,
-  value,
-  list,
-  onChange,
-}: {
+interface FolderSelectProps {
   label: string;
   value: string | null;
-  list: readonly Unit[];
+  list: readonly FolderName[];
+  hint?: string | undefined;
   onChange: (value: string | null) => void;
-}) {
+}
+function FolderSelect({ label, value, list, hint, onChange }: FolderSelectProps) {
   const t = useT();
   const id = useId();
   return (
     <div className={value === null ? undefined : "bk-set"}>
       <label htmlFor={id}>{label}</label>
-      <select id={id} value={value ?? ""} disabled={!list.length} onChange={(e) => onChange(e.target.value || null)}>
+      <select id={id} value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
         <option value="">{t("bulk.keep")}</option>
-        {list
-          .toSorted((a, b) => a.name.localeCompare(b.name))
-          .map((f) => (
-            <option key={f.uid} value={f.uid}>
-              {f.name}
-            </option>
-          ))}
+        {list.map((f) => (
+          <option key={f.uid} value={f.uid}>
+            {f.name}
+          </option>
+        ))}
       </select>
+      {hint !== undefined && <div className="bk-hint">{hint}</div>}
     </div>
   );
 }
@@ -133,26 +165,12 @@ export function VideoTab({ units, items }: Props) {
   const t = useT();
   const { kinds } = useSystem();
   const models = groupBy(items, modelOf);
+  const [model = ""] = models.keys();
   if (models.size > 1)
     return (
       <Card title={t("bulk.tab.video")}>
         <div className="nt">{t("bulk.oneModel", { n: models.size })}</div>
-        <div className="bk-keep">
-          {[...models].map(([model, list]) => {
-            const first = list[0];
-            return (
-              first && (
-                <Button
-                  small
-                  key={model}
-                  onClick={() => bulk.setState({ scope: { vendor: first.vendor, model: first.model } })}
-                >
-                  {t("bulk.onlyModel", { model: model || t("bulk.noModel"), n: list.length })}
-                </Button>
-              )
-            );
-          })}
-        </div>
+        <OnlyModel models={models} />
       </Card>
     );
   const { res, fps } = asFields(kinds.get(units[0]?.kind ?? "")?.schema).properties ?? {};
@@ -168,8 +186,27 @@ export function VideoTab({ units, items }: Props) {
         ...(res ? [["res", { ...res, ...(options.length && { enum: options }) }] as Entry] : []),
         ...(fps ? [["fps", fps] as Entry] : []),
       ]}
-      note={t("bulk.videoNote")}
+      note={t("bulk.videoNote", { model: model || t("bulk.noModel") })}
     />
+  );
+}
+
+/** Править камеры одной модели: выборка не меняется. */
+export function OnlyModel({ models }: { models: ReadonlyMap<string, readonly Item[]> }) {
+  const t = useT();
+  return (
+    <div className="bk-keep">
+      {[...models].map(([model, [first, ...rest]]) => (
+        <Button
+          small
+          key={model}
+          title={t("bulk.onlyModelHint")}
+          onClick={() => bulk.setState({ scope: { vendor: first?.vendor ?? "", model: first?.model ?? "" } })}
+        >
+          {t("bulk.onlyModel", { model: model || t("bulk.noModel"), n: rest.length + 1 })}
+        </Button>
+      ))}
+    </div>
   );
 }
 
@@ -201,7 +238,7 @@ export function ArchiveTab({ units }: Props) {
           <BulkSelect
             units={units}
             name="archiveId"
-            label={label("archiveId")}
+            label={t("bulk.archiveField")}
             said={archiveName}
             options={[
               { value: null, label: t("bulk.noArchive") },
@@ -216,7 +253,7 @@ export function ArchiveTab({ units }: Props) {
           <BulkSelect
             units={units}
             name="recordMode"
-            label={label("recordMode")}
+            label={t("bulk.modeField")}
             said={(v) => valueText(mode, v)}
             options={GROUP_MODES.filter((m) => mode.enum?.includes(m) && (m !== "sched" || schedules.length)).map(
               (m) => ({ value: m, label: valueText(mode, m) }),

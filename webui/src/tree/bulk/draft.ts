@@ -12,7 +12,8 @@ interface State {
   /** Что просит меню дерева: включить, выключить, выгрузить */
   ask: "on" | "off" | "csv" | null;
 }
-const EMPTY: State = { change: NO_CHANGE, scope: {}, tab: "gen", ask: null };
+export const NO_SCOPE: Filter = {};
+const EMPTY: State = { change: NO_CHANGE, scope: NO_SCOPE, tab: "gen", ask: null };
 /** Правка выборки. Живёт, пока есть отмеченные: можно открыть объект и вернуться. */
 export const bulk = createStore<State>(() => EMPTY);
 export const useBulk = <T>(pick: (s: State) => T): T => useStore(bulk, pick);

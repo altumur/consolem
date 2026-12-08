@@ -33,6 +33,7 @@ import { SelectionBar } from "./SelectionBar";
 import type { MoreRow, NodeRow, Row } from "./rows";
 import { clearSelection, selection, useSelection } from "./selection";
 import { FoundBar, FoundEnd } from "./FoundBar";
+import { useSliceCounts } from "./useSliceCounts";
 import { TreeHead } from "./TreeHead";
 import { TreeRow, type Part } from "./TreeRow";
 import { openTask, renameInTree, tasks, useTasks } from "./unitTasks";
@@ -73,6 +74,8 @@ export function Tree({ note }: { note?: ReactNode }) {
   }, [rows, selected, picked, kindChoice]);
   const marked = useSelection((s) => s.ids);
   const checking = useSelection((s) => s.checking);
+  const sliceCount = useSliceCounts(tree.slice, tree.group)(tree.slice).text;
+  const total = sliceCount.startsWith("≈") ? "" : sliceCount;
   const { marks, check, toggle, range, all } = useTreeMarks(rows, shape, found);
 
   const scroll = useRef<HTMLDivElement>(null);
@@ -265,7 +268,7 @@ export function Tree({ note }: { note?: ReactNode }) {
         items={menuRow ? menu(menuRow) : []}
         area={
           <div
-            className={checking ? "tree selmode" : "tree"}
+            className={checking || marked.size > 1 ? "tree selmode" : "tree"}
             id="tree"
             ref={scroll}
             role="tree"
@@ -313,7 +316,7 @@ export function Tree({ note }: { note?: ReactNode }) {
       />
       {menuAt && <MenuAt anchor={menuAt.anchor} items={menu(menuAt.row)} onClose={() => setMenuAt(null)} />}
       <Favorites />
-      <SelectionBar onAll={all} />
+      <SelectionBar total={found ? "" : total} onAll={all} />
     </aside>
   );
 }

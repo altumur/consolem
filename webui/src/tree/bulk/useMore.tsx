@@ -1,10 +1,9 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { toggleFavorite, useFavorites } from "../../core/favorites";
 import { useDomainChoice, useDomains } from "../../core/domain/domain";
 import { useT } from "../../core/i18n/I18n";
-import { useProblemText } from "../../core/i18n/useProblemText";
 import { useText } from "../../core/i18n/useText";
 import { canDelete, canExclude, isOf } from "../../core/kinds/abilities";
 import { useSystem } from "../../core/kinds/SystemProvider";
@@ -18,7 +17,9 @@ import { ExcludeDialog } from "../servers/ExcludeDialog";
 import { isAllocated } from "../servers/useServerMove";
 import { clearSelection, useMark } from "../selection";
 import { useTreeView } from "../useTree";
-import { commonActions } from "./fields";
+import { bulk } from "./draft";
+import type { SoloAction } from "./SoloCard";
+import { bulkFields, commonActions } from "./fields";
 import { NO_CHANGE, type Change, type World } from "./plan";
 import { RenameDialog } from "./RenameDialog";
 import { useArchives, type Selected } from "./useSelected";
@@ -29,8 +30,6 @@ export function useMore(selected: Selected, world: World, plan: (change: Change)
   const text = useText();
   const system = useSystem();
   const mark = useMark();
-  const client = useQueryClient();
-  const problemText = useProblemText();
   const { slice } = useTreeView();
   const favorites = useFavorites();
   const save = useCsv(selected);
@@ -45,55 +44,80 @@ export function useMore(selected: Selected, world: World, plan: (change: Change)
   const chosen = useDomainChoice();
   const domain = domains.find((d) => d.uid === (chosen ?? servers[0]?.domainId)) ?? domains[0];
   const { accept, dialog } = useAccept(domain?.uid ?? "");
-  const holders = targets.filter((u) => isOf(system, u.kind, "vms.server/1") || isOf(system, u.kind, "core.folder/1"));
+  const holders = targets.filter((u) =>
+    ["vms.server/1", "core.folder/1", "core.domain/1"].some((p) => isOf(system, u.kind, p)),
+  );
   const removed = units.filter((u) => canDelete(system, u.kind));
 
-  const markCameras = async () => {
-    try {
-      const read = await Promise.all(
-        holders.map(({ uid, kind }) =>
-          client.query(
-            unitsQuery({
-              implements: "vms.camera/1",
-              ...(isOf(system, kind, "vms.server/1") ? { serverId: uid } : { folderId: uid }),
-            }),
-          ),
-        ),
-      );
-      const uids = read.flat().map((c) => c.uid);
-      if (uids.length) mark(uids, true, { fresh: true });
-      else toast(t("bulk.noCameras"));
-    } catch (e) {
-      toast(problemText(e));
-    }
-  };
+  const cameras = useQueries({
+    queries: holders.map(({ uid, kind }) =>
+      unitsQuery({
+        implements: "vms.camera/1",
+        ...(isOf(system, kind, "vms.server/1")
+          ? { serverId: uid }
+          : isOf(system, kind, "core.domain/1")
+            ? { domainId: uid }
+            : { folderId: uid }),
+      }),
+    ),
+    combine: (all) => [...new Set(all.flatMap((q) => q.data?.map((c) => c.uid) ?? []))],
+  });
+  const markCameras = () => mark(cameras, true, { fresh: true });
   const star = () => {
     for (const { uid, name } of units)
       if (!favorites.some((f) => f.id === uid)) toggleFavorite({ id: uid, name, slice });
     toast(t("bulk.starred", { n: units.length }));
   };
+  const part = targets.length < units.length;
+  const of = (n: number) => (part ? t("bulk.menu.of", { n, total: units.length }) : String(n));
+  const renameItem = renamed.length
+    ? [{ id: "rename", label: t("bulk.menu.rename", { n: of(renamed.length) }), run: () => setOpen("rename") }]
+    : [];
+  const acceptItem =
+    allServers && domain && servers.every((s) => !isAllocated(s))
+      ? [
+          {
+            id: "accept",
+            label: t("bulk.menu.accept", { name: domain.name }),
+            primary: true,
+            run: () => accept(servers),
+          },
+        ]
+      : [];
+  const excludeItem =
+    allServers && servers.every(isAllocated)
+      ? [{ id: "exclude", label: t("bulk.menu.exclude", { n: of(servers.length) }), run: () => setOpen("exclude") }]
+      : [];
+  const camerasItem = cameras.length
+    ? [{ id: "cameras", label: t("bulk.menu.cameras", { n: cameras.length }), run: markCameras }]
+    : [];
+  const deleteItem = removed.length
+    ? [{ id: "delete", label: t("bulk.menu.delete", { n: removed.length }), run: () => setOpen("remove") }]
+    : [];
+  const asItems = (list: SoloAction[]): MenuEntry[] => list.map(({ id, label, run }) => ({ id, label, onPick: run }));
+  const withLogin = targets.filter((u) => bulkFields(system, [u]).some(([name]) => name === "login")).length;
   const items: MenuEntry[] = [
-    { id: "to", gap: true, label: t("bulk.menu.targets", { n: targets.length }) },
+    { id: "to", gap: true, label: t(part ? "bulk.menu.part" : "bulk.menu.targets", { n: targets.length }) },
     ...commonActions(system, targets).map((a) => ({
       id: `do:${a.id}`,
       label: text(a.label) || a.id,
       onPick: () => plan({ ...NO_CHANGE, action: a.id }),
     })),
-    ...(renamed.length
-      ? [{ id: "rename", label: t("bulk.menu.rename", { n: renamed.length }), onPick: () => setOpen("rename") }]
+    ...(withLogin
+      ? [
+          {
+            id: "login",
+            label: t("bulk.menu.login", { n: of(withLogin) }),
+            onPick: () => bulk.setState({ tab: "gen" }),
+          },
+        ]
       : []),
-    ...(allServers && servers.every(isAllocated)
-      ? [{ id: "exclude", label: t("server.exclude.menu"), onPick: () => setOpen("exclude") }]
-      : []),
-    ...(allServers && domain && servers.every((s) => !isAllocated(s))
-      ? [{ id: "accept", label: t("bulk.menu.accept", { name: domain.name }), onPick: () => accept(servers) }]
-      : []),
-    ...(holders.length ? [{ id: "cameras", label: t("bulk.menu.cameras"), onPick: () => void markCameras() }] : []),
-    ...(targets.length < units.length
+    ...asItems([...renameItem, ...excludeItem, ...acceptItem, ...camerasItem]),
+    ...(part
       ? [
           {
             id: "only",
-            label: t("bulk.only"),
+            label: `${t("bulk.only")} (${targets.length})`,
             onPick: () =>
               mark(
                 targets.map((u) => u.uid),
@@ -105,15 +129,17 @@ export function useMore(selected: Selected, world: World, plan: (change: Change)
       : []),
     { id: "gap", gap: true },
     { id: "all", gap: true, label: t("bulk.menu.all", { n: units.length }) },
-    { id: "star", label: t("bulk.menu.star"), onPick: star },
-    { id: "csv", label: t("bulk.menu.csv"), onPick: save },
+    { id: "star", label: t("bulk.menu.star", { n: units.length }), onPick: star },
+    { id: "csv", label: t("bulk.menu.csv", { n: units.length }), onPick: save },
     { id: "clear", label: t("tree.menu.clear"), onPick: clearSelection },
-    ...(removed.length
-      ? [
-          { id: "gap2", gap: true as const },
-          { id: "delete", label: t("tree.menu.delete"), danger: true, onPick: () => setOpen("remove") },
-        ]
-      : []),
+    ...(deleteItem.length ? [{ id: "gap2", gap: true as const }, ...asItems(deleteItem)] : []),
+  ];
+  const actions: SoloAction[] = [
+    ...camerasItem,
+    ...renameItem,
+    ...acceptItem,
+    ...excludeItem,
+    ...deleteItem.map((a) => ({ ...a, danger: true })),
   ];
   const dialogs = (
     <>
@@ -123,7 +149,7 @@ export function useMore(selected: Selected, world: World, plan: (change: Change)
       {open === "remove" && <RemoveDialog ids={units.map((u) => u.uid)} onClose={close} />}
     </>
   );
-  return { items, dialogs, save };
+  return { items, actions, dialogs, save };
 }
 
 /** Выборка файлом CSV. */

@@ -63,4 +63,3 @@ export function useWorld(offline: ReadonlySet<string>): World {
   };
 }
 export const useArchives = () => useQuery(unitsQuery({ implements: "vms.archive/1" })).data ?? NONE;
-export const useFolders = () => useQuery(unitsQuery({ implements: "core.folder/1" })).data ?? NONE;
