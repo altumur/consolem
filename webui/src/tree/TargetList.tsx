@@ -53,7 +53,10 @@ export function TargetList({ title, list, find, hint, none, onPick, onClose }: P
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
               const to = shown.find(({ off }) => !off);
-              if (e.key === "Enter" && to) onPick(to.uid);
+              if (e.key !== "Enter") return;
+              // Иначе клавиша нажмёт ещё и кнопку, которой вернётся фокус
+              e.preventDefault();
+              if (to) onPick(to.uid);
             }}
           />
         </div>
