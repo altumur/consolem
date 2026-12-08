@@ -22,12 +22,14 @@ interface Props {
   bad: boolean;
   /** Что написано, пока ничего не выбрано */
   empty?: string;
+  /** Пустым поле не бывает */
+  required?: boolean;
   self: { uid: string; domainId: string | null } | null;
   onChange: (value: string[]) => void;
 }
 
 /** Ссылка на объекты x-ref: поиск по серверу, весь перечень сюда не читаем. */
-export function RefField({ schema, id, value, multiple, bad, empty = "—", self, onChange }: Props) {
+export function RefField({ schema, id, value, multiple, bad, empty = "—", required = false, self, onChange }: Props) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
@@ -109,7 +111,7 @@ export function RefField({ schema, id, value, multiple, bad, empty = "—", self
         {trigger}
         {popup}
       </Combobox.Root>
-      {value.length > 0 && (
+      {value.length > 0 && !required && (
         <button
           type="button"
           className="btn s"

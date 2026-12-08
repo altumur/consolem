@@ -41,7 +41,9 @@ export function CaptionShapes({ looks, chosen, typing, view }: Props) {
             y={b.y}
             width={b.w}
             height={b.h}
-          />
+          >
+            <title>{l.text}</title>
+          </rect>
         )}
       </g>
     );

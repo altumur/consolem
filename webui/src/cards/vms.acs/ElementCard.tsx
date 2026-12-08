@@ -10,7 +10,8 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { unitQuery } from "../../core/units/queries";
 import { ChildList } from "../../form/ChildList";
 import { useRunAction } from "../../form/Commands";
-import { UnitCard } from "../../form/UnitCard";
+import { RulesCard } from "../../form/rules/RulesCard";
+import { ReadOnly, UnitCard } from "../../form/UnitCard";
 import { useChildren } from "../../form/useChildren";
 import { useUnitSchema } from "../../form/useUnitSchema";
 import { Button } from "../../ui/Button";
@@ -44,9 +45,11 @@ export function ElementCard({ unit }: { unit: Unit }) {
         unit={unit}
         schema={schema}
         title={text(kinds.get(unit.kind)?.label) || unit.kind}
-        mark={template?.name ?? (typeof model === "string" ? model : "")}
         fields={["name", "path"]}
         labels={{ path: t("acs.address") }}
+        more={
+          <ReadOnly label={t("acs.template")} value={template?.name ?? (typeof model === "string" ? model : "—")} />
+        }
       >
         {template?.properties?.length ? (
           <div className="g" style={{ marginBlockStart: 10 }}>
@@ -58,6 +61,7 @@ export function ElementCard({ unit }: { unit: Unit }) {
         <Operations unit={unit} />
       </UnitCard>
       <ChildList title={t("kids.tab")} list={kids} empty={t("kids.none")} />
+      {kinds.get(unit.kind)?.events?.some((e) => e.id === "io.input") && <RulesCard unit={unit} />}
     </>
   );
 }

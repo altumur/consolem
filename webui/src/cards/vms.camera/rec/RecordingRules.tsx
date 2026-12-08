@@ -6,7 +6,7 @@ import { pagePlace } from "../../../core/nav/rulesPage";
 import { rulePlace } from "../../../form/storage/rulePlace";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
-import { ruleState } from "../rules/ruleState";
+import { ruleState } from "../../../form/rules/ruleState";
 import type { RecordingRule } from "./useRecordingRules";
 
 interface Props {

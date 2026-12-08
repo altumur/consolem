@@ -25,6 +25,12 @@ export interface FieldProps {
   resets?: string | undefined;
   /** Подпись вместо подписи схемы */
   label?: string | undefined;
+  /** С описанием из схемы */
+  described?: boolean | undefined;
+  /** Подсказка под полем */
+  hint?: ReactNode;
+  /** Единица — справа от поля, а не в подписи */
+  unitAfter?: boolean | undefined;
   self?: { uid: string; domainId: string | null } | null;
 }
 
@@ -40,18 +46,28 @@ export function Field(props: FieldProps) {
   const bad = error !== undefined;
   const cls = bad ? "bad sf-bad" : undefined;
   const notes = <Notes {...props} />;
+  const measure = schema["x-ui-unit"] && unitLabel(intl.messages, schema["x-ui-unit"]);
+  const after = props.unitAfter && measure && !readOnly;
   const caption = (
     <label htmlFor={id}>
       {label}
       {required && " *"}
-      {schema["x-ui-unit"] && <span className="sub"> {unitLabel(intl.messages, schema["x-ui-unit"])}</span>}
+      {measure && !after && <span className="sub"> {measure}</span>}
     </label>
   );
   const box = (control: ReactNode, wide = false) => (
     <div className={wide ? "sf-wide" : undefined}>
       {caption}
-      {control}
+      {after ? (
+        <div className="gb-in">
+          {control}
+          <span>{measure}</span>
+        </div>
+      ) : (
+        control
+      )}
       {notes}
+      {props.hint}
     </div>
   );
   if (readOnly) {
@@ -175,6 +191,7 @@ export function Field(props: FieldProps) {
           step={typeOf(schema) === "integer" ? 1 : "any"}
           min={schema.minimum}
           max={schema.maximum}
+          placeholder={[...(schema.examples ?? []), schema.default].filter((x) => x !== undefined).map(String)[0]}
           value={string}
           onChange={(e) => {
             onChange(e.target.value === "" ? (isNullable(schema) ? null : undefined) : Number(e.target.value));

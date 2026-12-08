@@ -4,7 +4,7 @@ import { inFolders } from "../../core/kinds/abilities";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Field } from "../../form/Field";
 import type { FieldSchema } from "../../form/schema";
-import { UnitCard, UnitFields } from "../../form/UnitCard";
+import { ReadOnly, UnitCard, UnitFields } from "../../form/UnitCard";
 import { FoldersSection } from "../../tree/FoldersSection";
 import { Card } from "../../ui/Card";
 import { protocolEdits } from "./protocol";
@@ -28,7 +28,19 @@ export function ConnTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
   };
   const network = protocol === "rs232" ? [] : ["ip", "port"];
   const byProtocol = { rs232: ["comPort", "baudRate", "parity"], udp: ["udpMaxPacket"] }[String(protocol)] ?? [];
-  const common = { unit, schema };
+  const { mac } = unit.properties;
+  // Драйвер — из перечня; свой, которого в нём нет, остаётся
+  const vendor = schema.properties?.["vendor"];
+  const drivers = [...new Set([typeof driver === "string" ? driver : DRIVER, ...(vendor?.examples ?? []).map(String)])];
+  const driverField: FieldSchema = {
+    ...vendor,
+    enum: drivers,
+    "x-enum-labels": Object.fromEntries(
+      drivers.map((d) => [d, { text: d === DRIVER ? t("pos.recommended", { name: d }) : d }]),
+    ),
+    default: DRIVER,
+  };
+  const common = { unit, schema: { ...schema, properties: { ...schema.properties, vendor: driverField } } };
   return (
     <>
       <UnitCard
@@ -36,6 +48,8 @@ export function ConnTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
         title={t("pos.tab.gen")}
         fields={["name", "vendor", "model", ...network, "serverId"]}
         labels={{ vendor: t("pos.driver"), ip: t("pos.address") }}
+        more={<ReadOnly label="MAC" value={typeof mac === "string" && mac ? mac : "—"} />}
+        grid="g pos-g"
       >
         <p className="sub">{t("pos.about")}</p>
         {driver !== DRIVER && <div className="nt">{t("pos.notPosXml")}</div>}
@@ -67,7 +81,7 @@ export function ConnTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
           <p className="sub">{t("pos.parser")}</p>
         </details>
       </Card>
-      {unit.parentId === null && inFolders(system, unit.kind) && (
+      {inFolders(system, unit.kind) && (
         <Card title={t("cam.folders")}>
           <FoldersSection unit={unit} />
         </Card>

@@ -1,11 +1,12 @@
-import { useNav } from "../../../core/nav/nav";
+import { isOf } from "../../../core/kinds/abilities";
+import { useChildList } from "../useChildren";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { EditSections, type EditSection } from "../../../form/EditSections";
 import { isReadOnly, type FieldSchema } from "../../../form/schema";
-import { useSchemaSections } from "../../../form/schemaSections";
-import { EdgeStorage } from "./EdgeStorage";
+import { useCameraSections } from "../useCameraSections";
+import { EdgeStorage } from "../../../form/storage/EdgeStorage";
 import { RECORD_PROPS } from "./recording";
 import { RecordingRules } from "./RecordingRules";
 import { RecordingTarget } from "./RecordingTarget";
@@ -21,11 +22,12 @@ const EDGE_SWITCH = "cam.edge";
 /** Вкладка «Архив». */
 export function RecTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
   const t = useT();
-  const { can } = useSystem();
-  const go = useNav((s) => s.go);
+  const system = useSystem();
+  const { can } = system;
+  const siblings = useChildList(unit.parentId).filter((c) => isOf(system, c.kind, "vms.camera/1")).length;
   const recording = useRecording(unit);
-  const rules = useRecordingRules(unit);
-  const driver = useSchemaSections(unit, schema, "tab.camera.rec");
+  const rules = useRecordingRules(unit, recording.detectors.length > 0);
+  const driver = useCameraSections(unit, schema, "rec");
   const { edge, rows } = recording;
   const serverField = schema.properties?.["serverId"];
   const jobs = unit.status?.observed?.["archiveJobs"] !== false;
@@ -38,6 +40,7 @@ export function RecTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
     id: "storages",
     title: t("rec.storages"),
     sum: String(rows.length),
+    keepSum: true,
     mark: <span className="sub">{rows.length}</span>,
     edits: RECORD_PROPS.map((name) => ["properties", name]),
     body: (editing) => <Storages recording={recording} rules={rules} editing={editing} />,
@@ -46,19 +49,24 @@ export function RecTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
   const own = driver.find((s) => s.title === t(EDGE_SWITCH));
   const details = edge && (
     <EdgeStorage
-      unit={unit}
+      camera={unit}
       edge={edge}
+      onRecorder={edge.parentId !== unit.uid}
+      cameras={edge.parentId === unit.uid ? 1 : siblings || undefined}
       rules={rules.filter((r) => r.action === "replicate").length}
-      onOpen={() => go({ app: "hw", node: edge.uid, tab: "gen" }, { link: true })}
     />
   );
   if (own)
     items.push({
       ...own,
-      body: (editing) => (
+      body: (editing, edit) => (
         <>
-          {typeof own.body === "function" ? own.body(editing) : own.body}
-          {details && (edgeIsOff(recording.props, schema) ? <p className="sub">{t("rec.edge.off")}</p> : details)}
+          {typeof own.body === "function" ? own.body(editing, edit) : own.body}
+          {details && (
+            <div className="cs-after">
+              {edgeIsOff(recording.props, schema) ? <p className="sub">{t("rec.edge.off")}</p> : details}
+            </div>
+          )}
         </>
       ),
     });
@@ -78,14 +86,14 @@ export function RecTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
     items.push({
       id: "watches",
       title: t("rec.watches"),
-      actions: can("createArchiveWatch") && <NewWatch recording={recording} />,
+      mark: can("createArchiveWatch") && <NewWatch recording={recording} />,
       body: <Watches recording={recording} />,
     });
   if (jobs && can("listArchiveScans") && rows.length)
     items.push({
       id: "scans",
       title: t("rec.scans"),
-      actions: can("createArchiveScan") && <NewScan recording={recording} />,
+      mark: can("createArchiveScan") && <NewScan recording={recording} />,
       body: <Scans recording={recording} />,
     });
   return <EditSections unit={unit} page="camera.rec" items={items} />;

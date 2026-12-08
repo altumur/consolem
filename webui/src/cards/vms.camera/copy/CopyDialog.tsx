@@ -7,18 +7,23 @@ import { isOf } from "../../../core/kinds/abilities";
 import { useCardRequest } from "../../../core/kinds/cardRequest";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { allUnits } from "../../../core/units/lists";
+import { modelOf } from "../../../core/units/modelOf";
 import { unitQuery } from "../../../core/units/queries";
+import { CopyPlan, type CopyRow } from "./CopyPlan";
+import { CopyGroups, CopyWindow } from "./CopyWindow";
+import { Recipients, useCandidates } from "./Recipients";
+import { useFolderNames, useOwners } from "./useOwners";
+import type { Facet, Filter } from "../../../form/Facets";
 import { Button } from "../../../ui/Button";
-import { Dialog } from "../../../ui/Dialog";
 import { toast } from "../../../ui/toasts";
 import { useChildList } from "../useChildren";
-import { changeOf, type Change, type Group } from "./copy";
-import { CopyPlan } from "./CopyPlan";
-import { CopyDetectors, CopyWhat } from "./CopyWhat";
-import { Recipients } from "./Recipients";
+import { changeOf, getsAny, missedBy, type Choice, type Group } from "./copy";
+import { CopyDetectors } from "./CopyDetectors";
+import { useCopyGroups } from "./useCopyGroups";
 
-/** Кнопка в шапке камеры. */
-export function CopyButton({ unit }: { unit: Unit }) {
+const NONE: readonly Group[] = [];
+/** Кнопка в шапке камеры. groups — что отмечено сразу. */
+export function CopyButton({ unit, groups = NONE }: { unit: Unit; groups?: readonly Group[] }) {
   const t = useT();
   const { can } = useSystem();
   const [open, setOpen] = useState(false);
@@ -32,6 +37,7 @@ export function CopyButton({ unit }: { unit: Unit }) {
       {(open || asked) && (
         <CopyDialog
           source={unit}
+          first={groups}
           onClose={() => {
             setOpen(false);
             done();
@@ -42,71 +48,130 @@ export function CopyButton({ unit }: { unit: Unit }) {
   );
 }
 
+interface DialogProps {
+  source: Unit;
+  first: readonly Group[];
+  onClose: () => void;
+}
 /** «Применить к другим»: настроил одну камеру — повторил на остальных. */
-function CopyDialog({ source, onClose }: { source: Unit; onClose: () => void }) {
+function CopyDialog({ source, first, onClose }: DialogProps) {
   const t = useT();
   const system = useSystem();
   const problemText = useProblemText();
-  const [groups, setGroups] = useState<ReadonlySet<Group>>(new Set());
+  const folderName = useFolderNames();
+  const [groups, setGroups] = useState<ReadonlySet<Group>>(new Set(first));
   const [detectors, setDetectors] = useState<Unit[]>([]);
   const [picked, setPicked] = useState<ReadonlyMap<string, Unit>>(new Map());
+  const [chosen, setChosen] = useState<Filter | null>(null);
   const [busy, setBusy] = useState(false);
-  const [plan, setPlan] = useState<Change[] | null>(null);
+  const [plan, setPlan] = useState<CopyRow[] | null>(null);
   const own = useChildList(source.uid).filter((c) => isOf(system, c.kind, "vms.detector/1"));
+  const candidates = useCandidates(source, { implements: "vms.camera/1" });
+  const owners = useOwners([source, ...candidates.list]);
   const { archiveId } = source.properties;
   const main = typeof archiveId === "string" ? archiveId : "";
   const archive = useQuery({ ...unitQuery(main), enabled: main !== "" }).data;
-  const choice = { source, archive, groups, detectors };
-  const what = groups.size + detectors.length;
+  const choice: Choice = { source, archive, groups, detectors };
+  const server = (u: Unit) => owners.serverOf(u)?.name ?? t("copy.noServer");
+  const what = useCopyGroups(source, archive, server(source));
+  const canGet = (u: Unit) => getsAny(choice, u);
+  const targets = [...picked.values()].filter(canGet);
+  const title = t("copy.title", { name: source.name });
+  if (plan) return <CopyPlan title={title} rows={plan} onBack={() => setPlan(null)} onClose={onClose} />;
+
+  const facets: Facet[] = [
+    { id: "model", label: t("copy.facet.model"), of: modelOf, text: (v) => v },
+    { id: "server", label: t("copy.facet.server"), of: server, text: (v) => v },
+    { id: "nvr", label: t("copy.facet.nvr"), of: (u) => owners.deviceOf(u)?.name ?? "", text: (v) => v },
+    { id: "folder", label: t("copy.facet.folder"), of: (u) => u.folders ?? [], text: (v) => folderName(v) || v },
+  ];
+  // Сначала — камеры той же модели, если они есть
+  const model = modelOf(source);
+  const alike = model !== "" && candidates.list.some((u) => modelOf(u) === model);
+  const filter = chosen ?? (alike ? { model } : {});
 
   const prepare = async () => {
     setBusy(true);
     try {
-      const has = detectors.length ? await detectorsOf([...picked.values()]) : [];
-      const changes = [...picked.values()].map((to) =>
-        changeOf(
+      const has = detectors.length ? await detectorsOf(targets) : [];
+      const rows = targets.map((to): CopyRow => {
+        const { items, missed, ...change } = changeOf(
           choice,
           to,
           has.filter((d) => d.parentId === to.uid),
-        ),
-      );
-      if (changes.some((c) => c.items.length)) setPlan(changes);
-      else toast(t(changes.some((c) => c.missed.length) ? "copy.unfit" : "copy.same"));
+        );
+        const names = change.detectors.map((d) => t("copy.detector", { name: d.name }));
+        return {
+          to,
+          items,
+          gets: [...change.groups.map((g) => t(`copy.group.${g}`)), ...names],
+          misses: missed.map((m) => t(`copy.missed.${m}`)),
+        };
+      });
+      if (rows.some((r) => r.items.length)) setPlan(rows);
+      else toast(t(rows.some((r) => r.misses.length) ? "copy.unfit" : "copy.same"));
     } catch (e) {
       toast(problemText(e));
     } finally {
       setBusy(false);
     }
   };
-  if (plan) return <CopyPlan source={source} changes={plan} onBack={() => setPlan(null)} onClose={onClose} />;
   return (
-    <Dialog
-      className="bbox-wide bbox-copy"
-      title={t("copy.title", { name: source.name })}
+    <CopyWindow
+      title={title}
+      three={own.length > 0}
+      what={groups.size + detectors.length}
+      whom={targets.length}
+      busy={busy}
+      warn={warning(choice, targets, t)}
+      onPlan={() => void prepare()}
       onClose={onClose}
-      foot={
-        <>
-          <Button onClick={onClose}>{t("common.cancel")}</Button>
-          <span className="tfoot-gap" />
-          <Button
-            primary
-            busy={busy}
-            disabled={!picked.size || !what}
-            title={what ? undefined : t("copy.pickWhat")}
-            onClick={() => void prepare()}
-          >
-            {t("card.showPlan", { n: picked.size })}
-          </Button>
-        </>
-      }
     >
-      <div className={own.length ? "cp-wrap cp-3" : "cp-wrap"}>
-        <CopyWhat source={source} archive={archive} value={groups} onChange={setGroups} />
-        {own.length > 0 && <CopyDetectors all={own} value={detectors} onChange={setDetectors} />}
-        <Recipients step={own.length ? 3 : 2} choice={choice} value={picked} onChange={setPicked} />
-      </div>
-    </Dialog>
+      <CopyGroups
+        groups={what}
+        note={`${t("copy.source", { source: `${model || "—"}, ${server(source)}` })} ${t("copy.archiveNote")}`}
+        value={groups}
+        onChange={setGroups}
+      />
+      {own.length > 0 && <CopyDetectors all={own} value={detectors} onChange={setDetectors} />}
+      <Recipients
+        step={own.length ? 3 : 2}
+        candidates={candidates}
+        owners={owners}
+        canGet={canGet}
+        facets={facets}
+        filter={filter}
+        onFilter={setChosen}
+        placeholder={t("copy.search")}
+        meta={(u) => [server(u), modelOf(u) || "—", typeof u.properties["ip"] === "string" ? u.properties["ip"] : ""]}
+        note={(u) => {
+          const missed = missedBy(choice, u);
+          return missed.length ? t("copy.missed", { list: missed.map((m) => t(`copy.missed.${m}`)).join(", ") }) : "";
+        }}
+        value={picked}
+        onChange={setPicked}
+      />
+    </CopyWindow>
   );
+}
+
+/** Чего не получат отмеченные камеры. */
+function warning(choice: Choice, targets: readonly Unit[], t: ReturnType<typeof useT>): string {
+  const missed = targets.map((u) => missedBy(choice, u));
+  const other = missed.filter((m) => m.includes("video") || m.includes("detectors")).length;
+  const far = missed.filter((m) => m.includes("archive")).length;
+  const builtin = choice.detectors.filter((d) => d.properties["builtin"] === true).length;
+  const lost = [
+    choice.groups.has("video") && t("copy.missed.video"),
+    builtin > 0 && t("copy.warnBuiltin", { n: builtin }),
+  ];
+  const [a = "", b] = lost.filter((x) => x !== false);
+  return [
+    other > 0 && t("copy.warnModel", { n: other, what: b ? t("copy.and", { a, b }) : a }),
+    far > 0 && t("copy.warnArchive", { n: far }),
+  ]
+    .filter(Boolean)
+    .join("; ");
 }
 
 /** Детекторы камер. Все детекторы системы ради них не читаем. */

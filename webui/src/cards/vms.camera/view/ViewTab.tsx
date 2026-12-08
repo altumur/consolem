@@ -6,7 +6,7 @@ import { isOf } from "../../../core/kinds/abilities";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { Player } from "../../../core/video/player";
 import { toast } from "../../../ui/toasts";
-import { RulesCard } from "../rules/RulesCard";
+import { RulesCard } from "../../../form/rules/RulesCard";
 import { useChildList, useStreams } from "../useChildren";
 import { useExport } from "./useExport";
 import type { Actions } from "./Controls";
@@ -93,9 +93,7 @@ export function ViewTab({ unit }: { unit: Unit }) {
         </div>
         <ViewPanel unit={unit} player={player} timeline={timeline} relays={relays} tab={tab} onTab={setTab} />
       </div>
-      <div style={{ marginBlockStart: 12 }}>
-        <RulesCard unit={unit} />
-      </div>
+      <RulesCard unit={unit} />
       {exporting.dialog}
     </div>
   );

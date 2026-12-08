@@ -8,6 +8,7 @@ import { useSystem } from "../../../core/kinds/SystemProvider";
 import type { FieldSchema } from "../../../form/schema";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
+import { CopyButton } from "../copy/CopyDialog";
 import { box, fits, inFrame, look, sizeOf, type Caption, type Look } from "./caption";
 import { CaptionForm } from "./CaptionForm";
 import { CaptionShapes } from "./CaptionShapes";
@@ -17,6 +18,7 @@ import { FrameStage } from "../../../form/frame/FrameStage";
 import { arrowStep, WIDTH, type Point } from "../../../form/frame/geometry";
 
 const PATH = ["properties", "overlayTexts"];
+const COPIED = ["overlay"] as const;
 const NEW_COLOR = "#000000";
 const isCaption = (v: unknown): v is Caption => typeof v === "object" && v !== null;
 export const captionsOf = (value: unknown): Caption[] => (Array.isArray(value) ? value.filter(isCaption) : []);
@@ -26,7 +28,7 @@ type Busy = { what: "add" } | { what: "type"; text: string } | { what: "drag"; f
 /** Наложение текста: надписи на кадре. Правка сразу в черновик. */
 export function CaptionEditor({ unit, schema, player }: { unit: Unit; schema: FieldSchema; player: Player }) {
   const t = useT();
-  const { video, tools, caption } = useFrameVideo(player);
+  const { video, caption, take } = useFrameVideo(player, unit);
   const { can } = useSystem();
   const value = useDrafts((s) => shown(unit, s.drafts[unit.uid], PATH));
   const [chosen, setChosen] = useState<number | null>(null);
@@ -119,6 +121,7 @@ export function CaptionEditor({ unit, schema, player }: { unit: Unit; schema: Fi
               className={busy?.what === "add" ? "on" : ""}
               aria-pressed={busy?.what === "add"}
               disabled={list.length >= max}
+              title={list.length >= max ? t("cam.text.full", { max }) : undefined}
               onClick={() => {
                 pick(null);
                 setBusy(busy?.what === "add" ? null : { what: "add" });
@@ -130,17 +133,17 @@ export function CaptionEditor({ unit, schema, player }: { unit: Unit; schema: Fi
             </Button>
           )}
           <span className="dw-lay">
-            {tools}
             <Button
               small
               className={view ? "on" : ""}
               aria-pressed={view}
+              title={t("cam.text.viewHint")}
               onClick={() => {
                 pick(null);
                 setView(!view);
               }}
             >
-              <Icon name="eye" />
+              <Icon name={view ? "eye-off" : "eye"} />
               {t("cam.frame.asOperator")}
             </Button>
           </span>
@@ -148,6 +151,7 @@ export function CaptionEditor({ unit, schema, player }: { unit: Unit; schema: Fi
         <FrameStage
           ref={stage}
           behind={video}
+          overlay="ot-ov"
           label={t("cam.text.frame")}
           className={busy?.what === "add" ? "ot-stage draw" : "ot-stage"}
           {...(canEdit &&
@@ -159,40 +163,43 @@ export function CaptionEditor({ unit, schema, player }: { unit: Unit; schema: Fi
               onKey,
             })}
           over={
-            typing && (
-              <input
-                type="text"
-                className="ot-inl"
-                autoFocus
-                aria-label={t("cam.text.textLabel")}
-                maxLength={fields["text"]?.maxLength}
-                value={busy.text}
-                style={{
-                  insetInlineStart: `${at.pos[0] * 100}%`,
-                  top: `${at.pos[1] * 100}%`,
-                  fontSize: `${(box(at).size / WIDTH) * 100}cqw`,
-                  fontFamily: at.font,
-                  color: at.color,
-                }}
-                onChange={(e) => setBusy({ what: "type", text: e.target.value })}
-                onBlur={endTyping}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") endTyping();
-                  else if (e.key === "Escape") setBusy(null);
-                  else return;
-                  e.preventDefault();
-                  e.stopPropagation();
-                  stage.current?.focus({ preventScroll: true });
-                }}
-              />
-            )
+            <>
+              {typing && (
+                <input
+                  type="text"
+                  className="ot-inl"
+                  autoFocus
+                  aria-label={t("cam.text.textLabel")}
+                  maxLength={fields["text"]?.maxLength}
+                  value={busy.text}
+                  style={{
+                    insetInlineStart: `${at.pos[0] * 100}%`,
+                    top: `${at.pos[1] * 100}%`,
+                    fontSize: `${(box(at).size / WIDTH) * 100}cqw`,
+                    fontFamily: at.font,
+                    color: at.color,
+                  }}
+                  onChange={(e) => setBusy({ what: "type", text: e.target.value })}
+                  onBlur={endTyping}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") endTyping();
+                    else if (e.key === "Escape") setBusy(null);
+                    else return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    stage.current?.focus({ preventScroll: true });
+                  }}
+                />
+              )}
+              <span className="pm-frame-t ot-frame-t">{caption}</span>
+            </>
           }
         >
           <CaptionShapes looks={looks} chosen={chosen} typing={Boolean(typing)} view={view} />
         </FrameStage>
         <div className="pm-under">
-          {caption}
           <p className="sub dw-hint">{t(hint)}</p>
+          {take(t("cam.text.take"), t("cam.text.takeHint"))}
         </div>
       </div>
       <div className="pm-right">
@@ -221,9 +228,10 @@ export function CaptionEditor({ unit, schema, player }: { unit: Unit; schema: Fi
                   type="button"
                   className="lk ot-name"
                   aria-expanded={chosen === i}
+                  title={l.text}
                   onClick={() => pick(chosen === i ? null : i)}
                 >
-                  {l.text}
+                  {l.text || t("cam.text.blank")}
                 </button>
                 {!fits(l) && (
                   <span className="ot-warn" title={t("cam.text.outside")}>
@@ -235,6 +243,7 @@ export function CaptionEditor({ unit, schema, player }: { unit: Unit; schema: Fi
                   <Button
                     small
                     className="pm-del"
+                    title={t("cam.text.removeHint")}
                     aria-label={t("cam.text.remove", { name: l.text })}
                     onClick={() => remove(i)}
                   >
@@ -247,6 +256,11 @@ export function CaptionEditor({ unit, schema, player }: { unit: Unit; schema: Fi
           ))}
           {!list.length && <p className="sub pm-empty">{t("cam.text.empty")}</p>}
         </div>
+        {list.length > 0 && canEdit && (
+          <div className="ot-copy">
+            <CopyButton unit={unit} groups={COPIED} />
+          </div>
+        )}
         <div className="nt pm-who">
           <div className="pm-h">{t("cam.text.who")}</div>
           <ul>

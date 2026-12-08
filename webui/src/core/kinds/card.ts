@@ -4,6 +4,14 @@ import type { Path, PlanRow } from "../draft/draft";
 import type { MessageKey } from "../i18n/languages";
 import type { System } from "./system";
 
+/** Пункт меню объекта: «Ещё» в шапке и правый щелчок в дереве. */
+export interface CardMenuItem {
+  id: string;
+  label: MessageKey;
+  /** Объект уже открыт */
+  run: (uid: string) => void;
+}
+
 /** Карточка профиля: своя вёрстка вместо формы по схеме. */
 export interface ProfileCard {
   /** Профиль vms.camera/1 или код вида kind:ipsrv */
@@ -17,6 +25,8 @@ export interface ProfileCard {
   Card: ComponentType<{ unit: Unit; tab: string }>;
   /** Кнопки в шапке объекта */
   HeadActions?: ComponentType<{ unit: Unit }>;
+  /** Свои пункты меню объекта */
+  menu?: (kind: UnitKind) => readonly CardMenuItem[];
   /** Значения свойств в плане, которые по схеме не прочитать */
   planValues?: Readonly<Record<string, ComponentType<{ value: unknown }>>>;
   /** Под таблицей плана: чем грозят правки объекта */

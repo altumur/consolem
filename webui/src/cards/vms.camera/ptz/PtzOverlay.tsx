@@ -84,18 +84,34 @@ export function PtzOverlay({ mover, speed }: Props) {
       onPointerUp={end}
       onPointerCancel={end}
     >
-      {drag && (
-        <svg className="cv-onvid-arr" aria-hidden="true">
-          <line x1={drag.from[0]} y1={drag.from[1]} x2={drag.to[0]} y2={drag.to[1]} />
-          <circle cx={drag.from[0]} cy={drag.from[1]} r="7" />
-          <circle cx={drag.to[0]} cy={drag.to[1]} r="4" fill="#fff" />
-        </svg>
-      )}
+      {drag && <Arrow from={drag.from} to={drag.to} />}
       <span className="cv-onvid-hint">{t("cam.ptz.frameHint")}</span>
       <span className="cv-onvid-z">
         <HoldButton mover={mover} label="zoomIn" move={{ zoom }} icon="plus" />
         <HoldButton mover={mover} label="zoomOut" move={{ zoom: -zoom }} icon="minus" />
       </span>
     </div>
+  );
+}
+
+const HEAD = 10;
+/** Куда тянут: короткий ход — только точка нажатия. */
+function Arrow({ from: [x0, y0], to: [x1, y1] }: Pick<Drag, "from" | "to">) {
+  const length = Math.hypot(x1 - x0, y1 - y0);
+  const [ux, uy] = [(x1 - x0) / length, (y1 - y0) / length];
+  const wing = (side: number) =>
+    `${x1 - HEAD * (1.4 * ux + 0.8 * side * uy)},${y1 - HEAD * (1.4 * uy - 0.8 * side * ux)}`;
+  return (
+    <svg className="cv-onvid-arr" aria-hidden="true">
+      <g>
+        <circle cx={x0} cy={y0} r="7" />
+        {length >= HEAD && (
+          <>
+            <line x1={x0 + ux * 7} y1={y0 + uy * 7} x2={x1 - ux * HEAD} y2={y1 - uy * HEAD} />
+            <polygon points={`${x1},${y1} ${wing(1)} ${wing(-1)}`} />
+          </>
+        )}
+      </g>
+    </svg>
   );
 }

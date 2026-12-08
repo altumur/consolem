@@ -13,9 +13,9 @@ test("камера: «Применить к другим…» — выбор, п
   await dialog.getByRole("checkbox", { name: /^Видео/ }).check();
 
   // Другая модель видео не получит
-  await dialog.getByPlaceholder("Имя, IP, модель…").fill("Ворота №1");
+  await dialog.getByPlaceholder("Имя, IP, модель, сервер…").fill("Ворота №1");
   await expect(dialog.getByText("Ничего не найдено")).toBeVisible();
-  await dialog.getByRole("button", { name: "Hikvision DS-2CD2143G2" }).click();
+  await dialog.getByRole("button", { name: /^все/ }).click();
   await expect(dialog.getByText("не получит: видео")).toBeVisible();
   await dialog.getByRole("checkbox", { name: /Ворота №1/ }).check();
 
@@ -58,4 +58,17 @@ test("оповещатель: «Применить к другим…» — та
   await dialog.getByRole("button", { name: "Показать план (1)" }).click();
   await dialog.getByRole("button", { name: "Применить (1)" }).click();
   await expect(page.getByText("Применено: 1 изменение")).toBeVisible();
+});
+
+test("камера: «Применить к другим…» — отбор по серверу и папке", async ({ page, openApp }) => {
+  await openApp(`#node=${CAMERA}&tab=gen`);
+  await page.getByRole("button", { name: "Применить к другим…" }).click();
+  const dialog = page.getByRole("dialog");
+  // Сразу — камеры той же модели
+  await expect(dialog.getByRole("button", { name: /^Hikvision DS-2CD2143G2/ })).toHaveAttribute("aria-pressed", "true");
+  await dialog.getByRole("button", { name: /^все/ }).click();
+  const all = await dialog.locator(".cp-row").count();
+  await dialog.locator(".bk-facet", { hasText: "папки" }).locator(".bk-chip").first().click();
+  await expect(dialog.getByText(/^Показано/)).toBeVisible();
+  expect(await dialog.locator(".cp-row").count()).toBeLessThan(all);
 });

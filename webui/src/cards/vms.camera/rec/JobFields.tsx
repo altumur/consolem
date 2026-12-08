@@ -8,6 +8,7 @@ import { Chips } from "../../../form/Chips";
 import { asFields } from "../../../form/schema";
 import { serverLabels, useAlarmKinds } from "../../../form/serverLabels";
 import type { Recording } from "./useRecording";
+import { Labelled } from "../../../ui/Labelled";
 
 /** Общее у обхода и скана: чем и что искать. */
 export type Job = Required<Pick<ArchiveScanCreate, "detectorKind" | "params" | "alarms" | "labels">> & {
@@ -37,16 +38,17 @@ export function KindField({ job, onChange }: { job: Job; onChange: Set }) {
   const t = useT();
   const kinds = useDetectorKinds();
   return (
-    <label>
-      {t("rec.job.kind")}
-      <select value={job.detectorKind} onChange={(e) => onChange({ detectorKind: e.target.value })}>
-        {kinds.list.map((id) => (
-          <option key={id} value={id}>
-            {kinds.label(id)}
-          </option>
-        ))}
-      </select>
-    </label>
+    <Labelled label={t("rec.job.kind")}>
+      {(id) => (
+        <select id={id} value={job.detectorKind} onChange={(e) => onChange({ detectorKind: e.target.value })}>
+          {kinds.list.map((id) => (
+            <option key={id} value={id}>
+              {kinds.label(id)}
+            </option>
+          ))}
+        </select>
+      )}
+    </Labelled>
   );
 }
 
@@ -62,16 +64,17 @@ export function ArchiveField({
   onChange: (id: string) => void;
 }) {
   return (
-    <label>
-      {label}
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {recording.rows.map(({ archiveId }) => (
-          <option key={archiveId} value={archiveId}>
-            {recording.archiveName(archiveId)}
-          </option>
-        ))}
-      </select>
-    </label>
+    <Labelled label={label}>
+      {(id) => (
+        <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+          {recording.rows.map(({ archiveId }) => (
+            <option key={archiveId} value={archiveId}>
+              {recording.archiveName(archiveId)}
+            </option>
+          ))}
+        </select>
+      )}
+    </Labelled>
   );
 }
 
@@ -88,29 +91,31 @@ export function JobFields({ recording, job, onChange }: { recording: Recording; 
   const own = job.mask && !picked;
   return (
     <>
-      <label>
-        {t("rec.job.mask")}
-        <select
-          value={own ? "own" : (picked?.id ?? "")}
-          onChange={(e) => {
-            if (e.target.value !== "own") onChange({ mask: zones.find((z) => z.id === e.target.value)?.zone ?? null });
-          }}
-        >
-          <option value="">{t("rec.job.mask.none")}</option>
-          {own && <option value="own">{t("rec.job.mask.own")}</option>}
-          {zones.map((z) => (
-            <option key={z.id} value={z.id}>
-              {t("rec.job.mask.zone", { name: z.name })}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        {t("rec.job.params")}
-        <input value={job.params} onChange={(e) => onChange({ params: e.target.value })} />
-      </label>
+      <Labelled label={t("rec.job.mask")}>
+        {(id) => (
+          <select
+            id={id}
+            value={own ? "own" : (picked?.id ?? "")}
+            onChange={(e) => {
+              if (e.target.value !== "own")
+                onChange({ mask: zones.find((z) => z.id === e.target.value)?.zone ?? null });
+            }}
+          >
+            <option value="">{t("rec.job.mask.none")}</option>
+            {own && <option value="own">{t("rec.job.mask.own")}</option>}
+            {zones.map((z) => (
+              <option key={z.id} value={z.id}>
+                {t("rec.job.mask.zone", { name: z.name })}
+              </option>
+            ))}
+          </select>
+        )}
+      </Labelled>
+      <Labelled label={t("rec.job.params")}>
+        {(id) => <input id={id} value={job.params} onChange={(e) => onChange({ params: e.target.value })} />}
+      </Labelled>
       <div className="full">
-        <span className="sub">{t("rec.job.alarms")}</span>
+        <label>{t("rec.job.alarms")}</label>
         <Chips
           label={t("rec.job.alarms")}
           options={alarms}
@@ -119,7 +124,7 @@ export function JobFields({ recording, job, onChange }: { recording: Recording; 
         />
       </div>
       <div className="full">
-        <span className="sub">{t("rec.job.labels")}</span>
+        <label>{t("rec.job.labels")}</label>
         <Chips
           label={t("rec.job.labels")}
           options={serverLabels(system)}

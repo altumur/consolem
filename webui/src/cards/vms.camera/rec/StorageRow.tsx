@@ -3,6 +3,7 @@ import { useSystem } from "../../../core/kinds/SystemProvider";
 import { Chips } from "../../../form/Chips";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
+import { Labelled } from "../../../ui/Labelled";
 import { Menu } from "../../../ui/Menu";
 import { serverLabels } from "../../../form/serverLabels";
 import { useDuration } from "../useDuration";
@@ -17,88 +18,97 @@ interface Props {
   editing: boolean;
   onDrop: () => void;
 }
+interface PartProps {
+  recording: Recording;
+  row: Row;
+  /** В просмотре поля те же, но закрыты и без рамок (cs-ro) */
+  edit: boolean;
+  onChange: (change: Parameters<typeof changeRow>[2]) => void;
+}
+
 /** Строка хранилища. */
 export function StorageRow({ recording, row, editing, onDrop }: Props) {
   const t = useT();
   const system = useSystem();
   const label = useArchiveLabel(recording);
-  const { rows, context, streams } = recording;
-  const edit = editing && !row.readOnly;
-  const set = (change: Parameters<typeof changeRow>[2]) =>
-    recording.set(changeRow(rows, row.archiveId, change, context));
   const name = label(row.archiveId);
+  const part: PartProps = {
+    recording,
+    row,
+    edit: editing,
+    onChange: (change) => recording.set(changeRow(recording.rows, row.archiveId, change, recording.context)),
+  };
+  if (row.readOnly)
+    return (
+      <tr>
+        <td>
+          {name}
+          <div className="bk-hint">{t("rec.shared")}</div>
+          <StateLine row={row} />
+        </td>
+        <td>{streamName(recording, row) ?? t("rec.mainStream")}</td>
+        <td>
+          {recording.spec(row.archiveId)?.serverWide && row.recordMode === "none"
+            ? t("rec.mode.auto")
+            : t(`rec.mode.${row.recordMode}`)}
+        </td>
+        <td />
+      </tr>
+    );
   return (
     <tr>
       <td>
-        {edit ? <StorageSelect recording={recording} row={row} /> : name}
+        <StorageSelect {...part} />
         <div className={row.main ? "bk-hint ca-main" : "bk-hint"}>
           {row.main && `${t("rec.main")} · `}
-          {row.readOnly ? t("rec.shared") : <Retention recording={recording} row={row} />}
+          <Retention recording={recording} row={row} />
         </div>
-        {!row.main && !row.readOnly && (
-          <Labels row={row} options={serverLabels(system)} edit={edit} onChange={(labels) => set({ labels })} />
+        {!row.main && (
+          <Labels
+            row={row}
+            options={serverLabels(system)}
+            edit={editing}
+            onChange={(labels) => part.onChange({ labels })}
+          />
         )}
-        {row.recordMode === "replica" && <ReplicaSource recording={recording} row={row} edit={edit} onChange={set} />}
-        {!row.readOnly && <Depth recording={recording} row={row} edit={edit} onChange={set} />}
+        {row.recordMode === "replica" && <ReplicaSource {...part} />}
+        <Depth {...part} />
         <StateLine row={row} />
       </td>
       <td className="ca-fit" data-l={t("rec.col.stream")}>
-        {edit && streams.length > 0 ? (
-          <select
-            aria-label={t("rec.col.stream")}
-            value={row.stream ?? context.mainStream}
-            onChange={(e) => set({ stream: e.target.value })}
-          >
-            {streams
-              .filter((s) => row.recordMode !== "replica" || s.id === replicaStream(rows, row, context))
-              .map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-          </select>
-        ) : (
-          (streams.find((s) => s.id === (row.stream ?? context.mainStream))?.name ?? t("rec.mainStream"))
-        )}
+        <StreamSelect {...part} />
       </td>
       <td className="ca-fit" data-l={t("rec.col.mode")}>
-        {edit ? (
-          <ModeSelect recording={recording} row={row} onChange={set} />
-        ) : recording.spec(row.archiveId)?.serverWide && row.recordMode === "none" ? (
-          t("rec.mode.auto")
-        ) : (
-          t(`rec.mode.${row.recordMode}`)
-        )}
+        <ModeSelect {...part} />
       </td>
       <td className="ca-x">
-        {edit && (
-          <Menu
-            button={
-              <Button small className="ca-more" aria-label={t("rec.more", { name })}>
-                <Icon name="ellipsis-vertical" />
-              </Button>
-            }
-            items={[{ id: "drop", label: `${t("rec.drop")}…`, danger: true, onPick: onDrop }]}
-          />
-        )}
+        <Menu
+          button={
+            <Button small className={editing ? "ca-more" : "ca-more cs-hide"} aria-label={t("rec.more", { name })}>
+              <Icon name="ellipsis-vertical" />
+            </Button>
+          }
+          items={[{ id: "drop", label: `${t("rec.drop")}…`, danger: true, onPick: onDrop }]}
+        />
       </td>
     </tr>
   );
 }
 
-type Change = (change: Parameters<typeof changeRow>[2]) => void;
+const streamName = ({ streams, context }: Recording, row: Row) =>
+  streams.find((s) => s.id === (row.stream ?? context.mainStream))?.name;
 
-function StorageSelect({ recording, row }: { recording: Recording; row: Row }) {
+function StorageSelect({ recording, row, edit, onChange }: PartProps) {
   const t = useT();
   const label = useArchiveLabel(recording);
-  const { rows, context } = recording;
-  const busy = rows.map((r) => r.archiveId);
+  const busy = recording.rows.map((r) => r.archiveId);
   const free = recording.choices(row.main).filter((id) => !busy.includes(id));
   return (
     <select
       aria-label={t("rec.col.storage")}
+      disabled={!edit}
       value={row.archiveId}
-      onChange={(e) => recording.set(changeRow(rows, row.archiveId, { archiveId: e.target.value }, context))}
+      onChange={(e) => onChange({ archiveId: e.target.value })}
     >
       {[row.archiveId, ...free].map((id) => (
         <option key={id} value={id}>
@@ -109,18 +119,43 @@ function StorageSelect({ recording, row }: { recording: Recording; row: Row }) {
   );
 }
 
-function ModeSelect({ recording, row, onChange }: { recording: Recording; row: Row; onChange: Change }) {
+function StreamSelect({ recording, row, edit, onChange }: PartProps) {
+  const t = useT();
+  const { rows, context, streams } = recording;
+  if (!streams.length) return t("rec.mainStream");
+  return (
+    <select
+      aria-label={t("rec.col.stream")}
+      title={streamName(recording, row)}
+      disabled={!edit}
+      value={row.stream ?? context.mainStream}
+      onChange={(e) => onChange({ stream: e.target.value })}
+    >
+      {streams
+        .filter((s) => row.recordMode !== "replica" || s.id === replicaStream(rows, row, context))
+        .map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.name}
+          </option>
+        ))}
+    </select>
+  );
+}
+
+function ModeSelect({ recording, row, edit, onChange }: PartProps) {
   const t = useT();
   const { can } = useSystem();
   const { rows, context, noLicense, schedules } = recording;
   const modes = modeChoices(row, context);
   const off = {
     replica: !sourcesOf(rows, row, context).length || (noLicense && row.recordMode !== "replica"),
-    sched: !schedules.length && can("listSchedules"),
+    sched: !schedules.length && !can("createSchedule"),
   };
   return (
     <select
       aria-label={t("rec.col.mode")}
+      title={t(`rec.mode.${row.recordMode}`)}
+      disabled={!edit}
       value={row.recordMode}
       onChange={(e) => {
         if (isRecordMode(e.target.value)) onChange({ recordMode: e.target.value });
@@ -135,28 +170,20 @@ function ModeSelect({ recording, row, onChange }: { recording: Recording; row: R
   );
 }
 
-function Labels({
-  row: { labels = [] },
-  options,
-  edit,
-  onChange,
-}: {
+interface LabelsProps {
   row: Row;
   options: { id: string; label: string }[];
   edit: boolean;
   onChange: (labels: string[]) => void;
-}) {
+}
+function Labels({ row: { labels = [] }, options, edit, onChange }: LabelsProps) {
   const t = useT();
   if (edit) return <Chips label={t("cam.place.labels")} options={options} value={labels} onChange={onChange} />;
-  if (!labels.length) return null;
+  // В просмотре кнопки меток видны, но не нажимаются
   return (
-    <span className="cs-chips">
-      {labels.map((l) => (
-        <span key={l} className="cs-tag">
-          {l}
-        </span>
-      ))}
-    </span>
+    <div inert>
+      <Chips label={t("cam.place.labels")} options={options} value={labels} onChange={() => undefined} />
+    </div>
   );
 }
 
@@ -168,17 +195,7 @@ function Retention({ recording, row }: { recording: Recording; row: Row }) {
 }
 
 const DEFAULT_PRERECORD = 5;
-function Depth({
-  recording,
-  row,
-  edit,
-  onChange,
-}: {
-  recording: Recording;
-  row: Row;
-  edit: boolean;
-  onChange: Change;
-}) {
+function Depth({ recording, row, edit, onChange }: PartProps) {
   const t = useT();
   const main = recording.rows.find((r) => r.main)?.preRecordSec ?? DEFAULT_PRERECORD;
   const days = recording.archive(row.archiveId)?.properties["retentionDays"];
@@ -200,25 +217,22 @@ function Depth({
   return (
     <div className="ca-depth">
       {fields.map(({ name, label, empty, ...more }) => (
-        <div key={name}>
-          <label>
-            {label}
-            {edit ? (
-              <input
-                type="number"
-                min={0}
-                placeholder={empty}
-                title={"hint" in more ? more.hint : undefined}
-                value={row[name] ?? ""}
-                onChange={(e) =>
-                  onChange({ [name]: e.target.value === "" ? undefined : Math.max(0, Number(e.target.value) || 0) })
-                }
-              />
-            ) : (
-              <div>{row[name] ?? <span className="sub">{empty || "—"}</span>}</div>
-            )}
-          </label>
-        </div>
+        <Labelled key={name} label={label}>
+          {(id) => (
+            <input
+              id={id}
+              type="number"
+              min={0}
+              disabled={!edit}
+              placeholder={empty}
+              title={"hint" in more ? more.hint : undefined}
+              value={row[name] ?? ""}
+              onChange={(e) =>
+                onChange({ [name]: e.target.value === "" ? undefined : Math.max(0, Number(e.target.value) || 0) })
+              }
+            />
+          )}
+        </Labelled>
       ))}
     </div>
   );

@@ -16,7 +16,7 @@ export interface Choice {
   detectors: Unit[];
 }
 /** Что изменится у одной камеры. */
-export interface Change {
+interface Change {
   to: Unit;
   items: OperationItemRequest[];
   groups: Group[];
@@ -44,6 +44,15 @@ export function missedBy({ source, archive, groups, detectors }: Choice, to: Uni
     login: false,
   };
   return ([...GROUPS, "detectors"] as const).filter((m) => unfit[m]);
+}
+
+/** Камера получит хоть что-то из отмеченного; не отмечено ничего — подходит любая. */
+export function getsAny(choice: Choice, to: Unit): boolean {
+  const { groups, detectors } = choice;
+  if (!groups.size && !detectors.length) return true;
+  const missed = missedBy(choice, to);
+  const taken = detectors.some((d) => !missed.includes("detectors") || d.properties["builtin"] !== true);
+  return taken || [...groups].some((g) => !missed.includes(g));
 }
 
 /** Шаги операции для одной камеры: только то, что у неё другое. */

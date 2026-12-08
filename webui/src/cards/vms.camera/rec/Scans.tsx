@@ -12,6 +12,7 @@ import { useTime } from "../view/time";
 import { ArchiveField, jobBody, JobFields, KindField, NEW_JOB, useDetectorKinds, type Job } from "./JobFields";
 import { scansKey, useJobRequest } from "./useJobs";
 import type { Recording } from "./useRecording";
+import { Labelled } from "../../../ui/Labelled";
 
 /** Скан архива: детектор один раз проверяет отрезок записи. */
 export function Scans({ recording }: { recording: Recording }) {
@@ -55,7 +56,7 @@ export function Scans({ recording }: { recording: Recording }) {
               <tr key={scan.id}>
                 <td>{kinds.label(scan.detectorKind)}</td>
                 <td>
-                  {time.short(Date.parse(scan.from))} – {time.short(Date.parse(scan.to))}
+                  {time.time(Date.parse(scan.from))} – {time.time(Date.parse(scan.to))}
                 </td>
                 <td>{scan.result ? result(scan.result) : t("rec.state.running")}</td>
                 <td className="ca-x">
@@ -92,7 +93,7 @@ function ScanDialog({ recording, onClose }: { recording: Recording; onClose: () 
   const t = useT();
   const { uid } = recording.unit;
   const { busy, run } = useJobRequest(scansKey(uid));
-  const [job, setJob] = useState<Job>(NEW_JOB);
+  const [job, setJob] = useState<Job>({ ...NEW_JOB, detectorKind: useDetectorKinds().list[0] ?? NEW_JOB.detectorKind });
   const [archiveId, setArchive] = useState(recording.rows[0]?.archiveId ?? "");
   const [from, setFrom] = useState(() => localInput(Date.now() - 3_600_000));
   const [to, setTo] = useState(() => localInput(Date.now()));
@@ -113,6 +114,7 @@ function ScanDialog({ recording, onClose }: { recording: Recording; onClose: () 
       foot={
         <>
           <Button onClick={onClose}>{t("common.cancel")}</Button>
+          <span className="tfoot-gap" />
           <Button primary busy={busy} disabled={!from || !to} onClick={() => void create()}>
             {t("rec.scan.run")}
           </Button>
@@ -122,14 +124,12 @@ function ScanDialog({ recording, onClose }: { recording: Recording; onClose: () 
       <div className="g">
         <ArchiveField recording={recording} label={t("rec.scan.archive")} value={archiveId} onChange={setArchive} />
         <KindField job={job} onChange={(change) => setJob({ ...job, ...change })} />
-        <label>
-          {t("view.hold.from")}
-          <input type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} />
-        </label>
-        <label>
-          {t("view.hold.to")}
-          <input type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} />
-        </label>
+        <Labelled label={t("view.hold.from")}>
+          {(id) => <input id={id} type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} />}
+        </Labelled>
+        <Labelled label={t("view.hold.to")}>
+          {(id) => <input id={id} type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} />}
+        </Labelled>
         <JobFields recording={recording} job={job} onChange={(change) => setJob({ ...job, ...change })} />
       </div>
     </Dialog>

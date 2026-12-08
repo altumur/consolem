@@ -1,3 +1,4 @@
+import { cardMenu } from "../core/kinds/cardMenu";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toggleFavorite, useFavorites } from "../core/favorites";
 import { useT } from "../core/i18n/I18n";
@@ -16,7 +17,7 @@ import { askCard, type CardRequest } from "../core/kinds/cardRequest";
 import { hasUnitPage } from "../core/kinds/system";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { nodeLink } from "../core/nav/link";
-import { useNav } from "../core/nav/nav";
+import { nav, useNav } from "../core/nav/nav";
 import { pagePlace } from "../core/nav/rulesPage";
 import { useServersReason } from "../core/licenses/useServersReason";
 import { unitKey, unitQuery } from "../core/units/queries";
@@ -297,6 +298,12 @@ export function useUnitMenu() {
         ? [menuItem("copy", t("tree.menu.copySettings"), () => ask("copy"), { icon: "square-check" })]
         : []),
       ...params,
+      ...cardMenu(system, kind).map(({ id: key, label, run }) =>
+        menuItem(key, t(label), () => {
+          if (nav.getState().place.node !== id) nav.getState().go({ ...nav.getState().place, app: "hw", node: id });
+          run(id);
+        }),
+      ),
       ...rules,
       star,
     ];

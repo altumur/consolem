@@ -83,7 +83,7 @@ export function PlayerBar(props: Props) {
       )}
       <ExportButtons onExport={onExport} />
       <span className="vw-sep" aria-hidden="true" />
-      <Button small data-vw-keys="" aria-pressed={helpOpen} onClick={onHelp}>
+      <Button small data-vw-keys="" title={t("view.keys.hint")} aria-pressed={helpOpen} onClick={onHelp}>
         <Icon name="keyboard" />
         {t("view.keys")}
       </Button>

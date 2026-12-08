@@ -147,10 +147,15 @@ export const forUnit = (c: RuleContent, uid: string | undefined): RuleContent =>
     : c;
 const onlyUnit = (uids: string) => ({ ...NO_TARGET, include: uids.split(",").map((uid) => ({ uid })) });
 
-/** Правило из карточки камеры без шаблона: её запись или её движение. */
+/** Правило из карточки объекта без шаблона: запись камеры, её движение, сигнал входа, включение выхода. */
 export function startWith(from: string, kinds: ReadonlyMap<string, UnitKind>, uid: string): Partial<RuleContent> {
   const target = onlyUnit(uid);
   if (from === "record") return { steps: [{ ...act("record", { duration: "event", afterSec: 10 }), target }] };
+  if (from === "output") return { steps: [{ ...pulse(1000), target }] };
+  if (from === "io.input") {
+    const input = eventOptions(kinds).find((o) => o.event.id === from);
+    return input ? { triggers: [{ ...newTrigger(input), target, match: { value: "active" } }] } : {};
+  }
   const motion = eventOptions(kinds).find((o) => o.event.id === "motion");
   return motion ? { triggers: [{ ...newTrigger(motion), target }] } : {};
 }

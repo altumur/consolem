@@ -1,17 +1,21 @@
+import { useState } from "react";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { shown } from "../../../core/draft/draft";
 import { useDrafts } from "../../../core/draft/drafts";
 import { useT } from "../../../core/i18n/I18n";
 import { useNav } from "../../../core/nav/nav";
 import { EditSections, type EditSection } from "../../../form/EditSections";
+import type { Areas } from "../../../form/frame/areas";
 import type { FieldSchema } from "../../../form/schema";
-import { useSchemaSections } from "../../../form/schemaSections";
+import { useCameraSections } from "../useCameraSections";
 import { UnitBadge } from "../../../form/UnitBadge";
 import { useSystem } from "../../../core/kinds/SystemProvider";
+import { Icon } from "../../../ui/Icon";
 import { CaptionEditor, captionsOf } from "../frame/CaptionEditor";
 import { FisheyeCircle } from "../frame/FisheyeCircle";
 import { LiveFrame, useTabPlayer } from "../frame/LiveFrame";
 import { MaskEditor, maskAreas } from "../frame/MaskEditor";
+import { useMaskLook } from "../frame/useMaskLook";
 import { ModeLine } from "../ModeLine";
 import { useCameraParts } from "../useChildren";
 import { withAfter } from "../withAfter";
@@ -23,6 +27,15 @@ interface Props {
   schema: FieldSchema;
 }
 const NONE: Unit[] = [];
+/** Коротко о разделе — и в заголовке, и в оглавлении. */
+const summed = (sum: string) => ({
+  sum,
+  mark: (
+    <span className="sub" style={{ fontWeight: 400 }}>
+      {sum}
+    </span>
+  ),
+});
 
 /** Вкладка «Видео»: потоки, изображение, маска и надписи. */
 export function VidTab({ unit, schema }: Props) {
@@ -33,44 +46,47 @@ export function VidTab({ unit, schema }: Props) {
   const parts = useCameraParts(unit.uid);
   const streams = parts?.streams ?? NONE;
   const streamsSection = useStreamsSection(unit, streams);
+  const [mask, setMask] = useState<Areas | null>(null);
+  const look = useMaskLook(unit).look;
   const player = useTabPlayer(unit.uid);
-  const driver = useSchemaSections(unit, schema, "tab.camera.vid").map((s): EditSection =>
+  const driver = useCameraSections(unit, schema, "vid").map((s): EditSection =>
     s.id === "group.camera.panorama"
       ? withAfter(s, <FisheyeCircle unit={unit} schema={schema} streams={streams} player={player} />)
       : s,
   );
   if (!parts) return null;
-  const video = {
+  const video: EditSection = {
     id: "video",
     title: t("cam.vid.video"),
-    mark: <UnitBadge unit={unit} />,
+    plain: true,
     body: (
-      <div className="cv-main">
-        <LiveFrame unit={unit} player={player} />
-        {streams.length > 0 && <StreamPick streams={streams} player={player} />}
+      <div className="cv-cq">
+        <div className="cv">
+          <section className="card cv-main" aria-label={t("cam.vid.video")}>
+            <div className="ch cv-h">
+              <span>{t("cam.vid.video")}</span>
+              <UnitBadge unit={unit} />
+            </div>
+            <div className="cb">
+              <LiveFrame unit={unit} player={player} />
+              {streams.length > 0 && <StreamPick camera={unit} streams={streams} player={player} />}
+            </div>
+          </section>
+        </div>
       </div>
     ),
   };
-  const items: EditSection[] = [...(can("startUnitLive") ? [video] : []), streamsSection, ...driver];
-  if (schema.properties?.["privacyMasks"])
+  const areas = (mask?.areas ?? maskAreas(shown(unit, draft, ["properties", "privacyMasks"]))).length;
+  const items: EditSection[] = [];
+  if (unit.properties["ptz"] === true)
     items.push({
-      id: "mask",
-      title: t("cam.mask"),
-      sum: t("cam.mask.sum", { n: maskAreas(shown(unit, draft, ["properties", "privacyMasks"])).length }),
-      body: <MaskEditor unit={unit} schema={schema} player={player} />,
-    });
-  if (schema.properties?.["overlayTexts"])
-    items.push({
-      id: "text",
-      title: t("cam.text"),
-      sum: t("cam.text.sum", { n: captionsOf(shown(unit, draft, ["properties", "overlayTexts"])).length }),
-      body: <CaptionEditor unit={unit} schema={schema} player={player} />,
-    });
-  return (
-    <>
-      {unit.properties["ptz"] === true && (
+      id: "ptz",
+      title: "",
+      plain: true,
+      body: (
         <div className="nt ptz-to">
-          {t("cam.vid.ptz")}{" "}
+          <Icon name="crosshair" />
+          <span>{t("cam.vid.ptz")}</span>
           <button
             type="button"
             className="lk"
@@ -79,7 +95,25 @@ export function VidTab({ unit, schema }: Props) {
             {t("cam.vid.openPtz")}
           </button>
         </div>
-      )}
+      ),
+    });
+  items.push(...(can("startUnitLive") ? [video] : []), streamsSection, ...driver);
+  if (schema.properties?.["privacyMasks"])
+    items.push({
+      id: "mask",
+      title: t("cam.mask"),
+      ...summed(t("cam.mask.sum", { n: areas, look: t(`cam.mask.look.${look}`) })),
+      body: <MaskEditor unit={unit} schema={schema} player={player} edited={mask} onEdit={setMask} />,
+    });
+  if (schema.properties?.["overlayTexts"])
+    items.push({
+      id: "text",
+      title: t("cam.text"),
+      ...summed(t("cam.text.sum", { n: captionsOf(shown(unit, draft, ["properties", "overlayTexts"])).length })),
+      body: <CaptionEditor unit={unit} schema={schema} player={player} />,
+    });
+  return (
+    <>
       <ModeLine unit={unit} schema={schema} tab="vid" />
       <EditSections unit={unit} page="camera.vid" items={items} />
     </>

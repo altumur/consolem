@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { createAction } from "../../../core/api/action";
 import { createOperation, revertOperation } from "../../../core/api/gen/contract";
-import type { Operation, OperationRequest, Unit } from "../../../core/api/gen/contract.schemas";
+import type { Operation, OperationItemRequest, OperationRequest, Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
 import { useSystem } from "../../../core/kinds/SystemProvider";
@@ -10,16 +10,23 @@ import { track } from "../../../core/ops/queue";
 import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
 import { toast } from "../../../ui/toasts";
-import type { Change } from "./copy";
 
+/** Что изменится у одного объекта. */
+export interface CopyRow {
+  to: Unit;
+  items: OperationItemRequest[];
+  gets: readonly string[];
+  misses: readonly string[];
+}
 interface Props {
-  source: Unit;
-  changes: Change[];
+  /** Заголовок операции в очереди */
+  title: string;
+  rows: readonly CopyRow[];
   onBack: () => void;
   onClose: () => void;
 }
-/** План копирования: что получит каждая камера. */
-export function CopyPlan({ source, changes, onBack, onClose }: Props) {
+/** План копирования: что получит каждый объект. */
+export function CopyPlan({ title, rows, onBack, onClose }: Props) {
   const t = useT();
   const client = useQueryClient();
   const system = useSystem();
@@ -29,9 +36,8 @@ export function CopyPlan({ source, changes, onBack, onClose }: Props) {
     const params = system.feature("autoRules") ? { autoRules: true } : undefined;
     return createAction<OperationRequest, Operation>((body) => createOperation(body, params));
   }, [system]);
-  const steps = changes.flatMap((c) => c.items);
-  const names = new Map(changes.map(({ to }) => [to.uid, to.name]));
-  const title = t("copy.title", { name: source.name });
+  const steps = rows.flatMap((c) => c.items);
+  const names = new Map(rows.map(({ to }) => [to.uid, to.name]));
 
   const refresh = () => {
     for (const key of ["unit", "units", "tree"]) void client.invalidateQueries({ queryKey: [key] });
@@ -50,9 +56,7 @@ export function CopyPlan({ source, changes, onBack, onClose }: Props) {
     try {
       const started = await run({
         items: steps,
-        expectedVersions: Object.fromEntries(
-          changes.filter((c) => c.items.length).map(({ to }) => [to.uid, to.version]),
-        ),
+        expectedVersions: Object.fromEntries(rows.filter((c) => c.items.length).map(({ to }) => [to.uid, to.version])),
         wait: true,
       });
       onClose();
@@ -102,16 +106,11 @@ export function CopyPlan({ source, changes, onBack, onClose }: Props) {
           </tr>
         </thead>
         <tbody>
-          {changes.map(({ to, groups, detectors, missed }) => (
+          {rows.map(({ to, gets, misses }) => (
             <tr key={to.uid}>
               <td>{to.name}</td>
-              <td>
-                {[
-                  ...groups.map((g) => t(`copy.group.${g}`)),
-                  ...detectors.map((d) => t("copy.detector", { name: d.name })),
-                ].join(", ") || t("copy.nothing")}
-              </td>
-              <td className="bk-note">{missed.map((m) => t(`copy.missed.${m}`)).join(", ")}</td>
+              <td>{gets.join(", ") || t("copy.nothing")}</td>
+              <td className="bk-note">{misses.join(", ")}</td>
             </tr>
           ))}
         </tbody>

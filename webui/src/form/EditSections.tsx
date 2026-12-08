@@ -10,7 +10,13 @@ import { Sections, type Section } from "../ui/Sections";
 export interface EditSection extends Omit<Section, "body"> {
   /** Места правок. Есть — раздел открывает поля по «Изменить», «Отменить» возвращает эти места */
   edits?: readonly Path[];
-  body: ReactNode | ((editing: boolean) => ReactNode);
+  /** Места правок в объектах под этим: «Отменить» вернёт и их */
+  kids?: readonly { unit: Unit; path: Path }[];
+  /** Раздел в правке не теряет «6 параметров» в оглавлении */
+  keepSum?: boolean;
+  /** Правку начинает body, а не «Изменить» в заголовке */
+  byBody?: boolean;
+  body: ReactNode | ((editing: boolean, edit: () => void) => ReactNode);
 }
 
 /** Разделы карточки: значения текстом, поля — по «Изменить». Правка идёт в общий черновик. */
@@ -20,29 +26,27 @@ export function EditSections({ unit, page, items }: { unit: Unit; page: string; 
   // Раздел в правке → значения, с которых её начали
   const [open, setOpen] = useState<ReadonlyMap<string, readonly unknown[]>>(new Map());
   const close = (id: string) => setOpen((was) => new Map([...was].filter(([key]) => key !== id)));
-  const start = ({ id, edits = [] }: EditSection) => {
-    const draft = drafts.getState().drafts[unit.uid];
-    setOpen((was) =>
-      new Map(was).set(
-        id,
-        edits.map((path) => shown(unit, draft, path)),
-      ),
-    );
+  const placesOf = ({ edits = [], kids = [] }: EditSection) => [...edits.map((path) => ({ unit, path })), ...kids];
+  const start = (s: EditSection) => {
+    const all = drafts.getState().drafts;
+    const now = placesOf(s).map((at) => shown(at.unit, all[at.unit.uid], at.path));
+    setOpen((was) => new Map(was).set(s.id, now));
   };
-  const cancel = ({ id, edits = [] }: EditSection) => {
-    const was = open.get(id) ?? [];
-    edits.forEach((path, i) => editUnit(unit, path, was[i]));
-    close(id);
+  const cancel = (s: EditSection) => {
+    const was = open.get(s.id) ?? [];
+    placesOf(s).forEach((at, i) => editUnit(at.unit, at.path, was[i]));
+    close(s.id);
   };
   return (
     <Sections
       page={page}
       items={items.map((s): Section => {
         const editing = open.has(s.id);
-        const editable = !!s.edits?.length && can("patchUnit");
+        const editable = placesOf(s).length > 0 && can("patchUnit");
         return {
           ...s,
-          body: typeof s.body === "function" ? s.body(editing && editable) : s.body,
+          sum: editing && !s.keepSum ? undefined : s.sum,
+          body: typeof s.body === "function" ? s.body(editing && editable, () => start(s)) : s.body,
           actions: editable ? (
             <>
               {s.actions}
@@ -56,9 +60,11 @@ export function EditSections({ unit, page, items }: { unit: Unit; page: string; 
                   </Button>
                 </>
               ) : (
-                <Button small onClick={() => start(s)}>
-                  {t("sections.edit")}
-                </Button>
+                !s.byBody && (
+                  <Button small onClick={() => start(s)}>
+                    {t("sections.edit")}
+                  </Button>
+                )
               )}
             </>
           ) : (

@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import { useT } from "../core/i18n/I18n";
@@ -6,6 +7,7 @@ import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
 import { pagePlace } from "../core/nav/rulesPage";
 import { useQueue } from "../core/ops/queue";
+import { rulesQuery } from "../core/rules";
 import { unitNode } from "../core/units/queries";
 import { nodeStatus, type Fault } from "../tree/nodeStatus";
 import { Icon } from "../ui/Icon";
@@ -25,6 +27,11 @@ export function StatusNotes({ unit, tab }: { unit: Unit; tab: string }) {
   const node = { ...unitNode(unit), implements: system.kinds.get(unit.kind)?.implements ?? [] };
   const { mark } = nodeStatus(node);
   const isCamera = isOf(system, unit.kind, "vms.camera/1");
+  const { data: rules } = useQuery({
+    ...rulesQuery,
+    enabled: typeof disabledByRuleId === "string" && system.can("listRules"),
+  });
+  const offRule = rules?.find((r) => r.id === disabledByRuleId);
   const hasApp = (id: string) => system.apps.some((a) => a.id === id);
   return (
     <>
@@ -63,7 +70,7 @@ export function StatusNotes({ unit, tab }: { unit: Unit; tab: string }) {
       )}
       {isCamera && typeof disabledByRuleId === "string" && (
         <div className="nt" role="status">
-          {t("note.byRule")}{" "}
+          {offRule ? t("note.byRuleNamed", { name: offRule.name }) : t("note.byRule")}{" "}
           {hasApp("rules") && (
             <button
               type="button"

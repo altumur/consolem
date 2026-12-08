@@ -30,13 +30,19 @@ import { useValueText } from "./useValueText";
 export const unitActions = (kind: UnitKind): ActionDescriptor[] =>
   (kind.actions ?? []).filter((a) => a["ruleOnly"] !== true && (a.scope ?? ["unit"]).includes("unit"));
 
-export function Commands({ unit, kind }: { unit: Unit; kind: UnitKind }) {
+interface CommandsProps {
+  unit: Unit;
+  kind: UnitKind;
+  /** Команда, у которой свой блок */
+  skip?: ActionDescriptor | undefined;
+}
+export function Commands({ unit, kind, skip }: CommandsProps) {
   const t = useT();
   const text = useText();
   const { can } = useSystem();
   const [asked, setAsked] = useState<ActionDescriptor | null>(null);
   const run = useRunAction(unit);
-  const list = unitActions(kind);
+  const list = unitActions(kind).filter((a) => a !== skip);
   if (!list.length || !can("runUnitAction")) return null;
   return (
     <section className="card">

@@ -6,14 +6,15 @@ import { useT } from "../core/i18n/I18n";
 export interface Facet<T = Unit> {
   id: string;
   label: string;
-  of: (item: T) => string;
+  /** Значение или несколько */
+  of: (item: T) => string | readonly string[];
   text: (value: string) => string;
 }
 /** Выбранные значения: признак → значение. */
 export type Filter = Readonly<Record<string, string>>;
 
 export const fits = <T,>(unit: T, facets: readonly Facet<T>[], filter: Filter) =>
-  facets.every(({ id, of }) => filter[id] === undefined || of(unit) === filter[id]);
+  facets.every(({ id, of }) => filter[id] === undefined || [of(unit)].flat().includes(filter[id]));
 
 interface Props<T> {
   list: readonly T[];
@@ -94,8 +95,8 @@ function Chip({ text, n, on, onPick }: { text: string; n: number; on: boolean; o
   );
 }
 
-function countBy<T>(list: T[], of: (item: T) => string, text: (value: string) => string): [string, number][] {
+function countBy<T>(list: T[], of: Facet<T>["of"], text: (value: string) => string): [string, number][] {
   const counts = new Map<string, number>();
-  for (const value of list.map(of)) if (value) counts.set(value, (counts.get(value) ?? 0) + 1);
+  for (const value of list.flatMap(of)) if (value) counts.set(value, (counts.get(value) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1] || text(a[0]).localeCompare(text(b[0]), undefined, { numeric: true }));
 }

@@ -34,7 +34,7 @@ test("поток и камера: правка одним планом", async (
   await sub.getByLabel("Кадров в секунду").fill("4");
   await expect(sub.getByText("Меньше 6 к/с")).toBeVisible();
   await streams.getByRole("button", { name: "Отменить" }).click();
-  await expect(sub.getByText("12 к/с")).toBeVisible();
+  await expect(sub.getByText("12", { exact: true })).toBeVisible();
   await streams.getByRole("button", { name: "Изменить" }).click();
   await sub.getByLabel("Кадров в секунду").fill("10");
   await streams.getByRole("button", { name: "Добавить в план" }).click();
@@ -86,12 +86,12 @@ test("надпись на кадре: новая — в план", async ({ page
 test("настройки с устройства: окно «Сейчас — Станет»", async ({ page, openApp }) => {
   await openApp(`#node=${CAMERA}&tab=vid`);
   await sendOn(page);
-  await page.locator(".cs-mode").getByRole("button", { name: "Ещё" }).click();
-  await page.getByRole("menuitem", { name: "Загрузить настройки с устройства" }).click();
+  await page.getByRole("button", { name: "Ещё" }).click();
+  await page.getByRole("menuitem", { name: "Загрузить настройки с устройства…" }).click();
   await expect(page.getByRole("dialog").getByText("На камере")).toBeVisible();
   await page.getByRole("button", { name: "Отменить" }).click();
-  await page.locator(".cs-mode").getByRole("button", { name: "Ещё" }).click();
-  await page.getByRole("menuitem", { name: "Сбросить к умолчаниям модели" }).click();
+  await page.getByRole("button", { name: "Ещё" }).click();
+  await page.getByRole("menuitem", { name: "Сбросить к умолчаниям…" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: /Добавить в план/ }).click();
   await page.getByRole("button", { name: /Показать план/ }).click();

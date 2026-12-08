@@ -10,7 +10,6 @@ import { Switch } from "../../form/Field";
 import { useNames } from "../../form/RefField";
 import { clearSelection, showSelection, useMark, useSelection } from "../../tree/selection";
 import { Button } from "../../ui/Button";
-import { Card } from "../../ui/Card";
 import { Icon } from "../../ui/Icon";
 import { matches } from "../../ui/pages";
 import { SearchBox } from "../../ui/SearchBox";
@@ -78,11 +77,11 @@ export function VideoTable({ cameras }: { cameras: readonly Unit[] }) {
   };
   const enable = (on: boolean) => picked.filter((c) => canSwitch(system, c)).forEach((c) => editUnit(c, ENABLED, on));
   return (
-    <Card title={t("ips.video")} mark={<span className="sub">{cameras.length}</span>}>
+    <>
       <div className="ips-bar">
         <SearchBox placeholder={t("ips.findChannel")} value={query} onChange={setQuery} />
       </div>
-      <Facets list={found} facets={facets} filter={filter} onChange={setFilter} />
+      <Facets list={found} facets={facets} filter={filter} onChange={setFilter} className="" max={6} />
       {picked.length > 0 && (
         <div className="ips-sel">
           <span>{t("ips.picked", { n: picked.length, total: cameras.length })}</span>
@@ -93,7 +92,7 @@ export function VideoTable({ cameras }: { cameras: readonly Unit[] }) {
             {t("cam.io.disable")}
           </Button>
           {picked.length > 1 && (
-            <Button small onClick={setUp}>
+            <Button small primary onClick={setUp}>
               {t("ips.setUp")}
             </Button>
           )}
@@ -143,7 +142,7 @@ export function VideoTable({ cameras }: { cameras: readonly Unit[] }) {
         </table>
       </div>
       <div className="ips-foot">{t("ips.videoNote")}</div>
-    </Card>
+    </>
   );
 }
 

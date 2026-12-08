@@ -13,7 +13,7 @@ import { toast } from "../../../ui/toasts";
 import { SEND_PATH, type SendMode } from "../sendMode";
 import { useCameraParts } from "../useChildren";
 import { configRows, type ConfigRow, type Reported } from "./configRows";
-import type { Command } from "./DeviceMenu";
+import type { Command } from "./command";
 
 interface Props {
   unit: Unit;

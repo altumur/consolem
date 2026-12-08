@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import { setOwnSteps, useOwnSteps } from "../core/draft/ownStep";
 import { useT } from "../core/i18n/I18n";
@@ -11,7 +11,7 @@ import { RefField } from "./RefField";
 const MOVE = "move";
 
 /** «Камера»: перенести вход, выход или звук к другому устройству. */
-export function MoveField({ unit }: { unit: Unit }) {
+export function MoveField({ unit, note }: { unit: Unit; note?: ReactNode }) {
   const t = useT();
   const id = useId();
   const system = useSystem();
@@ -35,19 +35,23 @@ export function MoveField({ unit }: { unit: Unit }) {
     ]);
   };
   return (
-    <div className="g" style={{ marginBlockStart: 10 }}>
-      <div>
-        <label htmlFor={id}>{t("move.to")}</label>
-        <RefField
-          schema={{ "x-ref": { kinds, scope: "domain" } }}
-          id={id}
-          value={[step?.item.move ?? parent.uid]}
-          multiple={false}
-          bad={false}
-          self={{ uid: unit.uid, domainId: unit.domainId ?? null }}
-          onChange={([uid]) => void choose(uid)}
-        />
+    <>
+      <div className="g" style={{ marginBlockStart: 10 }}>
+        <div>
+          <label htmlFor={id}>{t("move.to")}</label>
+          <RefField
+            schema={{ "x-ref": { kinds, scope: "domain" } }}
+            id={id}
+            value={[step?.item.move ?? parent.uid]}
+            multiple={false}
+            bad={false}
+            required
+            self={{ uid: unit.uid, domainId: unit.domainId ?? null }}
+            onChange={([uid]) => void choose(uid)}
+          />
+        </div>
       </div>
-    </div>
+      {note}
+    </>
   );
 }

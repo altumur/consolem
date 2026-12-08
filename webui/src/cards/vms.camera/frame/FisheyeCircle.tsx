@@ -6,6 +6,7 @@ import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import type { FieldSchema } from "../../../form/schema";
 import { Button } from "../../../ui/Button";
+import { Icon } from "../../../ui/Icon";
 import { toast } from "../../../ui/toasts";
 import type { Player } from "../../../core/video/player";
 import { useFrameVideo } from "./useFrameVideo";
@@ -37,11 +38,23 @@ export function FisheyeCircle({ unit, schema, streams, player }: Props) {
   const on = (name: string) =>
     (shown(unit, draft, ["properties", name]) ?? schema.properties?.[name]?.default) === true;
   if (!schema.properties?.["fisheyeCircles"] || !on("isPanomorphOn")) return null;
-  if (on("panomorphFitToFrame")) return <div className="nt fc-note">{t("cam.circle.fit")}</div>;
+  if (on("panomorphFitToFrame"))
+    return (
+      <div className="cs-after">
+        <div className="nt fc-note">{t("cam.circle.fit")}</div>
+      </div>
+    );
   return (
-    <div className="fc">
-      <div className="fc-h">{t("cam.circle")}</div>
-      <CircleEditor unit={unit} streams={streams} player={player} max={maxItems(schema.properties["fisheyeCircles"])} />
+    <div className="cs-after">
+      <div className="fc">
+        <div className="fc-h">{t("cam.circle")}</div>
+        <CircleEditor
+          unit={unit}
+          streams={streams}
+          player={player}
+          max={maxItems(schema.properties["fisheyeCircles"])}
+        />
+      </div>
     </div>
   );
 }
@@ -49,7 +62,7 @@ const maxItems = (p: FieldSchema & { maxItems?: number }) => p.maxItems ?? 8;
 
 function CircleEditor({ unit, streams, player, max }: Omit<Props, "schema"> & { max: number }) {
   const t = useT();
-  const { video, tools, caption } = useFrameVideo(player);
+  const { video, modes, caption, offline } = useFrameVideo(player, unit);
   const { can } = useSystem();
   const value = useDrafts((s) => shown(unit, s.drafts[unit.uid], PATH));
   const [picked, setPicked] = useState<string | null>(null);
@@ -99,19 +112,21 @@ function CircleEditor({ unit, streams, player, max }: Omit<Props, "schema"> & { 
             </select>
           </label>
         )}
+        {modes}
         <span className="dw-lay">
-          {tools}
           <Button
             small
             disabled={!own || !canEdit}
             onClick={() => editUnit(unit, PATH, rest.length || unit.properties["fisheyeCircles"] ? rest : undefined)}
           >
+            <Icon name="rotate-ccw" />
             {t("cam.circle.reset")}
           </Button>
         </span>
       </div>
       <FrameStage
         behind={video}
+        over={<span className="pm-frame-t">{caption}</span>}
         label={t("cam.circle.frame")}
         className="fc-stage"
         {...(canEdit && {
@@ -125,7 +140,7 @@ function CircleEditor({ unit, streams, player, max }: Omit<Props, "schema"> & { 
         <path className="fc-x" d={`M${cx - 1.5} ${cy}h3M${cx} ${cy - 1.5}v3`} />
         <circle className="fc-hd" data-hit="edge" cx={cx + r} cy={cy} r="1.7" />
       </FrameStage>
-      {caption}
+      {offline && <p className="sub pm-off">{t("cam.circle.offline")}</p>}
       <div className="fc-nums">
         {(["x", "y", "r"] as const).map((name) => (
           <label key={name}>
@@ -136,7 +151,7 @@ function CircleEditor({ unit, streams, player, max }: Omit<Props, "schema"> & { 
               max={1}
               step={0.01}
               disabled={!canEdit}
-              value={Number(circle[name].toFixed(2))}
+              value={circle[name].toFixed(2)}
               onChange={(e) => e.target.value !== "" && set({ [name]: Number(e.target.value) })}
             />
           </label>

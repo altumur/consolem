@@ -6,9 +6,9 @@ export function withAfter(section: EditSection, after: ReactNode): EditSection {
   const { body } = section;
   return {
     ...section,
-    body: (editing) => (
+    body: (editing, edit) => (
       <>
-        {typeof body === "function" ? body(editing) : body}
+        {typeof body === "function" ? body(editing, edit) : body}
         {after}
       </>
     ),

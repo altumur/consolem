@@ -6,7 +6,7 @@ import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { EditSections, type EditSection } from "../../../form/EditSections";
 import type { FieldSchema } from "../../../form/schema";
-import { useSchemaSections } from "../../../form/schemaSections";
+import { useCameraSections } from "../useCameraSections";
 import { Icon } from "../../../ui/Icon";
 import { ModeLine } from "../ModeLine";
 import { useSendMode } from "../sendMode";
@@ -24,7 +24,7 @@ export function PtzTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
   const top = useRef<HTMLDivElement>(null);
   const draft = useDrafts((s) => s.drafts[unit.uid]);
   const device = usePtzDevice(unit, schema);
-  const driver = useSchemaSections(unit, schema, "tab.camera.ptz");
+  const driver = useCameraSections(unit, schema, "ptz");
   const tracking = useTracking(unit);
   const ptz = unit.properties["ptz"] === true;
   const on = shown(unit, draft, ["properties", "ptzEnabled"]) !== false;
@@ -39,50 +39,74 @@ export function PtzTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
     if (s.id === "group.camera.ptz")
       return withAfter(
         s,
-        <p className="sub ptz-pt">
-          {t("cam.ptz.patrol")}{" "}
-          {live && hasTours && (
-            <button type="button" className="lk" onClick={openTours}>
-              {t("cam.ptz.openTours")}
-            </button>
-          )}
-        </p>,
+        <div className="cs-after">
+          <p className="sub ptz-pt">
+            {t("cam.ptz.patrol")}{" "}
+            {live && hasTours && (
+              <button type="button" className="lk" onClick={openTours}>
+                {t("cam.ptz.openTours")}
+              </button>
+            )}
+          </p>
+        </div>,
       );
-    return s.id === "group.camera.ptz.washWiper" ? withAfter(s, <WashNotes unit={unit} schema={schema} />) : s;
+    return s.id === "group.camera.ptz.washWiper"
+      ? withAfter(
+          s,
+          <WashNotes
+            unit={unit}
+            schema={schema}
+            onSwitch={() => top.current?.scrollIntoView({ behavior: "smooth" })}
+          />,
+        )
+      : s;
   });
   if (device) items.unshift(device);
-  if (ptz && schema.properties?.["tagTrack"])
+  else if (!ptz) items.unshift({ id: "ptzdev", title: t("cam.ptz.device"), body: <p>{t("cam.ptz.none")}</p> });
+  const note = !on ? (
+    <div className="nt ptz-off">
+      <Icon name="triangle-alert" />
+      <span>{t("cam.ptz.offText")}</span>
+    </div>
+  ) : (
+    !ptz && byPort && <div className="nt">{t("cam.ptz.later")}</div>
+  );
+  if (live)
+    items.unshift({
+      id: "control",
+      title: t("cam.ptz.control"),
+      plain: true,
+      body: <PtzControl key={unit.uid} unit={unit} hasTours={hasTours} tab={side} onTab={setSide} />,
+    });
+  else if (note) items.unshift({ id: "note", title: "", plain: true, body: note });
+  if (ptz && schema.properties?.["tagTrack"]) {
+    const sum = t("cam.track.sum", {
+      mode: t(`cam.track.${tracking.mode ?? "off"}`),
+      n: bound(tracking),
+      all: tracking.overviews?.length ?? 0,
+    });
     items.push({
       id: "track",
       title: t("cam.track"),
-      sum: t("cam.track.sum", {
-        mode: t(`cam.track.${tracking.mode ?? "off"}`),
-        n: bound(tracking),
-        all: tracking.overviews?.length ?? 0,
-      }),
+      sum,
+      mark: (
+        <span className="sub" style={{ fontWeight: 400 }}>
+          {sum}
+        </span>
+      ),
       body: <TagTrack unit={unit} />,
     });
+  }
   return (
-    <>
+    <div ref={top}>
       <ModeLine unit={unit} schema={schema} tab="ptz" />
-      <div ref={top}>
-        {live && <PtzControl key={unit.uid} unit={unit} hasTours={hasTours} tab={side} onTab={setSide} />}
-      </div>
-      {!on && (
-        <div className="nt ptz-off">
-          <Icon name="triangle-alert" />
-          <span>{t("cam.ptz.offText")}</span>
-        </div>
-      )}
-      {on && !ptz && byPort && <div className="nt">{t("cam.ptz.later")}</div>}
-      {!device && !ptz && <p className="sub">{t("cam.ptz.none")}</p>}
       <EditSections unit={unit} page="camera.ptz" items={items} />
-    </>
+    </div>
   );
 }
 
 /** Омыватель и дворник: команда пресета без пресета или без записи в камеру не выполнится. */
-function WashNotes({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
+function WashNotes({ unit, schema, onSwitch }: { unit: Unit; schema: FieldSchema; onSwitch: () => void }) {
   const t = useT();
   const { on } = useSendMode(unit);
   const draft = useDrafts((s) => s.drafts[unit.uid]);
@@ -93,16 +117,26 @@ function WashNotes({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
     )
     .map(([name]) => Number(name.replace(/\D/g, "")))
     .filter((n) => !presets.some((p) => p.n === n));
-  const notes = [...(on ? [] : [t("cam.ptz.washSend")]), ...lost.map((n) => t("cam.ptz.washPreset", { n }))];
   return (
-    <>
+    <div className="cs-after">
       <p className="sub">{t("cam.ptz.wash")}</p>
-      {notes.map((note) => (
-        <p key={note} className="nt">
+      {!on && (
+        <p className="nt">
           <Icon name="triangle-alert" />
-          <span>{note}</span>
+          <span>
+            {t("cam.ptz.washSend")}{" "}
+            <button type="button" className="lk" onClick={onSwitch}>
+              {t("cam.ptz.toSwitch")}
+            </button>
+          </span>
+        </p>
+      )}
+      {lost.map((n) => (
+        <p key={n} className="nt">
+          <Icon name="triangle-alert" />
+          <span>{t("cam.ptz.washPreset", { n })}</span>
         </p>
       ))}
-    </>
+    </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useIntl } from "react-intl";
 import { deleteUnitPreset, putUnitPreset } from "../../../core/api/gen/contract";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { scheduleDelete, usePending } from "../../../core/deletion/deletion";
@@ -95,7 +96,21 @@ function PresetRow({ unit, preset, off }: { unit: Unit; preset: Preset; off: boo
   const { can } = useSystem();
   const save = useSave(unit.uid);
   const [ask, setAsk] = useState<"write" | "remove" | null>(null);
-  const { n, savedOnDevice } = preset;
+  const intl = useIntl();
+  const { n, savedOnDevice, pan, tilt, zoom } = preset;
+  const num = (v: number) => intl.formatNumber(v, { maximumFractionDigits: 2 });
+  const tip =
+    savedOnDevice === false
+      ? t("cam.ptz.nameOnly")
+      : [
+          pan !== undefined &&
+            tilt !== undefined &&
+            zoom !== undefined &&
+            t("cam.ptz.position", { pan: num(pan), tilt: num(tilt), zoom: num(zoom) }),
+          savedOnDevice && t("cam.ptz.onDevice"),
+        ]
+          .filter(Boolean)
+          .join(" ") || undefined;
   const name = preset.name || t("cam.ptz.preset", { n });
   const key = `${unit.uid}#${n}`;
   const pending = usePending(key);
@@ -106,9 +121,9 @@ function PresetRow({ unit, preset, off }: { unit: Unit; preset: Preset; off: boo
     <li>
       <span
         className="cv-pn"
-        style={{ display: "grid", placeItems: "center", cursor: "default" }}
+        style={{ display: "grid", placeItems: "center", cursor: "default", padding: "1px 6px" }}
         data-preset-nopos={savedOnDevice === false ? "" : undefined}
-        title={savedOnDevice === false ? t("cam.ptz.nameOnly") : undefined}
+        title={tip}
       >
         {n}
       </span>
@@ -148,6 +163,7 @@ function PresetRow({ unit, preset, off }: { unit: Unit; preset: Preset; off: boo
           className="btn-icon"
           disabled={pending !== undefined}
           aria-label={t("cam.ptz.remove", { n })}
+          title={t("cam.ptz.removeHint")}
           onClick={() => setAsk("remove")}
         >
           <Icon name="trash" />

@@ -1,6 +1,8 @@
 import { channelCard } from "../cards/channel";
 import { recorderCard } from "../cards/ipsrv";
 import { periphCards } from "../cards/periph";
+import { serviceCards } from "../cards/services";
+import { trackerCard } from "../cards/tracker";
 import { acsCards } from "../cards/vms.acs";
 import { domainCard } from "../cards/core.domain";
 import { folderCard } from "../cards/core.folder";
@@ -14,6 +16,7 @@ import { posCard } from "../cards/vms.pos";
 import { speakerCard } from "../cards/vms.talk";
 import { volumeCard } from "../cards/vms.volume";
 import type { ProfileCard } from "../core/kinds/card";
+import { setMenuCards } from "../core/kinds/cardMenu";
 
 // Новая карточка — строка здесь. Убрать строку — объект откроется формой по схеме
 export const CARDS: readonly ProfileCard[] = [
@@ -28,10 +31,13 @@ export const CARDS: readonly ProfileCard[] = [
   ...acsCards,
   // После СКУД: реле СКУД — её подобъект
   ...periphCards,
+  ...serviceCards,
   speakerCard,
   inputCard,
   posCard,
   archiveCard,
   volumeCard,
   edgeCard,
+  trackerCard,
 ];
+setMenuCards(CARDS);

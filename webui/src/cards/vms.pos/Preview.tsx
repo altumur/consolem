@@ -54,21 +54,21 @@ export function Preview({ pos, lines }: { pos: Pos; lines: readonly string[] }) 
             </button>
           </span>
         ))}
+        {overlays.length < (field?.maxItems ?? 16) && (
+          <div className="pos-cam-add" role="group" aria-label={t("pos.addCamera")}>
+            <RefField
+              id={id}
+              schema={{ "x-ref": { implements: ["vms.camera/1"], scope: "domain" } }}
+              value={[]}
+              multiple={false}
+              bad={false}
+              empty={t("pos.plusCamera")}
+              self={{ uid: unit.uid, domainId: unit.domainId ?? null }}
+              onChange={([uid]) => add(uid)}
+            />
+          </div>
+        )}
       </div>
-      {overlays.length < (field?.maxItems ?? 16) && (
-        <div style={{ margin: "6px 0" }}>
-          <label htmlFor={id}>{t("pos.addCamera")}</label>
-          <RefField
-            id={id}
-            schema={{ "x-ref": { implements: ["vms.camera/1"], scope: "domain" } }}
-            value={[]}
-            multiple={false}
-            bad={false}
-            self={{ uid: unit.uid, domainId: unit.domainId ?? null }}
-            onChange={([uid]) => add(uid)}
-          />
-        </div>
-      )}
       {now ? (
         <AreaFrame
           key={now.cameraId}

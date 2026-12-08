@@ -1,3 +1,4 @@
+import { setScheduleParts } from "../core/scheduleParts";
 import { useAdd } from "../form/add/store";
 import { useWizard } from "../form/detectors/wizard/draft";
 import { useArchiveWizard } from "../form/storage/newArchive/draft";
@@ -39,3 +40,10 @@ export function Wizards() {
     </>
   );
 }
+
+const schedule = () => import("../sections/rules/schedule/cardParts");
+setScheduleParts({
+  Text: lazyPart(async () => (await schedule()).ScheduleText),
+  Never: lazyPart(async () => (await schedule()).NeverActive),
+  New: lazyPart(async () => (await schedule()).NewSchedule),
+});

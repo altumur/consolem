@@ -7,6 +7,7 @@ import { useSystem } from "../../../core/kinds/SystemProvider";
 import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
 import { Icon } from "../../../ui/Icon";
+import { Labelled } from "../../../ui/Labelled";
 import { toast } from "../../../ui/toasts";
 import { EDGE, rowsOf, sourcesOf, type changeRow, type Row } from "./recording";
 import type { Recording } from "./useRecording";
@@ -34,47 +35,44 @@ export function ReplicaSource({ recording, row, edit, onChange }: Props) {
     can("runUnitAction") && kinds.get(target?.kind ?? "")?.actions?.some((a) => a.id === "replicateFrom") === true;
   return (
     <>
-      <div className="ca-src">
-        <label>
-          {t("rec.from")}
-          {edit ? (
-            <select value={source} onChange={(e) => onChange({ replicaFrom: e.target.value || undefined })}>
-              {gone && <option value={source}>{t("rec.from.gone")}</option>}
-              {all.map((id) => (
-                <option key={id} value={id}>
-                  {name(id)}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <div>{gone ? t("rec.from.gone") : name(source)}</div>
-          )}
-        </label>
-      </div>
+      <Labelled className="ca-src" label={t("rec.from")}>
+        {(id) => (
+          <select
+            id={id}
+            disabled={!edit}
+            value={source}
+            onChange={(e) => onChange({ replicaFrom: e.target.value || undefined })}
+          >
+            {gone && <option value={source}>{t("rec.from.gone")}</option>}
+            {all.map((from) => (
+              <option key={from} value={from}>
+                {name(from)}
+              </option>
+            ))}
+          </select>
+        )}
+      </Labelled>
       {source === EDGE ? (
         <div className="bk-hint">{t("rec.when.edge")}</div>
       ) : (
         <>
-          <div className="ca-src">
-            <label>
-              {t("rec.when")}
-              {edit ? (
-                <select
-                  value={row.replicaOnDemand ? "demand" : "always"}
-                  onChange={(e) => onChange({ replicaOnDemand: e.target.value === "demand" })}
-                >
-                  <option value="always">{t("rec.when.always")}</option>
-                  <option value="demand">{t("rec.when.demand")}</option>
-                </select>
-              ) : (
-                <div>{t(row.replicaOnDemand ? "rec.when.demand" : "rec.when.always")}</div>
-              )}
-            </label>
-          </div>
+          <Labelled className="ca-src" label={t("rec.when")}>
+            {(id) => (
+              <select
+                id={id}
+                disabled={!edit}
+                value={row.replicaOnDemand ? "demand" : "always"}
+                onChange={(e) => onChange({ replicaOnDemand: e.target.value === "demand" })}
+              >
+                <option value="always">{t("rec.when.always")}</option>
+                <option value="demand">{t("rec.when.demand")}</option>
+              </select>
+            )}
+          </Labelled>
           {row.replicaOnDemand && (
             <>
               <div className="bk-hint">{t("rec.when.hint")}</div>
-              {canPull && (
+              {canPull && edit && (
                 <Button small onClick={() => setPulling(true)}>
                   {t("rec.pull")}…
                 </Button>
@@ -149,14 +147,12 @@ function PullDialog({ recording: { unit, archiveName }, from, to, onClose }: Pul
     >
       <p>{t("rec.pull.text", { from: archiveName(from), to: archiveName(to) })}</p>
       <div className="g">
-        <label>
-          {t("view.hold.from")}
-          <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
-        </label>
-        <label>
-          {t("view.hold.to")}
-          <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
-        </label>
+        <Labelled label={t("view.hold.from")}>
+          {(id) => <input id={id} type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />}
+        </Labelled>
+        <Labelled label={t("view.hold.to")}>
+          {(id) => <input id={id} type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />}
+        </Labelled>
       </div>
     </Dialog>
   );

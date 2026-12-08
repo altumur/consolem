@@ -81,7 +81,7 @@ export function VideoFrame({ unit, player, timeline, actions, helpOpen, network,
         }}
         onDoubleClick={actions.full}
       />
-      {playing && !archive && <Turn unit={unit} />}
+      {!archive && <Turn unit={unit} />}
       <Titles unit={unit} player={player} />
       <span className="live-note">{words}</span>
       <Mode player={player} />

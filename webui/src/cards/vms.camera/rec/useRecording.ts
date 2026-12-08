@@ -51,8 +51,8 @@ export function useRecording(unit: Unit) {
   const specOf = (id: string) => kinds.get(byId.get(id)?.kind ?? "")?.["x-archive"];
   const lost = useNames(archives.isPending ? [] : rows.map((r) => r.archiveId).filter((id) => !byId.has(id)));
   const server = props["serverId"];
-  // Хранилища сервера камеры и сетевые: у них сервера нет
-  const reach = all.filter((a) => !server || a.parentId === server || a.parentId === null);
+  // Хранилища сервера камеры, за ними сетевые: у них сервера нет
+  const reach = server ? [...all.filter((a) => a.parentId === server), ...all.filter((a) => a.parentId === null)] : all;
 
   const context: Context = {
     hasEdge: edge !== undefined,

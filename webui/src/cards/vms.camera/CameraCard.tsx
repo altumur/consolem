@@ -3,6 +3,7 @@ import type { Unit } from "../../core/api/gen/contract.schemas";
 import type { FieldSchema } from "../../form/schema";
 import { useUnitSchema } from "../../form/useUnitSchema";
 import { AccTab } from "./access/AccTab";
+import { DeviceCommand } from "./config/DeviceCommand";
 import { DetTab } from "./DetTab";
 import { GenTab } from "./GenTab";
 import { IoTab } from "./IoTab";
@@ -25,5 +26,12 @@ const TABS: Record<string, ComponentType<{ unit: Unit; schema: FieldSchema }>> =
 export function CameraCard({ unit, tab }: { unit: Unit; tab: string }) {
   const schema = useUnitSchema(unit);
   const Tab = TABS[tab] ?? GenTab;
-  return schema && <Tab unit={unit} schema={schema} />;
+  return (
+    schema && (
+      <>
+        <Tab unit={unit} schema={schema} />
+        <DeviceCommand unit={unit} />
+      </>
+    )
+  );
 }
