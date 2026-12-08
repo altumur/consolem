@@ -1,9 +1,8 @@
 /* Сценарии интерфейса: поля условия события по схеме (пробелы D4, D6, D7, D8) — число и диапазон «от — до», да/нет,
    пол числом, текст с подсказками, выбор расписания, поле диска только у метрики «диск», нагрузка с «выходом из диапазона»,
-   порог обрыва. Нагрузку и порог описывает сам сценарий: числовые percent и thresholdSec — в данных вида после перехода.
-   Страница: index_143_usloviya-polya-sobytiya.html. На странице без полей события по схеме (index.html до переноса)
-   проверять нечего.
-   Запуск: python3 tools/check_ui.py --page index_143_usloviya-polya-sobytiya.html tests/ui-usloviya-polya.js */
+   порог обрыва. percent и thresholdSec — целые числа в данных вида (ответ владельца контракта о пробелах, раздел 2).
+   Перенесено из прототипа 143. На странице без полей события по схеме (прототип, начатый до переноса) проверять нечего.
+   Запуск: python3 tools/check_ui.py tests/ui-usloviya-polya.js */
 with (appScope) {
 UiCheck(async ({ ok, until }) => {
   let has = false;
@@ -108,7 +107,7 @@ UiCheck(async ({ ok, until }) => {
   ok(main().textContent.includes("Расписание удалено. Выберите другое расписание."), "расписания нет в библиотеке — об этом сказано");
   close();
 
-  // D6: диск — только у метрики «диск»; прежний percent (строки в enum) остаётся выбором
+  // D6: диск — только у метрики «диск»; порог — число
   open("load.high");
   ok(!byLabel("Диск"), "метрика не выбрана — поля диска нет");
   fire(selWith("Что: диск"), "disk"); paint();
@@ -117,19 +116,17 @@ UiCheck(async ({ ok, until }) => {
   ok(mt().disk === "D:\\", "диск записан: " + JSON.stringify(mt().disk));
   fire(selWith("Что: процессор"), "cpu"); paint();
   ok(!byLabel("Диск") && !("disk" in mt()), "метрика сменилась — поле диска и его значение сняты");
-  const pc = selWith("Порог: 80%");
-  ok(!!pc, "процент в данных строкой — выбор, как раньше");
-  fire(pc, "80");
-  ok(mt().percent === "80", "значение — строка того же типа, что в enum");
+  const pc = byLabel("Значение, %");
+  ok(pc && pc.type === "number" && pc.max === "100", "порог — поле числа, пределы из данных вида");
+  fire(pc, "80"); paint();
+  ok(JSON.stringify(mt().percent) === '{"min":80}', "значение — число: " + JSON.stringify(mt().percent));
   close();
 
-  // D6 и D7: числовые поля. Описание событий меняет сам сценарий: percent и thresholdSec — integer, как после перехода данных
+  // D6 и D7: числовые поля из данных вида. Варианты, которых в данных нет (целое без виджета, да/нет без подписей), сценарий
+  // описывает сам и в конце возвращает описание
   const srv = KINDS.get("server"), cam = KINDS.get("camera"), srvWas = srv.events, camWas = cam.events;
   const lab = (id, t) => ({ key: "t." + id, text: t, lang: "ru" });
   const patch = (list, id, name, p) => list.map((e) => (e.id !== id ? e : { ...e, params: { ...e.params, properties: { ...e.params.properties, [name]: p } } }));
-  srv.events = patch(srvWas, "load.high", "percent", { type: "integer", minimum: 0, maximum: 100, "x-label": lab("percent", "Порог") });
-  cam.events = patch(camWas, "device.lost", "thresholdSec", { type: "integer", minimum: 0, maximum: 3600, "x-ui-widget": "number", "x-ui-unit": "с", "x-label": lab("thr", "Порог обрыва") });
-  ruleCatFromKinds();
   try {
     open("load.high", { metric: "cpu", trend: "leave" });
     ok(byLabel("Мин, %") && byLabel("Макс, %") && !byLabel("Значение, %"), "выход из диапазона: Мин и Макс");
