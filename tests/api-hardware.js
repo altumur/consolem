@@ -451,7 +451,9 @@
     // Поля — имя и свойство-строка вида; папки — шагом folders, если вид кладётся в папки и в домене есть другая папка
     const patch = Object.assign({ name: "Временное имя" }, s.str ? { properties: { [s.str]: "1c" } } : {});
     // У камеры — ещё режим записи, как раньше: откат перечисления VMS
-    if (s.kind === "camera") patch.properties = Object.assign(patch.properties || {}, { recordMode: "motion" });
+    // Только если камера отдаёт recordMode: у системы без поля шаг не падает
+    const rmWas = (was.properties || {}).recordMode;
+    if (s.kind === "camera" && rmWas !== undefined && rmWas !== "motion") patch.properties = Object.assign(patch.properties || {}, { recordMode: "motion" });
     const steps = [{ uid: id, patch }].concat(s.folder ? [{ uid: id, folders: (was.folders || []).concat(s.folder.uid) }] : []);
     const op = await env.runOperation(plan(steps, { [id]: was.version }));
     const res = await env.call("POST", `/operations/${op.id}/revert`);

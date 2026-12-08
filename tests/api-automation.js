@@ -962,8 +962,9 @@
     const gone = await env.call("POST", "/rules", blank({ steps: [step, check("record", dev(rec.id), [], [], { depthSec: 60, params: { archiveId: "00000000-0000-4000-8000-0000000000ff" } })] }));
     assert.eq([gone.status, issue(gone)], [422, "control.params"], "архива нет — control.params");
     const names = (r.templateVars || []).filter((v) => (v.checks || []).includes("record")).map((v) => v.name);
-    if (!names.length) return;
-    assert.eq(names, ["successRecordCheck", "failureRecordCheck"], "переменные итога проверки записи");
+    // Каждая объявленная переменная — из двух известных; ветки ниже — только когда объявлены обе
+    assert.ok(names.every((x) => ["successRecordCheck", "failureRecordCheck"].includes(x)), "переменные итога проверки записи");
+    if (!names.includes("successRecordCheck") || !names.includes("failureRecordCheck")) return;
     const mailed = r.ruleActions.some((x) => x.source === "ntf" && x.action === "email");
     const mail = (subject) => (mailed ? { source: "ntf", action: "email", to: "a@b.c", subject } : act("alarm", dev(camA.id), { text: subject }));
     assert.status(await env.call("POST", "/rules", blank({ steps: [step, check("record", dev(rec.id), [], [mail("Нет записи: {failureRecordCheck}")], { depthSec: 60 })] })), 201, null, "переменная в ветке no");

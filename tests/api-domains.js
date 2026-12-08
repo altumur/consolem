@@ -241,8 +241,9 @@
     if (!off2) return "в наборе нет двух нераспределённых серверов без связи";
     const env = await makeEnv();
     const ev = await vers(env, [off.id, inDomain.id, off2.id]);
-    // waitLink и checkLicense — только у переноса
-    for (const flag of ["waitLink", "checkLicense"]) {
+    // waitLink и checkLicense — только у переноса; проверяем флаги, которые система объявила (0.70.0)
+    const feats = ApiTest.caps().features || [];
+    for (const flag of ["waitLink", "checkLicense"].filter((f) => feats.includes(f === "waitLink" ? "moveWaitLink" : "moveCheckLicense"))) {
       const bad = await env.call("POST", "/operations", { idempotencyKey: key(), items: [{ uid: inDomain.id, patch: { name: "x" }, [flag]: true }], expectedVersions: { [inDomain.id]: ev[inDomain.id] } });
       assert.status(bad, 422, "VALIDATION_FAILED", `${flag} без move`);
       assert.eq(bad.body.field, `/items/0/${flag}`, `${flag}: указатель`);

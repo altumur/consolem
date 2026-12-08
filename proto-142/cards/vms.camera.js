@@ -2406,9 +2406,9 @@ function camTimeOpen(id){
   renderDomainMenu();paint();
   accFlash(()=>[...document.querySelectorAll('#main .op-row[data-set="ntp.devices"], #main .hd h1, #main h1, [data-go="opt:ntp"]')].filter((e,i,a)=>a.indexOf(e)===i));
 }
-// Окно подтверждения открывается после клика: иначе тот же клик закроет его как клик мимо окна
 // Режим «Отправлять настройки устройству» есть, только если система объявила streamsMode у вида (запрос владельца 134653Z, п. 5)
 function camSmHas(n){return!!n&&"streamsMode" in kindProps(nodeKind(n))&&!nodeFieldOff(n,"streamsMode")}
+// Окно подтверждения открывается после клика: иначе тот же клик закроет его как клик мимо окна
 function drvSendToggle(id){const n=find(id)?.n;if(!n)return;const m=drvSend(n)?"device":"console";setTimeout(()=>cvModeSet(id,m),0)}
 function drvSendKey(id,e){if(e.key===" "||e.key==="Enter"){e.preventDefault();drvSendToggle(id)}}
 // «Отправлять настройки устройству» — одна строка слева над блоками: переключатель и что он сейчас значит. Раньше переключатель
