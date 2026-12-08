@@ -457,6 +457,10 @@
 :where([dir="rtl"]) .rl-row>.rl-cond-sub {
   margin: 0 36px 2px 0;
 }
+:where([dir="rtl"]) .cbx-why {
+  margin-left: 0;
+  margin-right: 6px;
+}
 :where([dir="rtl"]) .geo-res {
   right: 16px;
   left: 16px;

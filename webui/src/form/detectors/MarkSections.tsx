@@ -128,7 +128,7 @@ export function PeopleSection({ settings: { values, set, locked }, marks }: Prop
   );
   if (!zone)
     return (
-      <Section title={t("det.people")}>
+      <Section title={t("det.people.title")}>
         <p className="sub">{t("det.people.none")}</p>
         {toggle}
       </Section>
@@ -152,7 +152,7 @@ export function PeopleSection({ settings: { values, set, locked }, marks }: Prop
     </span>
   );
   return (
-    <Section title={t("det.people")}>
+    <Section title={t("det.people.title")}>
       <div className="dw-f">
         <div className="dw-sz-r">
           <span className="dw-pc-k in">{t("det.people.in")}</span>
