@@ -149,7 +149,7 @@ function Row({ prompt: p, now, rule, sent }: { prompt: RulePrompt; now: number; 
   };
   const button = (value: Answer) => (
     <Button small disabled={sent} onClick={() => void answer(value)}>
-      {t(`rules.ask.${value}`)}
+      {t(`rules.prompt.${value}`)}
     </Button>
   );
   return (

@@ -106,7 +106,7 @@ export function useTraceText(words: RuleWords, unitName: (uid: string) => string
   };
   const check = (c: RuleFireChecksItem): string => phrase(`check.${c.code}`, c.params);
   const step = (s: RuleFireStepsItem): string =>
-    s.action ? words.step(s.action, s.deviceId) : message(s.label) || "—";
+    s.action ? words.step(s.action, { deviceId: s.deviceId }) : message(s.label) || "—";
   const started = (f: RuleFire): string => {
     const events = f.events.map((e) =>
       [words.event(e), e.deviceId && unitName(e.deviceId)].filter(Boolean).join(" · "),

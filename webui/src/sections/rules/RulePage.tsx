@@ -17,7 +17,7 @@ import { ConfigTab } from "./editor/ConfigTab";
 import { RuleFoot } from "./editor/RuleFoot";
 import { FiresTab } from "./FiresTab";
 import { HistoryTab } from "./HistoryTab";
-import { contentOf } from "./model";
+import { contentOf, isBroken } from "./model";
 import { LeaveGuard, PageHead } from "./parts";
 import { PassportTab } from "./PassportTab";
 import { firesQuery, useAct, versionsQuery } from "./queries";
@@ -97,26 +97,46 @@ export function RulePage({ rule }: { rule: Rule }) {
     toast(t("rules.applied"), { label: t("common.undo"), run: () => void undo(saved, was) });
   };
 
-  const counts = { cfg: undefined, pass: undefined, runs: fires.data?.length, hist: versions.data?.length };
   const editable = can("putRule") && !pending;
+  const broken = isBroken(rule);
+  const whyNoTest = pending ? t("rules.why.pending") : broken ? t("rules.why.test") : null;
+  const whyNoRun = pending
+    ? t("rules.why.pending")
+    : broken
+      ? t("rules.why.run")
+      : !rule.enabled
+        ? t("rules.why.off")
+        : dirty
+          ? t("rules.why.dirty")
+          : null;
   return (
     <>
       <PageHead
         title={
-          <span className="rl-h1">
+          <span className="rl-h1" title={rule.name}>
             <RuleIcon rule={rule} size={14} /> {rule.name}
           </span>
         }
-        sub={<Summary text={words.summary(content)} />}
+        sub={<Summary text={words.summary(content)} full={words.summary(content, true)} />}
         actions={
           <>
             {can("testRule") && (
-              <Button small title={t("rules.test.hint")} onClick={() => setDialog("test")}>
+              <Button
+                small
+                title={whyNoTest ?? t("rules.test.hint")}
+                disabled={whyNoTest !== null}
+                onClick={() => setDialog("test")}
+              >
                 {t("rules.test")}
               </Button>
             )}
             {can("runRule") && (
-              <Button small title={t("rules.run.hint")} disabled={!rule.enabled} onClick={() => setDialog("run")}>
+              <Button
+                small
+                title={whyNoRun ?? t("rules.run.hint")}
+                disabled={whyNoRun !== null}
+                onClick={() => setDialog("run")}
+              >
                 {t("rules.run")}
               </Button>
             )}
@@ -124,7 +144,7 @@ export function RulePage({ rule }: { rule: Rule }) {
               <Menu
                 items={menu.more}
                 button={
-                  <button type="button" className="btn s">
+                  <button type="button" className="btn s" disabled={!!pending}>
                     {t("common.more")}
                     <ButtonChevron />
                   </button>
@@ -147,12 +167,22 @@ export function RulePage({ rule }: { rule: Rule }) {
                 onClick={() => openTab({ type: "rule", id: rule.id }, id)}
               >
                 {t(`rules.tab.${id}`)}
-                {!!counts[id] && <span className="acc-tabcnt">{` ${counts[id]}`}</span>}
+                {(id === "runs" || id === "hist") && (
+                  <>
+                    {" "}
+                    <span className="acc-tabcnt">{(id === "runs" ? fires : versions).data?.length ?? 0}</span>
+                  </>
+                )}
               </button>
             ))}
         </div>
       </PageHead>
       <div className="sc">
+        {pending && (
+          <div className="nt" role="status">
+            {t("rules.pendingBand", { n: Math.ceil(pending.leftMs / 1000) })}
+          </div>
+        )}
         <StatusBand rule={rule} now={now} />
         {words.absent(content).length > 0 && (
           <div className="nt err" role="status">
@@ -212,13 +242,13 @@ export function RulePage({ rule }: { rule: Rule }) {
 
 const LONG = 150;
 /** Правило одной фразой: не больше двух строк, остальное — по кнопке. */
-export function Summary({ text }: { text: string }) {
+export function Summary({ text, full = text }: { text: string; full?: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const long = text.length > LONG;
   return (
     <>
-      <span className={long && !open ? "rl-clamp c2" : "rl-clamp"} title={text}>
+      <span className={long && !open ? "rl-clamp c2" : "rl-clamp"} title={full}>
         {text}
       </span>
       {long && (

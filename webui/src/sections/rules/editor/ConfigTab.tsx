@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { useIntl } from "react-intl";
 import type { Rule, RuleContent } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { modeOf, modeSet, type RuleMode } from "../model";
@@ -8,6 +9,7 @@ import { ConditionsCard } from "./ConditionsCard";
 import { RunAtCard } from "./RunAtCard";
 import { StepList } from "./StepList";
 import { TriggersCard } from "./TriggersCard";
+import { useExample } from "./useExample";
 import type { SaveError } from "./useSave";
 
 export interface EditProps {
@@ -20,6 +22,7 @@ export interface EditProps {
 /** Вкладка «Настройка»: правило, если, при условии, то. */
 export function ConfigTab({ content, rule, words, error, onChange }: EditProps & { words: RuleWords }) {
   const t = useT();
+  const example = useExample(rule, content, words);
   const at = (place: SaveError["place"]) => (error?.place === place ? error.text : undefined);
   return (
     <>
@@ -36,18 +39,24 @@ export function ConfigTab({ content, rule, words, error, onChange }: EditProps &
           content={content}
           words={words}
           selfId={rule?.id ?? null}
+          example={example}
+          checks={NO_CHECKS}
           onChange={(steps) => onChange({ ...content, steps })}
         />
+        <p className="sub">{t("rules.thenHint")}</p>
       </Card>
     </>
   );
 }
+const NO_CHECKS: readonly string[] = [];
 
 function MainCard({ content: c, rule, onChange }: Omit<EditProps, "error">) {
   const t = useT();
+  const intl = useIntl();
   const issueText = useIssueText();
   const id = useId();
   const mode = modeOf(c);
+  const byEvent = c.start === "event";
   const status = rule?.status;
   return (
     <Card title={t("rules.rule")}>
@@ -70,20 +79,22 @@ function MainCard({ content: c, rule, onChange }: Omit<EditProps, "error">) {
             {t("rules.rate.after")}
           </div>
         </div>
-        <div>
-          <label htmlFor={`${id}r`}>{t("rules.f.repeat")}</label>
-          <select
-            id={`${id}r`}
-            value={c.repeat}
-            onChange={(e) => onChange({ ...c, repeat: e.target.value as RuleContent["repeat"] })}
-          >
-            {(["skip", "restart", "queue"] as const).map((x) => (
-              <option key={x} value={x}>
-                {t(`rules.repeat.${x}`)}
-              </option>
-            ))}
-          </select>
-        </div>
+        {byEvent && (
+          <div>
+            <label htmlFor={`${id}r`}>{t("rules.f.repeat")}</label>
+            <select
+              id={`${id}r`}
+              value={c.repeat}
+              onChange={(e) => onChange({ ...c, repeat: e.target.value as RuleContent["repeat"] })}
+            >
+              {(["skip", "restart", "queue"] as const).map((x) => (
+                <option key={x} value={x}>
+                  {t(`rules.repeat.${x}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div>
           <label>{t("rules.f.valid")}</label>
           <div className="rl-rate">
@@ -98,7 +109,7 @@ function MainCard({ content: c, rule, onChange }: Omit<EditProps, "error">) {
           </div>
         </div>
       </div>
-      <p className="sub">{t("rules.rate.hint")}</p>
+      {byEvent && <p className="sub">{t("rules.rate.hint")}</p>}
       <div className="rl-st">
         <label>{t("rules.f.state")}</label>
         <Segment<RuleMode>
@@ -107,7 +118,12 @@ function MainCard({ content: c, rule, onChange }: Omit<EditProps, "error">) {
           options={(["off", "watch", "work"] as const).map((m) => ({ id: m, label: t(`rules.mode.${m}`) }))}
           onChange={(m) => onChange({ ...c, ...modeSet(m) })}
         />
-        <p className="sub">{t(`rules.modeHint.${mode}`)}</p>
+        <p className="sub">
+          {t(`rules.modeHint.${mode}`)}
+          {mode === "watch" &&
+            c.logOnlySince &&
+            ` ${t("rules.sinceMode", { date: intl.formatDate(c.logOnlySince, { dateStyle: "short" }) })}`}
+        </p>
       </div>
       {status && status.state !== "off" && (
         <p className="sub">
@@ -121,12 +137,14 @@ function MainCard({ content: c, rule, onChange }: Omit<EditProps, "error">) {
       <SwitchLine
         label={t("rules.f.menu")}
         hint={t("rules.menuHint")}
+        title={t(c.operatorMenu ? "rules.menu.remove" : "rules.menu.add")}
         on={c.operatorMenu}
         onChange={(operatorMenu) => onChange({ ...c, operatorMenu })}
       />
       <SwitchLine
         label={t("rules.f.chain")}
         hint={t("rules.chainHint")}
+        title={t(c.allowChain ? "rules.chain.forbid" : "rules.chain.allow")}
         on={c.allowChain}
         onChange={(allowChain) => onChange({ ...c, allowChain })}
       />

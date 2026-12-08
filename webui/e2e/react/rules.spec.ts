@@ -69,9 +69,14 @@ test("правило из шаблона: ошибка у своей карто�
   await expect(page.getByText("Действие: не выбрано устройство")).toBeVisible();
   expect(await ruleOf(stand.url, "Въезд")).toBeUndefined();
 
-  await page.getByRole("button", { name: "Выбрать…" }).click();
-  await page.getByRole("dialog").getByRole("checkbox").first().check();
-  await page.getByRole("dialog").getByRole("button", { name: "Выбрать", exact: true }).click();
+  await page.getByRole("button", { name: "Выбрать реле…" }).click();
+  await page.getByRole("dialog").getByRole("textbox").fill("Реле 1");
+  await page
+    .getByRole("dialog")
+    .getByRole("checkbox", { name: /^Реле 1/ })
+    .first()
+    .click();
+  await page.getByRole("dialog").getByRole("button", { name: "Готово" }).click();
   await apply();
   await expect(page.getByText("Правило создано")).toBeVisible();
   const rule = await ruleOf(stand.url, "Въезд");
@@ -179,9 +184,9 @@ test("новое правило с нуля: движение и запись, �
   await page.getByRole("button", { name: "Далее" }).click();
   await page.getByRole("button", { name: "Создать правило" }).click();
   await page.getByRole("button", { name: "Добавить событие" }).click();
-  await page.getByRole("button", { name: "Действие", exact: true }).click();
+  await page.getByRole("button", { name: "Добавить…", exact: true }).click();
   const event = page.getByLabel("Событие 1");
-  await expect(event.locator("option:checked")).toHaveText("Движение");
+  await expect(event.locator("option:checked")).toHaveText("Детектор: движение");
   await expect(page.getByLabel("Действие 1: что сделать").locator("option:checked")).toHaveText("Записывать");
 
   await event.click();
@@ -189,7 +194,7 @@ test("новое правило с нуля: движение и запись, �
   await expect(page.getByText(/^Показано \d+ из \d+$/)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(event).toBeFocused();
-  await expect(event.locator("option:checked")).toHaveText("Движение");
+  await expect(event.locator("option:checked")).toHaveText("Детектор: движение");
 
   await page.getByText("Поля события").click();
   const json = page.getByRole("textbox", { name: "Поля события" });

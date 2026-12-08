@@ -5,6 +5,7 @@ interface Option {
 }
 interface Props {
   label: string;
+  className?: string;
   value: string;
   /** Чем назвать значение, которого нет в списке */
   unknown: string;
@@ -12,10 +13,10 @@ interface Props {
   onChange: (id: string) => void;
 }
 /** Список с группами. Значение, которого система больше не объявляет, остаётся видно. */
-export function GroupedSelect({ label, value, unknown, options, onChange }: Props) {
+export function GroupedSelect({ label, className, value, unknown, options, onChange }: Props) {
   const groups = [...new Set(options.map((o) => o.group))];
   return (
-    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+    <select aria-label={label} className={className} value={value} onChange={(e) => onChange(e.target.value)}>
       {!options.some((o) => o.id === value) && <option value={value}>{unknown}</option>}
       {groups.map((group) => (
         <optgroup key={group} label={group}>

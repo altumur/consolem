@@ -27,6 +27,8 @@ export const isSystemStep = (s: RuleStep): s is SystemStep => !isControl(s) && !
 export const hasBranches = (s: RuleStep): s is BranchStep => isControl(s) && "yes" in s;
 
 export const DEPTH_MAX = 2;
+/** Действие над большим числом устройств — с предупреждением */
+export const WIDE = 20;
 export const NO_TARGET: RuleTarget = { include: [], exclude: [], gone: [], fromEvent: false };
 export const FROM_EVENT: RuleTarget = { ...NO_TARGET, fromEvent: true };
 
@@ -62,6 +64,14 @@ export function allSteps(steps: readonly RuleStep[]): RuleStep[] {
 /** Сколько шагов пропадёт вместе с этим. */
 export const nestedCount = (s: RuleStep) => allSteps([s]).length - 1;
 
+/** Те же значения без названных полей. */
+export const without = (values: Readonly<Record<string, unknown>>, ...ids: string[]): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(values).filter(([id]) => !ids.includes(id)));
+
+/** Значение поля текстом; не простое или пусто — пустая строка. */
+export const plain = (v: unknown): string =>
+  typeof v === "string" ? v : typeof v === "number" || typeof v === "boolean" ? String(v) : "";
+
 export function moved<T>(list: readonly T[], i: number, by: number): T[] {
   const item = list[i];
   if (item === undefined || !(i + by in list)) return [...list];
@@ -85,10 +95,29 @@ function targetsOf(c: RuleContent): (RuleTarget | null | undefined)[] {
     ),
   ];
 }
+/** Имена удалённых устройств, на которые ссылается правило. */
+export const goneNames = (c: RuleContent): string[] => [...new Set(targetsOf(c).flatMap((x) => x?.gone ?? []))];
+// Поля, где записан объект: уточнение события и параметры команды
+const UNIT_FIELDS = ["detector", "listId", "sourceId", "archive", "archiveId", "cameraIds"];
+function fieldUnits(values: Readonly<Record<string, unknown>>): string[] {
+  const named = UNIT_FIELDS.flatMap((name) => values[name]);
+  const ends = Array.isArray(values["endEvents"])
+    ? (values["endEvents"] as { deviceId?: string }[]).map((e) => e.deviceId)
+    : [];
+  return [...named, ...ends].filter((v): v is string => typeof v === "string" && v !== "");
+}
+function controlUnits(s: ControlStep): string[] {
+  if (s.control === "waitEvent") return fieldUnits(s.event.match);
+  return s.control === "check" ? fieldUnits(s.params ?? {}) : [];
+}
 /** Объекты, которые правило называет: их имена читают с сервера. */
 export function unitIds(contents: readonly RuleContent[]): string[] {
   const ids = contents.flatMap(targetsOf).flatMap((t) => (t ? [...t.include.map((i) => i.uid), ...t.exclude] : []));
-  return [...new Set(ids)].sort();
+  const inFields = contents.flatMap((c) => [
+    ...c.triggers.flatMap((t) => fieldUnits(t.match)),
+    ...allSteps(c.steps).flatMap((s) => (isUnitStep(s) ? fieldUnits(s.params) : isControl(s) ? controlUnits(s) : [])),
+  ]);
+  return [...new Set([...ids, ...inFields])].sort();
 }
 
 /** У правила ошибка: сервер его не исполнит. */

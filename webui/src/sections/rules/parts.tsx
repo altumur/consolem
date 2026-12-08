@@ -95,6 +95,31 @@ export function Segment<T extends string>(props: SegmentProps<T>) {
   );
 }
 
+type Logic = "any" | "all";
+/** Связка «любое» или «все» — одна на весь блок. */
+export function LogicChips(props: {
+  label: string;
+  value: Logic;
+  names: Record<Logic, string>;
+  onChange: (value: Logic) => void;
+}) {
+  return (
+    <span className="rl-chips rl-logic" role="group" aria-label={props.label}>
+      {(["any", "all"] as const).map((x) => (
+        <button
+          key={x}
+          type="button"
+          aria-pressed={x === props.value}
+          className={x === props.value ? "stchip on" : "stchip"}
+          onClick={() => props.onChange(x)}
+        >
+          <span className="stchip-lab">{props.names[x]}</span>
+        </button>
+      ))}
+    </span>
+  );
+}
+
 /** Чипы-фильтр со счётчиком. */
 export function FilterChips<T extends string>(props: {
   label: string;
@@ -123,10 +148,11 @@ export function FilterChips<T extends string>(props: {
 interface SwitchLineProps {
   label: string;
   hint: string;
+  title?: string;
   on: boolean;
   onChange: (on: boolean) => void;
 }
-export function SwitchLine({ label, hint, on, onChange }: SwitchLineProps) {
+export function SwitchLine({ label, hint, title, on, onChange }: SwitchLineProps) {
   const id = useId();
   return (
     <div className="ln ln-sw">
@@ -135,7 +161,7 @@ export function SwitchLine({ label, hint, on, onChange }: SwitchLineProps) {
         <br />
         <span className="sub">{hint}</span>
       </div>
-      <Switch on={on} labelId={id} onChange={() => onChange(!on)} />
+      <Switch on={on} labelId={id} {...(title !== undefined && { title })} onChange={() => onChange(!on)} />
     </div>
   );
 }
@@ -143,12 +169,14 @@ export function SwitchLine({ label, hint, on, onChange }: SwitchLineProps) {
 interface IconButtonProps {
   icon: IconName;
   label: string;
+  /** Подсказка, если она короче подписи */
+  tip?: string;
   disabled?: boolean;
   onClick: () => void;
 }
-export function IconButton({ icon, label, disabled, onClick }: IconButtonProps) {
+export function IconButton({ icon, label, tip = label, disabled, onClick }: IconButtonProps) {
   return (
-    <Button small className="btn-icon" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+    <Button small className="btn-icon" aria-label={label} title={tip} disabled={disabled} onClick={onClick}>
       <Icon name={icon} />
     </Button>
   );

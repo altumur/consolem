@@ -12,18 +12,16 @@ import { useManyMenu } from "./useManyMenu";
 import { useIdleNote, useTill } from "./idle";
 import { useRuleActions } from "./useRuleActions";
 import { openDialog, toggleMark, usePage, useView } from "./view";
-import { useIssueText } from "./words";
+import { useRuleIssue } from "./ruleIssue";
 
 const MODE_ICON: Record<RuleMode, IconName> = { off: "circle-pause", watch: "eye", work: "circle-play" };
 
 /** Состояние правила значком. */
 export function RuleIcon({ rule, size }: { rule: Rule; size?: number }) {
   const t = useT();
-  const issueText = useIssueText();
+  const issueOf = useRuleIssue();
   const bad = isBroken(rule);
-  const label = bad
-    ? t("rules.errorIs", { reason: issueText(rule.status?.reason ?? "") })
-    : t(`rules.mode.${modeOf(rule)}`);
+  const label = bad ? t("rules.errorIs", { reason: issueOf(rule) }) : t(`rules.mode.${modeOf(rule)}`);
   return (
     <span className="rl-ic" role="img" aria-label={label} title={label}>
       <Icon name={bad ? "triangle-alert" : MODE_ICON[modeOf(rule)]} size={size ?? 18} />
@@ -107,7 +105,7 @@ export function RuleRow({ rule, fires, now, title }: Props) {
   const marked = useView((s) => s.marked.has(rule.id));
   const pending = usePending(rule.id);
   const menu = useRuleMenu(rule, now);
-  const issueText = useIssueText();
+  const issueOf = useRuleIssue();
   const muted = isMuted(rule, now);
   const till = useTill();
   const idle = useIdleNote(now)(rule);
@@ -115,7 +113,7 @@ export function RuleRow({ rule, fires, now, title }: Props) {
   const last = fires?.find((f) => f.by !== "test");
   const mode = modeOf(rule);
   const tip = [
-    isBroken(rule) && `⚠ ${issueText(rule.status?.reason ?? "")}`,
+    isBroken(rule) && `⚠ ${issueOf(rule)}`,
     pending && t("rules.deleting"),
     mode === "watch" && t("rules.watchTip"),
     idle,

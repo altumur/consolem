@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { useIntl } from "react-intl";
 import type { Rule } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
@@ -6,58 +6,87 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { Icon } from "../../ui/Icon";
 import { isBroken, isMuted } from "./model";
 import { useLists } from "./queries";
+import { addDays, iso } from "./schedule/math";
 import { useRuleActions } from "./useRuleActions";
 import { usePage } from "./view";
-import { useIssueText } from "./words";
+import { useRuleIssue } from "./ruleIssue";
 
 /** Почему правило сейчас не действует и что с ним не так. */
 export function StatusBand({ rule, now }: { rule: Rule; now: number }) {
   const t = useT();
   const intl = useIntl();
   const { can } = useSystem();
-  const { modes } = useLists();
+  const { modes, current } = useLists();
   const { open } = usePage();
   const { unmute } = useRuleActions();
-  const issueText = useIssueText();
+  const issueOf = useRuleIssue();
   const { status, mute } = rule;
   const mode = status?.state === "off" ? modes.find((m) => m.id === status.modeId) : undefined;
   const link = (label: string, run: () => void) => (
-    <button type="button" className="lk lk-act" onClick={run}>
-      {label}
-    </button>
+    <>
+      {" · "}
+      <button type="button" className="lk lk-act" onClick={run}>
+        {label}
+      </button>
+    </>
   );
-  const parts: { id: string; text: ReactNode; action?: ReactNode }[] = [];
-  if (mute && isMuted(rule, now)) {
-    const until = intl.formatDate(mute.until, { dateStyle: "short", timeStyle: "short" });
+  /** «20:00», «20:00 завтра», «20:00 14 дек.» */
+  const when = (at: string) => {
+    const day = iso(new Date(at));
+    const time = intl.formatDate(at, { hour: "2-digit", minute: "2-digit" });
+    if (day === iso(new Date(now))) return time;
+    if (day === iso(addDays(new Date(now), 1))) return t("rules.tomorrow", { time });
+    return `${time} ${intl.formatDate(at, { day: "numeric", month: "short" })}`;
+  };
+  const mutedTill = (at: string) =>
+    iso(new Date(at)) === iso(new Date(now))
+      ? intl.formatDate(at, { hour: "2-digit", minute: "2-digit" })
+      : `${intl.formatDate(at, { day: "2-digit", month: "2-digit" })} ${intl.formatDate(at, { hour: "2-digit", minute: "2-digit" })}`;
+  const parts: { id: string; text: ReactNode }[] = [];
+  if (mute && isMuted(rule, now))
     parts.push({
       id: "mute",
-      text: t("rules.band.muted", { until, by: mute.by, reason: mute.reason || "—" }),
-      action: can("updateRules") && link(t("rules.band.unmute"), () => void unmute([rule.id])),
+      text: (
+        <>
+          {t("rules.band.mutedTill", { till: mutedTill(mute.until), by: mute.by, why: mute.reason || "none" })}
+          {can("updateRules") && link(t("rules.band.unmute"), () => void unmute([rule.id]))}
+        </>
+      ),
     });
-  }
   if (mode)
     parts.push({
       id: "mode",
-      text: t("rules.band.mode", { name: mode.name }),
-      action: link(t("rules.modes"), () => open({ type: "modes" })),
+      text: (
+        <>
+          {t("rules.band.modeOff", {
+            name: mode.name,
+            src: current?.until ? current.source : "none",
+            till: current?.until ? when(current.until) : "",
+          })}
+          {link(t("rules.modes"), () => open({ type: "modes" }))}
+        </>
+      ),
     });
   else if (status?.state === "off") parts.push({ id: "window", text: status.reason });
   return (
     <>
       {parts.length > 0 && (
         <div className="nt" role="status">
-          <Icon name="bell-off" /> {t("rules.band.idle")}
-          {parts.map((p) => (
-            <span key={p.id}>
-              {" "}
-              {p.text} {p.action}
-            </span>
+          <span className="rl-ic" aria-hidden="true">
+            <Icon name="bell-off" />
+          </span>{" "}
+          {t("rules.band.off")}{" "}
+          {parts.map((p, i) => (
+            <Fragment key={p.id}>
+              {i > 0 && "; "}
+              {p.text}
+            </Fragment>
           ))}
         </div>
       )}
       {isBroken(rule) && (
         <div className="nt err" role="status">
-          {issueText(status?.reason ?? "")}
+          {issueOf(rule)}
         </div>
       )}
     </>

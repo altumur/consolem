@@ -13,10 +13,12 @@ interface ScheduleSelectProps {
   ruleId: string | null;
   /** Подпись пустого выбора; нет — расписание обязательно */
   none?: string;
+  /** Без своей кнопки правки */
+  bare?: boolean;
   onChange: (id: string) => void;
 }
 /** Выбор расписания: своё, общие, встроенные; новое — прямо отсюда. */
-export function ScheduleSelect({ label, value, ruleId, none, onChange }: ScheduleSelectProps) {
+export function ScheduleSelect({ label, value, ruleId, none, bare = false, onChange }: ScheduleSelectProps) {
   const t = useT();
   const { can } = useSystem();
   const { schedules } = useLists();
@@ -75,7 +77,7 @@ export function ScheduleSelect({ label, value, ruleId, none, onChange }: Schedul
           </optgroup>
         )}
       </select>
-      {known && value && (
+      {known && value && !bare && (
         <button type="button" className="lk lk-act" onClick={() => setEditing(value)}>
           {t("rules.sch.edit")}
         </button>
