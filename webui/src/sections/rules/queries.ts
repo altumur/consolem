@@ -46,7 +46,8 @@ export function useLists() {
   const current = useQuery({ ...modeCurrentQuery, enabled: can("getModeCurrent") });
   return {
     rules: rules.data ?? [],
-    loading: rules.isPending || schedules.isLoading || groups.isLoading,
+    failed: rules.error ?? schedules.error,
+    loading: rules.isLoading || schedules.isLoading || groups.isLoading,
     schedules: schedules.data ?? [],
     groups: groups.data ?? [],
     modes: modes.data?.items ?? [],

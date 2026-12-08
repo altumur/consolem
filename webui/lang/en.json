@@ -4157,6 +4157,8 @@
   "rec.when.edge": "The source is the built-in storage. The time to pull recordings is set on its Replication tab.",
   "rec.when.hint": "The server pulls recordings only by a rule or by the Pull a period button.",
   "rec.when.warn": "After the mode change, the server deletes the recordings of the past period in this storage.",
+  "rules.absent": "{name} (not in this system)",
+  "rules.act.wall": "Show on video wall",
   "rules.actions": "Actions: {name}",
   "rules.add": "Rule",
   "rules.addCond": "Add condition",

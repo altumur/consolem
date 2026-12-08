@@ -142,6 +142,11 @@ export function RulePage({ rule }: { rule: Rule }) {
       </PageHead>
       <div className="sc">
         <StatusBand rule={rule} now={now} />
+        {words.absent(content).length > 0 && (
+          <div className="nt err" role="status">
+            {[...new Set(words.absent(content))].join(", ")}
+          </div>
+        )}
         {error?.place === "rule" && (
           <div className="nt err" role="alert">
             {error.text}
