@@ -103,7 +103,11 @@ function AddForm({
   const [values, setValues] = useState(() => defaults(schemaOf(kinds[0] ?? "")));
   const [errors, setErrors] = useState<readonly ProblemError[]>([]);
   const [busy, setBusy] = useState(false);
-  const [create] = useState(() => createAction<UnitsCreateRequest, UnitsCreateResult>((body) => createUnits(body)));
+  // Камеру с записью по движению добавляют и здесь: правило ей заводит сервер
+  const rules = system.feature("autoRules") ? { autoRules: true } : undefined;
+  const [create] = useState(() =>
+    createAction<UnitsCreateRequest, UnitsCreateResult>((body) => createUnits(body, rules)),
+  );
   const domainId = parent.domainId ?? (isOf(system, parent.kind, "core.domain/1") ? parent.uid : null);
   const isRoot = (k: string) => system.kinds.get(k)?.createParents?.includes(parent.kind) === false;
   const submit = async () => {

@@ -10,7 +10,7 @@ import { useNav } from "../core/nav/nav";
 import { refKey } from "./branchReader";
 import { groupId, treeShape } from "./shape";
 import { setOpen, treeState } from "./treeState";
-import type { useTreeView } from "./useTree";
+import { useTreeView } from "./useTree";
 
 const NO_NAMES = { nofolder: "", unalloc: "", svcs: "", norec: "", asnet: "", asbare: "", unlinked: "" };
 
@@ -57,6 +57,22 @@ export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
   );
 
   return { pinned, wish, show };
+}
+
+/** Раскрыть пути ко всем объектам, которые этот срез показывает. */
+export function useShowAll() {
+  const system = useSystem();
+  const { slice, group, view } = useTreeView();
+  return async (ids: readonly string[]) => {
+    const layout = layoutOf(slice, group);
+    const { items } = await getTreePaths({ layout, ids: ids.slice(0, system.limits.idsMax).join(",") }).catch(() => ({
+      items: [],
+    }));
+    const chains = items.flatMap((i) => i.chains).filter((c) => c.length > 0 && isLaidOut(system, c, layout));
+    const { open, pins } = waysTo(system, chains, layout);
+    setOpen(view, open, true);
+    treeState.setState((s) => ({ pinned: new Map([...s.pinned, ...pins]), wish: s.wish + 1 }));
+  };
 }
 
 function viewsFrom({ slices, layouts, kinds }: System, slice: SliceId, group: Grouping) {

@@ -66,6 +66,9 @@ export function Position({
       >
         {t("tpl.initialBlocks")}
       </button>
+      <p className="xp-sr" aria-live="polite">
+        {t("tpl.position", { x: t(`tpl.box.${selected}`), ...box })}
+      </p>
       <p className="sub xp-howto">
         {t(selected === "watermark" ? "tpl.ofFrame" : "tpl.ofPage")} {t("tpl.howTo")}
       </p>

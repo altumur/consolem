@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
+import { useKept } from "../../../core/kept";
 import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { Button } from "../../../ui/Button";
@@ -16,7 +17,7 @@ import { useTemplate, type Editing } from "./useTemplate";
 /** Шаблон PDF: у каждого домена свой. */
 export function TemplatePage() {
   const domains = useShownDomains();
-  const [chosen, setChosen] = useState("");
+  const [chosen, setChosen] = useKept("tpl.domain", "");
   const domain = domains.find((d) => d.uid === chosen) ?? domains.find((d) => !isOffline(d)) ?? domains[0];
   return domain ? <DomainTemplate key={domain.uid} domain={domain} domains={domains} onDomain={setChosen} /> : null;
 }

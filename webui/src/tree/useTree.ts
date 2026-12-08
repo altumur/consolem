@@ -11,6 +11,7 @@ import { createBranchReader } from "./branchReader";
 import { kindRows } from "./detectors/kindRows";
 import { useDetectorKind, useDetectors } from "./detectors/useDetectors";
 import { gpuModel, useGpuCameras } from "./gpu";
+import { moveNodes, useMoved } from "./movedUnits";
 import { buildRows, type Pinned } from "./rows";
 import { treeShape } from "./shape";
 import { ALL_SLICES, isOpen, treeState } from "./treeState";
@@ -40,7 +41,9 @@ export function useTreeRows({ slice, group, view }: ReturnType<typeof useTreeVie
   const client = useQueryClient();
   const system = useSystem();
   const [reader] = useState(() => createBranchReader(client));
-  const branches = useSyncExternalStore(reader.subscribe, reader.get);
+  const read = useSyncExternalStore(reader.subscribe, reader.get);
+  const moved = useMoved();
+  const branches = useMemo(() => moveNodes(read, moved), [read, moved]);
   const saved = useStore(treeState, (s) => s.open[view]);
   const domain = useDomainChoice();
   const areas = useDomains().data;

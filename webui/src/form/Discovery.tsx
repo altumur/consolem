@@ -51,12 +51,15 @@ export function Discovery({ unit, kind, action }: { unit: Unit; kind: UnitKind; 
   const label = useText();
   const problemText = useProblemText();
   const client = useQueryClient();
-  const { kinds } = useSystem();
+  const { kinds, feature } = useSystem();
   const [busy, setBusy] = useState<"find" | "add" | null>(null);
   const [found, setFound] = useState<Found | null>(null);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState("");
-  const [create] = useState(() => createAction<UnitsCreateRequest, UnitsCreateResult>((body) => createUnits(body)));
+  const rules = feature("autoRules") ? { autoRules: true } : undefined;
+  const [create] = useState(() =>
+    createAction<UnitsCreateRequest, UnitsCreateResult>((body) => createUnits(body, rules)),
+  );
   const child = kind.children?.[0] ?? "";
   const fits = ({ vendor, model, firmware, ip, mac }: Item) =>
     matches(query, ...[vendor, model, firmware, ip, mac].map(text));

@@ -6,7 +6,7 @@ import { BrowseAnyServer } from "../../form/files/AskServer";
 import { Control } from "./Controls";
 import { OptionRow } from "./OptionRow";
 import { SETTINGS, type Setting } from "./settings";
-import { isOffline, usePolicy, useSave, useShownDomains } from "./useSettings";
+import { isOffline, usePolicy, useSave, useSaving, useShownDomains } from "./useSettings";
 import { useSettingText } from "./useSettingText";
 import { same, valueOf } from "./values";
 
@@ -17,7 +17,8 @@ export function SettingRow({ setting, flash }: { setting: Setting; flash: boolea
   const textOf = useSettingText();
   const policy = usePolicy();
   const domains = useShownDomains();
-  const save = useSave();
+  const save = useSave(setting.id);
+  const saving = useSaving(setting.id);
   const online = domains.filter((d) => !isOffline(d));
   const offline = domains.filter(isOffline);
   const read = (d: Unit) => valueOf(setting, d, policy);
@@ -25,7 +26,9 @@ export function SettingRow({ setting, flash }: { setting: Setting; flash: boolea
   const value = first ? read(first) : domains[0] && read(domains[0]);
   const differs = !setting.policy && online.some((d) => !same(read(d), value));
   // Политика одна на систему: домен без связи ей не мешает
-  const readOnly = setting.policy ? !can("patchAccessPolicy") : !can("patchUnit") || !first;
+  const closed = setting.policy ? !can("patchAccessPolicy") : !can("patchUnit") || !first;
+  // Переключатель ждёт ответа сервера: второй щелчок записал бы то же ещё раз
+  const readOnly = closed || (saving && setting.control.type === "bool");
   const set = (targets: readonly Unit[]) => (next: unknown) => {
     const where = setting.policy
       ? t("opt.wholeSystem")

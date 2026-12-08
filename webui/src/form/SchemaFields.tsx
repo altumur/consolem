@@ -81,7 +81,7 @@ export function UnitField({
       value={value === undefined && byDefault ? schema.default : value}
       readOnly={locked || isReadOnly(schema) || (unit.writable !== undefined && !unit.writable.includes(top))}
       required={parent.required?.includes(name) ?? false}
-      error={error && errorText(error)}
+      error={error && t("field.error", { label: label ?? fieldText.label(name, schema), why: errorText(error) })}
       secretSet={unit.secrets?.[name] === true}
       inherited={origin && t(`field.inherited.${origin.from}`)}
       resets={bound === undefined ? undefined : fieldText.label(bound, parent.properties?.[bound])}

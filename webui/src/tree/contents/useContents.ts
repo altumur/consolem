@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { getTreeChildren, listUnits } from "../../core/api/gen/contract";
 import type { ListUnitsParams, TreeNode } from "../../core/api/gen/contract.schemas";
+import type { Draft } from "../../core/draft/draft";
 import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
 import { isOf } from "../../core/kinds/abilities";
@@ -9,6 +10,8 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { allUnits } from "../../core/units/lists";
 import { branchQuery, unitNode } from "../../core/units/queries";
 import { useNames } from "../../form/RefField";
+import { useMoved, withMoved } from "../movedUnits";
+import { groupId } from "../shape";
 import { itemOf, type Item } from "./items";
 
 /** Откуда строки: папка или корень домена; «Без папки»; отбор объектов. */
@@ -63,7 +66,9 @@ export function useContents(source: Source) {
     : units
       ? listed.data?.pages.flatMap((p) => p.items.map((u) => ({ node: unitNode(u), at: u.folders?.[0] ?? null })))
       : direct.data?.pages.flatMap((p) => p.items.map((node) => ({ node, at: branch })));
-  const shown = found?.filter(({ node }) => source.type === "units" || !isService(system, node.kind));
+  const moved = useMoved();
+  const here = found && withDrafts(source, found, moved);
+  const shown = here?.filter(({ node }) => source.type === "units" || !isService(system, node.kind));
   const servers = [...new Set(shown?.map(({ node }) => node.unit?.brief?.["serverId"]))].filter(
     (id) => typeof id === "string",
   );
@@ -87,6 +92,25 @@ export function useContents(source: Source) {
 function unitsOf(source: Source): ListUnitsParams | null {
   if (source.type === "units") return source.params;
   return source.type === "nofolder" ? { domainId: source.domainId, noFolder: true } : null;
+}
+/** Объекты, которые черновик переложил: из этой папки или в неё. */
+function withDrafts(source: Source, found: Found[], moved: readonly Draft[]): Found[] {
+  if (source.type === "units" || !moved.length) return found;
+  const nofolder = source.type === "nofolder";
+  // Со всеми вложенными: строки своих папок, новые — только у самой папки
+  const places = nofolder
+    ? [groupId("nofolder", source.domainId)]
+    : [...new Set([source.id, ...found.flatMap((f) => f.at ?? [])])];
+  const at = (place: string) => (nofolder ? null : place);
+  const own = places.flatMap((place) =>
+    withMoved(
+      place,
+      found.filter((f) => f.at === at(place)).map((f) => f.node),
+      moved,
+    ).map((node) => ({ node, at: at(place) })),
+  );
+  const loose = nofolder ? [] : found.filter((f) => f.at === null);
+  return uniq([...own, ...loose]) ?? [];
 }
 // Службы — в своей группе, а не в «Без папки»
 const isService = ({ kinds }: System, kind: string) =>

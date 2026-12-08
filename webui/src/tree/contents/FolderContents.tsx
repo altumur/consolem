@@ -7,7 +7,7 @@ import { deviceKinds } from "../../form/add/device";
 import { openAddWizard } from "../../form/add/store";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
-import { useFolderMove } from "../FolderDialog";
+import { useFolderRemove } from "../FolderDialog";
 import { groupId } from "../shape";
 import { tasks, useTasks } from "../unitTasks";
 import { itemOf, type Item } from "./items";
@@ -32,7 +32,7 @@ export function FolderContents({ of, uid, name, domainId, up }: Props) {
   const system = useSystem();
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
-  const move = useFolderMove();
+  const removeFrom = useFolderRemove();
   const [nested, setNested] = useKept("fld.nested", false, uid);
   const adding = useTasks((s) => s.addingIn === uid);
   const setAdding = (on: boolean) => tasks.setState({ addingIn: on ? uid : null });
@@ -58,11 +58,8 @@ export function FolderContents({ of, uid, name, domainId, up }: Props) {
       {t(of === "domain" ? "contents.addFolder" : "contents.addSubfolder")}
     </Button>
   );
-  const remove = async (selected: readonly Item[]) => {
-    for (const folder of new Set(selected.flatMap((i) => i.at ?? [])))
-      await move({ ids: selected.filter((i) => i.at === folder).map((i) => i.node.id), how: "remove" }, folder);
-    read.retry();
-  };
+  const remove = (list: readonly Item[]) =>
+    void removeFrom(new Map(list.flatMap(({ node, at }) => (at === null ? [] : [[node.id, at]]))));
 
   if (read.error && !items?.length)
     return (
@@ -138,7 +135,7 @@ export function FolderContents({ of, uid, name, domainId, up }: Props) {
                 />
               )
             }
-            bar={(selected) => <SelectedBar selected={selected} of={of} onRemove={(list) => void remove(list)} />}
+            bar={(selected) => <SelectedBar selected={selected} of={of} onRemove={remove} />}
           />
         </div>
       </div>

@@ -22,6 +22,7 @@ import { nodePlace } from "../core/nav/usualTab";
 import { useDomains } from "../core/domain/domain";
 import { useWatch } from "../core/units/Live";
 import { Favorites } from "./Favorites";
+import { useReadKnown } from "./useKnown";
 import { useStar } from "./useStar";
 import { chooseKind, useKindChoice } from "./detectors/kindChoice";
 import { kindOfRow, kindRowId } from "./detectors/kindRows";
@@ -54,6 +55,7 @@ export function Tree({ note }: { note?: ReactNode }) {
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
   const star = useStar();
+  useReadKnown();
   const reveal = useReveal(tree);
   const whole = useTreeRows(tree, reveal.pinned);
   const found = useFound(tree);

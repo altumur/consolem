@@ -72,9 +72,13 @@ function createNav(win: Pick<Window, "history" | "location" | "addEventListener"
   }));
   store.subscribe(({ place }, before) => {
     if (place === before.place) return;
-    // Окно события журнала само снова не открывается
-    const left = { ...before.place };
-    delete left.event;
+    // То же место, а не копия: карточка выборки открыта поверх него
+    let left = before.place;
+    if (left.event !== undefined) {
+      // Окно события журнала само снова не открывается
+      left = { ...left };
+      delete left.event;
+    }
     store.setState({ last: { ...before.last, [left.app]: left } });
   });
   // Уйти нельзя без ответа: переход ждёт его
