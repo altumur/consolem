@@ -1201,7 +1201,7 @@
  "changes": [
   {
    "version": "1.16",
-   "what": "Мастер создания детекторов (прототип 145; пробелы F138, F142, F152, F387): значение analyticsKind vehicleRR (распознавание ТС RR; поле countries у детектора номеров и vehicleRR, событие vehicle.recognized) и необязательное поле ruleParams — настройки правила ONVIF Profile M по ruleSchema шаблона камеры (notProfileM у другого детектора). Нет поля — как раньше. Контракт не меняется"
+   "what": "Мастер создания детекторов (прототип 147; пробелы F138, F142, F152, F387): значение analyticsKind vehicleRR (распознавание ТС RR; поле countries у детектора номеров и vehicleRR, событие vehicle.recognized) и необязательное поле ruleParams — настройки правила ONVIF Profile M по ruleSchema шаблона камеры (notProfileM у другого детектора). Нет поля — как раньше. Контракт не меняется"
   },
   {
    "version": "1.15",

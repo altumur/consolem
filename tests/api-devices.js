@@ -2607,7 +2607,7 @@
   }, { needs: ["createUnits", "patchUnit", "deleteUnit", "kind:acfa_zone", "kind:acfa_zonegroup"], layer: "profile:vms.acs/1", since: "1.2" });
 
 
-  // С профиля vms.camera/1 1.17 (мастер создания детекторов, прототип 145): detectorLimits — сколько одинаковых детекторов на потоке
+  // С профиля vms.camera/1 1.17 (мастер создания детекторов, прототип 147): detectorLimits — сколько одинаковых детекторов на потоке
   // камеры. Одинаковые серверные — тот же detectorKind и analyticsKind и тот же поток; встроенные — тот же template
   const limitCams = async (env) => (await env.pages("/units?kind=camera&limit=1000")).filter((u) => (u.properties.detectorLimits || []).length);
   const sameDets = async (env, c, match) => (await env.list(`/units?parentId=${c.uid}&kind=det`)).filter((d) => match(d.properties));

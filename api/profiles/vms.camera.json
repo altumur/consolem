@@ -1103,7 +1103,7 @@
  "changes": [
   {
    "version": "1.17",
-   "what": "Мастер создания детекторов (прототип 145; пробелы F138, F142, F152, F387): detectorLimits — сколько одинаковых детекторов можно на потоке камеры (409 BUSY, params.reason limit, max, with); у detectorOptions[] — profileM и ruleSchema (правило ONVIF Profile M и схема его настроек) и serverConflicts (серверные детекторы, с которыми встроенный не работает; 409 BUSY, reason incompatible). Только добавлено: нет поля — как раньше. Контракт не меняется"
+   "what": "Мастер создания детекторов (прототип 147; пробелы F138, F142, F152, F387): detectorLimits — сколько одинаковых детекторов можно на потоке камеры (409 BUSY, params.reason limit, max, with); у detectorOptions[] — profileM и ruleSchema (правило ONVIF Profile M и схема его настроек) и serverConflicts (серверные детекторы, с которыми встроенный не работает; 409 BUSY, reason incompatible). Только добавлено: нет поля — как раньше. Контракт не меняется"
   },
   {
    "version": "1.16",

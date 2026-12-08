@@ -499,7 +499,7 @@ function kindsRefApply(){
   const det=[...new Set([...KINDS.values()].filter(k=>(k.implements||[]).includes("vms.detector/1")).flatMap(k=>k.schema?.properties?.detectorKind?.enum||[]))];
   if(det.length)refDetKindsSet(det);
   // Виды серверных детекторов объявляет сервер. other — вид вне перечня: без шаблона камеры у него нет подписи
-  // Прототип 145 (C25, D5): значение, которого DET_KIND_RU не знает, получает подпись из x-enum-labels схемы вида, а не код
+  // Прототип 147 (C25, D5): значение, которого DET_KIND_RU не знает, получает подпись из x-enum-labels схемы вида, а не код
   const kl=Object.assign({},...[...KINDS.values()].filter(k=>(k.implements||[]).includes("vms.detector/1")).map(k=>k.schema?.properties?.detectorKind?.["x-enum-labels"]||{}));
   refDetKinds.forEach(k=>{
     const l=kl[k],t=typeof l==="string"?l:l?.text||l?.key;
@@ -1098,7 +1098,7 @@ function canDeleteKind(kind){return can("deleteUnit")&&(!KINDS.size||kindsLike(k
 const SF_WIDGETS=new Set(["text","textarea","switch","select","multiselect","number","password","ref","schedule","file","polygon","line","point","mask"]);
 // Поля — геометрия и прочие массивы чисел: правятся текстом JSON
 const SF_JSON=new Set(["polygon","line","point"]);
-// Прототип 145: dcf — свойства вида в мастере «Добавить детекторы», dcr — настройки правила ONVIF Profile M там же
+// Прототип 147: dcf — свойства вида в мастере «Добавить детекторы», dcr — настройки правила ONVIF Profile M там же
 const SF_ATTR={card:"sf",xcard:"sf",wiz:"sw",act:"ap",rule:"rp",drv:"sd",mdl:"sm",dcf:"sx",dcr:"sy",dwr:"sz"};
 const SF_MAIN="Основные",SF_GROUP="Параметры";
 // Ошибки проверки по объектам: uid → {поле: текст}; снимаются правкой поля

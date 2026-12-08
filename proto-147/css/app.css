@@ -4095,7 +4095,7 @@ body:has(.ttu) #tst:not(.in-fs){bottom:144px}
 .spk-add{margin-top:10px}
 .spk-add-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px}
 .spk-add-row input{flex:1 1 280px;min-width:0}
-/* Прототип 145: шаг «Что создать» — под столбцами видов поток камеры и повтор. Поле в одну строку, подсказка переключателя ниже (docs/design-rules.md, раздел 1) */
+/* Прототип 147: шаг «Что создать» — под столбцами видов поток камеры и повтор. Поле в одну строку, подсказка переключателя ниже (docs/design-rules.md, раздел 1) */
 .dc-wo{flex:none;display:flex;flex-direction:column;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--ln)}
 .dc-wo-f{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
 .dc-wo-f label{margin:0}
