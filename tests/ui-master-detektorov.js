@@ -52,9 +52,17 @@ UiCheck(async ({ ok, until }) => {
   ok(await pickKind(tplMotion.o.name), "строка встроенного «" + tplMotion.o.name + "» есть");
   ok(!sel(), "у встроенного вида поля потока нет");
   ok(/Встроенный детектор работает на камере\. Поток выбирать не нужно\./.test(box().querySelector(".dc-wo")?.textContent || ""), "вместо поля — текст про встроенный детектор");
-  // Предел вида 1 — переключателя нет (вид «Оставленный предмет» не назван в detectorLimits камер)
-  await pickKind("Оставленный предмет");
+  // Предел вида 1 — переключателя нет: мастер для одной камеры, где detectorLimits называет «Оставленный предмет» с max 1
+  dcDrop(); closeBulkModal(); localStorage.removeItem(KEY);
+  detCreateOpen(CAM("30000013").id);
+  await until(() => dc && dc.ready);
+  await wait(50);
+  ok(await pickKind("Оставленный предмет"), "строка «Оставленный предмет» есть в мастере камеры");
   ok(!box().querySelector(".dc-wo .sw"), "у вида с пределом 1 переключателя повтора нет");
+  // Камера без detectorLimits — предела нет, как на сервере: в общем мастере переключатель есть
+  await reopen();
+  await pickKind("Оставленный предмет");
+  ok(!!box().querySelector(".dc-wo .sw"), "камеры без detectorLimits — предела нет, переключатель есть");
   await pickKind("Движение");
   const sw = () => box().querySelector(".dc-wo .sw");
   ok(!!sw() && sw().getAttribute("aria-checked") === "false", "у вида с пределом больше 1 переключатель есть и выключен");

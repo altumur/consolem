@@ -340,15 +340,16 @@ function dcStreamOpts(){
   const c=dcScopeCams().find(x=>(x.streams?.length||0)>1);
   return c?c.streams.map((s,i)=>[i,i18n(s.name||s.id)]):[];
 }
-// Предел одинаковых детекторов на потоке камеры: строка detectorLimits камеры. Вида нет в списке или поля нет — один; 0 — без предела
+// Предел одинаковых детекторов на потоке камеры: строка detectorLimits камеры. Вида нет в списке или поля нет — без предела, как на сервере; 0 — тоже без предела
 function dcLimit(cam,key){
   const l=(cam.detectorLimits||[]).find(x=>key.startsWith("t:")?x.template===key.slice(2):key.startsWith("a:")?x.analyticsKind===key.slice(2):x.detectorKind===DET_KIND_CODE[key.slice(2)]&&!x.analyticsKind&&!x.template);
-  return l?l.max:1;
+  return l?l.max:0;
 }
-// Переключатель повтора виден, когда камера сообщила предел выбранного вида, и он не равен одному. Считается один раз за отрисовку
+// Переключатель повтора виден, когда хотя бы одна камера разрешает больше одного такого детектора. Нет поля или строки — предела нет (0).
+// Считается один раз за отрисовку
 function dcAgainShown(){
   const key=[...dc.items][0];
-  return!!key&&dcScopeCams().some(c=>Array.isArray(c.detectorLimits)&&dcLimit(c,key)!==1);
+  return!!key&&dcScopeCams().some(c=>dcLimit(c,key)!==1);
 }
 function dcAgainOn(){return!!dc?.again&&!!dc._ag}
 function dcAgain(){dc.again=!dc.again;renderDetCreate()}
@@ -1000,7 +1001,7 @@ function dcWhatOptsHtml(){
     if(so.length)out+=`<div class="dc-wo-f"><label for="dcStream">${i18n("Поток камеры")}</label><select id="dcStream" ${onEv("change",["dcStreamSet",onEv.value])}>${so.map(([i,nm])=>`<option value="${i}" ${i===(dc.streamNo||0)?"selected":""}>${escHtml(nm)}</option>`).join("")}</select><small class="sub cs-hint">${i18n("Детектор разбирает этот поток. Второй поток меньше: нагрузка на сервер ниже.")}</small></div>`;
   }
   if(dc._ag){
-    const lims=dcScopeCams().map(c=>dcLimit(c,key)).filter(m=>m!==1),max=lims.includes(0)?0:Math.max(...lims);
+    const lims=dcScopeCams().map(c=>dcLimit(c,key)).filter(m=>m>1),max=lims.length?Math.max(...lims):0;
     out+=`<div class="dc-wo-sw"><div class="ln ln-sw"><div>${i18n("Создать ещё один, если такой детектор уже есть")}</div><div class="sw ${dc.again?"on":""}" role="switch" tabindex="0" aria-checked="${!!dc.again}" ${onEv("click",["dcAgain"])}></div></div><small class="sub cs-hint">${max?i18n("Сервер разрешает до {n} таких детекторов на поток камеры.").replace("{n}",max):i18n("Сервер разрешает сколько угодно таких детекторов на поток камеры.")}</small></div>`;
   }
   return out?`<div class="dc-wo">${out}</div>`:"";
