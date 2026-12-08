@@ -53,7 +53,8 @@ export function treeShape(
     const category = kinds.get(node.kind)?.["x-ui-category"];
     // Хранилища и незнакомые виды: срез «ОПС/СКД» их не показывает
     if (!category?.length) return slice !== "acfa" && (slice !== "cam" || !is(node, "vms.archive/1"));
-    const own = category.filter((c) => !c.subtype || c.subtype === node.unit?.subtype);
+    // У шага пути нет данных объекта: подвид неизвестен
+    const own = category.filter((c) => !c.subtype || !node.unit || c.subtype === node.unit.subtype);
     return own.some((c) => views.includes(c.view));
   }
 
