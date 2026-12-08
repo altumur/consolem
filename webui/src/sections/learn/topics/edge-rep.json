@@ -10,7 +10,7 @@
       {
         "ru": "Встроенное хранилище — это карта памяти камеры или диск регистратора. Все хранилища видны в срезе «Хранилища». Выберем его.",
         "en": "Built-in storage is the memory card of a camera or the disk of a recorder. All storages are shown in the “Storages” slice. Select it.",
-        "at": "css:#aside > button Хранилища",
+        "at": "css:#aside > text Хранилища",
         "do": "click"
       },
       {
