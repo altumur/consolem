@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { runKindAction } from "../../core/api/gen/contract";
+import { runKind } from "../../core/ops/kindAction";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
 import { parseTargets, type Targets } from "../../form/add/addresses";
@@ -17,7 +17,7 @@ export function Addresses({ kind, onFound }: { kind: string; onFound: (found: Pr
   const [parsed, setParsed] = useState<Targets | null>(null);
   const probe = useMutation({
     mutationFn: async (targets: Targets["targets"]) => {
-      const { result } = await runKindAction(kind, "probe", { params: { targets } });
+      const { result } = await runKind(kind, "probe", { params: { targets } });
       return readProbed(result);
     },
     onSuccess: onFound,

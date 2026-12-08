@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { runKindAction } from "../../core/api/gen/contract";
+import { runKind } from "../../core/ops/kindAction";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
 import { useSystem } from "../../core/kinds/SystemProvider";
@@ -15,7 +15,7 @@ export function useProbe(device: Device, onModel: (model: string) => void) {
     mutationFn: () => {
       const { ip, vendor, login, password } = device;
       const params = { ip, port: Number(device.port), vendor, ...(login && { login }), ...(password && { password }) };
-      return runKindAction(device.kind, "probe", { params });
+      return runKind(device.kind, "probe", { params });
     },
     onSuccess: ({ result }) => {
       const model = result["model"];

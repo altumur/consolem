@@ -1,5 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { runKindAction, runUnitAction } from "../../core/api/gen/contract";
+import { runUnitAction } from "../../core/api/gen/contract";
+import { runKind } from "../../core/ops/kindAction";
 import { ApiError } from "../../core/api/problem";
 import { isNet, nasRoot, parentPath, samePath } from "./paths";
 
@@ -41,7 +42,7 @@ async function readPage(ask: Ask, cursor: string | null): Promise<Page> {
   const { source, path, q, only, login, password } = ask;
   const key = { login, ...(password && { password }) };
   if (source.nas) {
-    const { result } = await runKindAction(source.nas.kind, "listFolders", {
+    const { result } = await runKind(source.nas.kind, "listFolders", {
       params: { disk: path, ...key, ...(source.serverId !== null && { serverId: source.serverId }) },
     });
     const found = (result["items"] as FileItem[]).filter((f) => f.name.toLowerCase().includes(q.toLowerCase()));

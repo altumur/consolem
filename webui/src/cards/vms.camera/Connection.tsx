@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import { runKindAction } from "../../core/api/gen/contract";
+import { runKind } from "../../core/ops/kindAction";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { same, shown } from "../../core/draft/draft";
 import { editUnit, useDrafts } from "../../core/draft/drafts";
@@ -181,7 +181,7 @@ function useProbe(unit: Unit): (() => Promise<void>) | null {
       return;
     }
     try {
-      const { result } = await runKindAction(unit.kind, "probe", {
+      const { result } = await runKind(unit.kind, "probe", {
         params: { ip, vendor, port: Number(get("port")) || 80, ...(login && { login }), ...(password && { password }) },
       });
       const model = string(result["model"]);

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useDeferredValue } from "react";
-import { runKindAction } from "../../core/api/gen/contract";
+import { runKind } from "../../core/ops/kindAction";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { nasProblem, str, type VolumePlace, type VolumeProps } from "./volume";
 
@@ -49,8 +49,7 @@ export function useFound(place: VolumePlace, path: string, nas: VolumeProps, on:
     enabled: can && ready,
     gcTime: 0,
     retry: false,
-    queryFn: async () =>
-      (await runKindAction(place.kind, "findVolumes", { params: asked })).result["items"] as FoundVolume[],
+    queryFn: async () => (await runKind(place.kind, "findVolumes", { params: asked })).result["items"] as FoundVolume[],
   });
   const all = ready ? (found.data ?? []) : [];
   const type = place.object ? "object" : "block";

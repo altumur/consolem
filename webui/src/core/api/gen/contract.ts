@@ -3,7 +3,7 @@
  * Do not edit manually.
  * Конфигуратор — API
  * Контракт конфигуратора: всё, что интерфейс читает и меняет. Источник истины: встроенный сервер прототипа (api/server.js) и бэкенд отвечают по нему. Договорённости — api/README.md: версии записей (ETag / If-Match, 428, 412), ошибки application/problem+json с машинным code, групповые операции с частичным успехом и idempotencyKey, поток событий SSE. Система может поддерживать не весь контракт: что она умеет — GET /reference → capabilities; остальные операции отвечают 404 NO_ROUTE, неподдержанные виды устройств и настройки — 422 NOT_SUPPORTED. Операции с тегом test-support есть только на тестовом стенде. Форма работает с одним адресом входа, другой — только если этот недоступен. Список операций, откат и память idempotencyKey у каждого адреса свои: после 5xx и смены адреса запись сперва перечитывается. Версия одной записи на разных адресах может отличаться: 412 и перечитывание. У изменений чужого кластера at — время, когда их увидели.
- * OpenAPI spec version: 0.71.0
+ * OpenAPI spec version: 0.72.0
  */
 import type {
   Access,
@@ -3272,14 +3272,14 @@ export const getRunKindActionUrl = (kind: string,
 }
 
 /**
- * Команда с scope kind (ActionDescriptor.scope): объекта ещё нет — определить модель камеры или регистратора, опросить адреса серверов, проверить подключение хранилища до создания. Параметры — по ActionDescriptor.params, ошибка — field /params/…. Вида нет, команды у вида нет или она только объекта (scope без kind) — 404 NOT_FOUND. Право — ActionDescriptor.right, как у команды объекта
+ * Команда с scope kind (ActionDescriptor.scope): объекта ещё нет — определить модель камеры или регистратора, опросить адреса серверов, проверить подключение хранилища до создания. Параметры — по ActionDescriptor.params, ошибка — field /params/…. Вида нет, команды у вида нет или она только объекта (scope без kind) — 404 NOT_FOUND. Право — ActionDescriptor.right, как у команды объекта. С 0.72.0: команда с execution longRunning — 202 с операцией из одного шага (targetId и kind — код вида); итог — OperationItem.result, когда шаг выполнен. Операцию не откатить (revertible false); retry-failed повторяет шаг. Право и параметры сервер проверяет и до операции (403, 422), и на шаге. Отказ команды на шаге — код шага (fail), params.field — тот же указатель, что у отказа instant-команды
  * @summary Команда вида без объекта
  */
 export const runKindAction = async (kind: string,
     action: string,
-    unitActionRequest?: UnitActionRequest, options?: Parameters<typeof send>[1]): Promise<KindActionResult> => {
+    unitActionRequest?: UnitActionRequest, options?: Parameters<typeof send>[1]): Promise<KindActionResult | Operation> => {
 
-  return send<KindActionResult>(getRunKindActionUrl(kind,action),
+  return send<KindActionResult | Operation>(getRunKindActionUrl(kind,action),
   {
     ...options,
     ...jsonRequestOptions('POST', unitActionRequest, options?.headers)

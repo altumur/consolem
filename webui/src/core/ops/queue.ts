@@ -70,8 +70,19 @@ export async function track(
 }
 /** Показать операцию и следить за ней до конца. */
 export async function showJob(job: Job, pause = 400, read: Read = getOperation): Promise<Operation> {
-  let op = job.operation;
   queue.setState({ job, hushed: new Set() });
+  return untilDone(job.operation, pause, read, (operation) => {
+    if (queue.getState().job?.operation.id === operation.id) queue.setState({ job: { ...job, operation } });
+  });
+}
+/** Дождаться конца операции. */
+export async function untilDone(
+  start: Operation,
+  pause = 400,
+  read: Read = getOperation,
+  onStep?: (operation: Operation) => void,
+): Promise<Operation> {
+  let op = start;
   // Обрыв связи операцию не прерывает: спрашиваем снова, но не бесконечно
   let misses = 0;
   while (op.state !== "done") {
@@ -83,7 +94,7 @@ export async function showJob(job: Job, pause = 400, read: Read = getOperation):
       if (++misses > 5) throw e;
       continue;
     }
-    if (queue.getState().job?.operation.id === op.id) queue.setState({ job: { ...job, operation: op } });
+    onStep?.(op);
   }
   return op;
 }

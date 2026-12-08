@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { createAction } from "../../../core/api/action";
-import { createUnits, runKindAction } from "../../../core/api/gen/contract";
+import { createUnits } from "../../../core/api/gen/contract";
+import { runKind } from "../../../core/ops/kindAction";
 import type { UnitsCreateRequest, UnitsCreateResult } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
@@ -154,7 +155,7 @@ function Window({ draft, onDrop }: { draft: ArchiveDraft; onDrop: () => void }) 
     setBusy(true);
     try {
       const [child] = archive.item().children;
-      const { result } = await runKindAction(draft.kind, "check", {
+      const { result } = await runKind(draft.kind, "check", {
         params: {
           provider: archive.provider,
           volume: checkSpec(system, draft.kind, { ...child?.properties, name: child?.name }),

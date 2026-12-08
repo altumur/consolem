@@ -3,7 +3,7 @@
  * Do not edit manually.
  * Конфигуратор — API
  * Контракт конфигуратора: всё, что интерфейс читает и меняет. Источник истины: встроенный сервер прототипа (api/server.js) и бэкенд отвечают по нему. Договорённости — api/README.md: версии записей (ETag / If-Match, 428, 412), ошибки application/problem+json с машинным code, групповые операции с частичным успехом и idempotencyKey, поток событий SSE. Система может поддерживать не весь контракт: что она умеет — GET /reference → capabilities; остальные операции отвечают 404 NO_ROUTE, неподдержанные виды устройств и настройки — 422 NOT_SUPPORTED. Операции с тегом test-support есть только на тестовом стенде. Форма работает с одним адресом входа, другой — только если этот недоступен. Список операций, откат и память idempotencyKey у каждого адреса свои: после 5xx и смены адреса запись сперва перечитывается. Версия одной записи на разных адресах может отличаться: 412 и перечитывание. У изменений чужого кластера at — время, когда их увидели.
- * OpenAPI spec version: 0.71.0
+ * OpenAPI spec version: 0.72.0
  */
 /**
  * Подстановки к тексту ошибки: имя, число, лимит. Причина отказа — params.reason (notLast у отката, starting у 503 прогрева); при 503 — params.retryAfter, секунды, как заголовок Retry-After (с 0.51.0)
@@ -2515,6 +2515,11 @@ export const OperationItemWaitsFor = {
 } as const;
 
 /**
+ * С 0.72.0, необязательно. Итог долгой команды вида по ActionDescriptor.result — когда шаг выполнен (state ok): то, что instant-команда вернула бы в KindActionResult.result. У шагов по uid поля нет
+ */
+export type OperationItemResult = { [key: string]: unknown };
+
+/**
  * created — шаг создал правило (шаг createRule; с 0.49.0 — автоправило записи по движению камеры, с 0.50.0 — только по запросу с autoRules=true); broken — правило перестало работать: шаг удалил его цель; removed (с 0.49.0) — сервер удалил своё автоправило записи по движению: камера больше не пишет по движению, камеру удалили или откат снял созданную камеру. Незнакомое значение клиент пропускает
  */
 export type RuleChangeChange = typeof RuleChangeChange[keyof typeof RuleChangeChange];
@@ -2541,7 +2546,7 @@ export interface RuleChange {
 export interface OperationItem {
   /** @minimum 0 */
   index: number;
-  /** uid объекта шага */
+  /** uid объекта шага. У шага команды вида (с 0.72.0, есть поле kind) объекта нет: здесь код вида */
   targetId: string;
   state: OperationItemState;
   /** Почему шаг не выполнен */
@@ -2556,6 +2561,13 @@ export interface OperationItem {
   rules?: RuleChange[];
   /** С 0.62.0, необязательно. Чего ждёт шаг в состоянии wait: link — связи с объектом шага (шаг move с waitLink, объект без связи). Нет поля — шаг ничего не ждёт сверх своей очереди */
   waitsFor?: OperationItemWaitsFor;
+  /**
+     * С 0.72.0, необязательно. Шаг — команда вида без объекта (POST /kinds/{kind}/actions/{action} с execution longRunning): код вида, тот же, что в targetId. Нет поля — шаг по uid объекта
+     * @minLength 1
+     */
+  kind?: string;
+  /** С 0.72.0, необязательно. Итог долгой команды вида по ActionDescriptor.result — когда шаг выполнен (state ok): то, что instant-команда вернула бы в KindActionResult.result. У шагов по uid поля нет */
+  result?: OperationItemResult;
 }
 
 export type OperationState = typeof OperationState[keyof typeof OperationState];
@@ -3922,7 +3934,7 @@ export const UnitKindShape = {
 } as const;
 
 /**
- * instant — ответ 200 с result; longRunning — 202 с операцией (/operations)
+ * instant — ответ 200 с result; longRunning — 202 с операцией (/operations). С 0.72.0 и у команды вида (scope ∋ kind): её итог — в OperationItem.result шага
  */
 export type ActionDescriptorExecution = typeof ActionDescriptorExecution[keyof typeof ActionDescriptorExecution];
 
@@ -3956,10 +3968,10 @@ export interface ActionDescriptor {
   /** Код команды: ARM, probe, format… */
   id: string;
   label: Text;
-  /** instant — ответ 200 с result; longRunning — 202 с операцией (/operations) */
+  /** instant — ответ 200 с result; longRunning — 202 с операцией (/operations). С 0.72.0 и у команды вида (scope ∋ kind): её итог — в OperationItem.result шага */
   execution: ActionDescriptorExecution;
   /**
-     * Кому дают команду: unit — объекту (POST /units/{uid}/actions/{id}), kind — виду без объекта (POST /kinds/{kind}/actions/{id}). Нет поля — [unit]. Команда вида — только instant: итог сразу, объекта в ответе нет; параметры несут то, что иначе дал бы объект (адрес устройства, том хранилища). Команду вида на адресе объекта и команду объекта на адресе вида сервер не выполняет — 404
+     * Кому дают команду: unit — объекту (POST /units/{uid}/actions/{id}), kind — виду без объекта (POST /kinds/{kind}/actions/{id}). Нет поля — [unit]. Команда вида: instant — итог сразу, объекта в ответе нет; longRunning (с 0.72.0) — 202 с операцией из одного шага, итог — в OperationItem.result; параметры несут то, что иначе дал бы объект (адрес устройства, том хранилища). Команду вида на адресе объекта и команду объекта на адресе вида сервер не выполняет — 404
      * @minItems 1
      */
   scope?: ActionDescriptorScopeItem[];
