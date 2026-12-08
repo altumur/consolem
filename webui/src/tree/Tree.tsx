@@ -117,6 +117,17 @@ export function Tree({ note }: { note?: ReactNode }) {
   useEffect(() => {
     if (node) showHidden(node);
   }, [node]);
+  // Отбор сняли: открытый объект снова на виду, где бы он ни стоял
+  const narrowed = found !== null;
+  const keepInView = useEffectEvent((id: string) => {
+    if (rows.some((r) => r.type === "node" && r.node.id === id)) treeState.setState((s) => ({ wish: s.wish + 1 }));
+    else void reveal.show(id);
+  });
+  const wasNarrowed = useRef(narrowed);
+  useEffect(() => {
+    if (wasNarrowed.current && !narrowed && node) keepInView(node);
+    wasNarrowed.current = narrowed;
+  }, [narrowed, node]);
 
   const watched = useMemo(() => {
     const open = rows.flatMap((r) =>

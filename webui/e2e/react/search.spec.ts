@@ -59,3 +59,15 @@ test("найдено много — список с путями, «Искать
   await expect(hint).toContainText(/Найдено: \d+/);
   await expect(page.locator("#tree .n-2l")).toHaveCount(0);
 });
+
+test("крестик в поиске оставляет найденный объект выделенным и на виду", async ({ page, openApp }) => {
+  await openApp();
+  await page.getByRole("combobox", { name: "Поиск" }).fill("коридор 1");
+  const row = page.getByRole("treeitem", { name: "Коридор 1" }).first();
+  await row.click();
+  await expect(row).toHaveAttribute("aria-selected", "true");
+  await page.locator(".gojump-clear").click();
+  await expect(page.locator("#filtHint")).toHaveCount(0);
+  await expect(row).toHaveAttribute("aria-selected", "true");
+  await expect(row).toBeInViewport();
+});
