@@ -688,7 +688,7 @@ function dcVirtSoon(){
 const DC_FORM_SKIP=new Set(["zone","extraZones","zoneTo","stream","serverId","labels","builtin","template","detectorKind","analyticsKind","enabled","params","alarmKinds","name"]);
 const DC_FORM_SHAPE=new Set(["objectSize","plateWidth","humanSize","speedCalibArea","scanWindow","levelingRods","peopleZone","waterGauge"]);
 // Части тела для маскирования по людям: порядок и подписи; коды — из схемы
-const DC_MASK_RU=[["head","Голова"],["shoulders","Плечи"],["forearms","Предплечья"],["hands","Кисти"],["body","Тело"],["hips","Бёдра"],["shins","Голени"],["feet","Ступни"]];
+const DC_MASK_RU=[["head","Голова"],["shoulders","Плечи"],["forearms","Предплечья"],["hands","Кисти"],["body","Туловище"],["hips","Бёдра"],["shins","Голени"],["feet","Ступни"]];
 function dcMaskKey(key){return key.startsWith("s:")&&DET_KIND_CODE[key.slice(2)]==="privacy"}
 // Схема семейства, как её решает сервер. null — сервер не назвал свойства этого вида (схема ничего не прячет) или это встроенный
 function dcFormInfo(key){

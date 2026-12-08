@@ -24,7 +24,7 @@ Object.assign(window.I18N_EN,{
 "Плечи":"Shoulders",
 "Предплечья":"Forearms",
 "Кисти":"Hands",
-"Тело":"Body",
+"Туловище":"Torso",
 "Бёдра":"Hips",
 "Голени":"Shins",
 "Ступни":"Feet",

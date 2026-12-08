@@ -132,7 +132,11 @@ UiCheck(async ({ ok, until }) => {
   dcStepGo(1); await wait(50); camRow(mcam).querySelector("input").click(); await wait(50);
   dcStepGo(2); await wait(150);
   const chips = [...box().querySelectorAll(".dc-set .dw-chip")];
-  ok(chips.map((c) => c.textContent.trim()).join("|") === "Голова|Плечи|Предплечья|Кисти|Тело|Бёдра|Голени|Ступни", "8 чипов частей тела: " + chips.map((c) => c.textContent.trim()).join("|"));
+  ok(chips.map((c) => c.textContent.trim()).join("|") === "Голова|Плечи|Предплечья|Кисти|Туловище|Бёдра|Голени|Ступни", "8 чипов частей тела: " + chips.map((c) => c.textContent.trim()).join("|"));
+  // Подпись чипа — та же, что в схеме вида и в итоге «Проверки» (проход за человека: на чипе было «Тело», в итоге «Туловище»)
+  const mpLab = (await API.raw("GET", "/kinds/det")).body.schema.properties.maskParts.items["x-enum-labels"];
+  const mpCodes = ["head", "shoulders", "forearms", "hands", "body", "hips", "shins", "feet"];
+  ok(chips.every((c, i) => c.textContent.trim() === mpLab[mpCodes[i]].text), "подписи чипов — из x-enum-labels схемы вида");
   ok(chips.filter((c) => c.classList.contains("on")).map((c) => c.textContent.trim()).join() === "Голова", "по умолчанию выбрана «Голова»");
   ok(/Сервер закрывает выбранные части тела у каждого человека в кадре\./.test(box().querySelector(".dc-set")?.textContent || ""), "подсказка под чипами");
   ok(Object.keys(dcSetBody(maskKey)).length === 0, "без правок тело не несёт свойств");
