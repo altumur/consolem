@@ -1,6 +1,6 @@
 {
  "id": "vms.camera/1",
- "version": "1.14",
+ "version": "1.15",
  "label": "Камера",
  "owner": "mockup",
  "reviewers": [
@@ -48,7 +48,6 @@
      "string",
      "null"
     ],
-    "format": "uuid",
     "x-ref": {
      "implements": [
       "vms.archive/1"
@@ -74,7 +73,6 @@
      "string",
      "null"
     ],
-    "format": "uuid",
     "x-ref": {
      "implements": [
       "vms.archive/1"
@@ -90,7 +88,6 @@
      "string",
      "null"
     ],
-    "format": "uuid",
     "x-ref": {
      "kinds": [
       "mic"
@@ -215,7 +212,6 @@
      "properties": {
       "archiveId": {
        "type": "string",
-       "format": "uuid",
        "x-ref": {
         "implements": [
          "vms.archive/1"
@@ -263,7 +259,6 @@
         "string",
         "null"
        ],
-       "format": "uuid",
        "x-ref": {
         "implements": [
          "vms.archive/1"
@@ -696,7 +691,6 @@
     "type": "array",
     "items": {
      "type": "string",
-     "format": "uuid",
      "x-ref": {
       "implements": [
        "vms.detector/1"
@@ -739,7 +733,6 @@
      "string",
      "null"
     ],
-    "format": "uuid",
     "x-ref": {
      "implements": [
       "vms.archive/1"
@@ -795,7 +788,6 @@
   "serverId": {
    "schema": {
     "type": "string",
-    "format": "uuid",
     "x-ref": {
      "kinds": [
       "server"
@@ -1067,6 +1059,10 @@
   "recording-days"
  ],
  "changes": [
+  {
+   "version": "1.15",
+   "what": "Ссылки на объекты — без `format: uuid` (запрос владельца 184500Z, п. 2): с контракта 0.69.0 `uid` объекта — не обязательно UUID. Послабление: прежние значения подходят, поля и типы не менялись"
+  },
   {
    "version": "1.14",
    "what": "Пункты B13 и F110: поле `replicaOnDemand` (по умолчанию `false`) — репликация «По запросу» у основной записи и у строки `extraArchives`. При `recordMode` `replica` с `replicaFrom` — другим архивом камеры `true` значит: сервер не забирает записи постоянно, а только по команде `replicateFrom` хранилища-цели; запись ждёт (`waiting` с причиной), отставания нет. Нет поля или `false` — постоянная репликация, как раньше. При другом режиме и при `replicaFrom` `null` поле хранится и не учитывается, нового отказа нет. Прежние поля и типы не менялись"
