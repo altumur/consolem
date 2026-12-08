@@ -3031,7 +3031,7 @@
         "type": "string",
         "x-label": {
          "key": "field.archive.replication.sourceId",
-         "text": "Откуда",
+         "text": "Хранилище-источник",
          "lang": "ru"
         },
         "x-ref": {
@@ -3081,7 +3081,7 @@
         "type": "string",
         "x-label": {
          "key": "field.archive.replication.sourceId",
-         "text": "Откуда",
+         "text": "Хранилище-источник",
          "lang": "ru"
         },
         "x-ref": {
@@ -3131,7 +3131,7 @@
         "type": "string",
         "x-label": {
          "key": "field.archive.replication.sourceId",
-         "text": "Откуда",
+         "text": "Хранилище-источник",
          "lang": "ru"
         },
         "x-ref": {
@@ -3851,7 +3851,7 @@
         "type": "string",
         "x-label": {
          "key": "field.archive.replication.sourceId",
-         "text": "Откуда",
+         "text": "Хранилище-источник",
          "lang": "ru"
         },
         "x-ref": {
@@ -3901,7 +3901,7 @@
         "type": "string",
         "x-label": {
          "key": "field.archive.replication.sourceId",
-         "text": "Откуда",
+         "text": "Хранилище-источник",
          "lang": "ru"
         },
         "x-ref": {
@@ -3951,7 +3951,7 @@
         "type": "string",
         "x-label": {
          "key": "field.archive.replication.sourceId",
-         "text": "Откуда",
+         "text": "Хранилище-источник",
          "lang": "ru"
         },
         "x-ref": {
