@@ -1,4 +1,4 @@
-import { createStore } from "zustand/vanilla";
+import { createStore, type StoreApi } from "zustand/vanilla";
 import { getUnitPlayback } from "../api/gen/contract";
 import { ApiError } from "../api/problem";
 import { LiveSession, type LiveOptions, type Refusal } from "./live";
@@ -51,12 +51,14 @@ const START: PlayerState = {
   stream: null,
   liveSince: null,
 };
+export type Sound = Pick<PlayerState, "muted">;
 export const isPlaying = ({ state }: PlayerState) => state !== "idle" && state !== "refused";
 
 /** Проигрыватель одной камеры: живое и запись в одном элементе video. React только даёт ему элемент. */
 export class Player {
   readonly uid: string;
   readonly store = createStore<PlayerState>(() => START);
+  readonly #sound: StoreApi<Sound> | undefined;
   #video: HTMLVideoElement | null = null;
   #options: Pick<LiveOptions, "network" | "streamId" | "codecs"> = { codecs: [] };
   #live: LiveSession | null = null;
@@ -67,8 +69,11 @@ export class Player {
   // Что играет сейчас: ответ на прежний запрос приходит с прежним знаком и не нужен
   #run = Symbol();
 
-  constructor(uid: string) {
+  /** sound — где помнить выключенный звук */
+  constructor(uid: string, sound?: StoreApi<Sound>) {
     this.uid = uid;
+    this.#sound = sound;
+    if (sound) this.store.setState(sound.getState());
   }
 
   /** ref элемента video. */
@@ -186,6 +191,7 @@ export class Player {
   toggleMute() {
     const muted = !this.#now.muted;
     this.#set({ muted });
+    this.#sound?.setState({ muted });
     if (this.#video) this.#video.muted = muted;
   }
 

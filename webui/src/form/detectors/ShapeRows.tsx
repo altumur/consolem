@@ -2,7 +2,7 @@ import { useT } from "../../core/i18n/I18n";
 import { Button } from "../../ui/Button";
 import { Chevron } from "../../ui/Chevron";
 import { Icon } from "../../ui/Icon";
-import type { Point } from "../frame/geometry";
+import { clamp, type Point } from "../frame/geometry";
 import { ZoneForm } from "./ZoneForm";
 import { NumberInput } from "./rows";
 import { isFixed, POINTS_MAX, type Frame, type Shape } from "./useFrame";
@@ -95,7 +95,12 @@ function PointRows({
     <div className="dw-pts">
       {points.map((p, i) => (
         <div className={frame.areas.point === i ? "dw-pt sel" : "dw-pt"} key={i}>
-          <button type="button" className="lk dw-pt-n" title={t("det.point.pick")} onClick={() => frame.select(key, i)}>
+          <button
+            type="button"
+            className="lk dw-pt-n"
+            title={t("det.point.pick")}
+            onClick={() => frame.select(key, frame.areas.point === i ? null : i)}
+          >
             {i + 1}
           </button>
           {(["X", "Y"] as const).map((axis) => (
@@ -105,11 +110,13 @@ function PointRows({
                 label={t("det.point.axis", { n: i + 1, axis })}
                 min={0}
                 max={100}
-                step={0.1}
+                step={0.5}
                 disabled={locked}
                 value={percent(p[axis === "X" ? 0 : 1])}
                 onChange={(n) => {
-                  if (n !== undefined) set(points.with(i, axis === "X" ? [n / 100, p[1]] : [p[0], n / 100]));
+                  if (n === undefined) return;
+                  set(points.with(i, axis === "X" ? [clamp(n / 100), p[1]] : [p[0], clamp(n / 100)]));
+                  frame.select(key, i);
                 }}
               />
             </label>

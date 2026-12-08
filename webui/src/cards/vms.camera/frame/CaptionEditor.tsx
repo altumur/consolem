@@ -9,13 +9,14 @@ import type { FieldSchema } from "../../../form/schema";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { CopyButton } from "../copy/CopyDialog";
-import { box, fits, inFrame, look, sizeOf, type Caption, type Look } from "./caption";
+import { fits, inFrame, look, sizeOf, type Caption, type Look } from "./caption";
 import { CaptionForm } from "./CaptionForm";
+import { CaptionInput } from "./CaptionInput";
 import { CaptionShapes } from "./CaptionShapes";
 import type { Player } from "../../../core/video/player";
 import { useFrameVideo } from "./useFrameVideo";
 import { FrameStage } from "../../../form/frame/FrameStage";
-import { arrowStep, WIDTH, type Point } from "../../../form/frame/geometry";
+import { arrowStep, type Point } from "../../../form/frame/geometry";
 
 const PATH = ["properties", "overlayTexts"];
 const COPIED = ["overlay"] as const;
@@ -23,7 +24,7 @@ const NEW_COLOR = "#000000";
 const isCaption = (v: unknown): v is Caption => typeof v === "object" && v !== null;
 export const captionsOf = (value: unknown): Caption[] => (Array.isArray(value) ? value.filter(isCaption) : []);
 
-type Busy = { what: "add" } | { what: "type"; text: string } | { what: "drag"; from: Point; was: Point } | null;
+type Busy = { what: "add" } | { what: "type" } | { what: "drag"; from: Point; was: Point } | null;
 
 /** Наложение текста: надписи на кадре. Правка сразу в черновик. */
 export function CaptionEditor({ unit, schema, player }: { unit: Unit; schema: FieldSchema; player: Player }) {
@@ -60,15 +61,13 @@ export function CaptionEditor({ unit, schema, player }: { unit: Unit; schema: Fi
     const text = unit.name.slice(0, fields["text"]?.maxLength);
     save([...list, { text, pos, color: NEW_COLOR, height, size: sizeOf(height) }]);
     setChosen(list.length);
-    setBusy({ what: "type", text });
+    setBusy({ what: "type" });
   };
-  const endTyping = () => {
-    if (busy?.what !== "type") return;
-    if (busy.text.trim()) change({ text: busy.text });
+  const endTyping = (text: string | null) => {
+    if (text?.trim()) change({ text });
     setBusy(null);
   };
   const onDown = (p: Point, hit: string | null) => {
-    endTyping();
     if (busy?.what === "add") {
       add(p);
       return;
@@ -86,7 +85,7 @@ export function CaptionEditor({ unit, schema, player }: { unit: Unit; schema: Fi
   const onKey = (key: string, shiftKey: boolean): boolean => {
     const step = arrowStep(key, shiftKey);
     if (busy?.what === "add") {
-      if (key === "Enter") add([0, 0]);
+      if (key === "Enter" || key === " ") add([0.03, 0.04]);
       else if (key === "Escape") setBusy(null);
       else return step !== null;
       return true;
@@ -94,7 +93,7 @@ export function CaptionEditor({ unit, schema, player }: { unit: Unit; schema: Fi
     if (!at || chosen === null) return step !== null;
     if (step) moveTo(at, [at.pos[0] + step[0], at.pos[1] + step[1]]);
     else if (key === "Delete" || key === "Backspace") remove(chosen);
-    else if (key === "Enter" || key === "F2") setBusy({ what: "type", text: at.text });
+    else if (key === "Enter" || key === "F2") setBusy({ what: "type" });
     else if (key === "Escape") setChosen(null);
     else return false;
     return true;
@@ -159,36 +158,17 @@ export function CaptionEditor({ unit, schema, player }: { unit: Unit; schema: Fi
               onDown,
               onMove,
               onUp: () => busy?.what === "drag" && setBusy(null),
-              onDouble: () => at && setBusy({ what: "type", text: at.text }),
+              onDouble: () => at && setBusy({ what: "type" }),
               onKey,
             })}
           over={
             <>
               {typing && (
-                <input
-                  type="text"
-                  className="ot-inl"
-                  autoFocus
-                  aria-label={t("cam.text.textLabel")}
+                <CaptionInput
+                  of={at}
                   maxLength={fields["text"]?.maxLength}
-                  value={busy.text}
-                  style={{
-                    insetInlineStart: `${at.pos[0] * 100}%`,
-                    top: `${at.pos[1] * 100}%`,
-                    fontSize: `${(box(at).size / WIDTH) * 100}cqw`,
-                    fontFamily: at.font,
-                    color: at.color,
-                  }}
-                  onChange={(e) => setBusy({ what: "type", text: e.target.value })}
-                  onBlur={endTyping}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") endTyping();
-                    else if (e.key === "Escape") setBusy(null);
-                    else return;
-                    e.preventDefault();
-                    e.stopPropagation();
-                    stage.current?.focus({ preventScroll: true });
-                  }}
+                  onEnd={endTyping}
+                  onLeave={() => stage.current?.focus({ preventScroll: true })}
                 />
               )}
               <span className="pm-frame-t ot-frame-t">{caption}</span>

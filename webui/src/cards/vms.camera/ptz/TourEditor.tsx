@@ -13,12 +13,23 @@ import { addStep, circleSec, moveStep, putTour, readPresets, tourProblems, type 
 import { useTourText } from "./useTourText";
 import { SpeedSelect, TourParams } from "./TourParams";
 
+/** Начатая правка: какой тур открыли и какой он теперь. */
+export interface TourEdit {
+  start: Tour;
+  tour: Tour;
+}
+interface Props {
+  unit: Unit;
+  edit: TourEdit;
+  onEdit: (edit: TourEdit | null) => void;
+}
 /** Редактор тура на месте пресетов: видео остаётся на экране. */
-export function TourEditor({ unit, start, onClose }: { unit: Unit; start: Tour; onClose: () => void }) {
+export function TourEditor({ unit, edit: { start, tour }, onEdit }: Props) {
   const t = useT();
   const text = useTourText();
   const tours = useTours(unit);
-  const [tour, setTour] = useState(start);
+  const setTour = (next: Tour) => onEdit({ start, tour: next });
+  const onClose = () => onEdit(null);
   const [asking, setAsking] = useState(false);
   const presets = readPresets(unit.properties["presets"]);
   const problems = tourProblems(tour, presets);
@@ -46,7 +57,7 @@ export function TourEditor({ unit, start, onClose }: { unit: Unit; start: Tour; 
           <input
             value={tour.name}
             aria-label={t("cam.tour.name")}
-            autoFocus={isNew}
+            autoFocus={isNew && tour === start}
             onChange={(e) => setTour({ ...tour, name: e.target.value })}
           />
         </div>

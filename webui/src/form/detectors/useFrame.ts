@@ -57,6 +57,7 @@ export const limitsOf = (shapes: readonly Shape[]) => ({
   points: POINTS_MAX,
   fixed: shapes.map(isFixed),
   open: shapes.map((s) => s.open === true),
+  zones: true,
 });
 
 interface State extends Omit<Areas, "areas" | "area" | "tool" | "refusal"> {
@@ -88,9 +89,6 @@ export function useFrame(shapes: readonly Shape[], draws: readonly Draw[]): Fram
     let chosen = next.area === null ? null : (shapes[next.area]?.key ?? null);
     const added = next.areas.length > shapes.length ? next.areas.at(-1) : undefined;
     if (added && draw) chosen = draw.add(added);
-    else if (next.areas.length < shapes.length)
-      // Фигуру без удаления (линию, область поддетектора) клавиша не убирает
-      shapes.find((s, i) => s.points !== next.areas[i])?.remove?.();
     else
       shapes.forEach((s, i) => {
         const points = next.areas[i];

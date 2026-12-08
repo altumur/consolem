@@ -3,6 +3,7 @@ import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { shown } from "../../../core/draft/draft";
 import { editUnit, useDrafts } from "../../../core/draft/drafts";
 import { useT } from "../../../core/i18n/I18n";
+import { useKept } from "../../../core/kept";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import type { FieldSchema } from "../../../form/schema";
 import { Button } from "../../../ui/Button";
@@ -65,7 +66,7 @@ function CircleEditor({ unit, streams, player, max }: Omit<Props, "schema"> & { 
   const { video, modes, caption, offline } = useFrameVideo(player, unit);
   const { can } = useSystem();
   const value = useDrafts((s) => shown(unit, s.drafts[unit.uid], PATH));
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useKept<string | null>(`cam.circle.${unit.uid}`, null);
   const [drag, setDrag] = useState<{ from: Point; was: Circle; resize: boolean } | null>(null);
   const ids = streams.map((s) => String(s.properties["streamId"]));
   const streamId = picked ?? ids[0] ?? "main";

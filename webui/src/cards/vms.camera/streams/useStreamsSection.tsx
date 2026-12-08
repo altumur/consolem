@@ -9,6 +9,7 @@ import { childrenKey } from "../../../core/units/queries";
 import { useNav } from "../../../core/nav/nav";
 import { AddDialog, kindsUnder } from "../../../form/AddDialog";
 import type { EditSection } from "../../../form/EditSections";
+import { setOpenEdit, useOpenEdits } from "../../../form/openEdits";
 import { DeleteDialog } from "../../../tree/DeleteDialog";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
@@ -21,38 +22,43 @@ interface Was {
   value: unknown;
 }
 
+const PAGE = "camera.vid";
 /** Раздел «Параметры потоков»: поток — свой объект и свой черновик, а «Изменить» на всех одно. */
 export function useStreamsSection(camera: Unit, streams: Unit[]): EditSection {
   const t = useT();
   const { can } = useSystem();
   const { on: send, rtsp } = useSendMode(camera);
-  const [was, setWas] = useState<Was[] | null>(null);
-  const editing = was !== null;
+  const open = useOpenEdits(camera.uid, PAGE).get("streams");
+  const editing = open !== undefined;
+  const close = () => setOpenEdit(camera.uid, PAGE, "streams", null);
   const start = () => {
     const all = drafts.getState().drafts;
-    setWas(
-      streams.flatMap((unit) =>
-        [["name"], ...Object.keys(unit.properties).map((p) => ["properties", p])].map((path) => ({
-          unit,
-          path,
-          value: shown(unit, all[unit.uid], path),
-        })),
-      ),
+    const was = streams.flatMap((unit) =>
+      [["name"], ...Object.keys(unit.properties).map((p) => ["properties", p])].map((path): Was => ({
+        unit,
+        path,
+        value: shown(unit, all[unit.uid], path),
+      })),
     );
+    // Поля, которых при «Изменить» не было, вернёт снятие правки
+    const back = () => {
+      for (const unit of streams)
+        for (const { path } of drafts.getState().drafts[unit.uid]?.edits ?? []) {
+          const before = was.find((w) => w.unit.uid === unit.uid && w.path.join() === path.join());
+          editUnit(unit, path, before?.value);
+        }
+    };
+    setOpenEdit(camera.uid, PAGE, "streams", { now: [], back });
   };
-  // Поля, которых при «Изменить» не было, вернёт снятие правки
   const cancel = () => {
-    for (const unit of streams)
-      for (const { path } of drafts.getState().drafts[unit.uid]?.edits ?? []) {
-        const before = was?.find((w) => w.unit.uid === unit.uid && w.path.join() === path.join());
-        editUnit(unit, path, before?.value);
-      }
-    setWas(null);
+    open?.back?.();
+    close();
   };
   return {
     id: "streams",
     title: t("cam.streams"),
     sum: String(streams.length),
+    keepSum: true,
     mark: (
       <>
         <span className="sub" style={{ fontWeight: 400 }}>
@@ -72,7 +78,7 @@ export function useStreamsSection(camera: Unit, streams: Unit[]): EditSection {
             <Button small onClick={cancel}>
               {t("common.undo")}
             </Button>
-            <Button small primary onClick={() => setWas(null)}>
+            <Button small primary onClick={close}>
               {t("sections.toPlan")}
             </Button>
           </>

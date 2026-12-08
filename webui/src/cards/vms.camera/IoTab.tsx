@@ -5,6 +5,7 @@ import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
 import { isOf } from "../../core/kinds/abilities";
 import { useSystem } from "../../core/kinds/SystemProvider";
+import { useKept } from "../../core/kept";
 import { useNav } from "../../core/nav/nav";
 import { EditSections } from "../../form/EditSections";
 import { canSwitch, ENABLED, isOn as isUnitOn } from "../../form/enabled";
@@ -63,12 +64,13 @@ export function IoTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
   );
 }
 
+const ALL: Filter = {};
 function Periphery({ camera, list, editing }: { camera: Unit; list: Unit[]; editing: boolean }) {
   const t = useT();
   const text = useText();
   const system = useSystem();
   const drafts = useDrafts((s) => s.drafts);
-  const [filter, setFilter] = useState<Filter>({});
+  const [filter, setFilter] = useKept(`cam.io.${camera.uid}`, ALL);
   const mark = useMark();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const isOn = (u: Unit) => isUnitOn(u, drafts[u.uid]);

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
-import { shown } from "../../../core/draft/draft";
+import { same, shown } from "../../../core/draft/draft";
 import { useDrafts } from "../../../core/draft/drafts";
 import { useT } from "../../../core/i18n/I18n";
+import { useKept } from "../../../core/kept";
 import { useNav } from "../../../core/nav/nav";
 import { EditSections, type EditSection } from "../../../form/EditSections";
 import type { Areas } from "../../../form/frame/areas";
@@ -46,7 +47,15 @@ export function VidTab({ unit, schema }: Props) {
   const parts = useCameraParts(unit.uid);
   const streams = parts?.streams ?? NONE;
   const streamsSection = useStreamsSection(unit, streams);
-  const [mask, setMask] = useState<Areas | null>(null);
+  // Нарисованное ждёт «Добавить в план» и на других вкладках; один выбор области — нет
+  const [drawn, setDrawn] = useKept<Areas | null>(`cam.mask.${unit.uid}`, null);
+  const [picked, setPicked] = useState<Areas | null>(null);
+  const mask = drawn ?? picked;
+  const masks = maskAreas(shown(unit, draft, ["properties", "privacyMasks"]));
+  const setMask = (next: Areas | null) => {
+    setPicked(next);
+    setDrawn(next && (next.started.length || !same(next.areas, masks)) ? next : null);
+  };
   const look = useMaskLook(unit).look;
   const player = useTabPlayer(unit.uid);
   const driver = useCameraSections(unit, schema, "vid").map((s): EditSection =>
@@ -76,7 +85,7 @@ export function VidTab({ unit, schema }: Props) {
       </div>
     ),
   };
-  const areas = (mask?.areas ?? maskAreas(shown(unit, draft, ["properties", "privacyMasks"]))).length;
+  const areas = (mask?.areas ?? masks).length;
   const items: EditSection[] = [];
   if (unit.properties["ptz"] === true)
     items.push({

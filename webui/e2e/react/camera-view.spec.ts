@@ -80,3 +80,37 @@ test("камера, «Просмотр»: отметка, удержание, р
   await panel.getByRole("row", { name: "Реле замка" }).getByRole("button", { name: "Импульс 1 с" }).click();
   await expect(page.getByText("Реле замка: импульс отправлен")).toBeVisible();
 });
+
+test("камера, «Просмотр»: ручка меняет размер кадра и говорит его", async ({ page, openApp }) => {
+  await openApp(`#node=${CAMERA}&tab=view`);
+  const frame = page.getByRole("group", { name: "Видео." });
+  const handle = page.getByRole("separator", { name: "Размер видео" });
+  const heightOf = async () => Math.round((await frame.boundingBox())?.height ?? 0);
+  const box = await handle.boundingBox();
+  if (!box) throw new Error("ручки нет");
+  const first = await heightOf();
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 100, { steps: 4 });
+  await expect(page.locator(".vw-size-t")).toHaveText(new RegExp(`^\\d+ × ${first - 100}$`));
+  await page.mouse.up();
+  await expect(page.locator(".vw-size-t")).toHaveCount(0);
+  expect(Math.abs((await heightOf()) - (first - 100))).toBeLessThan(2);
+  await handle.press("ArrowDown");
+  expect(Math.abs((await heightOf()) - (first - 60))).toBeLessThan(2);
+  await handle.press("Home");
+  expect(await heightOf()).toBe(first);
+});
+
+test("камера, «Просмотр»: панель и выключенный звук помнят", async ({ page, openApp }) => {
+  await openApp(`#node=${CAMERA}&tab=view`);
+  const open = (name: string) => page.getByRole("button", { name, exact: true }).first().click();
+  await page.getByRole("tab", { name: "Удержания" }).click();
+  await page.getByRole("group", { name: "Видео." }).press("m");
+  await open("Видео");
+  await expect(page.getByRole("tab", { name: "Удержания" })).toHaveCount(0);
+  await open("Просмотр");
+  await expect(page.getByRole("tab", { name: "Удержания" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: "Включить звук (M)" })).toHaveCount(1);
+});

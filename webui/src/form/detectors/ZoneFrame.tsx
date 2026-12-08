@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useEffectEvent, useId, useRef } from "react";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { same } from "../../core/draft/draft";
 import { useT } from "../../core/i18n/I18n";
+import { isKeyElsewhere } from "../../ui/elsewhere";
 import { closeArea, context, down, key, move, up } from "../frame/areas";
 import type { Point } from "../frame/geometry";
 import { FrameStage } from "../frame/FrameStage";
@@ -75,6 +76,28 @@ export function ZoneFrame(props: Props) {
     if (!draw && marks?.drawn.down(at, hit)) frame.select(null);
     else if (!boxes.down(at, hit)) apply(down(areas, at, hit, limits));
   };
+  const active = !locked && (!empty || size !== null);
+  const press = (name: string, shiftKey: boolean) => {
+    const next = key(areas, name, shiftKey, limits);
+    if (next) apply(next);
+    return next !== null;
+  };
+  // Начатую фигуру и выбранную точку клавиши знают и тогда, когда фокус не на кадре
+  const onPageKey = useEffectEvent((e: KeyboardEvent) => {
+    if (!active || e.target === stage.current || isKeyElsewhere(e)) return;
+    const drawingKeys = areas.started.length ? ["Escape", "Enter", "Backspace"] : ["Escape"];
+    const ours = draw ? drawingKeys : areas.point !== null ? ["Delete", "Backspace"] : [];
+    if (!ours.includes(e.key) || !press(e.key, e.shiftKey)) return;
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => {
+      onPageKey(e);
+    };
+    document.addEventListener("keydown", listener, true);
+    return () => document.removeEventListener("keydown", listener, true);
+  }, []);
   return (
     <FrameStage
       ref={stage}
@@ -82,19 +105,14 @@ export function ZoneFrame(props: Props) {
       overlay="dw-ov"
       label={t("det.frame")}
       className={draw ? "draw" : ""}
-      {...(!locked &&
-        (!empty || size) && {
-          onDown: grab,
-          onMove: (at) => !marks?.drawn.move(at) && !boxes.move(at) && apply(move(areas, at)),
-          onUp: () => !marks?.drawn.up() && !boxes.up() && areas.drag && finish(),
-          onDouble: () => apply(closeArea(areas, limits)),
-          onContext: (hit, at) => apply(context(areas, hit, limits, at)),
-          onKey: (name, shiftKey) => {
-            const next = key(areas, name, shiftKey, limits);
-            if (next) apply(next);
-            return next !== null;
-          },
-        })}
+      {...(active && {
+        onDown: grab,
+        onMove: (at) => !marks?.drawn.move(at) && !boxes.move(at) && apply(move(areas, at)),
+        onUp: () => !marks?.drawn.up() && !boxes.up() && areas.drag && finish(),
+        onDouble: () => apply(closeArea(areas, limits)),
+        onContext: (hit, at) => apply(context(areas, hit, limits, at)),
+        onKey: press,
+      })}
     >
       <defs>
         <pattern id={hatch} width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">

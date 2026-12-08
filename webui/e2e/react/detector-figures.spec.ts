@@ -186,3 +186,55 @@ test("уровень воды: шкала, отметка линии, убрат
   await apply(page);
   expect(await propertiesOf(stand.url, WATER)).not.toHaveProperty("waterGauge");
 });
+
+test("клавиши кадра: точка из списка и начатая зона, когда фокус не на кадре", async ({ page, openApp }) => {
+  await openApp(`#node=${MOTION}`);
+  await page.locator(".dw-ar-t").first().click();
+  const rows = page.locator(".dw-pt");
+  await expect(rows).toHaveCount(4);
+  // Зона выбрана, точка — нет: Delete ничего не убирает
+  await page.keyboard.press("Delete");
+  await expect(rows).toHaveCount(4);
+  await page.locator(".dw-pt-n").nth(1).click();
+  // Печатают в поле — клавиша полю
+  await page.getByLabel("Название").press("Delete");
+  await expect(rows).toHaveCount(4);
+  await page.locator(".dw-pt-n").nth(2).click();
+  await page.keyboard.press("Delete");
+  await expect(rows).toHaveCount(3);
+
+  // Потянули угол — точка осталась выбранной; щелчок мимо снимает выбор
+  await drag(page, [0.9, 0.15], [0.8, 0.3]);
+  await expect(page.locator(".dw-pt.sel")).toHaveCount(1);
+  await page.mouse.click(...(await pixel(page, [0.03, 0.95])));
+  await expect(page.locator(".dw-ar.sel")).toHaveCount(0);
+
+  const start = page.getByRole("button", { name: "Исключение", exact: true });
+  const figures = page.locator(".dw-ar");
+  const n = await figures.count();
+  const points = async () => {
+    await start.click();
+    for (const at of [[0.2, 0.2], [0.4, 0.2], [0.4, 0.5]] as const) await page.mouse.click(...(await pixel(page, at))); // prettier-ignore
+    await page.locator(".dw-hint").first().click();
+    await expect(page.getByRole("application")).not.toBeFocused();
+  };
+  await points();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".dw-stage.draw")).toHaveCount(0);
+  await expect(figures).toHaveCount(n);
+  await points();
+  await page.keyboard.press("Enter");
+  await expect(figures).toHaveCount(n + 1);
+});
+
+test("точка зоны: число больше предела — предел", async ({ page, openApp }) => {
+  await openApp(`#node=${MOTION}`);
+  await page.locator(".dw-ar-t").first().click();
+  const x = page.getByLabel("Точка 1: X");
+  await x.fill("150");
+  await x.blur();
+  await expect(x).toHaveValue("100");
+  await x.press("ArrowDown");
+  await expect(x).toHaveValue("99.5");
+  await expect(page.locator(".dw-pt").first()).toHaveClass(/sel/);
+});

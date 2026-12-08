@@ -6,24 +6,24 @@ interface Slot {
   owner: string;
   value: unknown;
 }
-const store = createStore<Readonly<Record<string, Slot | undefined>>>(() => ({}));
+const kept = createStore<Readonly<Record<string, Slot | undefined>>>(() => ({}));
 
-/** Запомнить до перезагрузки: увидит useKept с тем же именем. */
-export const keep = (name: string, value: unknown, owner = "") => store.setState({ [name]: { owner, value } });
+/** Запомнить до перезагрузки: увидит useKept с тем же ключом. */
+export const keep = (key: string, value: unknown, owner = "") => kept.setState({ [key]: { owner, value } });
 
 /**
- * useState, который помнит значение до перезагрузки: ушли с экрана и вернулись — отбор, сортировка и страница те же.
- * owner — чьё значение: открыли то же у другого объекта, и прежнее забыто. Без имени — обычный useState.
+ * Как useState, но значение живёт до перезагрузки: уход на другую вкладку и на другой объект его не теряет.
+ * owner — чьё значение: открыли то же у другого, и прежнее забыто. Без ключа — обычный useState.
  */
-export function useKept<T>(name: string | undefined, initial: T, owner = ""): [T, (value: T) => void] {
-  const local = useState(initial);
-  const slot = useStore(store, (s) => (name === undefined ? undefined : s[name]));
+export function useKept<T>(key: string | undefined, first: T, owner = ""): [value: T, set: (next: T) => void] {
+  const local = useState(first);
+  const slot = useStore(kept, (s) => (key === undefined ? undefined : s[key]));
   const stale = slot !== undefined && slot.owner !== owner;
   useEffect(() => {
-    if (stale && name !== undefined) store.setState({ [name]: undefined });
-  }, [name, stale]);
-  if (name === undefined) return local;
-  return [slot && !stale ? (slot.value as T) : initial, (value) => keep(name, value, owner)];
+    if (stale && key !== undefined) kept.setState({ [key]: undefined });
+  }, [key, stale]);
+  if (key === undefined) return local;
+  return [slot && !stale ? (slot.value as T) : first, (next) => keep(key, next, owner)];
 }
 
 /** Поиск по списку с этим именем. */

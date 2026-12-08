@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
+import { createStore } from "zustand/vanilla";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
+import { useKept } from "../../../core/kept";
 import { useT } from "../../../core/i18n/I18n";
 import { isOf } from "../../../core/kinds/abilities";
 import { useSystem } from "../../../core/kinds/SystemProvider";
-import { Player } from "../../../core/video/player";
+import { Player, type Sound } from "../../../core/video/player";
 import { toast } from "../../../ui/toasts";
 import { RulesCard } from "../../../form/rules/RulesCard";
 import { useChildList, useStreams } from "../useChildren";
@@ -17,6 +19,8 @@ import { eventMs, useTimeline } from "./useTimeline";
 import { VideoFrame } from "./VideoFrame";
 import { ViewPanel, type PanelTab } from "./ViewPanel";
 
+/** Выключенный звук помнят все камеры до перезагрузки. */
+const sound = createStore<Sound>(() => ({ muted: false }));
 // К событию — за 3 с до него
 const PREROLL = 3000;
 
@@ -25,15 +29,14 @@ export function ViewTab({ unit }: { unit: Unit }) {
   const t = useT();
   const system = useSystem();
   const { uid } = unit;
-  const [player] = useState(() => new Player(uid));
+  const [player] = useState(() => new Player(uid, sound));
   const timeline = useTimeline(uid, player);
   const exporting = useExport(unit, player, timeline);
   const height = useStore(frameHeight, (s) => s.height);
   const [helpOpen, setHelpOpen] = useState(false);
   const [network, setNetwork] = useState<"local" | "outside">("local");
-  const [tab, setTab] = useState<PanelTab>("events");
+  const [tab, setTab] = useKept<PanelTab>("view.panel", "events");
   const box = useRef<HTMLDivElement>(null);
-  const frame = useRef<HTMLDivElement>(null);
   const [maximized, toggleFull] = useFullscreen(box);
   const kids = useChildList(uid);
   const streams = useStreams(kids);
@@ -64,19 +67,17 @@ export function ViewTab({ unit }: { unit: Unit }) {
     <div className="cs-cq">
       <div className="vw vw-a">
         <div className={maximized ? "vw-player vw-max" : "vw-player"} ref={box}>
-          <div ref={frame} style={{ display: "contents" }}>
-            <VideoFrame
-              unit={unit}
-              player={player}
-              timeline={timeline}
-              actions={actions}
-              helpOpen={helpOpen}
-              network={network}
-              height={height}
-              over={exporting.overFrame}
-            />
-          </div>
-          <SizeHandle frame={frame} />
+          <VideoFrame
+            unit={unit}
+            player={player}
+            timeline={timeline}
+            actions={actions}
+            helpOpen={helpOpen}
+            network={network}
+            height={height}
+            over={exporting.overFrame}
+          />
+          <SizeHandle player={box} />
           <PlayerBar
             unit={unit}
             player={player}
