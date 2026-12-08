@@ -1460,6 +1460,7 @@ function problemText(e,n){
     VERSION_MISMATCH:n&&KEPT_WAIT.has(n.id)?i18n("предыдущее изменение камеры ещё не применено. Подождать и повторить"):i18n("объект изменился. Открыть его снова"),
     BUSY:(e?.problem?.params||e?.params)?.reason==="incompatible"?`${i18n("несовместим с включённым детектором")} «${locName(find([].concat((e.problem?.params||e.params).with)[0])?.n||{name:"—"})}»`:i18n("консоль выполняет групповую операцию над объектом"),
     NAME_REQUIRED:i18n("Укажите имя"),
+    RULE_INVALID:i18n("Сервер не принял правило: в нём ошибка. Исправьте ошибку"),
     SCHEDULE_OVERLAP:umOverlapProblem(e),
     // Входа может и не быть: у камеры за NAT и у кластера без адреса ссылки нет, обещать её нельзя
     OTHER_CLUSTER:i18n(n?.direct===false?"камера за NAT. Связи с ней нет, поэтому действие недоступно":(e?.problem?.params||e?.params)?.url?"камера другого кластера. Открыть вход через этот кластер":"камера другого кластера. Отсюда это недоступно"),

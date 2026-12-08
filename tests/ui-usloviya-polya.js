@@ -253,7 +253,7 @@ UiCheck(async ({ ok, until }) => {
   const q = document.querySelector(".cbx-q");
   if (q) {
     q.value = "диск"; q.dispatchEvent(new Event("input", { bubbles: true }));
-    ok(await until(() => [...document.querySelectorAll(".cbx-o")].some((o) => /нагрузка выше порога/.test(o.textContent) && o.querySelector(".cbx-why"))), "поиск «диск»: нагрузка сервера с пояснением «есть значение «диск»»");
+    ok(await until(() => [...document.querySelectorAll(".cbx-o")].some((o) => /порог нагрузки/.test(o.textContent) && o.querySelector(".cbx-why"))), "поиск «диск»: нагрузка сервера с пояснением «есть значение «диск»»");
     q.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   } else ok(false, "список событий открывается с поиском");
 
@@ -261,6 +261,30 @@ UiCheck(async ({ ok, until }) => {
   ok(ruleRefNoun(["server"]) === "сервер" && /^Все серверы домена/.test(rulePkDomLabel(domains[0], ["server"])), "события сервера: «сервер» и «Все серверы домена»");
   const fol = domainFolders(domains[0].id).find((f) => ruleTokNodes("folder:" + f.id, ["camera"]).length);
   ok(!fol || rulePkAreaNames("folder:" + fol.id, ["camera"]).length > 0, "у папки в окне выбора — имена первых камер");
+
+  // ── Тупики прохода перед переносом: сервер события, пропущенное событие в пробном запуске, поиск расписания ──
+  const srv0 = (domains[0].servers || [])[0];
+  ok(!!srv0 && !ruleTokNodes("server:" + srv0.id, ["server"]).some((n) => n.id === srv0.id), "сам сервер не входит в свою область (как у движка)");
+  ruleEdit((x) => { x.when = [{ sub: TRIGGER_KINDS.find((k) => k.kind === "load.high").sub, kind: "load.high", ref: "", match: {} }]; });
+  paint();
+  rulePickRef("when", 0);
+  const srvRow = document.querySelector(`#rpList [data-tok="${srv0.id}"]`);
+  ok(!!srvRow && !document.querySelector('#rpList [data-tok^="server:"]'), "событие сервера: в окне выбора сервер — сам объект, а не область «server:»");
+  srvRow?.click();
+  ok(rulePk.toks.includes(srv0.id), "щелчок по серверу выбирает его uid");
+  ok(document.querySelectorAll(`#bmodal [data-tok="${srv0.id}"]`).length === 1, "выбранный сервер — одна строка, без чипа рядом");
+  closeBulkModal();
+  ruleEdit((x) => { x.when[0].ref = "server:" + srv0.id; }); paint();   // старая цель области сервера — правило могли сохранить выключенным
+  rulePickRef("when", 0);
+  ok(!!document.querySelector(`#bmodal .rl-chips2 [data-tok="server:${srv0.id}"]`), "старая цель «server:…» у события сервера видна чипом, её можно убрать");
+  closeBulkModal(); ruleRestore(); paint();
+  const fc = fireCheck({ code: "event.other", ok: false, params: { event: { source: "unit", event: "load.high", match: {} }, deviceId: srv0.id } }, {});
+  const lhK = TRIGGER_KINDS.find((k) => k.kind === "load.high");
+  ok(fc.label.includes(triggerBare({ sub: lhK.sub, kind: lhK.kind, match: {} })) && !/Вход устройства/.test(fc.label), "пробный запуск: пропущенное событие названо своим именем: " + fc.label);
+  const night = SCHEDS.find((s) => s.name === "Ночь");
+  const sk = TRIGGER_KINDS.find((k) => k.match.some((m) => m.ft === "sched"));
+  ok(!night || (sk && trigFind(sk).split("|").includes("Ночь")), "поиск событий: имя расписания «Ночь» находит событие расписания: " + (sk ? trigFind(sk) : "нет события"));
+  ok(/^Сервер не принял правило/.test(problemText({ code: "RULE_INVALID" })), "ошибка RULE_INVALID — словами, а не кодом");
   ruleRestore(); paint();
 });
 }
