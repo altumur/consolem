@@ -5,6 +5,8 @@ import { parseLink, type Place } from "./link";
 
 interface NavState extends Trail {
   place: Place;
+  /** Где человек был в каждом разделе: туда возвращает рельс */
+  last: Readonly<Record<string, Place>>;
   /** Номер перехода по ссылке: сменился — место, куда пришли, моргает */
   flash: number;
   /** Место последнего перехода по ссылке */
@@ -30,6 +32,7 @@ function createNav(win: Pick<Window, "history" | "location" | "addEventListener"
   const store = createStore<NavState>((set, get) => ({
     ...visit({ steps: [], pos: -1 }, start),
     place: start,
+    last: {},
     flash: 0,
     linked: null,
     guard: null,
@@ -49,6 +52,13 @@ function createNav(win: Pick<Window, "history" | "location" | "addEventListener"
       if (by && get().steps[to]) win.history.go(by);
     },
   }));
+  store.subscribe(({ place }, before) => {
+    if (place === before.place) return;
+    // Окно события журнала само снова не открывается
+    const left = { ...before.place };
+    delete left.event;
+    store.setState({ last: { ...before.last, [left.app]: left } });
+  });
   // Уйти нельзя без ответа: переход ждёт его
   const hold = (to: Place, run: () => void): boolean => {
     const { guard, draftGuard } = store.getState();

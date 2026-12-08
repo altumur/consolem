@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { buildGraph, defaultLevel, layOut } from "./graph";
+import { buildGraph, defaultLevel } from "./graph";
+import { hold, pointsOf, release, setGraph, step, type Motion } from "./motion";
 
 const domain = { uid: "d", name: "Домен", offline: false };
 const server = (uid: string, name: string) => ({ uid, name, offline: false });
@@ -39,10 +40,34 @@ test("кластер один — кластеров на схеме нет", ()
 test("сервер виден на своей схеме", () => {
   expect([defaultLevel(null, via), defaultLevel("Центр/Офис", via), defaultLevel("Парк/Вход", via)]).toEqual([1, 2, 3]);
 });
-test("раскладка одинакова и узлы не слипаются", () => {
+function start(): Motion {
   const graph = buildGraph({ domain, servers, via, level: 3, open: new Set() });
-  const points = [...layOut(graph).values()];
-  expect([...layOut(graph).values()]).toEqual(points);
+  const motion: Motion = { graph, bodies: new Map(), force: 1 };
+  expect(setGraph(motion, graph)).toBe(true);
+  return motion;
+}
+const settle = (motion: Motion) => {
+  let steps = 0;
+  while (step(motion)) steps++;
+  return steps;
+};
+test("схема доезжает и встаёт, узлы не слипаются", () => {
+  const motion = start();
+  expect(settle(motion)).toBeGreaterThan(100);
+  const points = [...pointsOf(motion).values()];
   for (const [i, p] of points.entries())
     for (const q of points.slice(i + 1)) expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan(8);
+  expect(setGraph(motion, motion.graph)).toBe(false);
+});
+test("узел ведут — сосед тянется следом", () => {
+  const motion = start();
+  settle(motion);
+  const before = pointsOf(motion).get("d");
+  hold(motion, "cluster:Центр", { x: 400, y: 0 });
+  for (let i = 0; i < 30; i++) step(motion);
+  expect(pointsOf(motion).get("cluster:Центр")).toEqual({ x: 400, y: 0 });
+  expect(pointsOf(motion).get("d")?.x).toBeGreaterThan((before?.x ?? 0) + 5);
+  release(motion, "cluster:Центр");
+  settle(motion);
+  expect(pointsOf(motion).get("cluster:Центр")?.x).toBeLessThan(390);
 });

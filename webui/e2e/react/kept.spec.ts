@@ -51,3 +51,15 @@ test("ссылка, вставленная в адрес открытой кон
   await page.goBack();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Домен");
 });
+
+test("рельс возвращает туда, где человек был в разделе", async ({ page, openApp }) => {
+  await openApp(`#node=${CAMERA}&tab=rec`);
+  const tab = page.locator(".tab.on");
+  await expect(tab).toHaveText("Архив");
+  const rail = (name: string) => page.getByRole("navigation").getByText(name, { exact: true }).first();
+  await rail("Права").click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Права");
+  await rail("Оборудование").click();
+  await expect(page.getByRole("navigation", { name: "Путь к объекту" })).toContainText("Главный вход");
+  await expect(tab).toHaveText("Архив");
+});

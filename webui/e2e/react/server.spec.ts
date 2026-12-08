@@ -161,3 +161,25 @@ test("сервер, «Топология»: узлы списком открыв
   await page.getByText("Узлы списком").click();
   await expect(page.getByRole("button", { name: /Сервер — Цех/ }).first()).toBeVisible();
 });
+
+test("домен, «Топология»: узел ведут — соседи тянутся следом", async ({ page, openApp }) => {
+  await openApp("#node=10000001-0000-4000-8000-000000000000&tab=topo");
+  const graph = page.getByRole("group", { name: "Топология" });
+  const center = graph.getByRole("button", { name: "Центр", exact: true });
+  const domain = graph.getByRole("button", { name: "Домен 1", exact: true });
+  const place = async (node: typeof center) => {
+    const box = await node.locator("circle").first().boundingBox();
+    if (!box) throw new Error("узла нет на схеме");
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const from = await place(center);
+  const was = await place(domain);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 200, from.y, { steps: 10 });
+  await expect.poll(async () => (await place(domain)).x - was.x).toBeGreaterThan(5);
+  await page.mouse.up();
+  // Отпущенный узел возвращается к соседям
+  await expect.poll(async () => (await place(center)).x).toBeLessThan(from.x + 190);
+  await expect(page.locator(".tab.on")).toHaveText("Топология");
+});

@@ -8,7 +8,7 @@ import { useKeptDrafts } from "../core/draft/keep";
 import { leaveGuards } from "../core/draft/leave";
 import { learning } from "../core/learn/mode";
 import { useSystem } from "../core/kinds/SystemProvider";
-import { useNav } from "../core/nav/nav";
+import { nav, useNav } from "../core/nav/nav";
 import { groupPlace } from "../core/units/group";
 import { SectionPage } from "../subsystem/SectionPage";
 import { SessionClosed } from "../tree/servers/SessionClosed";
@@ -84,7 +84,7 @@ export function Console() {
           domain={<DomainSwitch />}
           user={<UserMenu />}
           onOpen={(app) => {
-            go(SECTIONS[app]?.home?.() ?? { app });
+            if (app !== current) go(SECTIONS[app]?.home?.() ?? nav.getState().last[app] ?? { app });
           }}
         />
         {hardware ? <Tree note={<Unavailable />} /> : section?.Aside && <section.Aside />}

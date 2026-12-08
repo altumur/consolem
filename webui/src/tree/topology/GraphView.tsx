@@ -1,34 +1,38 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useStore } from "zustand";
 import { useT } from "../../core/i18n/I18n";
-import { layOut, type Graph, type GraphNode, type Point } from "./graph";
+import type { Graph, GraphNode, Point } from "./graph";
+import { sceneOf, type Camera } from "./scene";
 
 const RADIUS = { domain: 8, cluster: 6.5, server: 4.5 };
 const COLOR = { domain: "var(--tx)", cluster: "var(--one-palette-amber)", server: "var(--bl)" };
 /** Подписи серверов на большой схеме мешают: они видны при увеличении и под курсором */
 const FEW = 40;
 
-interface Camera extends Point {
-  zoom: number;
-}
 interface Props {
   graph: Graph;
   selected: string;
   onPick: (node: GraphNode) => void;
 }
-/** Схема: колесо — масштаб, узел и фон перетаскивают. */
+/** Схема: узлы тянутся друг за другом; колесо — масштаб, узел и фон перетаскивают. */
 export function GraphView({ graph, selected, onPick }: Props) {
   const t = useT();
   const svg = useRef<SVGSVGElement>(null);
-  const base = useMemo(() => layOut(graph), [graph]);
+  const scene = sceneOf(graph.nodes[0]?.id ?? "");
+  const { points, whole, camera } = useStore(scene.look);
   const [size, setSize] = useState({ w: 900, h: 480 });
-  const fit = useMemo(() => fitted([...base.values()], size), [base, size]);
-  const [moved, setMoved] = useState<ReadonlyMap<string, Point>>(new Map());
-  const [camera, setCamera] = useState<Camera | null>(null);
+  const fit = useMemo(() => fitted(whole, size), [whole, size]);
+  const drag = useRef<{ node: GraphNode | null; from: Point; start: Point; far: boolean } | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [tip, setTip] = useState<Point | null>(null);
-  const drag = useRef<{ node: GraphNode | null; from: Point; start: Point; far: boolean } | null>(null);
   const view = camera ?? fit;
-  const at = (id: string): Point => moved.get(id) ?? base.get(id) ?? { x: 0, y: 0 };
+  const at = (id: string): Point => points.get(id) ?? { x: 0, y: 0 };
+  const setCamera = (next: Camera) => scene.look.setState({ camera: next });
+
+  useLayoutEffect(() => {
+    scene.show(graph);
+    return scene.stop;
+  }, [graph, scene]);
 
   // Точка экрана в координатах рисунка
   const inSvg = (e: { clientX: number; clientY: number }): Point => {
@@ -65,6 +69,8 @@ export function GraphView({ graph, selected, onPick }: Props) {
     e.stopPropagation();
     svg.current?.setPointerCapture(e.pointerId);
     drag.current = { node, from: inSvg(e), start: node ? at(node.id) : view, far: false };
+    if (!node) return;
+    scene.hold(node.id);
   };
   const move = (e: PointerEvent) => {
     const box = svg.current?.getBoundingClientRect();
@@ -76,14 +82,16 @@ export function GraphView({ graph, selected, onPick }: Props) {
     const dy = p.y - d.from.y;
     if (!d.far && Math.hypot(dx, dy) < 4) return;
     d.far = true;
-    if (d.node)
-      setMoved(new Map(moved).set(d.node.id, { x: d.start.x + dx / view.zoom, y: d.start.y + dy / view.zoom }));
-    else setCamera({ zoom: view.zoom, x: d.start.x + dx, y: d.start.y + dy });
+    if (d.node) {
+      scene.hold(d.node.id, { x: d.start.x + dx / view.zoom, y: d.start.y + dy / view.zoom });
+    } else setCamera({ zoom: view.zoom, x: d.start.x + dx, y: d.start.y + dy });
   };
   const up = () => {
     const d = drag.current;
     drag.current = null;
-    if (d?.node && !d.far) onPick(d.node);
+    if (!d?.node) return;
+    scene.release(d.node.id);
+    if (!d.far) onPick(d.node);
   };
 
   const near = new Set(graph.edges.filter((e) => hover !== null && e.includes(hover)).flat());
@@ -106,6 +114,10 @@ export function GraphView({ graph, selected, onPick }: Props) {
         onPointerDown={(e) => down(e, null)}
         onPointerMove={move}
         onPointerUp={up}
+        onPointerCancel={() => {
+          if (drag.current) drag.current.far = true;
+          up();
+        }}
       >
         <g transform={`translate(${view.x} ${view.y}) scale(${view.zoom})`}>
           {graph.edges.map(([a, b]) => {
@@ -187,6 +199,7 @@ export function GraphView({ graph, selected, onPick }: Props) {
 
 /** Схема целиком в окне. */
 function fitted(points: readonly Point[], { w, h }: { w: number; h: number }): Camera {
+  if (!points.length) return { zoom: 1, x: 0, y: 0 };
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
