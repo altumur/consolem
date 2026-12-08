@@ -282,7 +282,7 @@ function dwArToggle(on,ev,col,name,meta){
 // пересечение границы. Поля идут в черновик, на сервер — через план
 function dwZoneFormHtml(id,a,kd){
   const d=detNodeOf(id),m=kd==="line"?dwC(d).lmeta:a,ev=key=>kd==="line"?["dwLineMeta",id,key,onEv.value]:["dwZoneMeta",id,a.id,key,onEv.value];
-  let h=`<div class="dw-zf"><label class="dw-f"><span>${i18n("Название")}</span><input type="text" class="dw-txt" maxlength="64" value="${escHtml(m.name||"")}" placeholder="${escHtml(kd==="line"?i18n("Линия")+" A–B":dwAreaName({...a,name:""}))}" ${onEv("input",ev("name"))} ${onEv("change",["dwZoneMetaDone"])}></label>
+  let h=`<div class="dw-zf"><label class="dw-f"><span>${i18n("Название")}</span><input type="text" class="dw-txt" maxlength="64" value="${escHtml(m.name||"")}" placeholder="${escHtml(kd==="line"?i18n("Линия")+" A–B":dwAreaName({...a,name:""}))}" ${onEv("input",ev("name"))}></label>
     <label class="dw-f"><span>${i18n("Описание")}</span><input type="text" class="dw-txt" maxlength="256" value="${escHtml(m.desc||"")}" ${onEv("input",ev("desc"))}></label>`;
   if(kd==="area"&&a.type==="in"&&!a.sec){
     const n=a.pts.length,fo=[`<option value=""${a.front==null?" selected":""}>${i18n("Нет")}</option>`].concat(a.pts.map((_,i)=>`<option value="${i}"${a.front===i?" selected":""}>${i18n("Сторона")} ${i+1}–${(i+1)%n+1}</option>`)).join("");
@@ -290,7 +290,7 @@ function dwZoneFormHtml(id,a,kd){
     h+=`<label class="dw-f"><span>${i18n("Передняя сторона")}</span><select ${onEv("change",["dwZoneMeta",id,a.id,"front",onEv.value])}>${fo}</select></label>
       ${dwHelp("Детектор считает эту сторону зоны передней, например въезд на место парковки. Кадр отмечает переднюю сторону уголком. Номера точек показаны на кадре.")}
       <label class="dw-f"><span>${i18n("Пересечение границы")}</span><select ${onEv("change",["dwZoneMeta",id,a.id,"cross",onEv.value])}>${co}</select></label>
-      ${dwHelp(a.cross?"Детектор сработает, когда объект пересечёт границу зоны в этом направлении. Кадр показывает направление стрелками.":"Детектор ищет объекты внутри зоны. Чтобы детектор срабатывал на пересечение границы, выбрать направление.")}`;
+      ${dwHelp(a.cross==="in"?"Детектор сработает, когда объект войдёт в зону снаружи. Кадр показывает направление стрелками.":a.cross==="out"?"Детектор сработает, когда объект выйдет из зоны наружу. Кадр показывает направление стрелками.":a.cross==="both"?"Детектор сработает, когда объект войдёт в зону или выйдет из неё. Кадр показывает направление стрелками.":"Детектор ищет объекты внутри зоны. Чтобы детектор срабатывал, только когда объект входит в зону или выходит из неё, выбрать направление.")}`;
   }
   return h+`</div>`;
 }
@@ -306,16 +306,16 @@ function dwAreasHtml(id,k,c){
 function dwZoneMeta(id,aid,key,v){
   if(dwRoRefuse(id))return;
   const a=dwC(detNodeOf(id)).areas.find(x=>x.id===aid);if(!a)return;
-  if(key==="name"||key==="desc"){a[key]=String(v||"");dwPaintGeo();dwSoon();return}
+  if(key==="name"||key==="desc"){a[key]=String(v||"");if(key==="name")dwZoneTitleSet(aid,dwAreaName(a));dwPaintGeo();dwSoon();return}
   if(key==="front")a.front=v===""?null:+v;
   if(key==="cross")a.cross=v||null;
   gear();
 }
-// Название в заголовке строки зоны: после ввода, а не на каждую букву — поле не теряет фокус
-function dwZoneMetaDone(){gear()}
+// Название в заголовке строки зоны меняется сразу, без перерисовки панели: поле ввода и следующий щелчок не теряются
+function dwZoneTitleSet(key,text){const el=dwRoot()?.querySelector(`[data-dw-zone="${CSS.escape(key)}"] .dw-ar-n`);if(el)el.textContent=text}
 function dwLineMeta(id,key,v){
   if(dwRoRefuse(id))return;
-  const c=dwC(detNodeOf(id));c.lmeta={...(c.lmeta||{}),[key]:String(v||"")};dwPaintGeo();dwSoon();
+  const c=dwC(detNodeOf(id));c.lmeta={...(c.lmeta||{}),[key]:String(v||"")};if(key==="name")dwZoneTitleSet("line",c.lmeta.name||i18n("Линия")+" A–B");dwPaintGeo();dwSoon();
 }
 // «Изменить размер у детектора»: вкладка «Детектор», прокрутка к разделу «Размер объекта» и вспышка на нём.
 // Вспышка переживает перерисовку окна (flashKeepFor → flashReapply): по http запись детектора по событию потока
@@ -924,8 +924,8 @@ onReg({detBack,detEnable,detPlace,dwAllGo,dwAreaDel,dwCtx,dwDown,dwDrawOff,dwExt
   dwGripDown,dwGripKey,dwGripReset,dwLay,dwLineMeta,dwListsFilter,dwListsMark,dwListsMode,dwListsPick,dwListsSw,
   dwPtAdd,dwPtDelBtn,dwPtPick,dwPtSet,dwSelect,dwSizeGo,dwSubAdd,dwSubClass,dwSubDir,dwSubExDel,dwSubExTool,
   dwSubFilter,dwSubGrp,dwSubKey,dwSubLost,dwSubMode,dwSubName,dwSubNewOpen,dwSubSel,dwSubSet,dwSubSz,dwSubSzMode,
-  dwSubZoneSel,dwTool,dwUnattOn,dwVcOn,dwVcSet,dwVcSwapBtn,dwZoneMeta,dwZoneMetaDone,metaFix,metaQ,metaSet,nnBrowsed,
-  nnCheck,nnCurFile,nnPath,nnPickA,nnProc,nnScan,nnSet});
+  dwSubZoneSel,dwTool,dwUnattOn,dwVcOn,dwVcSet,dwVcSwapBtn,dwZoneMeta,metaFix,metaQ,metaSet,nnBrowsed,nnCheck,
+  nnCurFile,nnPath,nnPickA,nnProc,nnScan,nnSet});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {app,i18n,locName,lu,onEv,onListen,onReg,sel,slice,TW_OPEN,TW_SHUT} from "../js/boot.js";
 import {can,cardRegister,DET_AK,DET_KIND_RU,detAkClash,detAkClashText,detSrvOf,hwVer,kindHasProp,KINDS,nodeKind,
@@ -964,7 +964,7 @@ export {detBack,detBackHtml,detBackIsCam,detEnable,detFieldsHtml,detFormBase,det
   dwSubExDel,dwSubExOk,dwSubExTool,dwSubFilter,dwSubGrp,dwSubKey,dwSubKinds,dwSubLost,dwSubMode,dwSubName,
   dwSubNewHtml,dwSubNewOpen,dwSubPf,dwSubSel,dwSubSet,dwSubsHtml,dwSubSizeHtml,dwSubSz,dwSubSzMode,dwSubSzOk,dwSubXId,
   dwSubZoneSel,dwSubZonesHtml,dwTagHtml,dwTool,dwToolsHtml,dwUnattOn,dwVcAreasHtml,dwVcCountHtml,dwVcNew,dwVcOn,
-  dwVcSet,dwVcSwap,dwVcSwapBtn,dwZKey,dwZoneFocus,dwZoneFormHtml,dwZoneMeta,dwZoneMetaDone,faceClashHtml,META_LIM,
+  dwVcSet,dwVcSwap,dwVcSwapBtn,dwZKey,dwZoneFocus,dwZoneFormHtml,dwZoneMeta,dwZoneTitleSet,faceClashHtml,META_LIM,
   metaEdit,metaFix,metaNum,metaOf,metaPanelHtml,metaQ,metaQPaint,metaRange,metaSet,metaSw,NN_DIR,nnBrowsed,nnCardHtml,
   nnCheck,nnCurFile,nnErrHtml,nnField,nnPath,nnPathHtml,nnPickA,nnProc,nnProcHtml,nnScan,nnSecHtml,nnSet,nnSrv,
   nnStdFile};

@@ -4,8 +4,6 @@ Object.assign(window.I18N_EN,{
 "В линии должно быть не меньше двух точек. Чтобы нарисовать линию заново, нажать «Нарисовать линию заново»":"A line must have at least two points. To draw the line again, click «Draw the line again»",
 "Внутрь":"Inward",
 "Наружу":"Outward",
-"Детектор ищет объекты внутри зоны. Чтобы детектор срабатывал на пересечение границы, выбрать направление.":"The detector looks for objects inside the zone. To make the detector trigger when an object crosses the boundary, select a direction.",
-"Детектор сработает, когда объект пересечёт границу зоны в этом направлении. Кадр показывает направление стрелками.":"The detector triggers when an object crosses the zone boundary in this direction. The frame shows the direction with arrows.",
 "Детектор считает эту сторону зоны передней, например въезд на место парковки. Кадр отмечает переднюю сторону уголком. Номера точек показаны на кадре.":"The detector uses this side as the front side of the zone, for example the entry to a parking space. The frame marks the front side with a chevron. The frame shows the point numbers.",
 "Название линии":"Line name",
 "Описание линии":"Line description",
@@ -16,5 +14,13 @@ Object.assign(window.I18N_EN,{
 "Чтобы добавить точку линии, щёлкнуть по кадру. Чтобы закончить линию, дважды щёлкнуть или нажать Enter. Правый щелчок убирает последнюю точку, Esc отменяет линию.":"To add a point to the line, click the frame. To end the line, double-click or press Enter. A right-click removes the last point. Esc cancels the line.",
 "Чтобы закончить линию, поставить не меньше двух точек":"To end the line, set at least two points",
 "детектор ждёт пересечения границы":"the detector waits for a boundary crossing",
-"другие названия, стороны или пересечение границы":"other names, sides or boundary crossing"
+"название":"name",
+"описание":"description",
+"передняя сторона":"front side",
+"пересечение границы":"boundary crossing",
+"передняя":"front",
+"Детектор сработает, когда объект войдёт в зону снаружи. Кадр показывает направление стрелками.":"The detector triggers when an object enters the zone from outside. The frame shows the direction with arrows.",
+"Детектор сработает, когда объект выйдет из зоны наружу. Кадр показывает направление стрелками.":"The detector triggers when an object leaves the zone. The frame shows the direction with arrows.",
+"Детектор сработает, когда объект войдёт в зону или выйдет из неё. Кадр показывает направление стрелками.":"The detector triggers when an object enters or leaves the zone. The frame shows the direction with arrows.",
+"Детектор ищет объекты внутри зоны. Чтобы детектор срабатывал, только когда объект входит в зону или выходит из неё, выбрать направление.":"The detector looks for objects inside the zone. To make the detector trigger only when an object enters or leaves the zone, select a direction."
 });

@@ -469,7 +469,7 @@ function dwSceneInner(){
 const dwP=([x,y])=>`${(x*DW_X).toFixed(1)},${(y*DW_Y).toFixed(1)}`;
 // dir "off" — направления нет в версии сервера (правило 2 версии профиля): только линия, без стрелки и сторон A и B.
 // Пробелы F131, F132, F200, F201: линия из 2 и больше точек (zone.shape polyline). Стрелки направления — у каждого
-// отрезка, стороны A и B подписаны у первого отрезка. У выбранной линии детектора — «+» в середине каждого отрезка
+// отрезка, стороны A и B подписаны у каждого отрезка: так видно, куда «вперёд» на каждом изгибе. У выбранной линии детектора — «+» в середине каждого отрезка
 function dwLineSvg(l,dir,id,col,name){
   const P=l.map(([x,y])=>[x*DW_X,y*DW_Y]),s=7;
   const head=(p,q)=>{const ux=(q[0]-p[0])/s/2,uy=(q[1]-p[1])/s/2;return`<path d="M${q[0]-ux*3-uy*2} ${q[1]-uy*3+ux*2} L${q[0]} ${q[1]} L${q[0]-ux*3+uy*2} ${q[1]-uy*3-ux*2}" fill="none" stroke="${col}" stroke-width=".9"/>`};
@@ -478,7 +478,7 @@ function dwLineSvg(l,dir,id,col,name){
     const a=P[i],b=P[i+1],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L,ss=Math.min(s,L*.8),m=[(a[0]+b[0])/2,(a[1]+b[1])/2],p0=[m[0]-nx*ss,m[1]-ny*ss],p1=[m[0]+nx*ss,m[1]+ny*ss];
     const arr=dir==="ba"?head(p1,p0):dir==="both"?head(p0,p1)+head(p1,p0):head(p0,p1);
     const lb=(p,t,sg)=>`<text class="dw-tx" x="${(p[0]+sg*nx*3).toFixed(1)}" y="${(p[1]+sg*ny*3+1).toFixed(1)}" text-anchor="middle">${t}</text>`;
-    dirs+=`<line x1="${p0[0]}" y1="${p0[1]}" x2="${p1[0]}" y2="${p1[1]}" stroke="${col}" stroke-width=".9" stroke-dasharray="1.5 1"/>${arr}${i===0?lb(p0,"A",-1)+lb(p1,"B",1):""}`;
+    dirs+=`<line x1="${p0[0]}" y1="${p0[1]}" x2="${p1[0]}" y2="${p1[1]}" stroke="${col}" stroke-width=".9" stroke-dasharray="1.5 1"/>${arr}${lb(p0,"A",-1)+lb(p1,"B",1)}`;
   }
   const z=P[P.length-1],sel=id==="line"&&dw.sel==="line",pk=id==="line"?"line:L":id;
   const mids=sel&&!dw.tool&&l.length<DW_PMAX?P.slice(0,-1).map((p,i)=>{const q=P[i+1],x=(p[0]+q[0])/2,y=(p[1]+q[1])/2;
@@ -515,6 +515,9 @@ function dwZoneDecoSvg(a,col){
     const f=a.front,m=mid(at(f),at(f+1)),pr=mid(at(f-1),at(f)),nx=mid(at(f+1),at(f+2)),p=at(f),q=at(f+1);
     h+=`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="${col}" stroke-width="1.6" pointer-events="none"/>`;
     h+=`<path d="M${pr[0].toFixed(1)} ${pr[1].toFixed(1)}L${m[0].toFixed(1)} ${m[1].toFixed(1)}L${nx[0].toFixed(1)} ${nx[1].toFixed(1)}" fill="none" stroke="${col}" stroke-width=".8" stroke-dasharray="2 1" pointer-events="none"/>`;
+    // Подпись «передняя» у середины стороны, внутри зоны: по одному уголку человек сторону не находит (проход за человека)
+    const cx=P.reduce((s,p)=>s+p[0],0)/n,cy=P.reduce((s,p)=>s+p[1],0)/n,dx=cx-m[0],dy=cy-m[1],L=Math.hypot(dx,dy)||1;
+    h+=`<text class="dw-tx" x="${(m[0]+dx/L*5).toFixed(1)}" y="${(m[1]+dy/L*5+1).toFixed(1)}" text-anchor="middle" style="fill:${col}">${i18n("передняя")}</text>`;
   }
   if(a.cross){
     const inside=(x,y)=>{let r=false;for(let i=0,j=n-1;i<n;j=i++){const[xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)r=!r}return r};
@@ -895,6 +898,8 @@ function dwLicGo(id){
 }
 // ── План и «Применить»: как у карточки объекта (cardFootHtml → cardPlanOpen → очередь) ──
 const DW_DIR_RU={ab:"A → B",ba:"B → A",both:"В обе стороны"};
+const DW_CROSS_RU={"":"Нет","in":"Внутрь","out":"Наружу","both":"В обе стороны"};
+function dwFrontText(a){return a.front==null?i18n("Нет"):`${i18n("Сторона")} ${a.front+1}–${(a.front+1)%a.pts.length+1}`}
 function dwDiffRows(d){
   const c=dwC(d),s=dwSaved(d),out=[];
   const ne=(a,b)=>JSON.stringify(a)!==JSON.stringify(b),pc=v=>(v*100).toFixed(1).replace(/\.0$/,"");
@@ -908,7 +913,13 @@ function dwDiffRows(d){
     if(c.vc.on!==s.vc.on)row(["vc"],"Считать людей в помещении",i18n(s.vc.on?"вкл":"выкл"),i18n(c.vc.on?"вкл":"выкл"));
     if(c.vc.max!==s.vc.max)row(["vc"],"Порог людей в помещении",s.vc.max,c.vc.max);
     if(c.vc.start!==s.vc.start)row(["vc"],"Людей в помещении сейчас",s.vc.start,c.vc.start);
-  }else if(ne(c.areas,s.areas)){const a=zn(s.areas),b=zn(c.areas),pt=x=>JSON.stringify(x.map(y=>y.pts));row(["areas"],"Зоны",a,a!==b?b:pt(c.areas)!==pt(s.areas)?i18n("другие точки на кадре"):i18n("другие названия, стороны или пересечение границы"))}
+  }else if(ne(c.areas,s.areas)){const a=zn(s.areas),b=zn(c.areas),pt=x=>JSON.stringify(x.map(y=>y.pts));if(a!==b||pt(c.areas)!==pt(s.areas))row(["areas"],"Зоны",a,a!==b?b:i18n("другие точки на кадре"))}
+  // Название, описание, передняя сторона и пересечение границы — строка плана на каждое поле зоны: человек видит, что уйдёт
+  if(dwKindOf(d)!=="visitors")c.areas.forEach(a=>{const o=s.areas.find(x=>x.id===a.id);if(!o)return;const zl=`${i18n("Зона")} «${dwAreaName(a)}»`;
+    if((o.name||"")!==(a.name||""))row(["areas"],`${zl}: ${i18n("название")}`,o.name||"—",a.name||"—");
+    if((o.desc||"")!==(a.desc||""))row(["areas"],`${zl}: ${i18n("описание")}`,o.desc||"—",a.desc||"—");
+    if(o.front!==a.front)row(["areas"],`${zl}: ${i18n("передняя сторона")}`,dwFrontText(o),dwFrontText(a));
+    if((o.cross||null)!==(a.cross||null))row(["areas"],`${zl}: ${i18n("пересечение границы")}`,i18n(DW_CROSS_RU[o.cross||""]),i18n(DW_CROSS_RU[a.cross||""]))});
   if(ne(c.line,s.line))row(["line"],"Линия A → B",s.line?`${s.line.length} ${i18n(plural(s.line.length,"точка|точки|точек"))}`:"—",c.line?`${c.line.length} ${i18n(plural(c.line.length,"точка|точки|точек"))}, ${i18n("другие точки на кадре")}`:"—");
   if(ne(c.lmeta?.name||"",s.lmeta?.name||""))row(["lmeta"],"Название линии",s.lmeta?.name||"—",c.lmeta?.name||"—");
   if(ne(c.lmeta?.desc||"",s.lmeta?.desc||""))row(["lmeta"],"Описание линии",s.lmeta?.desc||"—",c.lmeta?.desc||"—");
@@ -1796,25 +1807,25 @@ export {camTreeCtx,detAll,detBackCam,detBackSet,detCols,detEnter,detF,detFacet,d
   detFacetPaint,detFound,detFromCam,detKindChk,detKindIds,detKindLabel,detKindPick,detListHtml,detListOn,detLoad,
   detLoadState,detNeedsLine,detOpen,detPlaceText,detRowHtml,detRows,detScope,detSort,detSorted,detSortKey,detSrvAdd,
   detStateHtml,detStateWord,detSubOpen,detSubRowsHtml,detSubToggle,detToCam,detZoneText,dl,DL_COL,DL_DIMS,DL_SORT,dw,
-  DW_ALL,DW_ARC_F,DW_ARC_K,DW_CLS,DW_CODES,DW_DIR_RU,DW_ESC,DW_FINE,DW_FINE_KEY,DW_KINDS,DW_PIX,DW_PMAX,DW_SIZE,
-  DW_SRV,DW_SUB_OK,DW_SUBC,DW_SUBH,DW_SUBK,DW_SUBN,DW_SUBP,DW_T,DW_T0,DW_UI,DW_X,DW_Y,dwApply,dwArcDays,dwArcDomain,
-  dwArcGoKeep,dwArcHas,dwArcHtml,dwArcOf,dwArcSet,dwArcSw,dwAreaName,dwAt,dwBarHtml,dwBusy,dwC,dwCalDraw,dwCalOn,
-  dwCardRows,dwChanged,dwChecks,dwChips,dwClass,dwClock,dwClone,dwCls,dwCmpData,dwCmpHtml,dwCmpStripHtml,dwCopy,
-  dwCross,dwD,dwDetProps,dwDiffRows,dwDir,dwDirHtml,dwDirOk,dwDur,dwEval,dwFail,dwFineChanged,dwFineCount,
+  DW_ALL,DW_ARC_F,DW_ARC_K,DW_CLS,DW_CODES,DW_CROSS_RU,DW_DIR_RU,DW_ESC,DW_FINE,DW_FINE_KEY,DW_KINDS,DW_PIX,DW_PMAX,
+  DW_SIZE,DW_SRV,DW_SUB_OK,DW_SUBC,DW_SUBH,DW_SUBK,DW_SUBN,DW_SUBP,DW_T,DW_T0,DW_UI,DW_X,DW_Y,dwApply,dwArcDays,
+  dwArcDomain,dwArcGoKeep,dwArcHas,dwArcHtml,dwArcOf,dwArcSet,dwArcSw,dwAreaName,dwAt,dwBarHtml,dwBusy,dwC,dwCalDraw,
+  dwCalOn,dwCardRows,dwChanged,dwChecks,dwChips,dwClass,dwClock,dwClone,dwCls,dwCmpData,dwCmpHtml,dwCmpStripHtml,
+  dwCopy,dwCross,dwD,dwDetProps,dwDiffRows,dwDir,dwDirHtml,dwDirOk,dwDur,dwEval,dwFail,dwFineChanged,dwFineCount,
   dwFineCountPaint,dwFineFieldHtml,dwFineGet,dwFineHtml,dwFineList,dwFineNum,dwFineOpenGet,dwFinePut,dwFineQuad,
   dwFineRng,dwFineSet,dwFineSw,dwFineText,dwFineToggle,dwFineWh,dwFireColor,dwFireLabel,dwFiresIn,dwFocusHov,
-  dwFocusKey,dwFootHtml,dwFromUnit,dwGeoSvg,dwHas,dwHasSubs,dwHdSvg,dwHelp,dwHidden,dwIn,dwKindOf,dwLayerAbove,
-  dwLicGo,dwLicHtml,dwLineSvg,dwListsText,dwLoaded,dwMasked,dwMidSvg,dwNoFrame,dwNoMax,dwNoMin,dwNum,dwObjFires,
-  dwObjSvg,dwP,dwPaintGeo,dwPaintObj,dwPer,dwPlan,dwPolyOf,dwPolySvg,dwPrevHtml,dwPropsPatch,dwPtab,dwPtabSet,
-  dwPtNumSvg,dwPtsOf,dwPv,dwPwText,dwRange,dwRebase,dwRefresh,dwRevert,dwRng,dwRoot,dwRoRefuse,dwRun,dwSaved,dwScene,
-  dwSceneCache,dwSceneInner,dwSceneSvg,dwSec,dwSensDef,dwSensUi,dwSet,dwSide,dwSig,dwSilSvg,dwSizeHtml,dwSoon,
-  dwStateHtml,dwSteps,dwStripHtml,dwSubBack,dwSubCreate,dwSubCtx,dwSubDel,dwSubFromUnit,dwSubHost,dwSubMenu,dwSubNew,
-  dwSubOf,dwSubOkKey,dwSubOkLoad,dwSubOkOf,dwSubOn,dwSubPick,dwSubProps,dwSubsEnsure,dwSubsOk,dwSubStep,dwSubToolDrop,
-  dwSubTreeDel,dwSubTreeOn,dwSubUnits,dwSubX,dwSync,dwThumb,dwVcProps,dwVcSec,dwWhenList,dwWhy,dwXY,dwZoneDecoSvg,
-  dwZoneMetaOf,dwZoneMetaPut,facetHit,facetRowsHtml,isSubdetKind,listsTabHtml,LST_COMBO_MS,LST_KINDS,LST_LAT,LST_PL,
-  LST_SRC,LST_T,lstById,lstComboFetch,lstComboRows,lstCount,lstEnsure,lstEnt,lstEntGet,lstEntLast,lstEntNm,lstEntOne,
-  lstEntPath,lstEntriesCard,lstEntriesSrv,lstEntRow,lstEntryOpts,lstEntText,lstKindOfDet,lstKindSet,lstNum,lstOf,
-  lstOn,lstPick,lstPlateKeys,lstRowHtml,lstStore,lstUsers,lstWhen,META_BASE,META_DEF,META_DRAFT,META_LBL,META_UNIT,
-  metaDiffRows,metaDrop,metaPatch,metaQs,metaRebase,metaSaved,metaVal,nn,NN_FILES,NN_PROC,NN_STDK,nnBase,nnCommit,nnD,
-  nnDiffRows,nnFile,nnInit,nnPickText,nnProblem,nnProcName,nnRevert,nnS,nnSlotOf,recExtList,recExtName,scopeBlockHtml,
-  treeDetKinds};
+  dwFocusKey,dwFootHtml,dwFromUnit,dwFrontText,dwGeoSvg,dwHas,dwHasSubs,dwHdSvg,dwHelp,dwHidden,dwIn,dwKindOf,
+  dwLayerAbove,dwLicGo,dwLicHtml,dwLineSvg,dwListsText,dwLoaded,dwMasked,dwMidSvg,dwNoFrame,dwNoMax,dwNoMin,dwNum,
+  dwObjFires,dwObjSvg,dwP,dwPaintGeo,dwPaintObj,dwPer,dwPlan,dwPolyOf,dwPolySvg,dwPrevHtml,dwPropsPatch,dwPtab,
+  dwPtabSet,dwPtNumSvg,dwPtsOf,dwPv,dwPwText,dwRange,dwRebase,dwRefresh,dwRevert,dwRng,dwRoot,dwRoRefuse,dwRun,
+  dwSaved,dwScene,dwSceneCache,dwSceneInner,dwSceneSvg,dwSec,dwSensDef,dwSensUi,dwSet,dwSide,dwSig,dwSilSvg,
+  dwSizeHtml,dwSoon,dwStateHtml,dwSteps,dwStripHtml,dwSubBack,dwSubCreate,dwSubCtx,dwSubDel,dwSubFromUnit,dwSubHost,
+  dwSubMenu,dwSubNew,dwSubOf,dwSubOkKey,dwSubOkLoad,dwSubOkOf,dwSubOn,dwSubPick,dwSubProps,dwSubsEnsure,dwSubsOk,
+  dwSubStep,dwSubToolDrop,dwSubTreeDel,dwSubTreeOn,dwSubUnits,dwSubX,dwSync,dwThumb,dwVcProps,dwVcSec,dwWhenList,
+  dwWhy,dwXY,dwZoneDecoSvg,dwZoneMetaOf,dwZoneMetaPut,facetHit,facetRowsHtml,isSubdetKind,listsTabHtml,LST_COMBO_MS,
+  LST_KINDS,LST_LAT,LST_PL,LST_SRC,LST_T,lstById,lstComboFetch,lstComboRows,lstCount,lstEnsure,lstEnt,lstEntGet,
+  lstEntLast,lstEntNm,lstEntOne,lstEntPath,lstEntriesCard,lstEntriesSrv,lstEntRow,lstEntryOpts,lstEntText,
+  lstKindOfDet,lstKindSet,lstNum,lstOf,lstOn,lstPick,lstPlateKeys,lstRowHtml,lstStore,lstUsers,lstWhen,META_BASE,
+  META_DEF,META_DRAFT,META_LBL,META_UNIT,metaDiffRows,metaDrop,metaPatch,metaQs,metaRebase,metaSaved,metaVal,nn,
+  NN_FILES,NN_PROC,NN_STDK,nnBase,nnCommit,nnD,nnDiffRows,nnFile,nnInit,nnPickText,nnProblem,nnProcName,nnRevert,nnS,
+  nnSlotOf,recExtList,recExtName,scopeBlockHtml,treeDetKinds};
