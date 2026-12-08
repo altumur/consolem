@@ -75,6 +75,7 @@ export function lackIssues(system: Kinds, d: Device): Issue[] {
   const typed = d.kind === HUB || isCamera(system, d.kind);
   if (typed && !d.model.trim()) out.push(err("add.err.model", "model"));
   if (typed && !d.ip.trim() && hasField(schema, "ip") && !inputsOf(system, d)) out.push(err("add.err.noIp", "ip"));
+  if (hasField(schema, "port") && hasField(schema, "ip") && !d.port.trim()) out.push(err("add.err.port", "port"));
   return out;
 }
 

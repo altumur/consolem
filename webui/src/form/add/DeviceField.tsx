@@ -53,6 +53,10 @@ export interface DeviceFieldProps {
   facts: Facts;
   /** Сервер, на который встанет устройство: от него — хранилища */
   serverId: string;
+  id?: string;
+  title?: string | undefined;
+  /** Производители — простой список, без поиска */
+  plainList?: boolean;
   /** Подпись, если не обычная */
   label?: string | undefined;
   issues?: readonly Issue[];
@@ -79,7 +83,8 @@ export function DeviceField(props: DeviceFieldProps) {
   const t = useT();
   const system = useSystem();
   const text = useText();
-  const id = useId();
+  const auto = useId();
+  const id = props.id ?? auto;
   const schema = modelSchema(system, device).properties?.[name];
   const issue = issues?.find((x) => x.field === name && x.bad);
   // Модель называет адрес по-своему: «Адрес потока», «Адрес USB-камеры»
@@ -128,6 +133,14 @@ function Control(props: ControlProps) {
     case "vendor":
     case "model": {
       const list = name === "vendor" ? vendorsOf(system, device.kind) : modelsOf(system, device.kind, device.vendor);
+      if (props.plainList && name === "vendor" && list.length)
+        return (
+          <select id={id} value={device.vendor} onChange={(e) => onChange(withVendor(system, device, e.target.value))}>
+            {list.map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </select>
+        );
       const change = name === "vendor" ? withVendor : withModel;
       const options = name === "vendor" ? list.sort((a, b) => a.localeCompare(b)) : list;
       return (
@@ -262,7 +275,7 @@ function TextInput({ name, id, device, disabled, invalid, cls, ...props }: Contr
       aria-invalid={invalid ? true : undefined}
       value={device[name]}
       placeholder={props.placeholder ?? hint}
-      title={tip && t(tip)}
+      title={props.title ?? (tip && t(tip))}
       inputMode={name === "lat" || name === "lon" || name === "azimuth" ? "decimal" : undefined}
       spellCheck={false}
       autoComplete="off"
@@ -279,7 +292,7 @@ function TextInput({ name, id, device, disabled, invalid, cls, ...props }: Contr
 }
 
 /** ID: лишние знаки поле не принимает. */
-function IdentifierInput({ id, device, disabled, invalid, cls, onChange }: ControlProps & { cls: string }) {
+function IdentifierInput({ id, title, device, disabled, invalid, cls, onChange }: ControlProps & { cls: string }) {
   const t = useT();
   const [cut, setCut] = useState(false);
   return (
@@ -294,7 +307,7 @@ function IdentifierInput({ id, device, disabled, invalid, cls, onChange }: Contr
         aria-invalid={invalid}
         value={device.identifier}
         placeholder={t("add.auto")}
-        title={t("add.idRule")}
+        title={title ?? t("add.idRule")}
         onChange={(e) => {
           const clean = e.target.value.replace(/[^A-Za-z0-9_]/g, "");
           setCut(clean !== e.target.value);

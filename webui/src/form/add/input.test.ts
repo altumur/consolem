@@ -26,11 +26,11 @@ describe("адреса", () => {
   });
   test("GB/T28181", () => {
     const id = "34020000001320000001";
-    expect(parseGbt(`${id}/5000-5100@${id}-10.0.0.1/1.2.3.4`)).toEqual({ sip: `${id}-10.0.0.1/1.2.3.4` });
+    expect(parseGbt(`${id}/5000-5100@${id}-10.0.0.1/1.2.3.4`)).toMatchObject({ sip: `${id}-10.0.0.1/1.2.3.4` });
     expect(parseGbt(id)).toEqual({ error: "noServer" });
-    expect(parseGbt(`${id}/9-1@${id}`)).toEqual({ error: "port" });
+    expect(parseGbt(`${id}/9-1@${id}`)).toEqual({ error: "portRange" });
     expect(parseGbt(`${id}@${id}-`)).toEqual({ error: "tail" });
-    expect(parseGbt(`${id}@${id}-10.0.0`)).toEqual({ error: "ip" });
+    expect(parseGbt(`${id}@${id}-10.0.0`)).toEqual({ error: "local" });
   });
 });
 

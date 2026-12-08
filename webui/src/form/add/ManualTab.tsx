@@ -1,72 +1,120 @@
-import { useMutation } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
-import { runKindAction } from "../../core/api/gen/contract";
+import { useState } from "react";
 import { useT } from "../../core/i18n/I18n";
-import { useProblemText } from "../../core/i18n/useProblemText";
-import { useText } from "../../core/i18n/useText";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Button } from "../../ui/Button";
-import { Icon } from "../../ui/Icon";
 import { toast } from "../../ui/toasts";
-import { ipRange, RANGE_MAX } from "./addresses";
+import { rangeState } from "./addresses";
 import {
+  channelsOf,
   deviceKinds,
-  hasField,
+  inputsOf,
+  inputsRange,
   isCamera,
   isGbt,
   isRtsp,
-  modelSchema,
   newDevice,
   plainAddress,
-  withVendor,
+  rtspUrls,
   vendorsOf,
+  withVendor,
   type Device,
 } from "./device";
-import { DeviceField, type FieldName } from "./DeviceField";
+import { parseGbt, sipOnServer } from "./gbt";
+import { useSipUsers } from "./GbtNote";
 import { lackIssues, typoIssues } from "./issues";
-import { ModelParams } from "./ModelParams";
-import { RtspChannels } from "./RtspChannels";
+import { HowMany, KindChoice, ManualFields } from "./ManualFields";
 import { editAdd, useAdd } from "./store";
 import { TabFoot } from "./TabFoot";
 import type { Facts } from "./useFacts";
 import { usePush } from "./usePush";
+
+const NONE: ReadonlySet<string> = new Set();
+const ALL: ReadonlySet<string> = new Set(["ip", "last", "port", "lat", "lon", "azimuth"]);
 
 /** Вкладка «По адресу»: одно устройство или диапазон адресов. */
 export function ManualTab({ facts }: { facts: Facts }) {
   const t = useT();
   const system = useSystem();
   const push = usePush();
-  const { hand, folder, server, config, template, send } = useAdd((s) => s);
+  const { hand, server, config, template, send } = useAdd((s) => s);
   const [many, setMany] = useState(false);
   const [last, setLast] = useState("");
-  const [tried, setTried] = useState(false);
-  const serverId = server || facts.firstServer;
-  const archive = facts.archives(serverId)[0]?.uid ?? "";
+  const [own, setOwn] = useState("");
+  // Ошибку поля видно, когда из него ушли
+  const [shown, setShown] = useState(NONE);
   const kinds = deviceKinds(system);
   const kind = hand.kind ?? kinds[0] ?? "camera";
-  const base = newDevice({ kind, folder, archive, record: archive ? "motion" : "none" });
-  const device = hand.vendor === undefined ? firstVendor(base) : { ...base, ...hand };
-  function firstVendor(d: Device): Device {
-    return { ...withVendor(system, d, vendorsOf(system, d.kind)[0] ?? ""), ...hand };
+  const camera = isCamera(system, kind);
+  const archive = camera ? (facts.archiveOptions(server)[0]?.value ?? "") : "";
+  const device = startDevice();
+  function startDevice(): Device {
+    const base = newDevice({ kind, archive, record: archive ? "motion" : "none" });
+    const first = hand.vendor === undefined ? withVendor(system, base, vendorsOf(system, kind)[0] ?? "") : base;
+    return { ...first, ...hand };
   }
+  const serverId = (!camera && own) || facts.archiveServer(device.archive) || server || facts.firstServer;
+  const gbt = isGbt(system, device);
+  const sips = useSipUsers(gbt);
 
-  const ranged = plainAddress(system, device) && isCamera(system, kind);
-  const range = many && ranged;
-  const ips = range ? ipRange(device.ip, last) : null;
+  const ranged = plainAddress(system, device) && camera;
+  const range = many && ranged ? rangeState(device.ip, last) : null;
   const typos = typoIssues(system, device);
-  const lacks = lackIssues(system, device);
-  const issues = tried ? [...typos, ...lacks] : typos;
+  const visible = typos.filter(
+    (x) => x.field === "identifier" || (x.field && shown.has(x.field) && !(gbt && x.field === "ip")),
+  );
+  const blocked =
+    visible.length > 0 ||
+    (range && (!range.ips || (shown.has("last") && range.error))) ||
+    (config === "template" && !template);
+
+  /** Что мешает положить в план. */
+  const why = (): string => {
+    const channels = channelsOf(system, device);
+    if (isRtsp(system, device) && channels < 2 && !rtspUrls(device).length) return t("add.need.rtsp");
+    if (gbt) {
+      const address = parseGbt(device.ip);
+      if ("error" in address) return t(`add.err.gbt.${address.error}`);
+      if (sips.state === "wait") return t("add.gbt.wait");
+      const mine = { sip: address.sip, port: device.port };
+      if (!sipOnServer(sips.list, serverId, mine).fits) return t("add.err.gbt.one");
+    }
+    const inputs = inputsRange(system, device);
+    if (inputs && !inputsOf(system, device))
+      return t("add.err.inputs", { lo: String(inputs.lo), hi: String(inputs.hi) });
+    const [typo] = typos;
+    if (typo) return t(typo.key, typo.values);
+    const [lack] = lackIssues(system, device);
+    if (!lack) return "";
+    return lack.field === "port"
+      ? t(lack.key)
+      : t(camera ? (lack.field === "ip" ? "add.need.ip" : "add.need.model") : "add.need.all");
+  };
   const put = () => {
-    setTried(true);
-    if (typos.length || lacks.length || !serverId || (config === "template" && !template)) return;
+    const reason = why();
+    if (reason) {
+      setShown(ALL);
+      toast(reason);
+    }
+    if (reason || !serverId) return;
     const full = { ...device, config, template, send };
-    const devices = ips ? ips.map((ip) => ({ ...full, ip })) : range ? [] : [full];
-    if (!push(devices.map((d) => ({ source: "hand", device: d, serverId, domainId: facts.domainId })))) return;
-    setTried(false);
+    const devices = range ? (range.ips ?? []).map((ip) => ({ ...full, ip, identifier: "" })) : [full];
+    const n = push(devices.map((d) => ({ source: "hand", device: d, serverId, domainId: facts.domainId })));
+    if (!n) return;
+    setShown(NONE);
+    setLast("");
     // Следующее устройство обычно такое же: меняется адрес и имя
     editAdd({ hand: { ...device, ip: "", rtsp: "", channelUrls: {}, name: "", identifier: "", short: "" } });
-    setLast("");
   };
+  const change = (next: Device) => {
+    if (next.vendor !== device.vendor) setShown(NONE);
+    editAdd({ hand: next });
+  };
+  const several = (on: boolean) => {
+    setMany(on);
+    // Последний адрес начинается с первого: остаётся поправить последнюю цифру
+    if (on && !last.trim()) setLast(device.ip);
+  };
+  const acfa = system.kinds.get(kind)?.implements?.includes("vms.acs/1") === true;
 
   return (
     <>
@@ -74,165 +122,54 @@ export function ManualTab({ facts }: { facts: Facts }) {
         <div className="dev-wrap dev-wrap-scroll" style={{ overflow: "auto" }}>
           <div className="dev-manual">
             <div className="dev-grid dev-grid-man">
-              {ranged && <HowMany many={many} onChange={setMany} />}
-              <KindChoice kinds={kinds} kind={kind} onChange={(k) => editAdd({ hand: { kind: k } })} />
-              <Fields
+              {ranged && <HowMany many={many} onChange={several} />}
+              <KindChoice
+                kinds={kinds}
+                kind={kind}
+                onChange={(k) => {
+                  setShown(NONE);
+                  editAdd({ hand: { kind: k } });
+                }}
+              />
+              <ManualFields
                 device={device}
                 facts={facts}
                 serverId={serverId}
-                issues={issues}
-                onChange={(d) => editAdd({ hand: d })}
-                range={range ? { last, setLast, n: ips?.length ?? null } : null}
+                issues={visible}
+                shown={shown}
+                sips={sips}
+                range={range && { ...range, last, setLast }}
+                own={own}
+                setOwn={setOwn}
+                onShow={(name) => setShown(name ? new Set([...shown, name]) : ALL)}
+                onRange={(first, to) => {
+                  if (!ranged) return false;
+                  setMany(true);
+                  setLast(to);
+                  editAdd({ hand: { ...device, ip: first } });
+                  return true;
+                }}
+                onChange={change}
               />
             </div>
           </div>
         </div>
       </div>
-      <TabFoot like={{ domainId: facts.domainId, vendor: device.vendor, model: device.model }}>
-        <Button primary disabled={typos.length > 0 || (range && !ips)} onClick={put}>
-          {t("add.toPlan")}
+      <TabFoot
+        like={{ domainId: facts.domainId, vendor: device.vendor, model: device.model }}
+        sends={!isRtsp(system, device) && !acfa}
+      >
+        <Button
+          primary
+          className="manual-to-plan"
+          disabled={Boolean(blocked)}
+          // Поле не теряет фокус до щелчка: иначе ошибка выключит кнопку раньше
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={put}
+        >
+          {range?.ips ? t("add.toPlanRange", { n: range.ips.length }) : t("add.toPlan")}
         </Button>
       </TabFoot>
     </>
-  );
-}
-
-function HowMany({ many, onChange }: { many: boolean; onChange: (many: boolean) => void }) {
-  const t = useT();
-  return (
-    <div className="full dev-ipmode">
-      <span className="dev-ipmode-lb">{t("add.howMany")}</span>
-      <span className="vw-seg" role="group" aria-label={t("add.howMany")}>
-        {[false, true].map((value) => (
-          <button
-            key={String(value)}
-            type="button"
-            className="vw-segb"
-            aria-pressed={value === many}
-            onClick={() => onChange(value)}
-          >
-            {t(value ? "add.many" : "add.one")}
-          </button>
-        ))}
-      </span>
-    </div>
-  );
-}
-
-function KindChoice({ kinds, kind, onChange }: { kinds: string[]; kind: string; onChange: (kind: string) => void }) {
-  const t = useT();
-  const text = useText();
-  const system = useSystem();
-  return (
-    <div className="dev-man-type">
-      <label htmlFor="add-kind">{t("add.kind")}</label>
-      <select id="add-kind" value={kind} onChange={(e) => onChange(e.target.value)}>
-        {kinds.map((k) => (
-          <option key={k} value={k}>
-            {isCamera(system, k) ? t("add.kind.camera") : text(system.kinds.get(k)?.label)}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-}
-
-interface FieldsProps {
-  device: Device;
-  facts: Facts;
-  serverId: string;
-  issues: ReturnType<typeof typoIssues>;
-  range: { last: string; setLast: (ip: string) => void; n: number | null } | null;
-  onChange: (device: Device) => void;
-}
-function Fields({ device, facts, serverId, issues, range, onChange }: FieldsProps) {
-  const t = useT();
-  const system = useSystem();
-  const schema = modelSchema(system, device);
-  const camera = isCamera(system, device.kind);
-  const rtsp = isRtsp(system, device);
-  const has = (name: FieldName) => hasField(schema, name);
-  const field = (name: FieldName, className = "", after?: ReactNode) => (
-    <DeviceField key={name} {...{ name, device, facts, serverId, issues, className, after, onChange }} />
-  );
-  const secret = !isGbt(system, device);
-  return (
-    <>
-      {field("vendor")}
-      {field("model", "dev-span2", !rtsp && <Probe device={device} onChange={onChange} />)}
-      {rtsp ? (
-        field("rtsp", "dev-addr3")
-      ) : (
-        <>
-          {has("ip") && field("ip")}
-          {range && <LastIp {...range} />}
-          {has("ip") && has("port") && field("port")}
-        </>
-      )}
-      {secret && has("login") && field("login")}
-      {secret && has("password") && field("password")}
-      {has("identifier") && field("identifier")}
-      {has("short") && field("short")}
-      {field("name")}
-      {field("folder")}
-      <ModelParams device={device} onChange={onChange} />
-      {rtsp && <RtspChannels device={device} onChange={onChange} />}
-      {camera && field("archive")}
-      {camera && device.archive && field("record")}
-      {camera && device.archive && device.record === "sched" && field("schedule")}
-      {camera && field("lat", "dev-c1")}
-      {camera && field("lon")}
-      {camera && field("azimuth")}
-      {camera && device.archive && device.record === "motion" && (
-        <p className="full sub">{t(system.feature("autoRules") ? "add.motionHint" : "add.motionHintNoRule")}</p>
-      )}
-      {isGbt(system, device) && <p className="full sub">{t("add.gbtHint")}</p>}
-    </>
-  );
-}
-
-function LastIp({ last, setLast, n }: NonNullable<FieldsProps["range"]>) {
-  const t = useT();
-  return (
-    <div>
-      <label htmlFor="add-last">{t("add.lastIp")}</label>
-      <input id="add-last" value={last} placeholder="192.168.1.120" onChange={(e) => setLast(e.target.value)} />
-      <p className="sub">{n === null ? t("add.rangeWait", { max: RANGE_MAX }) : t("add.rangeSum", { n })}</p>
-    </div>
-  );
-}
-
-/** «Определить»: модель спрашивают у самого устройства. */
-function Probe({ device, onChange }: { device: Device; onChange: (device: Device) => void }) {
-  const t = useT();
-  const { kinds } = useSystem();
-  const problemText = useProblemText();
-  const probe = useMutation({
-    mutationFn: () => {
-      const { ip, vendor, login, password } = device;
-      const params = { ip, port: Number(device.port), vendor, ...(login && { login }), ...(password && { password }) };
-      return runKindAction(device.kind, "probe", { params });
-    },
-    onSuccess: ({ result }) => {
-      const model = result["model"];
-      if (typeof model === "string" && model) {
-        onChange({ ...device, model });
-        toast(t("add.probe.found"));
-      } else toast(t(device.login && device.password ? "add.probe.none" : "add.probe.login"));
-    },
-    onError: (e) => toast(problemText(e)),
-  });
-  if (!kinds.get(device.kind)?.actions?.some((a) => a.id === "probe")) return null;
-  return (
-    <Button
-      small
-      busy={probe.isPending}
-      disabled={!device.ip.trim() || !device.vendor.trim()}
-      title={t("add.probe.hint")}
-      onClick={() => probe.mutate()}
-    >
-      <Icon name="search" />
-      {t("add.probe")}
-    </Button>
   );
 }
