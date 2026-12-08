@@ -30,7 +30,10 @@ test("устройства сервера: сортировка, группир�
 
 test("срез «Детекторы»: таблица, отбор, поддетекторы", async ({ page, openApp }) => {
   await openApp("");
-  await page.locator("#aside").getByRole("button", { name: /^Детекторы/ }).click();
+  await page
+    .locator("#aside")
+    .getByRole("button", { name: /^Детекторы/ })
+    .click();
   await expect(page.getByRole("heading", { name: "Детекторы" })).toBeVisible();
   const rows = page.locator("tr.dl-r:not(.dl-sr)");
   await page.getByRole("button", { name: /^Нет линии/ }).click();

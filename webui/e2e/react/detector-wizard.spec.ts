@@ -90,7 +90,10 @@ test("мастер на много камер: черновик пережива
   stand,
 }) => {
   await openApp();
-  await page.locator(".ph").getByRole("button", { name: /^Детекторы/ }).click();
+  await page
+    .locator(".ph")
+    .getByRole("button", { name: /^Детекторы/ })
+    .click();
   await page.locator("main").getByRole("button", { name: "Добавить детекторы" }).click();
   await page.getByRole("radio", { name: "Движение", exact: true }).check();
   await next(page);
@@ -158,7 +161,10 @@ test("мастер на большой системе: камеры читает
   page.on("request", (r) => {
     if (r.url().includes("/units?")) asked.push(new URL(r.url()));
   });
-  await page.locator(".ph").getByRole("button", { name: /^Детекторы/ }).click();
+  await page
+    .locator(".ph")
+    .getByRole("button", { name: /^Детекторы/ })
+    .click();
   await page.getByRole("button", { name: "Добавить детекторы" }).first().click();
   await page.getByRole("radio", { name: "Движение", exact: true }).check();
   await next(page);
