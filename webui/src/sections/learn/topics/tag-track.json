@@ -1,0 +1,68 @@
+{
+  "tag-track.ov": {
+    "open": {
+      "app": "hw",
+      "node": "30000013-0000-4000-8000-000000000000",
+      "tab": "ptz"
+    },
+    "steps": [
+      {
+        "ru": "Tag&Track Pro настраивают у PTZ-камеры: вкладка «PTZ», раздел «Слежение Tag&Track Pro» после «Патрулирования и предустановок».",
+        "en": "You set up Tag&Track Pro on the PTZ camera: the «PTZ» tab, the «Tag&Track Pro tracking» section after «Patrol and presets».",
+        "at": "css:#main > css:.cs-toc > button Слежение Tag&Track Pro"
+      },
+      {
+        "ru": "Откроем раздел «Слежение Tag&Track Pro».",
+        "en": "Open the section “Слежение Tag&Track Pro”.",
+        "at": "css:#main > css:.cs-toc > button Слежение Tag&Track Pro",
+        "do": "click"
+      },
+      {
+        "ru": "Обзорная камера — неподвижная камера с широким углом. Её детектор с трекером находит объекты.",
+        "en": "The overview camera is a fixed camera with a wide angle. Its detector with a tracker finds objects.",
+        "at": "css:#main > css:.tt-card"
+      },
+      {
+        "ru": "«Есть привязка» значит, что точки калибровки связали два кадра: точек не меньше шести. Так консоль знает, куда повернуть PTZ-камеру.",
+        "en": "“Bound” means that the calibration points link the two frames: there are at least six points. So the console knows where to turn the PTZ camera.",
+        "at": "css:#main > css:.tt-chip"
+      },
+      {
+        "ru": "Кнопка «Отвязать» убирает обзорную камеру. Без привязанной обзорной камеры слежение не работает.",
+        "en": "The “Unbind” button removes the overview camera. Tracking does not work without a bound overview camera.",
+        "at": "css:#main > button Отвязать"
+      }
+    ]
+  },
+  "tag-track.mode": {
+    "steps": [
+      {
+        "ru": "У этой камеры порядок «Приоритет оператора»: камера следит за всеми объектами по очереди. Если оператор выбрал трек, камера следит только за ним.",
+        "en": "This camera uses the order “Operator priority”: the camera follows all objects in turn. If the operator chose a track, the camera follows only that track.",
+        "at": "css:#main > css:.tt-top > select Порядок слежения"
+      },
+      {
+        "ru": "Порядок можно сменить. Выберем «Автоматически».",
+        "en": "You can change the order. Choose “Automatically”.",
+        "at": "css:#main > css:.tt-top > select Порядок слежения",
+        "do": "choose",
+        "text": "Автоматически"
+      },
+      {
+        "ru": "«Время на одном объекте» — столько секунд камера смотрит на объект, потом переходит к следующему.",
+        "en": "«Time on one object» is how many seconds the camera looks at an object before it goes to the next one.",
+        "at": "css:#main > css:.tt-top > textbox Время на одном объекте"
+      },
+      {
+        "ru": "Каждая PTZ-камера со слежением занимает одну лицензию Tag-n-Track из ключа домена.",
+        "en": "Each PTZ camera with tracking uses one Tag-n-Track license from the domain key.",
+        "at": "css:#main > css:.tt-top > css:.tt-lic"
+      },
+      {
+        "ru": "Итог: обзорная камера находит объекты, а PTZ-камера поворачивается к ним сама. Правку сохранит «Применить» в плане.",
+        "en": "Result: the overview camera finds objects, and the PTZ camera turns to them. “Apply” in the plan saves the change.",
+        "at": "button Показать план"
+      }
+    ]
+  }
+}

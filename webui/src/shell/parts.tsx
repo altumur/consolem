@@ -11,6 +11,7 @@ const rulePreview = () => import("../sections/rules/RulePreview");
 export const RULE_PARTS = {
   Rule: lazyPart(async () => (await rulePreview()).RulePreview),
   Schedule: lazyPart(async () => (await rulePreview()).SchedulePreview),
+  Learn: lazyPart(async () => (await import("../sections/learn/LearnLinks")).LearnLinks),
 };
 
 const Add = lazyPart(async () => (await import("../form/add/AddWizard")).AddWizard);

@@ -1,3 +1,4 @@
+import { prepareLearning } from "./core/learn/isolate"; // первым: отделяет учебное хранилище
 import { QueryClient } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -14,8 +15,10 @@ const queryClient = new QueryClient({
 theme.restore();
 const root = document.getElementById("root");
 if (!root) throw new Error("Нет #root в index.html");
-createRoot(root).render(
-  <StrictMode>
-    <App queryClient={queryClient} />
-  </StrictMode>,
-);
+void prepareLearning().then((refusal) => {
+  createRoot(root).render(
+    <StrictMode>
+      <App queryClient={queryClient} refusal={refusal} />
+    </StrictMode>,
+  );
+});

@@ -1,0 +1,60 @@
+{
+  "bulk.select": {
+    "open": {
+      "app": "hw",
+      "node": "10000001-0000-4000-8000-000000000000",
+      "slice": "all"
+    },
+    "steps": [
+      {
+        "ru": "У каждой строки дерева есть галочка. Отметим папку «Входные группы».",
+        "en": "Each tree row has a check box. Select the folder “Входные группы”.",
+        "at": "tree > checkbox Отметить «Входные группы»",
+        "do": "click"
+      },
+      {
+        "ru": "Справа открылась карточка выборки: сколько объектов отмечено.",
+        "en": "The page of the selection opened on the right: the number of selected objects.",
+        "at": "css:#main > heading объектов"
+      },
+      {
+        "ru": "Состав выборки показывает каждый объект. Лишний можно убрать.",
+        "en": "The list shows each selected object. You can remove one you do not need.",
+        "at": "css:#main > css:.it"
+      },
+      {
+        "ru": "Полоса под деревом помнит выборку. Можно открыть любой объект и вернуться.",
+        "en": "The bar below the tree keeps the selection. You can open an object and come back.",
+        "at": "css:#selBar"
+      }
+    ]
+  },
+  "bulk.apply": {
+    "steps": [
+      {
+        "ru": "Поле «— разные —» значит, что у объектов разные значения. Пока его не трогать, оно не изменится. Введём новое имя пользователя.",
+        "en": "A field “— different —” means that the objects have different values. It does not change until you edit it. Type a new user name.",
+        "at": "css:#main > textbox Имя пользователя",
+        "do": "type",
+        "text": "guard"
+      },
+      {
+        "ru": "Внизу видно, сколько объектов изменится. Показываем план.",
+        "en": "The bar below shows how many objects will change. Show the plan.",
+        "at": "button Показать план",
+        "do": "click"
+      },
+      {
+        "ru": "План называет и те объекты, которые он пропустит, и причину. Применяем.",
+        "en": "The plan also names the objects that it skips, and the reason. Apply it.",
+        "at": "dialog > button Применить",
+        "do": "click"
+      },
+      {
+        "ru": "Консоль выполняет изменения одной операцией. Её итог и кнопка «Отменить» — в шапке.",
+        "en": "The console makes the changes in one operation. Its result and the “Undo” button are in the header.",
+        "at": "css:#hdStatus"
+      }
+    ]
+  }
+}

@@ -1,6 +1,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useEffectEvent } from "react";
 import { meQuery } from "../kinds/queries";
+import { learning } from "../learn/mode";
 import { useSystem } from "../kinds/SystemProvider";
 import type { System } from "../kinds/system";
 import { unitsByIds } from "../units/lists";
@@ -61,6 +62,8 @@ export function useKeptDrafts(onBack: (back: number, lost: number) => void) {
     if (kept) sessionStorage.setItem(KEY, JSON.stringify(kept));
   });
   useEffect(() => {
+    // Показ рабочего черновика не берёт и не стирает
+    if (learning) return;
     // Не вернулось — черновика просто нет, работе это не мешает
     restore().catch(() => undefined);
     const save = () => {

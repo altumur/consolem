@@ -1,0 +1,164 @@
+{
+  "storage.table": {
+    "open": {
+      "app": "hw",
+      "node": "10000001-0000-4000-8000-000000000000",
+      "slice": "arch",
+      "group": "server"
+    },
+    "steps": [
+      {
+        "ru": "В срезе «Хранилища» у домена есть вкладка «Хранилища». Откроем её.",
+        "en": "In the “Storages” slice, a domain has the “Storages” tab. Let us open it.",
+        "at": "css:#main .tabs > button Хранилища",
+        "do": "click"
+      },
+      {
+        "ru": "Таблица показывает все хранилища домена: сколько занято, срок записей, число камер и состояние.",
+        "en": "The table shows all storages of the domain: used space, retention time, number of cameras and state.",
+        "at": "css:#main > table"
+      },
+      {
+        "ru": "У каждого хранилища виден владелец: сервер или домен.",
+        "en": "Each storage shows its owner: a server or the domain.",
+        "at": "css:#main table th:nth-child(3)"
+      },
+      {
+        "ru": "Кнопки над таблицей отбирают хранилища: на дисках серверов или сетевые. Оставим сетевые.",
+        "en": "The buttons above the table filter the storages: on server disks or network ones. Leave the network ones.",
+        "at": "css:#main > button Сетевые",
+        "do": "click"
+      },
+      {
+        "ru": "В таблице остались только сетевые хранилища. Вернём все.",
+        "en": "The table now shows only network storages. Show all again.",
+        "at": "css:#main > button Все",
+        "do": "click"
+      },
+      {
+        "ru": "В таблице снова все хранилища домена.",
+        "en": "The table shows all storages of the domain again.",
+        "at": "css:#main > table"
+      }
+    ]
+  },
+  "storage.unrecorded": {
+    "open": {
+      "app": "hw",
+      "node": "10000001-0000-4000-8000-000000000000",
+      "slice": "arch",
+      "group": "server"
+    },
+    "steps": [
+      {
+        "ru": "Откроем хранилища домена.",
+        "en": "Open the storages of the domain.",
+        "at": "css:#main .tabs > button Хранилища",
+        "do": "click"
+      },
+      {
+        "ru": "От хранилища к его серверу — один клик по имени владельца.",
+        "en": "From a storage to its server is one click on the owner name.",
+        "at": "css:#main > table > button Центр/Сервер — Офис",
+        "do": "click"
+      },
+      {
+        "ru": "Открылась страница этого сервера, а его строка в дереве выделена: видно, куда пришли.",
+        "en": "The page of this server opened, and its tree row is highlighted: you see where you are.",
+        "at": "tree > treeitem Центр/Сервер — Офис"
+      },
+      {
+        "ru": "Камеры, у которых нет хранилища, ищут в срезе «Камеры». Откроем его.",
+        "en": "Look for cameras with no storage in the “Cameras” slice. Let us open it.",
+        "at": "css:#aside > button Камеры",
+        "do": "click"
+      },
+      {
+        "ru": "Разложим камеры по серверам: выключим папки.",
+        "en": "Arrange the cameras by server: turn the folders off.",
+        "at": "css:#aside > button Папки",
+        "do": "click"
+      },
+      {
+        "ru": "Группа «Без записи» собирает камеры домена, которые не пишут архив. Раскроем её.",
+        "en": "The “Not recorded” group has the cameras of the domain that record nothing. Expand it.",
+        "at": "tree > treeitem Без записи",
+        "do": "click"
+      },
+      {
+        "ru": "Откроем камеру.",
+        "en": "Open a camera.",
+        "at": "tree > css:[aria-level=\"3\"]",
+        "do": "click"
+      },
+      {
+        "ru": "Хранилище камере назначают на вкладке «Архив».",
+        "en": "Assign a storage to the camera on the “Archive” tab.",
+        "at": "css:#main .tabs > button Архив",
+        "do": "click"
+      },
+      {
+        "ru": "Здесь камеру привязывают к хранилищу.",
+        "en": "Here you connect the camera to a storage.",
+        "at": "css:#main .tabs > button Архив"
+      }
+    ]
+  },
+  "storage.new": {
+    "open": {
+      "app": "hw",
+      "node": "10000001-0000-4000-8000-000000000000",
+      "slice": "arch",
+      "group": "server"
+    },
+    "steps": [
+      {
+        "ru": "Хранилище создают с домена и с сервера в срезе «Хранилища». Кнопка одна.",
+        "en": "Create a storage from a domain or from a server in the “Storages” slice. The button is the same.",
+        "at": "css:#main > button Создать хранилище…",
+        "do": "click"
+      },
+      {
+        "ru": "Сначала выбирают вид. Оставим локальное: оно лежит на дисках сервера.",
+        "en": "First choose the type. Keep the local one: it is on the server disks.",
+        "at": "dialog > radio Локальное ^ css:label"
+      },
+      {
+        "ru": "Локальному хранилищу нужен сервер. Пока сервер не выбран, «Далее» не работает. Выбираем сервер.",
+        "en": "A local storage needs a server. “Next” does not work until you choose one. Choose a server.",
+        "at": "dialog > select Сервер",
+        "do": "choose",
+        "text": "Центр/Сервер — Офис"
+      },
+      {
+        "ru": "Выбрали сервер: идём дальше, к его настройкам.",
+        "en": "We chose a server: let us go on to its settings.",
+        "at": "dialog > button Далее",
+        "do": "click"
+      },
+      {
+        "ru": "Имя и глубина хранения.",
+        "en": "Name and retention depth.",
+        "at": "dialog > button Далее",
+        "do": "click"
+      },
+      {
+        "ru": "Первый том: диски этого сервера.",
+        "en": "The first volume: the disks of this server.",
+        "at": "dialog > button Далее",
+        "do": "click"
+      },
+      {
+        "ru": "Проверяем и создаём.",
+        "en": "We check and create.",
+        "at": "dialog > button Создать хранилище",
+        "do": "click"
+      },
+      {
+        "ru": "Хранилище создано и открыто, его строка в дереве выделена.",
+        "en": "The storage is created and open, and its tree row is highlighted.",
+        "at": "css:#main > text Новое хранилище"
+      }
+    ]
+  }
+}

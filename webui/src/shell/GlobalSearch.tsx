@@ -136,7 +136,7 @@ export function GlobalSearch() {
           .slice(0, FOUND)
           .map((f): Target => ({
             id: `${f.sub} ${f.title}`,
-            head: t("search.settings"),
+            head: f.head ?? t("search.settings"),
             title: f.title,
             sub: f.sub,
             icon: "settings",

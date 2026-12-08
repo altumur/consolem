@@ -20,7 +20,7 @@ const apps = (s: System) => s.apps.map((a) => a.id);
 
 test("demo: все разделы и срезы", () => {
   const s = load("demo");
-  expect(apps(s)).toEqual(["hw", "rules", "acc", "sys", "exp", "log"]);
+  expect(apps(s)).toEqual(["hw", "rules", "acc", "sys", "exp", "log", "learn"]);
   expect(s.slices).toEqual(["all", "cam", "acfa", "srv", "arch", "det"]);
   expect(s.can("patchUnit")).toBe(true);
   expect(groupsOf("det", s.layouts, s.kinds)).toEqual(["kind", "folder"]);

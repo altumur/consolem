@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useT } from "../core/i18n/I18n";
+import { learning } from "../core/learn/mode";
 import { Button } from "../ui/Button";
 import { toast } from "../ui/toasts";
 import type { Chat } from "./chat";
@@ -10,6 +11,7 @@ import { switchMode } from "./useTurn";
 export function ServiceNote({ chat }: { chat: Chat }) {
   const t = useT();
   const mode = useMode(chat);
+  if (learning) return <div className="asst-svc">{t("learn.assistant")}</div>;
   if (mode === "off" || (mode === "on" && !service().code)) return null;
   return (
     <div className="asst-svc">

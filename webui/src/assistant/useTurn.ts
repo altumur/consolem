@@ -72,7 +72,7 @@ export function useTurn() {
     const entry = entryOf(m);
     if (!entry) return;
     const seen = isSeen(id);
-    addEntries(id, entry, ...(m.learn?.length ? [{ type: "info", text: t("asst.learn") } as const] : []));
+    addEntries(id, entry, ...(m.learn?.length ? [{ type: "learn", links: m.learn } as const] : []));
     if (!seen) return;
     if (entry.type === "found") arrive.showFound(entry.found);
     if (entry.type !== "plan") return;

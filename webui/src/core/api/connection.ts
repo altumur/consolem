@@ -1,3 +1,5 @@
+import { learnCatalog } from "../learn/catalog";
+import { learning } from "../learn/mode";
 import type { Subscribe } from "./liveStream";
 import type { AssistEvent, AssistTurnRequest } from "./gen/contract.schemas";
 import type { Raw } from "./request";
@@ -35,7 +37,12 @@ declare global {
       assistTurn(url: string, code: string, body: AssistTurnRequest, onEvent: OnTurn, opts: TurnOptions): Promise<void>;
     };
     ConsolemServer?: {
-      create(opts: { fixture: Fixture; fixtures: Record<string, Fixture>; openapi: unknown }): object;
+      create(opts: {
+        fixture: Fixture;
+        fixtures: Record<string, Fixture>;
+        openapi: unknown;
+        learn: () => unknown;
+      }): object;
     };
     CONSOLEM_FIXTURES?: Record<string, Fixture>;
     CONSOLEM_OPENAPI?: unknown;
@@ -61,7 +68,8 @@ function connect(): ApiClient {
   if (!ConsolemApi) throw new Error("Не загружен клиент API (client.js)");
   const params = new URLSearchParams(location.search);
   const latency = Number(params.get("latency")) || 0;
-  const baseUrl = apiAddress(location.search, pageMetas());
+  // Учебный режим — только встроенный сервер
+  const baseUrl = learning ? null : apiAddress(location.search, pageMetas());
   if (baseUrl) {
     const onUnauthorized = () => {
       apiStatus.setState({ loggedOut: true });
@@ -77,7 +85,12 @@ function connect(): ApiClient {
     const { capabilities } = start.reference;
     capabilities.operations = capabilities.operations.filter((op) => !drop.has(op));
   }
-  const server = ConsolemServer.create({ fixture: start, fixtures, openapi: window.CONSOLEM_OPENAPI });
+  const server = ConsolemServer.create({
+    fixture: start,
+    fixtures,
+    openapi: window.CONSOLEM_OPENAPI,
+    learn: () => learnCatalog,
+  });
   return ConsolemApi.create({ server, latency });
 }
 
