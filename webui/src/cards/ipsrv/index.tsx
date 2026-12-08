@@ -7,6 +7,7 @@ import { useChildren } from "../../form/useChildren";
 import { useUnitSchema } from "../../form/useUnitSchema";
 import { BOARD_TAB, BoardTab } from "./BoardTab";
 import { partsOf, usePartsOf } from "./parts";
+import { rangesText } from "./ranges";
 import { lazyPart } from "../../ui/lazyPart";
 
 const ChanTab = lazyPart(async () => (await import("./ChanTab")).ChanTab);
@@ -54,4 +55,6 @@ export const recorderCard: ProfileCard = {
     ];
   },
   Card: RecorderCard,
+  planNames: { channelRanges: "ips.ranges" },
+  planWords: { channelRanges: rangesText },
 };

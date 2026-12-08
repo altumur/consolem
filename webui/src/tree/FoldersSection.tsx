@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { getTreePaths } from "../core/api/gen/contract";
 import type { Unit } from "../core/api/gen/contract.schemas";
+import { shown } from "../core/draft/draft";
+import { editUnit, useDrafts } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
 import { isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
@@ -14,20 +16,26 @@ import { Pager } from "../ui/Pager";
 import { SearchBox } from "../ui/SearchBox";
 import { usePageHeight } from "../ui/usePageHeight";
 import { usePages } from "../ui/usePages";
-import { useFolderMove } from "./FolderDialog";
 import { ServerNote } from "./ServerNote";
 import { useAllFolders, type FolderName } from "./useAllFolders";
+
+const FOLDERS = ["folders"];
 
 /** Папки, в которых лежит объект. */
 export function FoldersSection({ unit, note }: { unit: Unit; note?: ReactNode }) {
   const t = useT();
   const go = useNav((s) => s.go);
   const place = useNav((s) => s.place);
-  const move = useFolderMove();
+  const draft = useDrafts((s) => s.drafts[unit.uid]);
   const [q, setQ] = useState("");
   const { all, groups } = useAllFolders();
-  const direct = unit.folders ?? [];
-  const rows = useFoldersOf(unit, all);
+  const direct = (shown(unit, draft, FOLDERS) ?? []) as string[];
+  const set = (next: string[]) => {
+    const was = unit.folders ?? [];
+    const back = next.length === was.length && next.every((uid) => was.includes(uid));
+    editUnit(unit, FOLDERS, back ? was : next);
+  };
+  const rows = useFoldersOf(unit, direct, all);
   const found = rows?.filter((f) => matches(q, f.name)) ?? [];
   const pages = usePages(found);
   const list = usePageHeight(pages);
@@ -49,7 +57,9 @@ export function FoldersSection({ unit, note }: { unit: Unit; note?: ReactNode })
           className="lst-add"
           aria-label={t("folder.add")}
           value=""
-          onChange={(e) => void move({ ids: [unit.uid], how: "add" }, e.target.value)}
+          onChange={({ target: { value } }) => {
+            if (!direct.includes(value)) set([...direct, value]);
+          }}
         >
           <option value="" hidden>
             {t("folder.addPlus")}
@@ -93,7 +103,7 @@ export function FoldersSection({ unit, note }: { unit: Unit; note?: ReactNode })
                   small
                   onClick={(e) => {
                     e.stopPropagation();
-                    void move({ ids: [unit.uid], how: "remove" }, uid);
+                    set(direct.filter((f) => f !== uid));
                   }}
                 >
                   {t("folder.remove")}
@@ -111,10 +121,13 @@ export function FoldersSection({ unit, note }: { unit: Unit; note?: ReactNode })
   );
 }
 
-/** Папки объекта и его устройства. У камеры регистратора — только свои: она стоит не там, где регистратор. */
-function useFoldersOf(unit: Unit, all: readonly FolderName[] | undefined): FolderName[] | undefined {
+/** Папки объекта и его устройства. direct — с черновиком. У камеры регистратора — только свои: она стоит не там, где регистратор. */
+function useFoldersOf(
+  unit: Unit,
+  direct: readonly string[],
+  all: readonly FolderName[] | undefined,
+): FolderName[] | undefined {
   const system = useSystem();
-  const direct = unit.folders ?? [];
   const paths = useQuery({
     queryKey: ["path", "folders", unit.uid, direct.join()],
     enabled: unit.parentId !== null && !isOf(system, unit.kind, "vms.camera/1"),

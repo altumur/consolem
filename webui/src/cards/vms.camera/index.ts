@@ -1,7 +1,11 @@
 import type { ProfileCard } from "../../core/kinds/card";
+import { motionSteps } from "../../form/storage/motionDetector";
 import { lazyPart } from "../../ui/lazyPart";
 import { deviceItems } from "./config/command";
+import { CaptionsValue, CirclesValue, PortValue, ToursValue, TrackValue } from "./planValues";
 import { ExtraArchivesValue } from "./rec/ExtraArchivesValue";
+
+const MODES = ["none", "always", "motion", "sched", "replica", "backup"] as const;
 
 export const cameraCard: ProfileCard = {
   for: "vms.camera/1",
@@ -18,5 +22,36 @@ export const cameraCard: ProfileCard = {
   Card: lazyPart(async () => (await import("./CameraCard")).CameraCard),
   HeadActions: lazyPart(async () => (await import("./copy/CopyDialog")).CopyButton),
   menu: deviceItems,
-  planValues: { extraArchives: ExtraArchivesValue },
+  planSteps: motionSteps,
+  planNames: {
+    fisheyeCircles: "cam.circle",
+    overlayTexts: "copy.group.overlay",
+    ptzAddress: "cam.plan.ptz.address",
+    ptzEnabled: "cam.plan.ptz.enabled",
+    ptzPort: "cam.plan.ptz.port",
+    ptzProtocol: "cam.plan.ptz.protocol",
+    ptzSource: "cam.plan.ptz.source",
+    recordMode: "add.f.record",
+    streamsMode: "add.send",
+    tagTrack: "cam.track",
+    tours: "cam.plan.tours.name",
+  },
+  planValues: {
+    extraArchives: ExtraArchivesValue,
+    fisheyeCircles: CirclesValue,
+    overlayTexts: CaptionsValue,
+    ptzPort: PortValue,
+    tagTrack: TrackValue,
+    tours: ToursValue,
+  },
+  planWords: {
+    privacyMasks: (v, t) => t("cam.plan.masks", { n: Array.isArray(v) ? v.length : 0 }),
+    ptzEnabled: (v, t) => t(v === false ? "cam.ptz.off" : "cam.ptz.on"),
+    ptzSource: (v, t) => t(v === "port" ? "cam.ptz.byPort" : "cam.ptz.self"),
+    recordMode: (v, t) => {
+      const mode = MODES.find((m) => m === v);
+      return mode ? t(`rec.mode.${mode}`) : "—";
+    },
+    streamsMode: (v, t) => t(v === "console" ? "common.on" : "common.off"),
+  },
 };

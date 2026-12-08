@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
 import { runUnitAction } from "../../core/api/gen/contract";
 import type { Unit } from "../../core/api/gen/contract.schemas";
@@ -16,6 +17,7 @@ import { useSizeText } from "../../form/storage/size";
 import { useFieldText } from "../../form/useFieldText";
 import { Icon } from "../../ui/Icon";
 import { serverOf } from "./MainFields";
+import { NeuralPath } from "./NeuralPath";
 
 /** Файл нейросети на сервере. */
 interface Model {
@@ -47,6 +49,8 @@ function useModels(server: string | null, on: boolean) {
 
 const PROCESSORS = ["cpu", "gpu", "npu"] as const;
 const NAMES = { cpu: "CPU", gpu: "GPU NVIDIA", npu: "NPU Intel" } as const;
+// Не путь: пункт списка «Указать путь вручную…»
+const MANUAL = "@path";
 const FILES = { label: "det.nn.fileWord", extensions: ["ann"] } as const;
 
 interface Props {
@@ -72,6 +76,7 @@ export function NeuralSection({ unit, schema, camera, settings }: Props) {
   const serverName = useNames(server === null ? [] : [server]).get(server ?? "") ?? "";
   const errorText = useFieldError();
   const bad = useDrafts((s) => s.errors[unit.uid])?.find((e) => e.field?.startsWith(`/properties/${name}`));
+  const [manual, setManual] = useState(false);
   if (!fields) return null;
   const { locked } = settings;
   const set = (field: string, v: unknown) => editUnit(unit, ["properties", name, field], v);
@@ -100,9 +105,12 @@ export function NeuralSection({ unit, schema, camera, settings }: Props) {
               <select
                 id="nnFile"
                 className="nn-sel"
-                value={file}
+                value={manual ? MANUAL : file}
                 disabled={locked}
-                onChange={(e) => set("file", e.target.value || null)}
+                onChange={({ target }) => {
+                  setManual(target.value === MANUAL);
+                  if (target.value !== MANUAL) set("file", target.value || null);
+                }}
               >
                 <option value="">{t(filter ? "det.nn.pick" : "det.nn.std")}</option>
                 {own && (
@@ -115,6 +123,7 @@ export function NeuralSection({ unit, schema, camera, settings }: Props) {
                   </optgroup>
                 )}
                 {file && !model && <option value={file}>{file}</option>}
+                {own && <option value={MANUAL}>{t("det.nn.manual")}</option>}
               </select>
               {own && !locked && (
                 <BrowseButton
@@ -122,11 +131,24 @@ export function NeuralSection({ unit, schema, camera, settings }: Props) {
                   source={{ serverId: server }}
                   start={file}
                   type={FILES}
-                  onPick={(path) => set("file", path)}
+                  onPick={(path) => {
+                    setManual(false);
+                    set("file", path);
+                  }}
                 />
               )}
             </div>
-            <p className="sub dw-help nn-scan">
+            {manual && (
+              <NeuralPath
+                server={server}
+                serverName={serverName}
+                dir={dir}
+                file={file}
+                locked={locked}
+                onChange={(path) => set("file", path || null)}
+              />
+            )}
+            <p className="sub dw-help nn-scan" hidden={manual}>
               {own ? (
                 <FormattedMessage
                   id={dir ? "det.nn.scanIn" : "det.nn.scan"}

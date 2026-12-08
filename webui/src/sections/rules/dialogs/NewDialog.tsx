@@ -18,8 +18,12 @@ function useNewRule() {
   const draft = useView((s) => s.newRule);
   const starts = (["event", "schedule", "manual"] as const).filter((s) => reference?.ruleStarts.includes(s));
   const first = starts[0] ?? "event";
-  const now: NewRule = { step: "start", start: first, template: "", q: "", ...draft };
-  return { starts, now, started: now.step !== "start" || now.template !== "" || now.start !== first };
+  const now: NewRule = { step: "start", start: first, template: "", q: "", seed: null, ...draft };
+  return {
+    starts,
+    now,
+    started: now.step !== "start" || now.template !== "" || now.start !== first || now.seed !== null,
+  };
 }
 
 /** «Новое правило»: как запускается, потом — с нуля или по шаблону. Закрытое окно помнит выбранное. */
@@ -27,7 +31,7 @@ export function NewDialog() {
   const t = useT();
   const { open } = usePage();
   const { starts, now, started } = useNewRule();
-  const { step, start, template, q } = now;
+  const { step, start, template, q, seed } = now;
   const [dropping, setDropping] = useState(false);
   const all = useTemplates().filter((x) => x.start === start);
   const has = (x: { name: string; sub: string }) => `${x.name} ${x.sub}`.toLowerCase().includes(q.trim().toLowerCase());
@@ -41,7 +45,9 @@ export function NewDialog() {
     askDraft(() => {
       stop();
       view.setState((s) => ({ newRun: s.newRun + 1 }));
-      open({ type: "new", start, from: template });
+      // Событие объекта годится только правилу с тем же запуском
+      const unit = seed && (template || start === seed.start) ? seed.unit : undefined;
+      open({ type: "new", start, from: template || (unit ? seed?.from : "") || "", ...(unit && { unit }) });
     });
   };
   const templateName = all.find((x) => x.id === template)?.name ?? t("rules.new.blank");
@@ -73,6 +79,7 @@ export function NewDialog() {
       >
         <section className="cp-col">
           <div className="cp-scroll wz-scroll">
+            {seed?.note && <div className="nt">{t(seed.note)}</div>}
             {isLast ? (
               <>
                 {all.length >= FIND_FROM && (

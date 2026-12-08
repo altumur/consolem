@@ -19,7 +19,7 @@ import { useSystem } from "../core/kinds/SystemProvider";
 import { nodeLink } from "../core/nav/link";
 import { nav, useNav } from "../core/nav/nav";
 import { nodePlace } from "../core/nav/usualTab";
-import { pagePlace } from "../core/nav/rulesPage";
+import { askNewRule } from "../core/nav/newRule";
 import { useServersReason } from "../core/licenses/useServersReason";
 import { unitKey, unitQuery } from "../core/units/queries";
 import { otherGroups, placeFor } from "../form/add/entries";
@@ -145,7 +145,7 @@ export function useUnitMenu() {
         ]
       : [];
     const rule = (from: string, unit: string, label: "tree.menu.ruleBy" | "tree.menu.ruleRelay") =>
-      menuItem("rule", t(label), () => go(pagePlace({ type: "new", start: "event", from, unit }), { link: true }));
+      menuItem("rule", t(label), () => askNewRule({ start: "event", from, unit }));
     const rules = !system.can("createRule")
       ? []
       : camera

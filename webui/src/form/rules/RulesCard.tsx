@@ -5,6 +5,7 @@ import { useT } from "../../core/i18n/I18n";
 import { isOf } from "../../core/kinds/abilities";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
+import { askNewRule } from "../../core/nav/newRule";
 import { pagePlace } from "../../core/nav/rulesPage";
 import { rulesQuery } from "../../core/rules";
 import { Button } from "../../ui/Button";
@@ -50,7 +51,7 @@ export function RulesCard({ unit }: { unit: Unit }) {
   // Камера запускает правило движением, вход — сигналом, выход правило включает
   const output = !camera && kind.actions?.some((a) => a.id === "output");
   const from = camera ? "motion" : output ? "output" : "io.input";
-  const create = () => go(pagePlace({ type: "new", start: "event", from, unit: unit.uid }), { link: true });
+  const create = () => askNewRule({ start: "event", from, unit: unit.uid });
   return (
     <Card title={t("cam.rules", { n: list.length })}>
       {list.length ? (

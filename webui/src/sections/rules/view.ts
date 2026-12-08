@@ -3,6 +3,7 @@ import { createStore } from "zustand/vanilla";
 import { leaveGuards } from "../../core/draft/leave";
 import type { Rule, RuleContent, RuleFire, ScheduleWrite } from "../../core/api/gen/contract.schemas";
 import { nav, useNav } from "../../core/nav/nav";
+import type { RuleSeed } from "../../core/nav/newRule";
 import type { Change } from "./changes";
 import type { RuleFilter } from "./model";
 import type { Place } from "../../core/nav/link";
@@ -69,6 +70,8 @@ export interface NewRule {
   start: RuleContent["start"];
   template: string;
   q: string;
+  /** С чем пришли из карточки объекта */
+  seed: RuleSeed | null;
 }
 export type TraceFilter = "all" | "fail" | "skip" | "watch";
 export const view = createStore<View>(() => ({

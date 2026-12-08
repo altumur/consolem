@@ -8,7 +8,7 @@ import { EnabledLine } from "./EnabledLine";
 import { pick } from "./FieldList";
 import { Labelled } from "../ui/Labelled";
 import type { FieldSchema } from "./schema";
-import { NameField } from "./SchemaCard";
+import { NameField } from "./NameField";
 import { UnitField } from "./SchemaFields";
 
 /** Вид объекта — поле только для чтения */

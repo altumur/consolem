@@ -1,7 +1,6 @@
-import { useId, type ReactNode } from "react";
+import { NameField } from "./NameField";
+import type { ReactNode } from "react";
 import type { Unit, UnitKind } from "../core/api/gen/contract.schemas";
-import { shown } from "../core/draft/draft";
-import { editUnit, useDrafts } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
 import { useText } from "../core/i18n/useText";
 import { useSystem } from "../core/kinds/SystemProvider";
@@ -81,32 +80,6 @@ export function KindNote({ unit, kind }: { unit: Unit; kind: UnitKind | undefine
       {name && ` · ${t("card.plugin", { name })}`}
       {!kind && ` · ${t("card.noKind")}`} <span className="tfoot-gap" />
       <PluginLink unit={unit} />
-    </div>
-  );
-}
-
-/** Имя объекта: правка — в черновик. */
-export function NameField({ unit }: { unit: Unit }) {
-  const t = useT();
-  const { kinds } = useSystem();
-  const maxLength = kinds.get(unit.kind)?.nameSchema?.maxLength;
-  const id = useId();
-  const draft = useDrafts((s) => s.drafts[unit.uid]);
-  const bad = useDrafts((s) => s.errors[unit.uid])?.some((e) => e.field === "/name") === true;
-  const value = shown(unit, draft, ["name"]);
-  return (
-    <div>
-      <label htmlFor={id}>{t("card.name")}</label>
-      <input
-        id={id}
-        type="text"
-        className={bad ? "bad sf-bad" : undefined}
-        maxLength={maxLength}
-        value={typeof value === "string" ? value : ""}
-        onChange={(e) => {
-          editUnit(unit, ["name"], e.target.value);
-        }}
-      />
     </div>
   );
 }

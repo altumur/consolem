@@ -1,18 +1,22 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useState } from "react";
 import type { Operation, Unit } from "../core/api/gen/contract.schemas";
-import { checkPlan, createApply, makePlan, type Plan, type UnitPlan } from "../core/draft/apply";
+import { checkPlan, createApply, makePlan, shrinkTo, type Plan, type UnitPlan } from "../core/draft/apply";
 import { cardUids, drafts, type DraftStep } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
+import type { MessageKey } from "../core/i18n/languages";
 import { useProblemText } from "../core/i18n/useProblemText";
+import { isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
 import { nodePlace } from "../core/nav/usualTab";
 import { busyOf, queue, type JobRow } from "../core/ops/queue";
 import { unitKey, unitQuery } from "../core/units/queries";
+import { useSizeText } from "../form/storage/size";
 import { useJob } from "../form/useJob";
 import { applyWithPage, flushPage, tellPageErrors } from "../subsystem/openPage";
 import { Button } from "../ui/Button";
+import { Confirm } from "../ui/Confirm";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { toast } from "../ui/toasts";
@@ -32,6 +36,8 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
   const job = useJob();
   const linesOf = usePlanLines();
   const [busy, setBusy] = useState(false);
+  const [shrinking, setShrinking] = useState(false);
+  const sizeText = useSizeText();
   const prepared = useQuery({
     queryKey: ["plan", uid],
     staleTime: 0,
@@ -40,12 +46,17 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
       if (!(await flushPage())) toast(t("page.noFlush"));
       const { own, steps } = draftsOf(uid);
       if (isBusy(own.map((d) => d.base.uid))) return { plan: NO_PLAN, refused: "note.busy" as const };
+      const notes = new Set<MessageKey>();
       for (const draft of own) {
-        const why = await cardFor(system, draft.base, CARDS)?.planBlock?.(draft, system, client);
+        const card = cardFor(system, draft.base, CARDS);
+        const why = await card?.planBlock?.(draft, system, client);
         if (why) return { plan: NO_PLAN, refused: why };
+        const more = await card?.planSteps?.(draft, system, client, t);
+        steps.push(...(more?.steps ?? []));
+        if (more?.note) notes.add(more.note);
       }
       const plan = await makePlan(client, own, steps);
-      return { plan, refused: (await checkPlan(system.can, plan.units)) ? null : ("plan.invalid" as const) };
+      return { plan, notes, refused: (await checkPlan(system.can, plan.units)) ? null : ("plan.invalid" as const) };
     },
   });
   const plan = prepared.data?.refused === null && !prepared.isFetching ? prepared.data.plan : null;
@@ -70,6 +81,7 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
   const sent = units
     .map(({ unit, rows }) => ({ unit, rows: rows.filter((r) => !r.theirs) }))
     .filter((u) => u.rows.length);
+  const less = sent.filter((u) => shrinkTo(u) !== null);
   // С чужими правками выбирают по свойствам: считаем их, а не строки карточки
   const split = new Set(units.filter((u) => !u.rows.some((r) => r.theirs)).map((u) => u.unit.uid));
   const size = ({ unit: u, rows }: UnitPlan) => (split.has(u.uid) ? linesOf(u, rows).length : rows.length);
@@ -143,7 +155,7 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
             busy={busy}
             disabled={!ready}
             title={total && !ready ? t("plan.settle") : undefined}
-            onClick={() => void submit()}
+            onClick={() => (less.length ? setShrinking(true) : void submit())}
           >
             {uid === undefined ? t("plan.applyAll", { n: objects }) : t("plan.apply", { n: ready })}
           </Button>
@@ -174,6 +186,11 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
           <p className="sub" style={{ marginBlock: "10px 0" }}>
             {t(uid === undefined ? "plan.noteAll" : "plan.note")}
           </p>
+          {[...(prepared.data?.notes ?? [])].map((note) => (
+            <p key={note} className="sub">
+              {t(note)}
+            </p>
+          ))}
           {[...units, ...byStepsOnly].map(({ unit: u, rows }) => {
             const Note = cardFor(system, u, CARDS)?.PlanNote;
             return Note && <Note key={u.uid} unit={u} rows={rows} />;
@@ -181,6 +198,20 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
         </>
       ) : (
         t("plan.empty")
+      )}
+      {shrinking && (
+        <Confirm
+          title={t(
+            less.every((u) => isOf(system, u.unit.kind, "vms.volume/1")) ? "vol.shrink.title" : "vol.shrink.card",
+          )}
+          action={t("vol.shrink.do")}
+          danger
+          warn={t("vol.shrink.lost")}
+          onConfirm={() => void submit()}
+          onClose={() => setShrinking(false)}
+        >
+          {t("vol.shrink.less", { sizes: less.map((u) => sizeText(shrinkTo(u) ?? 0)).join(", ") })}
+        </Confirm>
       )}
     </Dialog>
   );

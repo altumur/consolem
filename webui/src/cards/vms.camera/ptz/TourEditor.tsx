@@ -17,6 +17,8 @@ import { SpeedSelect, TourParams } from "./TourParams";
 export interface TourEdit {
   start: Tour;
   tour: Tour;
+  /** «Параметры тура» раскрыты */
+  more?: boolean;
 }
 interface Props {
   unit: Unit;
@@ -24,11 +26,12 @@ interface Props {
   onEdit: (edit: TourEdit | null) => void;
 }
 /** Редактор тура на месте пресетов: видео остаётся на экране. */
-export function TourEditor({ unit, edit: { start, tour }, onEdit }: Props) {
+export function TourEditor({ unit, edit, onEdit }: Props) {
+  const { start, tour, more = false } = edit;
   const t = useT();
   const text = useTourText();
   const tours = useTours(unit);
-  const setTour = (next: Tour) => onEdit({ start, tour: next });
+  const setTour = (next: Tour) => onEdit({ ...edit, tour: next });
   const onClose = () => onEdit(null);
   const [asking, setAsking] = useState(false);
   const presets = readPresets(unit.properties["presets"]);
@@ -137,7 +140,13 @@ export function TourEditor({ unit, edit: { start, tour }, onEdit }: Props) {
           </Button>
           <span className="sub">{t("cam.tour.sum", { n: tour.steps.length, time: text.time(circleSec(tour)) })}</span>
         </div>
-        <TourParams tour={tour} others={tours.filter((x) => x.id !== tour.id)} onChange={setTour} />
+        <TourParams
+          open={more}
+          onOpen={(open) => onEdit({ ...edit, more: open })}
+          tour={tour}
+          others={tours.filter((x) => x.id !== tour.id)}
+          onChange={setTour}
+        />
         {problems.length > 0 && (
           <ul className="cv-warn">
             {problems.map((p) => (

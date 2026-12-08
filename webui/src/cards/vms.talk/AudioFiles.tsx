@@ -10,7 +10,9 @@ import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { Icon } from "../../ui/Icon";
 import { matches } from "../../ui/pages";
+import { Pager } from "../../ui/Pager";
 import { SearchBox } from "../../ui/SearchBox";
+import { usePages } from "../../ui/usePages";
 import { asFiles, fileLimits, fileName, moved, type AudioFile } from "./files";
 
 const PATH = ["properties", "audioFiles"];
@@ -23,6 +25,8 @@ export function AudioFiles({ unit, schema }: { unit: Unit; schema: FieldSchema }
   const files = asFiles(useDrafts((s) => shown(unit, s.drafts[unit.uid], PATH)));
   const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState("");
+  const found = files.map((file, i) => ({ file, i })).filter(({ file }) => matches(query, fileName(file), file.path));
+  const pages = usePages(found);
   const field = schema.properties?.["audioFiles"];
   if (!field) return null;
   const canEdit = can("patchUnit") && (unit.writable?.includes("audioFiles") ?? true);
@@ -51,33 +55,41 @@ export function AudioFiles({ unit, schema }: { unit: Unit; schema: FieldSchema }
           onAdd={(path) => set([...files, { path }])}
         />
       )}
-      {files.length > 0 && <SearchBox placeholder={t("spk.find")} value={query} onChange={setQuery} />}
-      {!files.length && <p className="sub">{t("spk.empty")}</p>}
-      {files.map(
-        (file, i) =>
-          matches(query, fileName(file), file.path) && (
-            <div className="it spk-file" key={file.path}>
-              <Icon name="volume-2" />
-              <span>
-                {fileName(file)}
-                <small>{file.path}</small>
-              </span>
-              {canEdit && (
-                <span className="spk-file-act">
-                  <Button small disabled={i === 0} onClick={() => set(moved(files, i, -1))}>
-                    {t("spk.up")}
-                  </Button>
-                  <Button small disabled={i === files.length - 1} onClick={() => set(moved(files, i, 1))}>
-                    {t("spk.down")}
-                  </Button>
-                  <Button small onClick={() => set(files.filter((f) => f !== file))}>
-                    {t("spk.drop")}
-                  </Button>
-                </span>
-              )}
-            </div>
-          ),
+      {files.length > 0 && (
+        <SearchBox
+          placeholder={t("spk.find")}
+          value={query}
+          onChange={(q) => {
+            setQuery(q);
+            pages.setPage(1);
+          }}
+        />
       )}
+      {!files.length && <p className="sub">{t("spk.empty")}</p>}
+      {pages.rows.map(({ file, i }) => (
+        <div className="it spk-file" key={file.path}>
+          <Icon name="volume-2" />
+          <span>
+            {fileName(file)}
+            <small>{file.path}</small>
+          </span>
+          {canEdit && (
+            <span className="spk-file-act">
+              <Button small disabled={i === 0} onClick={() => set(moved(files, i, -1))}>
+                {t("spk.up")}
+              </Button>
+              <Button small disabled={i === files.length - 1} onClick={() => set(moved(files, i, 1))}>
+                {t("spk.down")}
+              </Button>
+              <Button small onClick={() => set(files.filter((f) => f !== file))}>
+                {t("spk.drop")}
+              </Button>
+            </span>
+          )}
+        </div>
+      ))}
+      {files.length > 0 && !found.length && <p className="sub">{t("common.nothing")}</p>}
+      <Pager {...pages} noun={t("spk.noun", { n: found.length })} />
     </Card>
   );
 }

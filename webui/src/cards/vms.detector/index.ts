@@ -8,6 +8,7 @@ const tabs: ProfileCard["tabs"] = () => [{ id: "gen", label: "card.main" }];
 export const detectorCard: ProfileCard = {
   for: "vms.detector/1",
   tabs,
+  planOnOff: true,
   planWords,
   planLines,
   Card: lazyPart(async () => (await import("./DetectorCard")).DetectorCard),

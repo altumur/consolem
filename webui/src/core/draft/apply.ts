@@ -13,13 +13,14 @@ import type {
   OperationRequest,
   RecordingTargetRequest,
   Unit,
+  UnitPatch,
 } from "../api/gen/contract.schemas";
 import { createAction } from "../api/action";
 import { ApiError } from "../api/problem";
 import { ifMatch } from "../api/request";
 import { unitKey } from "../units/queries";
 import type { System } from "../kinds/system";
-import { plan, toPatch, type Draft, type PlanRow } from "./draft";
+import { plan, samePath, toPatch, valueAt, type Draft, type PlanRow } from "./draft";
 import { dropDraft, dropEdits, dropPaths, dropSteps, setErrors, type DraftStep } from "./drafts";
 
 export interface UnitPlan {
@@ -80,11 +81,25 @@ export function parentsFirst(units: readonly UnitPlan[]): UnitPlan[] {
   return units.toSorted((a, b) => depth(a.unit) - depth(b.unit) || a.unit.name.localeCompare(b.unit.name));
 }
 
+/** Меньший объём тома или карты: сервер сотрёт старые записи. */
+export function shrinkTo({ unit, rows }: UnitPlan): number | null {
+  const to = rows.find((r) => samePath(r.path, SIZE))?.to;
+  const now = valueAt(unit, SIZE);
+  return typeof to === "number" && typeof now === "number" && to < now ? to : null;
+}
+const SIZE = ["properties", "sizeBytes"];
+
+/** Правка объекта. Уменьшение сервер примет только со вторым словом — тем же числом. */
+function patchOf(of: UnitPlan): UnitPatch {
+  const to = shrinkTo(of);
+  return toPatch([...of.rows, ...(to === null ? [] : [{ path: ["properties", "confirmShrinkBytes"], to }])]);
+}
+
 /** Проверка сервером до записи. true — можно применять. */
 export async function checkPlan(can: Can, units: UnitPlan[]): Promise<boolean> {
   if (!can("validateUnits") || !units.length) return true;
   const { items } = await validateUnits({
-    items: units.map(({ unit, rows }) => ({ uid: unit.uid, patch: toPatch(rows) })),
+    items: units.map(({ unit, rows }) => ({ uid: unit.uid, patch: patchOf({ unit, rows }) })),
   });
   for (const { index, ok, errors } of items) {
     const at = units[index];
@@ -129,7 +144,7 @@ export function createApply(client: QueryClient, { can, feature }: Pick<System, 
     if (!can("createOperation")) {
       for (const at of units) {
         try {
-          await patchUnit(at.unit.uid, toPatch(at.rows), undefined, ifMatch(at.unit.version));
+          await patchUnit(at.unit.uid, patchOf(at), undefined, ifMatch(at.unit.version));
           await settle(at, null);
         } catch (e) {
           note(at.unit.uid, e);
@@ -142,7 +157,7 @@ export function createApply(client: QueryClient, { can, feature }: Pick<System, 
     try {
       operation = await run({
         items: [
-          ...units.map(({ unit, rows }) => ({ uid: unit.uid, patch: toPatch(rows) })),
+          ...units.map(({ unit, rows }) => ({ uid: unit.uid, patch: patchOf({ unit, rows }) })),
           ...steps.map((s) => s.item),
         ],
         expectedVersions: versions(units, steps),

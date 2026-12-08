@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useT } from "../../../core/i18n/I18n";
 import { Icon } from "../../../ui/Icon";
 import { NumberBox } from "./NumberBox";
@@ -35,17 +34,18 @@ interface ParamsProps {
   tour: Tour;
   others: Tour[];
   onChange: (tour: Tour) => void;
+  open: boolean;
+  onOpen: (open: boolean) => void;
 }
-export function TourParams({ tour, others, onChange }: ParamsProps) {
+export function TourParams({ open, onOpen, tour, others, onChange }: ParamsProps) {
   const t = useT();
   const text = useTourText();
-  const [open, setOpen] = useState(false);
   const { idleStartSec: idle, ...noIdle } = tour;
   const sec = t("cam.ptz.secUnit");
   const replaced = others.find((x) => x.idleStartSec !== undefined);
   return (
     <div className={open ? "cv-te-more open" : "cv-te-more"}>
-      <button type="button" className="cv-te-mh" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="cv-te-mh" aria-expanded={open} onClick={() => onOpen(!open)}>
         <Icon name="chevron-right" />
         <span>
           <b>{t("cam.tour.params")}</b>

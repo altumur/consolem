@@ -3,6 +3,7 @@ import { useT } from "../../core/i18n/I18n";
 import { RefField, useNames } from "../../form/RefField";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
+import { NumberDone } from "../../ui/NumberDone";
 import { toast } from "../../ui/toasts";
 import { PRESETS, setSide, START_AREA, type Area } from "./area";
 import { AreaFrame } from "./AreaFrame";
@@ -113,12 +114,11 @@ export function Preview({ pos, lines }: { pos: Pos; lines: readonly string[] }) 
             {SIDES.map((side) => (
               <label key={side}>
                 {t(`pos.side.${side}`)}
-                <input
-                  type="number"
+                <NumberDone
                   min={0}
                   max={100}
                   value={Math.round(now.area[side] * 100)}
-                  onChange={(e) => setArea(setSide(now.area, side, Number(e.target.value)))}
+                  onDone={(v) => setArea(setSide(now.area, side, Number(v)))}
                 />
               </label>
             ))}

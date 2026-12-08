@@ -1,0 +1,18 @@
+import type { Unit } from "../core/api/gen/contract.schemas";
+import { shown } from "../core/draft/draft";
+import { useDrafts } from "../core/draft/drafts";
+import { useT } from "../core/i18n/I18n";
+import type { FieldSchema } from "./schema";
+
+/** Под числом: оно вне пределов схемы. */
+export function RangeNote({ unit, schema, name }: { unit: Unit; schema: FieldSchema; name: string }) {
+  const t = useT();
+  const value = useDrafts((s) => shown(unit, s.drafts[unit.uid], ["properties", name]));
+  const { minimum: min = 0, maximum: max = 100 } = schema.properties?.[name] ?? {};
+  if (typeof value !== "number" || (value >= min && value <= max)) return null;
+  return (
+    <p className="sub dev-addr-warn" role="alert">
+      {t("ips.range.err.limits", { min, max })}
+    </p>
+  );
+}

@@ -12,7 +12,7 @@ import { useServersReason } from "../../core/licenses/useServersReason";
 import { useNow } from "../../core/now";
 import { useNav } from "../../core/nav/nav";
 import { unallocId } from "../../core/units/group";
-import { NameField } from "../../form/SchemaCard";
+import { NameField } from "../../form/NameField";
 import { LinkBadge } from "../../form/LinkBadge";
 import { NewArchiveButton } from "../../form/storage/newArchive/NewArchiveButton";
 import { canAddFolder } from "../../tree/contents/NewFolderRow";

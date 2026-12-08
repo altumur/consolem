@@ -3,6 +3,7 @@ import { useId } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { unitQuery } from "../../core/units/queries";
 import { Card } from "../../ui/Card";
+import { NumberDone } from "../../ui/NumberDone";
 import { asStrings, fullColor } from "./receiptText";
 import type { Pos } from "./usePos";
 
@@ -30,13 +31,14 @@ export function Look({ pos }: { pos: Pos }) {
         </div>
         <div>
           <label htmlFor={`${id}size`}>{t("pos.height")}</label>
-          <input
+          <NumberDone
             id={`${id}size`}
-            type="number"
             min={minimum * 100}
             max={maximum * 100}
             value={Math.round(pos.lineHeight * 100)}
-            onChange={(e) => set("overlayFontHeight", e.target.value === "" ? undefined : Number(e.target.value) / 100)}
+            onDone={(v) =>
+              set("overlayFontHeight", v === "" ? undefined : Math.min(maximum, Math.max(minimum, Number(v) / 100)))
+            }
           />
         </div>
         <div>

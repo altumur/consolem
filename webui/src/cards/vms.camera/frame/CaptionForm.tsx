@@ -6,6 +6,7 @@ import { useText } from "../../../core/i18n/useText";
 import { unitQuery } from "../../../core/units/queries";
 import type { FieldSchema } from "../../../form/schema";
 import { Icon } from "../../../ui/Icon";
+import { NumberDone } from "../../../ui/NumberDone";
 import { fits, inFrame, sizeOf, type Caption, type Look } from "./caption";
 
 const COLORS = [
@@ -94,14 +95,13 @@ export function CaptionForm({ unit, of, fields, locked, onChange }: Props) {
           {box(
             "height",
             t("cam.text.height"),
-            <input
+            <NumberDone
               id={`${id}height`}
-              type="number"
               min={min}
               max={max}
               value={Math.round(of.height * 100)}
-              onChange={(e) => {
-                const height = Math.min(max, Math.max(min, Number(e.target.value))) / 100;
+              onDone={(v) => {
+                const height = Math.min(max, Math.max(min, Number(v))) / 100;
                 onChange({ height, size: sizeOf(height) });
               }}
             />,
@@ -204,14 +204,13 @@ export function CaptionForm({ unit, of, fields, locked, onChange }: Props) {
             return (
               <div key={name}>
                 <label htmlFor={id + name}>{t(`cam.text.${name}`)}</label>
-                <input
+                <NumberDone
                   id={id + name}
-                  type="number"
                   min={0}
                   max={100}
                   value={Math.round(of.pos[axis] * 100)}
-                  onChange={(e) => {
-                    const v = Number(e.target.value) / 100;
+                  onDone={(typed) => {
+                    const v = Number(typed) / 100;
                     onChange({ pos: inFrame(of, axis ? [of.pos[0], v] : [v, of.pos[1]]) });
                   }}
                 />

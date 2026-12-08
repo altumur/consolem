@@ -13,7 +13,7 @@ import { Chips } from "../../form/Chips";
 import { LinkBadge } from "../../form/LinkBadge";
 import { useNames } from "../../form/RefField";
 import { asFields } from "../../form/schema";
-import { NameField } from "../../form/SchemaCard";
+import { NameField } from "../../form/NameField";
 import { Sections } from "../../ui/Sections";
 import { Tiles, type Tile } from "../../ui/Tiles";
 import { hasLogs, Logs } from "./Logs";

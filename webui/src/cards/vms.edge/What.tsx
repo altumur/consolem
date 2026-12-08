@@ -4,6 +4,7 @@ import type { MessageKey } from "../../core/i18n/languages";
 import { FRAME_SKIPS, type FrameSkip } from "../../form/storage/edge";
 import type { EdgeDevice } from "../../form/storage/useEdgeDevices";
 import { useFramesText, type ReplicationEdits } from "./useReplication";
+import { toast } from "../../ui/toasts";
 
 interface Props {
   device: EdgeDevice;
@@ -88,7 +89,9 @@ function Frames({ replication }: { replication: ReplicationEdits }) {
           disabled={!replication.editable}
           onChange={({ target: { value } }) => {
             const skip = FRAME_SKIPS.find((f) => f === value);
-            if (skip) replication.set({ frameSkip: skip });
+            if (!skip) return;
+            replication.set({ frameSkip: skip });
+            toast(t("edge.frames.label", { what: framesText(skip).toLowerCase() }));
           }}
         >
           {FRAME_SKIPS.map((f) => (

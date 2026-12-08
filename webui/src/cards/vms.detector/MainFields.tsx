@@ -11,7 +11,7 @@ import { hasSensitivity } from "../../form/detectors/Conditions";
 import type { Settings } from "../../form/detectors/family";
 import { useTypeText } from "../../form/detectors/useTypeText";
 import { Switch } from "../../form/Field";
-import { NameField } from "../../form/SchemaCard";
+import { NameField } from "../../form/NameField";
 import { pick } from "../../form/FieldList";
 import type { FieldSchema } from "../../form/schema";
 import { serverLabels, useAlarmKinds } from "../../form/serverLabels";

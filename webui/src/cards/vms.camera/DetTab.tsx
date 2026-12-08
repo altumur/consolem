@@ -11,7 +11,7 @@ import { takesDetectors } from "../../form/detectors/wizard/usePlan";
 import { EditSections } from "../../form/EditSections";
 import { type FieldSchema } from "../../form/schema";
 import { subColor } from "../../form/detectors/shapes";
-import { pagePlace } from "../../core/nav/rulesPage";
+import { askNewRule } from "../../core/nav/newRule";
 import { matches } from "../../ui/pages";
 import { Pager } from "../../ui/Pager";
 import { SearchBox } from "../../ui/SearchBox";
@@ -86,9 +86,7 @@ function Empty({ unit }: { unit: Unit }) {
               <button
                 type="button"
                 className="lk lk-act"
-                onClick={() =>
-                  go(pagePlace({ type: "new", start: "event", from: "motion", unit: unit.uid }), { link: true })
-                }
+                onClick={() => askNewRule({ start: "event", from: "motion", unit: unit.uid })}
               >
                 {t("cam.det.newRule")}
               </button>

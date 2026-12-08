@@ -15,20 +15,9 @@ import { Confirm } from "../../../ui/Confirm";
 import { Icon } from "../../../ui/Icon";
 import { checkPoints, type Check, type Point } from "./calibration";
 import { NumberBox } from "./NumberBox";
+import { MODES, trackingOf, type Mode, type Overview, type Tracking } from "./tracking";
 
 const PATH = ["properties", "tagTrack"];
-export const MODES = ["off", "manual", "auto", "userPriority", "ptzPriority"] as const;
-type Mode = (typeof MODES)[number];
-interface Overview {
-  uid: string;
-  points: Point[];
-  checkedAt?: string | null;
-}
-interface Tracking {
-  mode?: Mode;
-  objectTimeSec?: number;
-  overviews?: Overview[];
-}
 export function useTracking(unit: Unit): Tracking {
   const draft = useDrafts((s) => s.drafts[unit.uid]);
   return shown(unit, draft, PATH) ?? {};
@@ -53,7 +42,7 @@ export function TagTrack({ unit }: { unit: Unit }) {
   const { can } = useSystem();
   const tracking = useTracking(unit);
   const errors = useDrafts((s) => s.errors[unit.uid])?.filter((e) => covers(e, PATH));
-  const { mode = "off", objectTimeSec = 10, overviews = [] } = tracking;
+  const { mode, objectTimeSec, overviews } = trackingOf(tracking);
   const locked = !can("patchUnit") || (unit.writable !== undefined && !unit.writable.includes("tagTrack"));
   const inTurn = mode !== "off" && mode !== "manual";
   const ready = useBound(unit);

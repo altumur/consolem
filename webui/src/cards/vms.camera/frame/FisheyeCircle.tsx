@@ -8,6 +8,7 @@ import { useSystem } from "../../../core/kinds/SystemProvider";
 import type { FieldSchema } from "../../../form/schema";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
+import { NumberDone } from "../../../ui/NumberDone";
 import { toast } from "../../../ui/toasts";
 import type { Player } from "../../../core/video/player";
 import { useFrameVideo } from "./useFrameVideo";
@@ -92,8 +93,8 @@ function CircleEditor({ unit, streams, player, max }: Omit<Props, "schema"> & { 
   const onKey = (key: string, shiftKey: boolean) => {
     const step = arrowStep(key, shiftKey);
     if (step) set({ x: circle.x + step[0], y: circle.y + step[1] });
-    else if (key === "+" || key === "=") set({ r: circle.r + 0.01 });
-    else if (key === "-") set({ r: circle.r - 0.01 });
+    else if (key === "+" || key === "=") set({ r: circle.r + (shiftKey ? 0.05 : 0.01) });
+    else if (key === "-") set({ r: circle.r - (shiftKey ? 0.05 : 0.01) });
     else return false;
     return true;
   };
@@ -146,14 +147,13 @@ function CircleEditor({ unit, streams, player, max }: Omit<Props, "schema"> & { 
         {(["x", "y", "r"] as const).map((name) => (
           <label key={name}>
             {t(`cam.circle.${name}`)}
-            <input
-              type="number"
+            <NumberDone
               min={0}
               max={1}
               step={0.01}
               disabled={!canEdit}
               value={circle[name].toFixed(2)}
-              onChange={(e) => e.target.value !== "" && set({ [name]: Number(e.target.value) })}
+              onDone={(v) => v !== "" && set({ [name]: Number(v) })}
             />
           </label>
         ))}

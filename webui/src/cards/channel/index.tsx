@@ -1,4 +1,5 @@
 import type { Unit } from "../../core/api/gen/contract.schemas";
+import { samePath } from "../../core/draft/draft";
 import { editUnit } from "../../core/draft/drafts";
 import { useT } from "../../core/i18n/I18n";
 import type { ProfileCard } from "../../core/kinds/card";
@@ -50,4 +51,6 @@ export const channelCard: ProfileCard = {
     { id: "kids", label: "kids.tab" },
   ],
   Card: ChannelCard,
+  planInner: ({ kind }, path) =>
+    samePath(path, ENABLED) && ["sensor", "relay"].includes(kind) ? "channel.follows" : null,
 };

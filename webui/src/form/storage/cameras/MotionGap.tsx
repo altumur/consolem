@@ -26,7 +26,8 @@ export function MotionGap({ line: { unit, archiveId }, gap }: Props) {
   const [busy, setBusy] = useState(false);
   if (!can("listRules")) return null;
   const applied = rowsOf(unit.properties, unit).some((r) => r.archiveId === archiveId && r.recordMode === "motion");
-  if (feature("autoRules") && !applied) return <div className="lan-why lan-why-plan">{t("rec.motion.willCreate")}</div>;
+  if (feature("autoRules") && !applied)
+    return <div className="lan-why lan-why-plan">{t("acam.motion.ruleSoon", { name: unit.name })}</div>;
   const createRule = async () => {
     setBusy(true);
     try {

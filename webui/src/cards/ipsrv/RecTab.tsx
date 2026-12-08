@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 import { listUnits } from "../../core/api/gen/contract";
+import type { Unit } from "../../core/api/gen/contract.schemas";
 import { editUnit, useDrafts } from "../../core/draft/drafts";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
@@ -39,15 +40,17 @@ export function RecTab({ unit, parts: { cameras, storage } }: TabProps) {
   const all = [...cameras]
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((camera) => ({ camera, rec: recordOf(camera, drafts[camera.uid]) }));
-  // Хранилище сервера или сетевое, в которое пишет каждая камера
-  const choices = archives.filter((a) => {
+  const open = archives.filter((a) => {
     const spec = kinds.get(a.kind)?.["x-archive"];
-    if (spec && (!spec.admits || spec.recordModes.every((m) => m === "backup"))) return false;
-    return cameras.every((c) => {
-      const server = c.properties["serverId"];
-      return !server || a.parentId === server || a.parentId === null;
-    });
+    return a.properties["admits"] !== false && (!spec || (spec.admits && spec.recordModes.some((m) => m !== "backup")));
   });
+  // Куда может писать камера: хранилища её сервера, за ними сетевые
+  const choicesOf = ({ properties }: Unit) => {
+    const server = properties["serverId"] ?? unit.properties["serverId"];
+    return server ? [...open.filter((a) => a.parentId === server), ...open.filter((a) => a.parentId === null)] : open;
+  };
+  const reach = cameras.map(choicesOf);
+  const choices = open.filter((a) => reach.every((list) => list.includes(a)));
   const archiveName = (uid: string) => archives.find((a) => a.uid === uid)?.name ?? "…";
   const schedules =
     useQuery({ ...schedulesQuery, enabled: can("listSchedules"), staleTime: 60_000 }).data?.filter((s) => !s.owner) ??
@@ -55,9 +58,9 @@ export function RecTab({ unit, parts: { cameras, storage } }: TabProps) {
   const schedule = common(all.map((x) => x.rec.scheduleId));
   const archive = common(all.map((x) => x.rec.archiveId));
   const mode = common(all.map((x) => x.rec.mode));
-  const set = (edits: (rec: Recording) => object) => {
+  const set = (edits: (rec: Recording, camera: Unit) => object) => {
     for (const { camera, rec } of all)
-      for (const [name, value] of Object.entries(edits(rec))) editUnit(camera, ["properties", name], value);
+      for (const [name, value] of Object.entries(edits(rec, camera))) editUnit(camera, ["properties", name], value);
   };
   const size = useStorageSize(storage) || "—";
   const { serverId } = unit.properties;
@@ -110,7 +113,7 @@ export function RecTab({ unit, parts: { cameras, storage } }: TabProps) {
               disabled={locked}
               value={mode ?? MIXED}
               onChange={(e) => {
-                set((rec) => modeEdits(rec, e.target.value, choices[0]?.uid, schedules[0]?.id));
+                set((rec, camera) => modeEdits(rec, e.target.value, choicesOf(camera)[0]?.uid, schedules[0]?.id));
                 toast(t("ips.rec.modeSet", { n: cameras.length }));
               }}
             >

@@ -1,5 +1,6 @@
 import type { ProfileCard } from "../../core/kinds/card";
 import { lazyPart } from "../../ui/lazyPart";
+import { ReplicationValue } from "./ReplicationValue";
 import { SizeValue } from "../../form/storage/SizeField";
 
 export const edgeCard: ProfileCard = {
@@ -9,5 +10,6 @@ export const edgeCard: ProfileCard = {
     { id: "gen", label: "edge.tab.gen" },
   ],
   Card: lazyPart(async () => (await import("./EdgeCard")).EdgeCard),
-  planValues: { sizeBytes: SizeValue },
+  planValues: { sizeBytes: SizeValue, replication: ReplicationValue },
+  planNames: { replication: "edge.constant" },
 };

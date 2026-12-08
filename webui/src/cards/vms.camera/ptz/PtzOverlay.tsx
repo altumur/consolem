@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type PointerEvent } from "react";
 import { useT } from "../../../core/i18n/I18n";
 import { HoldButton } from "./Joystick";
-import { lensSpeed, pull } from "./lease";
+import { lensSpeed, pull, type Move } from "./lease";
 import type { Mover } from "./useMove";
 
 const WHEEL_MS = 350;
+const SCROLL_MS = 300;
 const DEAD = 0.08;
 
 interface Props {
@@ -22,30 +23,43 @@ interface Drag {
 /** Поворот на видео: тянут — поворот, колесо — зум. Лежит поверх кадра. */
 export function PtzOverlay({ mover, speed }: Props) {
   const t = useT();
-  const { run, stop } = mover;
+  const { move, run, stop } = mover;
   const [drag, setDrag] = useState<Drag | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const zoom = lensSpeed(speed);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const wheel = useRef<(up: boolean) => void>(undefined);
-  useEffect(() => {
-    wheel.current = (up) => {
-      run({ zoom: up ? zoom : -zoom });
-      clearTimeout(timer.current);
-      timer.current = setTimeout(stop, WHEEL_MS);
-    };
+  const zooming = useRef<Move>(undefined);
+  // Пока колесо докручивалось, могли нажать кнопку: её движение не наше
+  const stopWheel = useEffectEvent(() => {
+    if (move === zooming.current) stop();
+  });
+  const onWheel = useEffectEvent((e: WheelEvent, scrolledAt: number) => {
+    if (!e.deltaY) return;
+    const own = move !== null && move === zooming.current;
+    // Колесо прокручивало страницу и доехало до кадра: прокручивает дальше, а не зумит
+    if (!own && e.timeStamp - scrolledAt < SCROLL_MS) return;
+    e.preventDefault();
+    // Камеру уже ведут мышью или кнопкой
+    if (drag || (move && !own)) return;
+    zooming.current = { zoom: e.deltaY < 0 ? zoom : -zoom };
+    run(zooming.current);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => stopWheel(), WHEEL_MS);
   });
   // React вешает колесо пассивным: страница прокручивалась бы вместе с зумом
   useEffect(() => {
     const node = box.current;
     if (!node) return undefined;
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      wheel.current?.(e.deltaY < 0);
+    let scrolledAt = -Infinity;
+    const onScroll = () => {
+      scrolledAt = performance.now();
     };
-    node.addEventListener("wheel", onWheel, { passive: false });
+    const listener = (e: WheelEvent) => onWheel(e, scrolledAt);
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    node.addEventListener("wheel", listener, { passive: false });
     return () => {
-      node.removeEventListener("wheel", onWheel);
+      document.removeEventListener("scroll", onScroll, { capture: true });
+      node.removeEventListener("wheel", listener);
       clearTimeout(timer.current);
     };
   }, []);

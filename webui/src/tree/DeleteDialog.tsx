@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { deleteObjects, deleteUnit } from "../core/api/gen/contract";
 import type { ObjectsDeleteRequest, ObjectsDeleteResult, Unit } from "../core/api/gen/contract.schemas";
 import { createAction } from "../core/api/action";
@@ -21,8 +21,14 @@ import { unmarkAll } from "./selection";
 
 const deleteAll = createAction<ObjectsDeleteRequest, ObjectsDeleteResult>((body) => deleteObjects(body));
 
+interface Props {
+  ids: readonly string[];
+  /** Слова карточки вместо общих */
+  words?: { title: string; count: string; body: ReactNode };
+  onClose: () => void;
+}
 /** Подтверждение удаления: что пропадёт и что останется. Потом отсчёт. */
-export function DeleteDialog({ ids, onClose }: { ids: readonly string[]; onClose: () => void }) {
+export function DeleteDialog({ ids, words, onClose }: Props) {
   const t = useT();
   const client = useQueryClient();
   const system = useSystem();
@@ -106,7 +112,7 @@ export function DeleteDialog({ ids, onClose }: { ids: readonly string[]; onClose
   }
   return (
     <Confirm
-      title={storage?.title ?? (one ? t("delete.ask", { label }) : t("delete.askMany"))}
+      title={words?.title ?? storage?.title ?? (one ? t("delete.ask", { label }) : t("delete.askMany"))}
       warn={
         storage
           ? [storage.warn, lost > 0 && `${t("delete.drafts", { n: lost })}.`, t("delete.note")]
@@ -117,6 +123,7 @@ export function DeleteDialog({ ids, onClose }: { ids: readonly string[]; onClose
       action={t("delete.action")}
       danger
       count={units.length}
+      {...(words && { countText: words.count })}
       onClose={onClose}
       onConfirm={() => {
         unmarkAll();
@@ -127,7 +134,7 @@ export function DeleteDialog({ ids, onClose }: { ids: readonly string[]; onClose
         );
       }}
     >
-      {storage ? storage.text : <DeleteLines units={units} lost={lost} skipped={skipped} />}
+      {words ? words.body : storage ? storage.text : <DeleteLines units={units} lost={lost} skipped={skipped} />}
       {withFiles.length > 0 && (
         <div className="confirm-files">
           {[true, false].map((keep) => (

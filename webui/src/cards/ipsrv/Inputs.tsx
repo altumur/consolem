@@ -36,6 +36,7 @@ export function Inputs({ unit, sensors }: { unit: Unit; sensors: readonly Unit[]
   const t = useT();
   const { can } = useSystem();
   const [query, setQuery] = useState("");
+  const [error, setError] = useState("");
   const added = useOwnSteps(unit.uid, ADD).map(({ item }): NewInput => {
     const { name = "", properties = {} } = item.createUnit ?? {};
     return { name, norm: String(properties["norm"]), alarmResetSec: Number(properties["alarmResetSec"]) };
@@ -50,8 +51,8 @@ export function Inputs({ unit, sensors }: { unit: Unit; sensors: readonly Unit[]
           createUnit: { kind: KIND, parentId: unit.uid, name, properties: { norm, alarmResetSec, enabled: true } },
         },
         version: unit.version,
-        label: t("ips.newInput"),
-        result: name,
+        label: t("ips.newInput", { name }),
+        result: t("plan.willAdd"),
       })),
     );
   const add = () => {
@@ -94,7 +95,7 @@ export function Inputs({ unit, sensors }: { unit: Unit; sensors: readonly Unit[]
           </thead>
           <tbody>
             {rows.map((c) => (
-              <InputRow key={c.uid} sensor={c} />
+              <InputRow key={c.uid} sensor={c} onError={setError} />
             ))}
             {added.map((x, i) => (
               <tr key={i}>
@@ -105,7 +106,8 @@ export function Inputs({ unit, sensors }: { unit: Unit; sensors: readonly Unit[]
                   norm={x.norm}
                   reset={x.alarmResetSec}
                   onNorm={(norm) => setAdded(added.with(i, { ...x, norm }))}
-                  onReset={(alarmResetSec = 0) => setAdded(added.with(i, { ...x, alarmResetSec }))}
+                  onError={setError}
+                  onReset={(alarmResetSec) => setAdded(added.with(i, { ...x, alarmResetSec }))}
                 />
                 <td className="ips-sw">
                   <Button
@@ -130,13 +132,15 @@ export function Inputs({ unit, sensors }: { unit: Unit; sensors: readonly Unit[]
           </tbody>
         </table>
       </div>
-      <p className="sub ips-rg-err" />
+      <p className="sub ips-rg-err" aria-live="polite">
+        {error}
+      </p>
       <div className="ips-foot">{t("ips.shownOf", { n: rows.length + added.length, total })}</div>
     </>
   );
 }
 
-function InputRow({ sensor }: { sensor: Unit }) {
+function InputRow({ sensor, onError }: { sensor: Unit; onError: (text: string) => void }) {
   const id = useId();
   const system = useSystem();
   const go = useNav((s) => s.go);
@@ -154,6 +158,7 @@ function InputRow({ sensor }: { sensor: Unit }) {
         norm={typeof norm === "string" ? norm : ""}
         reset={typeof reset === "number" ? reset : undefined}
         onNorm={(v) => editUnit(sensor, ["properties", "norm"], v)}
+        onError={onError}
         onReset={(v) => editUnit(sensor, ["properties", "alarmResetSec"], v)}
       />
       <td className="ips-sw" onClick={(e) => e.stopPropagation()}>
@@ -173,16 +178,28 @@ interface ParamsProps {
   norm: string;
   reset: number | undefined;
   onNorm: (norm: string) => void;
-  onReset: (sec: number | undefined) => void;
+  /** Число в пределах */
+  onReset: (sec: number) => void;
+  onError: (text: string) => void;
 }
-function Params({ name, norm, reset, onNorm, onReset }: ParamsProps) {
+function Params({ name, norm, reset, onNorm, onReset, onError }: ParamsProps) {
   const t = useT();
   const text = useText();
   const { kinds, can } = useSystem();
   const schema = asFields(kinds.get(KIND)?.schema).properties;
   const { enum: norms = [], "x-enum-labels": labels } = schema?.["norm"] ?? {};
   const { minimum = 0, maximum = 100 } = schema?.["alarmResetSec"] ?? {};
-  const bad = reset !== undefined && (reset < minimum || reset > maximum);
+  const [typed, setTyped] = useState<string | null>(null);
+  const wrong = t("ips.range.err.limits", { min: minimum, max: maximum });
+  const bad = typed !== null;
+  const type = (value: string) => {
+    const n = Number(value);
+    const ok = /^\d+$/.test(value) && n >= minimum && n <= maximum;
+    // Число вне пределов в план не идёт
+    setTyped(ok ? null : value);
+    onError(ok ? "" : `«${name}»: ${wrong}`);
+    if (ok) onReset(n);
+  };
   return (
     <>
       <td onClick={(e) => e.stopPropagation()}>
@@ -207,11 +224,11 @@ function Params({ name, norm, reset, onNorm, onReset }: ParamsProps) {
           max={maximum}
           className={bad ? "dev-bad" : undefined}
           aria-invalid={bad}
-          title={bad ? t("ips.range.err.limits", { min: minimum, max: maximum }) : undefined}
+          title={bad ? wrong : undefined}
           aria-label={`${t("ips.col.reset")} ${name}`}
           disabled={!can("patchUnit")}
-          value={reset ?? ""}
-          onChange={(e) => onReset(e.target.value === "" ? undefined : Number(e.target.value))}
+          value={typed ?? reset ?? ""}
+          onChange={(e) => type(e.target.value)}
         />
       </td>
     </>
