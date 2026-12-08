@@ -106,9 +106,16 @@ function splitTop(s, by) {
 }
 
 const files = ["css/app.css", "assets/one-psim/bridge.css"].map((f) => path.join(here, "..", f));
-// Стрелка закрытой ветки смотрит в сторону письма
-const extra =
-  ':where([dir="rtl"]) .tw-chev.shut, :where([dir="rtl"]) .cs-sec.closed .cs-chev svg { transform: rotate(90deg) !important; }\n';
+// Чего по одному правилу не вывести: отступ второй стороны задан в другом месте
+const extra = `
+/* Стрелка закрытой ветки смотрит в сторону письма */
+:where([dir="rtl"]) .tw-chev.shut, :where([dir="rtl"]) .cs-sec.closed .cs-chev svg { transform: rotate(90deg) !important; }
+html[dir="rtl"][data-theme] select:not([multiple]) { padding-inline: 8px 28px; background-position: left 0.5rem center; }
+html[dir="rtl"][data-theme] .stchip.has-ic .stchip-lab { padding-inline: 4px 12px; }
+html[dir="rtl"][data-theme] .stchip:has(> .stchip-cnt) .stchip-lab { padding-inline: 12px 0; }
+/* Имя латиницей или кириллицей обрезают с его конца */
+html[dir="rtl"][data-theme] .tree .nm { unicode-bidi: plaintext; text-align: right; }
+`;
 const note = "/* Пишет tools/rtl.mjs (pnpm rtl) из css/app.css: письмо справа налево. Руками не правь. */\n";
 const text = note + files.map((f) => flip(fs.readFileSync(f, "utf8"))).join("") + extra;
 if (process.argv.includes("--check")) {

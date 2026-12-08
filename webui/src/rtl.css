@@ -1709,4 +1709,11 @@ html:where([dir="rtl"])[data-theme] .rl-tr {
 html:where([dir="rtl"])[data-theme] .btn.rl-pick {
   text-align: right;
 }
+
+/* Стрелка закрытой ветки смотрит в сторону письма */
 :where([dir="rtl"]) .tw-chev.shut, :where([dir="rtl"]) .cs-sec.closed .cs-chev svg { transform: rotate(90deg) !important; }
+html[dir="rtl"][data-theme] select:not([multiple]) { padding-inline: 8px 28px; background-position: left 0.5rem center; }
+html[dir="rtl"][data-theme] .stchip.has-ic .stchip-lab { padding-inline: 4px 12px; }
+html[dir="rtl"][data-theme] .stchip:has(> .stchip-cnt) .stchip-lab { padding-inline: 12px 0; }
+/* Имя латиницей или кириллицей обрезают с его конца */
+html[dir="rtl"][data-theme] .tree .nm { unicode-bidi: plaintext; text-align: right; }
