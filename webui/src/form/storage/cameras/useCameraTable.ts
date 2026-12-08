@@ -1,14 +1,18 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { createSchedule } from "../../../core/api/gen/contract";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { editUnit, useDrafts } from "../../../core/draft/drafts";
 import { isOf } from "../../../core/kinds/abilities";
 import { useSystem } from "../../../core/kinds/SystemProvider";
-import { schedulesQuery } from "../../../core/schedules";
-import { unitsQuery } from "../../../core/units/lists";
+import { blankSchedule, schedulesQuery } from "../../../core/schedules";
+import { useT } from "../../../core/i18n/I18n";
+import { useProblemText } from "../../../core/i18n/useProblemText";
+import { unitsByIds, unitsQuery } from "../../../core/units/lists";
+import { toast } from "../../../ui/toasts";
 import { useFirstUnits } from "../../useFirstUnits";
 import { draftValues } from "../../useUnitSchema";
 import { archiveSpec } from "../archive";
-import { lineOf, type CameraLine } from "../archiveCameras";
+import { lineOf, type CameraLine, type Recorder } from "../archiveCameras";
 import {
   changeRow,
   dropRow,
@@ -21,13 +25,18 @@ import {
   type Row,
 } from "../recording";
 import { useEdgeUnits } from "../useEdgeDevices";
+import { str } from "../volume";
 import { useStorages } from "../useVolumes";
 
 const MAIN_STREAM = "main";
 const NONE: Unit[] = [];
+const serverOf = ({ properties, status }: Unit) => str(properties["serverId"] ?? status?.observed?.["serverId"]);
 
 /** Камеры хранилища или сервера и запись каждой. Правки ложатся в план камеры. */
 export function useCameraTable(place: Unit, targets: readonly string[], q: string) {
+  const t = useT();
+  const client = useQueryClient();
+  const problemText = useProblemText();
   const system = useSystem();
   const { can, limits } = system;
   const onServer = isOf(system, place.kind, "vms.server/1");
@@ -40,15 +49,38 @@ export function useCameraTable(place: Unit, targets: readonly string[], q: strin
     q,
   );
   const bound = useQuery({ ...unitsQuery({ implements: "vms.camera/1", archiveId: place.uid }), enabled: !onServer });
+  // Камера ещё без сервера подходит любому хранилищу своего домена
+  const idle = useFirstUnits(
+    { implements: "vms.camera/1", noRecord: true, ...(domainId !== null && { domainId }) },
+    limits.pageMax,
+    q,
+    serverId !== null && domainId !== null,
+  ).list;
   const { archives } = useStorages(domainId);
   const edges = useEdgeUnits(domainId).data ?? NONE;
   const schedules = useQuery({ ...schedulesQuery, enabled: can("listSchedules"), staleTime: 60_000 });
   const drafts = useDrafts((s) => s.drafts);
+  const servers =
+    useQuery({
+      ...unitsQuery({ implements: "vms.server/1", ...(domainId !== null && { domainId }) }),
+      enabled: !onServer,
+    }).data ?? NONE;
 
   const byId = new Map(archives.map((a) => [a.uid, a]));
   const specOf = (id: string) => archiveSpec(system, byId.get(id)?.kind ?? "");
   const withEdge = new Set(edges.map((e) => e.parentId));
-  const units = new Map([...(near.list ?? NONE), ...(bound.data ?? NONE)].map((u) => [u.uid, u]));
+  const homeless = (idle ?? NONE).filter((u) => !serverOf(u));
+  const units = new Map([...(near.list ?? NONE), ...(bound.data ?? NONE), ...homeless].map((u) => [u.uid, u]));
+  const parents = [...new Set([...units.values()].flatMap((u) => u.parentId ?? []))].toSorted();
+  const hubs = useQuery({
+    queryKey: ["units", "ids", parents],
+    enabled: parents.length > 0,
+    staleTime: 30_000,
+    queryFn: () => unitsByIds(parents, limits.idsMax),
+  }).data;
+  const recorders = new Map<string, Recorder>(
+    (hubs ?? NONE).map((u) => [u.uid, { uid: u.uid, name: u.name, ip: str(u.properties["ip"]) }]),
+  );
   const own = schedules.data?.filter((s) => !s.owner) ?? [];
   const contextOf = ({ unit }: CameraLine): Context => ({
     hasEdge: withEdge.has(unit.uid) || withEdge.has(unit.parentId),
@@ -61,6 +93,8 @@ export function useCameraTable(place: Unit, targets: readonly string[], q: strin
     const scheduled = rows.some((r) => !r.readOnly && r.recordMode === "sched");
     values["recordScheduleId"] = scheduled ? (props["recordScheduleId"] ?? own[0]?.id) : undefined;
     for (const [name, value] of Object.entries(values)) editUnit(unit, ["properties", name], value);
+    if (serverId !== null && !serverOf(unit) && rows.some((r) => r.recordMode !== "none"))
+      editUnit(unit, ["properties", "serverId"], serverId);
   };
   return {
     lines: [...units.values()].map((unit) => lineOf(unit, draftValues(unit, drafts[unit.uid]), targets)),
@@ -70,11 +104,31 @@ export function useCameraTable(place: Unit, targets: readonly string[], q: strin
     more: near.more,
     archive: (id: string) => byId.get(id),
     schedules: own,
+    /** Регистратор камеры; нет — камера сама по себе */
+    recorder: ({ unit }: CameraLine) => (unit.parentId === null ? undefined : recorders.get(unit.parentId)),
+    canNewSchedule: can("createSchedule"),
+    newSchedule: async ({ unit }: CameraLine) => {
+      try {
+        const made = await createSchedule(blankSchedule(t("rec.schedule.newName", { name: unit.name }), new Date()));
+        await client.invalidateQueries({ queryKey: schedulesQuery.queryKey });
+        editUnit(unit, ["properties", "recordScheduleId"], made.id);
+      } catch (e) {
+        toast(problemText(e));
+      }
+    },
     planned: (line: CameraLine) => drafts[line.unit.uid] !== undefined,
     /** Режимы, которые бывают у этой камеры в хранилище строки */
     modes: (line: CameraLine): RecordMode[] => contextOf(line).modes(line.archiveId),
-    /** Хранилище больше не принимает камеры */
-    closed: (line: CameraLine) => byId.get(line.archiveId)?.properties["admits"] === false,
+    /** Почему сюда нельзя писать этой камере; null — можно */
+    whyNot: (line: CameraLine): string | null => {
+      if (line.row) return null;
+      const target = byId.get(line.archiveId);
+      if (target?.properties["admits"] === false) return t("arc.closed");
+      // В резерв камера пишет только вместе с основным хранилищем: его настраивают у неё
+      const server = servers.find((s) => s.uid === serverOf(line.unit));
+      const backup = target && specOf(target.uid).recordModes.every((m) => m === "backup");
+      return backup && server ? t("acam.far", { name: server.name }) : null;
+    },
     canEdit: (line: CameraLine) => can("patchUnit") && (line.unit.writable?.includes("recordMode") ?? true),
     setMode: (line: CameraLine, mode: RecordMode) => {
       const context = contextOf(line);

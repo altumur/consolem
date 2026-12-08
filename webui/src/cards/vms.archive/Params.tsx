@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { FormattedMessage } from "react-intl";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
@@ -8,7 +9,7 @@ import { archiveSpec, canEncrypt, noCameras, useArchiveWords } from "../../form/
 import { factsOf } from "../../form/storage/archiveFacts";
 import { Choice, Fixed, Input } from "../../form/storage/inputs";
 import { useSizeText } from "../../form/storage/size";
-import { SwitchRow } from "../../form/storage/SwitchRow";
+import { SwitchRow, SwitchRows } from "../../form/storage/SwitchRow";
 import { UnitLink } from "../../form/storage/UnitLink";
 import { Refusals, useEdits } from "../../form/storage/useEdits";
 import { useModeOptions } from "../../form/storage/useModeOptions";
@@ -35,6 +36,7 @@ export function Params({ unit, volumes }: { unit: Unit; volumes: readonly Unit[]
   const encrypts = spec.encryption && system.feature("archiveEncryption");
   const mayEncrypt = canEncrypt(spec, storage);
   const mode = edits.get("recordMode");
+  const server = useNames(unit.parentId === null ? [] : [unit.parentId]).get(unit.parentId ?? "") ?? "—";
   const hints = [
     canAdmit && closed && t("arc.closed"),
     encrypts && t(mayEncrypt ? "arc.encrypt.on" : "arc.encrypt.no"),
@@ -68,7 +70,7 @@ export function Params({ unit, volumes }: { unit: Unit; volumes: readonly Unit[]
             )}
           </div>
           {spec.serverWide && <div className="nt">{t("arc.serverWide")}</div>}
-          <div className="sw-grp">
+          <SwitchRows>
             {canAdmit && (
               <SwitchRow
                 label="arc.admits"
@@ -85,7 +87,7 @@ export function Params({ unit, volumes }: { unit: Unit; volumes: readonly Unit[]
                 onChange={(on) => edits.set("encrypted", on)}
               />
             )}
-          </div>
+          </SwitchRows>
           {hints.length > 0 && <p className="sub">{hints.join(" ")}</p>}
           <div style={{ marginBlockStart: 10 }}>
             <Tiles
@@ -104,11 +106,16 @@ export function Params({ unit, volumes }: { unit: Unit; volumes: readonly Unit[]
               ]}
             />
           </div>
-          {(unit.parentId === null || spec.recordModes.some((m) => m !== "backup")) && (
-            <p className="sub" style={{ marginBlockStart: 10 }}>
-              {t(unit.parentId === null ? "arc.note.domain" : "arc.note.server")}
-            </p>
-          )}
+          <p className="sub" style={{ marginBlockStart: 10 }}>
+            {unit.parentId === null ? (
+              t("arc.note.domain")
+            ) : (
+              <>
+                <FormattedMessage id="arc.note.ofServer" values={{ name: <b>{server}</b> }} />
+                {spec.recordModes.some((m) => m !== "backup") && ` ${t("arc.note.server")}`}
+              </>
+            )}
+          </p>
         </div>
       </section>
       {facts.noWrite && (

@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
+import { Icon } from "../../ui/Icon";
 import { Switch } from "../Field";
 
 export function Section({ title, after, children }: { title: string; after?: ReactNode; children: ReactNode }) {
@@ -85,11 +86,7 @@ export function RangeRow({ label, value, min, max, unit = "", help, disabled, on
   return (
     <div className="dw-f">
       <label htmlFor={id}>
-        {label}{" "}
-        <b>
-          {value}
-          {unit}
-        </b>
+        {label} <b>{`${value}${unit}`}</b>
       </label>
       <input
         id={id}
@@ -107,19 +104,24 @@ export function RangeRow({ label, value, min, max, unit = "", help, disabled, on
 
 interface SwitchProps {
   label: string;
+  /** Подпись на экране короче названия */
+  short?: string | undefined;
   on: boolean;
   help?: string | undefined;
   disabled: boolean;
   onChange: (on: boolean) => void;
 }
-export function SwitchRow({ label, on, help, disabled, onChange }: SwitchProps) {
+export function SwitchRow({ label, short, on, help, disabled, onChange }: SwitchProps) {
   const id = useId();
   return (
     <div className={disabled ? "dw-f dw-arc-f dis" : "dw-f dw-arc-f"}>
-      <div className="dw-swl">
+      <label className="dw-swl">
         <Switch on={on} labelId={id} disabled={disabled} onChange={() => onChange(!on)} />
-        <span id={id}>{label}</span>
-      </div>
+        {short}
+        <span id={id} hidden={short !== undefined}>
+          {label}
+        </span>
+      </label>
       {help && <Help>{help}</Help>}
     </div>
   );
@@ -181,6 +183,7 @@ export function ClassChips({
           disabled={disabled}
           onClick={() => onChange(CLASSES.filter((x) => (x === c ? !on.includes(x) : on.includes(x))))}
         >
+          {on.includes(c) && <Icon name="check" size={12} />}
           {t(`det.class.${c}`)}
         </button>
       ))}

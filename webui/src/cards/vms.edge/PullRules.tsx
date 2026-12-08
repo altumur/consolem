@@ -2,41 +2,76 @@ import type { Rule } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
+import type { FrameSkip } from "../../form/storage/edge";
 import { newRulePlace, rulePlace } from "../../form/storage/rulePlace";
+import { flatSteps } from "../../form/storage/rules";
+import type { EdgeDevice } from "../../form/storage/useEdgeDevices";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { DayLegend, DayStrip } from "./DayStrip";
+import { useFramesText } from "./useReplication";
 
 const TEMPLATES = [
   { id: "rgap", hours: "LLLLLLLLLPPLLLLLLLLLLLLL" },
   { id: "rsch", hours: "PPPPPPCCCCCCCCCCCCCCCCPP" },
   { id: "revt", hours: "CCCPCCCCPPCCCCCPCCCCCCCC" },
 ] as const;
+const PERIODS = ["offline", "whole", "last", "event"] as const;
 
+/** Что правило забирает с устройства. */
+function periodOf(rule: Rule) {
+  for (const s of flatSteps(rule.steps)) {
+    if (!("params" in s) || !("action" in s) || s.action !== "replicate") continue;
+    const { period } = s.params as Record<string, unknown>;
+    return PERIODS.find((p) => p === period);
+  }
+  return undefined;
+}
+
+interface Props {
+  device: EdgeDevice;
+  frameSkip: FrameSkip;
+  rules: readonly Rule[];
+}
 /** «Репликация по правилам»: правила этого хранилища и шаблоны новых. */
-export function PullRules({ rules }: { rules: readonly Rule[] }) {
+export function PullRules({ device, frameSkip, rules }: Props) {
   const t = useT();
   const { can } = useSystem();
   const go = useNav((s) => s.go);
+  const framesText = useFramesText();
+  const cameras = device.cameras.map((c) => c.uid);
+  const what = (rule: Rule) => {
+    const period = periodOf(rule);
+    return [period ? t(`edge.period.${period}`) : "—", frameSkip !== "none" && framesText(frameSkip).toLowerCase()]
+      .filter(Boolean)
+      .join(" · ");
+  };
   return (
     <section className="card">
-      <div className="ch">{t("edge.rules")}</div>
+      <div className="ch">
+        {t("edge.rules")}
+        {can("listRules") && (
+          <span className="sub" style={{ fontWeight: 400 }}>
+            {rules.length}
+          </span>
+        )}
+      </div>
       <div className="cb">
-        <p className="sub er-rules-nt">{t("edge.rulesNote")}</p>
+        <p className="sub er-rules-nt">{t("edge.rulesNote.full")}</p>
         {!can("listRules") ? (
           <p className="sub">{t("edge.rules.denied")}</p>
         ) : rules.length ? (
           <table className="er-tbl er-rules">
             <colgroup>
               <col />
-              <col style={{ width: 170 }} />
+              <col style={{ width: 260 }} />
               <col style={{ width: 110 }} />
               <col style={{ width: 150 }} />
             </colgroup>
             <thead>
               <tr>
                 <th>{t("rec.rules.rule")}</th>
-                <th>{t("rec.when")}</th>
+                <th>{t("edge.rules.what")}</th>
                 <th>{t("rec.rules.now")}</th>
                 <th />
               </tr>
@@ -45,9 +80,11 @@ export function PullRules({ rules }: { rules: readonly Rule[] }) {
               {rules.map((rule) => (
                 <tr key={rule.id}>
                   <td className="er-ell" title={rule.name}>
-                    <Icon name="zap" /> {rule.name}
+                    <Icon name="zap" size={14} /> {rule.name}
                   </td>
-                  <td>{t(`rec.rules.${rule.start}`)}</td>
+                  <td className="er-ell" title={what(rule)}>
+                    {what(rule)}
+                  </td>
                   <td>
                     <span className={rule.enabled ? "er-st ok" : "er-st off"}>
                       {t(rule.enabled ? "rec.rules.on" : "rec.rules.off")}
@@ -63,7 +100,7 @@ export function PullRules({ rules }: { rules: readonly Rule[] }) {
             </tbody>
           </table>
         ) : (
-          <p className="sub">{t("edge.rules.none")}</p>
+          <p className="sub">{t(`edge.rules.none.${device.onRecorder ? "recorder" : "card"}`)}</p>
         )}
         {can("createRule") && (
           <div className="er-rules-add">
@@ -74,16 +111,15 @@ export function PullRules({ rules }: { rules: readonly Rule[] }) {
                   key={id}
                   type="button"
                   className="er-t er-t-rule"
-                  onClick={() => go(newRulePlace(id), { link: true })}
+                  onClick={() => go(newRulePlace(id, cameras), { link: true })}
                 >
                   <b>{t(`edge.tpl.${id}`)}</b>
                   <DayStrip hours={hours} />
-                  <small>{t(`edge.tpl.${id}.about`)}</small>
-                  <small className="er-fit">
-                    {t("edge.fit")} {t(`edge.tpl.${id}.fit`)}
-                  </small>
+                  <small>{t(`edge.tpl.${id}.${device.onRecorder ? "recorder" : "camera"}`)}</small>
+                  <small className="er-fit">{`${t("edge.fit")} ${t(`edge.tpl.${id}.fit`)}`}</small>
+                  <small className="er-ax">{t(`edge.tpl.${id}.axxon`)}</small>
                   <span className="er-t-go">
-                    <Icon name="zap" /> {t("edge.rules.go")}
+                    <Icon name="zap" size={13} /> {t("edge.rules.go")}
                   </span>
                 </button>
               ))}

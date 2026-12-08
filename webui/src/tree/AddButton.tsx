@@ -11,7 +11,7 @@ import { deviceKinds } from "../form/add/device";
 import { otherGroups, placeFor } from "../form/add/entries";
 import { openAddWizard } from "../form/add/store";
 import { canAddUnder } from "../form/AddDialog";
-import { archiveKinds } from "../form/storage/newArchive/useArchiveForm";
+import { archiveKinds, openNewArchive } from "../form/storage/newArchive/openNewArchive";
 import { Button } from "../ui/Button";
 import { ButtonChevron } from "../ui/Chevron";
 import { Icon } from "../ui/Icon";
@@ -112,7 +112,8 @@ function SplitAdd({ unit }: { unit: Unit }) {
       .map(({ id, kinds }) => ({
         id,
         label: t(`addto.${id}`),
-        onPick: () => openTask(id === "archive" ? { do: "archive", place: unit } : { do: "add", parent: unit, kinds }),
+        onPick: () =>
+          id === "archive" ? openNewArchive(system, unit) : openTask({ do: "add", parent: unit, kinds }),
       })),
   ];
   return (
@@ -143,22 +144,7 @@ function SplitAdd({ unit }: { unit: Unit }) {
 function NewArchive({ unit }: { unit: Unit }) {
   const t = useT();
   const system = useSystem();
-  const client = useQueryClient();
-  const problemText = useProblemText();
-  const isPlace = isOf(system, unit.kind, "core.domain/1") || isOf(system, unit.kind, "vms.server/1");
-  const at = isPlace ? unit.uid : unit.domainId;
-  if (!at) return null;
-  return (
-    <Plus
-      label={t("anew.button")}
-      onClick={() =>
-        void client.query(unitQuery(at)).then(
-          (place) => openTask({ do: "archive", place }),
-          (e: unknown) => toast(problemText(e)),
-        )
-      }
-    />
-  );
+  return <Plus label={t("anew.button")} onClick={() => openNewArchive(system, unit)} />;
 }
 
 function Plus({

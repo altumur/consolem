@@ -126,11 +126,18 @@ function PointRows({ frame, shape: { key, points, set }, locked }: { frame: Fram
 }
 
 /** Кнопка «нарисовать». */
-export function DrawButton({ frame, what, label }: { frame: Frame; what: string; label: string }) {
+interface DrawProps {
+  frame: Frame;
+  what: string;
+  label: string;
+  /** Фигура уже есть: рисуют заново */
+  again?: boolean;
+}
+export function DrawButton({ frame, what, label, again = false }: DrawProps) {
   const on = frame.draw?.key === what;
   return (
     <Button small className={on ? "on" : ""} aria-pressed={on} onClick={() => frame.start(on ? null : what)}>
-      <Icon name="plus" />
+      {!again && <Icon name="plus" />}
       {label}
     </Button>
   );

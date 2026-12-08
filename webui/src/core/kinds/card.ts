@@ -12,6 +12,8 @@ export interface ProfileCard {
   tabs: (unit: Unit, system: System, children: readonly Unit[]) => { id: string; label: MessageKey }[];
   /** Вкладки зависят от объектов под объектом */
   tabsByChildren?: true;
+  /** Единственную вкладку тоже показать */
+  oneTab?: true;
   Card: ComponentType<{ unit: Unit; tab: string }>;
   /** Кнопки в шапке объекта */
   HeadActions?: ComponentType<{ unit: Unit }>;

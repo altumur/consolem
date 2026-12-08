@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useIntl } from "react-intl";
 import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { unitsQuery } from "../../../core/units/lists";
@@ -38,7 +39,6 @@ export function KindStep({ archive: { form, set, kinds, spec, domainId, serverId
       <div className="g an-srv">
         <Choice
           label="anew.server"
-          hint={where}
           value={form.serverId}
           options={[
             ...(!spec.serverRequired || !serverId
@@ -52,6 +52,7 @@ export function KindStep({ archive: { form, set, kinds, spec, domainId, serverId
           onChange={(id) => set({ serverId: id })}
         />
       </div>
+      {where && <div className="an-srv bk-hint">{t(where)}</div>}
       <ChoiceCards
         name="archive-kind"
         value={form.kind}
@@ -164,6 +165,11 @@ export function CheckStep({ archive }: Props) {
   const where = useNames([owner]).get(owner) ?? "—";
   const properties = volume.properties ?? {};
   const size = properties["sizeBytes"];
+  const intl = useIntl();
+  const day = (at: string) => intl.formatDate(at, { dateStyle: "short" });
+  const found = form.volume.source === "found" ? form.volume.found : null;
+  // Сервер сам говорит, будут ли записи видны; не говорит — сравниваем имена
+  const foreign = found && (found.recordsVisible === undefined ? found.serverName !== where : !found.recordsVisible);
   const rows = [
     { id: "kind", label: t("anew.step.kind"), value: kindFull(form.kind, provider) },
     { id: "where", label: t("anew.where"), value: where },
@@ -180,8 +186,17 @@ export function CheckStep({ archive }: Props) {
         .filter(Boolean)
         .join(" · "),
     },
-    ...(form.volume.source === "found"
-      ? [{ id: "records", label: t("anew.records"), value: t("anew.records.attach") }]
+    ...(found
+      ? [
+          {
+            id: "records",
+            label: t("anew.records"),
+            value: t("anew.records.attach", { from: day(found.recordsFrom), to: day(found.recordsTo) }),
+          },
+        ]
+      : []),
+    ...(foreign
+      ? [{ id: "by", label: t("anew.records.by"), value: t("anew.records.foreign", { name: found.serverName }) }]
       : []),
   ];
   return (

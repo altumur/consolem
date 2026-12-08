@@ -52,6 +52,7 @@ export function Volumes({ unit, volumes }: { unit: Unit; volumes: readonly Unit[
         text={(v) => [v.name, words.about(place, v.properties)]}
         placeholder={t("arc.volumes.search")}
         empty={t("arc.volumes.none")}
+        noun={(n) => t("arc.volumes.noun", { n })}
         actions={
           system.can("createOperation") &&
           volumeKind(system, unit.kind) && (
@@ -75,11 +76,18 @@ export function Volumes({ unit, volumes }: { unit: Unit; volumes: readonly Unit[
               }}
             >
               <span>
-                <Icon name="hard-drive" />
+                <span className="ici ici-vol">
+                  <Icon name="volume" />
+                </span>
               </span>
               <span>
                 {name}
-                {!volume && <span className="tag vol-new-tag">{t("stor.planned")}</span>}
+                {!volume && (
+                  <>
+                    {" "}
+                    <span className="tag vol-new-tag">{t("stor.planned")}</span>
+                  </>
+                )}
                 <small>
                   {words.about(place, properties)}
                   {readOnly && ` · ${t("arc.volumes.readOnly")}`}

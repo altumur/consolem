@@ -27,7 +27,6 @@ import { keepAll, showsAll } from "../form/allParams";
 import { openDetectorWizard } from "../form/detectors/wizard/draft";
 import { takesDetectors } from "../form/detectors/wizard/usePlan";
 import { asFields, entries } from "../form/schema";
-import { archiveKinds } from "../form/storage/newArchive/useArchiveForm";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import type { MenuEntry } from "../ui/Menu";
 import { toast } from "../ui/toasts";
@@ -38,6 +37,7 @@ import { menuGroups, menuItem } from "./menuItems";
 import { useCutPaste } from "./cutPaste";
 import { canAddServers, openAddServers } from "./servers/openAddServers";
 import { rowsInside } from "./marks";
+import { archiveKinds, openNewArchive } from "../form/storage/newArchive/openNewArchive";
 import { openTask, renameInTree, tasks } from "./unitTasks";
 import { useNewFolder } from "./useNewFolder";
 import { useTreeView } from "./useTree";
@@ -149,8 +149,8 @@ export function useUnitMenu() {
             () =>
               read((unit) =>
                 archive
-                  ? read((at) => openTask({ do: "archive", place: at }), unit.parentId ?? unit.domainId ?? id)
-                  : openTask({ do: "archive", place: unit }),
+                  ? read((at) => openNewArchive(system, at), unit.parentId ?? unit.domainId ?? id)
+                  : openNewArchive(system, unit),
               ),
             plus,
           ),

@@ -1,4 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { unitQuery } from "../../core/units/queries";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { editUnit, useDrafts } from "../../core/draft/drafts";
 import { useT } from "../../core/i18n/I18n";
@@ -10,8 +12,7 @@ import { draftValues } from "../useUnitSchema";
 import { edgeState, replicationOf, statusOf } from "./edge";
 import { EdgeChip } from "./EdgeChip";
 import { newRulePlace } from "./rulePlace";
-import { useSizeText } from "./size";
-import { UnitLink } from "./UnitLink";
+import { useEdgeVolume } from "./useEdgeVolume";
 import { useEdges } from "./useEdgeDevices";
 import { usePullRules } from "./usePullRules";
 import { useStorages } from "./useVolumes";
@@ -37,7 +38,7 @@ export function EdgeList({ archive }: { archive: Unit }) {
 function OnServer({ archive, serverId }: { archive: Unit; serverId: string }) {
   const t = useT();
   const { can } = useSystem();
-  const sizeText = useSizeText();
+  const volume = useEdgeVolume();
   const go = useNav((s) => s.go);
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const domainId = archive.domainId ?? null;
@@ -45,10 +46,18 @@ function OnServer({ archive, serverId }: { archive: Unit; serverId: string }) {
   const { archives } = useStorages(domainId);
   const drafts = useDrafts((s) => s.drafts);
   const rules = usePullRules(list);
-  if (!ready) return <p className="sub">{t("common.loading")}</p>;
-  if (!list.length) return <p className="sub">{t("edge.list.none")}</p>;
+  const server = useQuery(unitQuery(serverId)).data?.name;
+  if (!ready || server === undefined) return <p className="sub">{t("common.loading")}</p>;
   const of = (edge: Unit) => replicationOf(draftValues(edge, drafts[edge.uid])["replication"]);
   const here = list.filter(({ edge }) => of(edge).all && of(edge).archiveId === archive.uid).length;
+  const intro = <p className="sub">{t("edge.list.intro", { name: server, n: here, total: list.length })}</p>;
+  if (!list.length)
+    return (
+      <>
+        {intro}
+        <p className="sub">{t("edge.list.none")}</p>
+      </>
+    );
   const picked = list.filter(({ edge }) => checked.has(edge.uid));
   const toggle = (uids: string[], on: boolean) =>
     setChecked(new Set(on ? [...checked, ...uids] : [...checked].filter((uid) => !uids.includes(uid))));
@@ -64,7 +73,7 @@ function OnServer({ archive, serverId }: { archive: Unit; serverId: string }) {
   };
   return (
     <>
-      <p className="sub">{t("edge.list.intro", { n: here, total: list.length })}</p>
+      {intro}
       <div className={picked.length ? "er-bulk on" : "er-bulk"}>
         <b className="er-bulk-n">
           {picked.length ? t("edge.list.checked", { n: picked.length }) : t("edge.list.nothing")}
@@ -132,27 +141,26 @@ function OnServer({ archive, serverId }: { archive: Unit; serverId: string }) {
                     className="er-dev er-go"
                     onClick={() => go({ app: "hw", node: edge.uid, tab: "rep" }, { link: true })}
                   >
-                    <Icon name={onRecorder ? "hard-drive" : "cctv"} />
+                    <span className={onRecorder ? "ici ici-ipsrv" : "ici ici-camera"}>
+                      <Icon name={onRecorder ? "hard-drive" : "cctv"} />
+                    </span>
                     <span className="er-nm">
                       <b>{owner.name}</b>
                       <small>
-                        {onRecorder ? t("edge.disk", { n: cameras.length }) : t("edge.card")} ·{" "}
-                        {sizeText(edge.properties["sizeBytes"])}
+                        {`${onRecorder ? t("edge.disk", { n: cameras.length }) : t("edge.card")} · ${volume(device)}`}
                       </small>
                     </span>
                   </button>
                 </td>
                 <td>{t(all ? "rec.edge.all" : byRules ? "rec.edge.byRules" : "rec.edge.none", { n: byRules })}</td>
                 <td className="er-ell">
-                  {!all ? (
-                    "—"
-                  ) : archiveId === archive.uid ? (
-                    t("edge.here")
-                  ) : archiveId ? (
-                    <UnitLink uid={archiveId}>{archives.find((a) => a.uid === archiveId)?.name ?? "—"}</UnitLink>
-                  ) : (
-                    "—"
-                  )}
+                  {!all
+                    ? "—"
+                    : archiveId === archive.uid
+                      ? t("edge.here")
+                      : archiveId
+                        ? (archives.find((a) => a.uid === archiveId)?.name ?? "—")
+                        : "—"}
                 </td>
                 <td>
                   <EdgeChip state={edgeState(statusOf(edge), byRules)} />

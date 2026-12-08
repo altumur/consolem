@@ -4,7 +4,7 @@ import { rowsOf, type Props, type Row } from "./recording";
 export type Binding = "here" | "free" | "other";
 
 /** Пишет ли камера сюда, в другое хранилище или никуда. */
-function bindingOf(rows: readonly Row[], targets: readonly string[]): Binding {
+export function bindingOf(rows: readonly Row[], targets: readonly string[]): Binding {
   const on = rows.filter((r) => r.recordMode !== "none");
   if (on.some((r) => targets.includes(r.archiveId))) return "here";
   return on.length ? "other" : "free";
@@ -25,6 +25,30 @@ export interface CameraLine {
   /** Отбор — по применённому: правка не уводит строку с экрана */
   binding: Binding;
 }
+/** Регистратор с камерами: свой адрес есть только у него. */
+export interface Recorder {
+  uid: string;
+  name: string;
+  ip: string;
+}
+/** Камеры регистратора держатся вместе, по каналам, — там, где встретилась первая из них. */
+export function byRecorder(lines: readonly CameraLine[]): CameraLine[] {
+  const groups = new Map<string, CameraLine[]>();
+  for (const line of lines) {
+    const { uid, parentId } = line.unit;
+    groups.set(parentId ?? uid, [...(groups.get(parentId ?? uid) ?? []), line]);
+  }
+  return [...groups.values()].flatMap((g) =>
+    g.length > 1
+      ? g.toSorted((a, b) => channelOf(a.unit).localeCompare(channelOf(b.unit), undefined, { numeric: true }))
+      : g,
+  );
+}
+export function channelOf({ properties: { videoChannel, ch } }: Unit): string {
+  const v = videoChannel ?? ch;
+  return typeof v === "number" || typeof v === "string" ? String(v) : "";
+}
+
 export function lineOf(unit: Unit, props: Props, targets: readonly string[]): CameraLine {
   const rows = rowsOf(props, unit);
   const row = rows.find((r) => !r.readOnly && r.recordMode !== "none" && targets.includes(r.archiveId)) ?? null;

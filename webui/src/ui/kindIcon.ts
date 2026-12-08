@@ -28,7 +28,7 @@ const ICONS: Record<string, IconName> = {
   asdisk: "hard-drive",
   asinc: "archive",
   norec: "database",
-  vol: "hard-drive",
+  vol: "volume",
   nofolder: "folder",
   gpu: "cpu",
   plugin: "puzzle",

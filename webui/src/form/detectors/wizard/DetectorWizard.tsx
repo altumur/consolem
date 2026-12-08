@@ -6,7 +6,7 @@ import { useProblemText } from "../../../core/i18n/useProblemText";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { Button } from "../../../ui/Button";
 import { Confirm } from "../../../ui/Confirm";
-import { Icon } from "../../../ui/Icon";
+import { Dock } from "../../../ui/Dock";
 import { WizardWindow } from "../../../ui/WizardWindow";
 import { CamerasStep } from "./CamerasStep";
 import {
@@ -64,7 +64,7 @@ export function DetectorWizard() {
       {open ? (
         <Window draft={draft} kind={kind} onDrop={drop} />
       ) : (
-        hasWork(draft) && <Dock draft={draft} onDrop={drop} />
+        hasWork(draft) && <Folded draft={draft} onDrop={drop} />
       )}
       {dropping && (
         <Confirm
@@ -91,30 +91,22 @@ export function DetectorWizard() {
   );
 }
 
-function Dock({ draft, onDrop }: { draft: WizardDraft; onDrop: () => void }) {
+function Folded({ draft, onDrop }: { draft: WizardDraft; onDrop: () => void }) {
   const t = useT();
   const steps = stepsOf(draft);
   return (
-    <div className="wz-docks">
-      <div className="dc-dock" role="status">
-        <span className="dc-dock-t">
-          <b>{t("det.wz.dock")}</b>
-          <small>
-            {t("det.wz.dockStep", {
-              n: steps.indexOf(draft.step) + 1,
-              total: steps.length,
-              step: t(LABEL[draft.step]),
-            })}
-          </small>
-        </span>
-        <Button small primary onClick={() => wizard.setState({ open: true })}>
-          {t("det.wz.continue")}
-        </Button>
-        <Button small className="btn-icon" aria-label={t("det.wz.dropAction")} onClick={onDrop}>
-          <Icon name="x" />
-        </Button>
-      </div>
-    </div>
+    <Dock
+      title={t("det.wz.dock")}
+      note={t("det.wz.dockStep", {
+        n: steps.indexOf(draft.step) + 1,
+        total: steps.length,
+        step: t(LABEL[draft.step]),
+      })}
+      resume={t("det.wz.continue")}
+      drop={t("det.wz.dropAction")}
+      onResume={() => wizard.setState({ open: true })}
+      onDrop={onDrop}
+    />
   );
 }
 

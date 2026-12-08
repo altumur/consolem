@@ -15,6 +15,7 @@ import { nav } from "../core/nav/nav";
 import { unitsByIds } from "../core/units/lists";
 import { Confirm } from "../ui/Confirm";
 import { toast } from "../ui/toasts";
+import { useStorageDelete } from "./useStorageDelete";
 import { clearSelection } from "./selection";
 
 const deleteAll = createAction<ObjectsDeleteRequest, ObjectsDeleteResult>((body) => deleteObjects(body));
@@ -43,6 +44,7 @@ export function DeleteDialog({ ids, onClose }: { ids: readonly string[]; onClose
   const cameras = units.filter((u) => isOf(system, u.kind, "vms.camera/1")).length;
   const folders = units.filter((u) => isOf(system, u.kind, "core.folder/1")).length;
   const archives = units.filter((u) => isOf(system, u.kind, "vms.archive/1")).length;
+  const storage = useStorageDelete(one);
   const all = drafts.getState().drafts;
   const lost = units.reduce((sum, u) => sum + (all[u.uid]?.edits.length ?? 0), 0);
 
@@ -106,7 +108,8 @@ export function DeleteDialog({ ids, onClose }: { ids: readonly string[]; onClose
   }
   return (
     <Confirm
-      title={t("delete.ask", { label })}
+      title={storage?.title ?? t("delete.ask", { label })}
+      warn={storage ? [storage.warn, t("delete.note")].filter(Boolean).join(" ") : undefined}
       action={t("delete.action")}
       danger
       count={units.length}
@@ -120,14 +123,18 @@ export function DeleteDialog({ ids, onClose }: { ids: readonly string[]; onClose
         );
       }}
     >
-      <ul className="bk-del">
-        <li>{label}</li>
-        {cameras > 0 && <li>{t("delete.cameras", { n: cameras })}</li>}
-        {folders > 0 && <li>{t("delete.folders", { n: folders })}</li>}
-        {archives > 0 && <li>{t("delete.archives", { n: archives })}</li>}
-        {lost > 0 && <li>{t("delete.drafts", { n: lost })}</li>}
-        {skipped > 0 && <li className="sub">{t("delete.skipped", { n: skipped })}</li>}
-      </ul>
+      {storage ? (
+        <p>{storage.text}</p>
+      ) : (
+        <ul className="bk-del">
+          <li>{label}</li>
+          {cameras > 0 && <li>{t("delete.cameras", { n: cameras })}</li>}
+          {folders > 0 && <li>{t("delete.folders", { n: folders })}</li>}
+          {archives > 0 && <li>{t("delete.archives", { n: archives })}</li>}
+          {lost > 0 && <li>{t("delete.drafts", { n: lost })}</li>}
+          {skipped > 0 && <li className="sub">{t("delete.skipped", { n: skipped })}</li>}
+        </ul>
+      )}
       {withFiles.length > 0 && (
         <div className="confirm-files">
           {[true, false].map((keep) => (
@@ -148,7 +155,7 @@ export function DeleteDialog({ ids, onClose }: { ids: readonly string[]; onClose
           ))}
         </div>
       )}
-      <p className="sub">{t("delete.note")}</p>
+      {!storage && <p className="sub">{t("delete.note")}</p>}
     </Confirm>
   );
 }

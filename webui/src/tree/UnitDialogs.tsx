@@ -1,12 +1,9 @@
 import { useNav } from "../core/nav/nav";
 import { AddDialog } from "../form/AddDialog";
-import { lazyPart } from "../ui/lazyPart";
 import { ClearFolder } from "./ClearFolder";
 import { FolderDialog } from "./FolderDialog";
 import { RemoveDialog } from "./RemoveDialog";
 import { openTask, useTasks } from "./unitTasks";
-
-const NewArchive = lazyPart(async () => (await import("../form/storage/newArchive/NewArchive")).NewArchive);
 
 /** Окна меню объекта: одни для дерева и карточки. */
 export function UnitDialogs() {
@@ -19,8 +16,6 @@ export function UnitDialogs() {
       return <RemoveDialog ids={task.ids} onClose={close} />;
     case "folder":
       return <FolderDialog task={task.task} onClose={close} />;
-    case "archive":
-      return <NewArchive place={task.place} onClose={close} />;
     case "clear":
       return <ClearFolder {...task.folder} onClose={close} />;
     case "add":

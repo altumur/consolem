@@ -4,6 +4,7 @@ import { useSizeText } from "../../form/storage/size";
 import { UnitLink } from "../../form/storage/UnitLink";
 import { Refusals } from "../../form/storage/useEdits";
 import type { EdgeDevice } from "../../form/storage/useEdgeDevices";
+import { edgeDays, useEdgeDays } from "../../form/storage/useEdgeVolume";
 import { usePullRules } from "../../form/storage/usePullRules";
 import { Tiles } from "../../ui/Tiles";
 import { Constant } from "./Constant";
@@ -19,6 +20,7 @@ export function RepTab({ device }: { device: EdgeDevice }) {
   const { can } = useSystem();
   const sizeText = useSizeText();
   const framesText = useFramesText();
+  const daysText = useEdgeDays();
   const { edge, owner, onRecorder } = device;
   const replication = useReplication(device);
   const rules = usePullRules([device]).device(device);
@@ -33,6 +35,7 @@ export function RepTab({ device }: { device: EdgeDevice }) {
           <Tiles
             items={[
               { id: "size", label: t("rec.edge.size"), value: sizeText(edge.properties["sizeBytes"]) },
+              { id: "keeps", label: t("edge.keeps"), value: daysText(edgeDays(device)) },
               {
                 id: "link",
                 label: t("edge.link"),
@@ -52,10 +55,10 @@ export function RepTab({ device }: { device: EdgeDevice }) {
           />
           <p className="sub er-intro">
             {t(onRecorder ? "edge.in.recorder" : "edge.in.camera")}{" "}
-            <UnitLink uid={owner.uid} tab={onRecorder ? "gen" : "rec"}>
+            <UnitLink uid={owner.uid} tab={onRecorder ? "gen" : "rec"} className="lk">
               {owner.name}
             </UnitLink>
-            . {t("edge.intro")}
+            {`. ${t(`edge.intro.${onRecorder ? "recorder" : "card"}`)}`}
           </p>
         </div>
       </section>
@@ -64,7 +67,7 @@ export function RepTab({ device }: { device: EdgeDevice }) {
         {t("edge.how")}
       </div>
       <Constant device={device} replication={replication} rules={rules.length} />
-      <PullRules rules={rules} />
+      <PullRules device={device} frameSkip={frameSkip} rules={rules} />
       {can("fetchUnitArchive") && <Pull device={device} frameSkip={frameSkip} />}
       <Status device={device} all={all} rules={rules.length} />
     </>

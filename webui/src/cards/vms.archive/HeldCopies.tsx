@@ -70,11 +70,11 @@ export function HeldCopies({ unit }: { unit: Unit }) {
           <>
             <p className="sub">{t("arc.held.all")}</p>
             <div className="ca-foot hc-foot">
-              <Button small onClick={() => go(newRulePlace("rheld"), { link: true })}>
+              <Button small onClick={() => go(newRulePlace("rheld", [unit.uid]), { link: true })}>
                 <Icon name="plus" />
                 {t("arc.held.new")}
               </Button>
-              <Button small onClick={() => go(newRulePlace("rarch"), { link: true })}>
+              <Button small onClick={() => go(newRulePlace("rarch", [unit.uid]), { link: true })}>
                 <Icon name="plus" />
                 {t("arc.held.newAll")}
               </Button>

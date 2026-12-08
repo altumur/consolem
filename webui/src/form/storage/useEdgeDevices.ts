@@ -59,7 +59,9 @@ export function useEdges(domainId: string | null, serverId: string | null = null
   const edges = useEdgeUnits(domainId);
   const { list, ready } = useEdgeDevices(edges.data ?? []);
   return {
-    list: list.filter((d) => serverId === null || d.owner.properties["serverId"] === serverId),
+    list: list
+      .filter((d) => serverId === null || d.owner.properties["serverId"] === serverId)
+      .toSorted((a, b) => (a.owner.name < b.owner.name ? -1 : 1)),
     ready: edges.isSuccess && ready,
     error: edges.error,
     retry: () => void edges.refetch(),

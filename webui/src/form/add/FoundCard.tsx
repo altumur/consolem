@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { DiscoveryCandidate } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
@@ -21,9 +22,22 @@ interface Props {
   onMark: (on: boolean) => void;
   onChange: (device: Device) => void;
   onPut: () => void;
+  /** В таблице хранилища: куда пишут и свои кнопки */
+  inTable?: { archive: string; actions: ReactNode };
 }
 /** Найденное в сети: поля и «В план». */
-export function FoundCard({ candidate, device, facts, serverId, view, marked, onMark, onChange, onPut }: Props) {
+export function FoundCard({
+  candidate,
+  device,
+  facts,
+  serverId,
+  view,
+  marked,
+  onMark,
+  onChange,
+  onPut,
+  inTable,
+}: Props) {
   const t = useT();
   const system = useSystem();
   const planned = useAdd((s) => s.rows.find((r) => r.candidateId === candidate.id)?.id);
@@ -51,6 +65,7 @@ export function FoundCard({ candidate, device, facts, serverId, view, marked, on
       <div className="dev-result-main">
         <input
           type="checkbox"
+          className={inTable && "ts-chk"}
           aria-label={t("add.mark", { name: candidate.ip })}
           checked={marked && !locked}
           disabled={locked}
@@ -101,7 +116,15 @@ export function FoundCard({ candidate, device, facts, serverId, view, marked, on
                 <div style={{ gridColumn: 3, gridRow: 2, minWidth: 0 }}>{field("password", "")}</div>
                 {field("name", "4r1")}
                 {field("folder", "4r2")}
-                {camera && field("archive", "5r1")}
+                {camera &&
+                  (inTable ? (
+                    <div className="dev-field dev-gc5r1">
+                      <label>{t("add.bindArchive")}</label>
+                      <div className="dev-ro">{inTable.archive}</div>
+                    </div>
+                  ) : (
+                    field("archive", "5r1")
+                  ))}
                 {camera && device.archive && field("record", "5r2")}
                 {camera && schedule && field("schedule", "6r2")}
               </>
@@ -113,7 +136,7 @@ export function FoundCard({ candidate, device, facts, serverId, view, marked, on
           </div>
         </div>
         <div className="dev-actions">
-          <State planned={planned} added={added} bad={status === "bad"} onPut={onPut} />
+          {inTable?.actions ?? <State planned={planned} added={added} bad={status === "bad"} onPut={onPut} />}
         </div>
       </div>
     </div>

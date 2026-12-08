@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useIntl } from "react-intl";
 import { useT } from "../../core/i18n/I18n";
 import type { MessageKey } from "../../core/i18n/languages";
@@ -11,27 +11,18 @@ import { foundName, foundProps, useCanFind, useFound, type FoundVolume } from ".
 import { useDisks } from "./useVolumes";
 import { NasFields, NasPath, useNasOwner, VolumeFields } from "./VolumeFields";
 import { defaultVolume, nasProblem, str, volumeProblem, type VolumePlace, type VolumeProps } from "./volume";
-
-/** Новый том в окне: что уже выбрал человек. */
-interface VolumeDraft {
-  source: "new" | "found";
-  /** Набранное поверх места по умолчанию */
-  edits: VolumeProps;
-  /** Где искать том с записями */
-  path: string;
-  found: FoundVolume | null;
-}
-export const NEW_VOLUME: VolumeDraft = { source: "new", edits: {}, path: "", found: null };
+import type { VolumeDraft } from "./volumeDraft";
 
 /** Том, который получится, и что мешает его взять. */
 export function useNewVolume(place: VolumePlace, siblings: readonly VolumeProps[], draft: VolumeDraft) {
   const disks = useDisks(place);
   const start = defaultVolume(place, disks, siblings);
   const value: VolumeProps | null = start && { ...start, ...draft.edits };
-  const owner = useNasOwner(place, draft.source === "new" ? str(value?.["disk"]) : "");
+  const ownerOf = useNasOwner(place);
   const nas = place.address === "nas" ? { login: "", disk: "", ...draft.edits } : null;
   const { byPath } = useCanFind(place);
   if (draft.source === "new") {
+    const owner = ownerOf(str(value?.["disk"]));
     const problem: MessageKey | null = volumeProblem(place, value, disks) ?? (owner ? "stor.block.nasTaken" : null);
     return { value, properties: value, problem };
   }
@@ -105,7 +96,7 @@ function Found({ place, draft, onChange }: Omit<Props, "value">) {
           }}
         >
           <NasFields place={place} value={draft.edits} onChange={setNas} />
-          <NasPath place={place} value={draft.edits} taken={false} hint="stor.nas.foundHint" onChange={setNas} />
+          <NasPath place={place} value={draft.edits} taken={() => false} hint="stor.nas.foundHint" onChange={setNas} />
         </div>
       )}
       {byPath && (
@@ -124,7 +115,9 @@ function Found({ place, draft, onChange }: Omit<Props, "value">) {
         <div className="an-vol-h">
           {t(inFolder ? "stor.found.inFolder" : "stor.found.onDisks")}
           <span className="sub">
-            {t("stor.volumes.count", { n: list.length })} · {t(place.object ? "stor.object" : "stor.block")}
+            {[t("stor.volumes.count", { n: list.length }), !onNas && t(place.object ? "stor.object" : "stor.block")]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
         </div>
       )}
@@ -141,7 +134,13 @@ function Found({ place, draft, onChange }: Omit<Props, "value">) {
       )}
       {other > 0 && (
         <div className="bk-hint">
-          {t(place.object ? "stor.found.otherBlock" : "stor.found.otherObject", { n: other })}
+          {t(`stor.found.other.${inFolder ? "folder" : "disks"}`, {
+            n: other,
+            type: place.object ? "block" : "object",
+          })}{" "}
+          {t(place.archiveId === null ? "stor.found.otherPick" : "stor.found.otherNo", {
+            type: t(place.object ? "arc.storage.block" : "arc.storage.object"),
+          })}
         </div>
       )}
       <div className="nt ok an-found-note">{t("stor.found.note")}</div>
@@ -154,25 +153,34 @@ function FoundList({ place, list, draft, onChange }: Omit<Props, "value"> & { li
   const intl = useIntl();
   const sizeText = useSizeText();
   const server = useNames(place.serverId === null ? [] : [place.serverId]).get(place.serverId ?? "");
-  const day = (at: string) => intl.formatDate(at, { dateStyle: "medium" });
+  const day = (at: string) => intl.formatDate(at, { dateStyle: "short" });
   const [name] = useState(() => crypto.randomUUID());
+  const isForeign = (f: FoundVolume) =>
+    f.recordsVisible === undefined ? !!server && f.serverName !== server : !f.recordsVisible;
+  // Первым выбран том этого сервера: его записи консоль точно покажет
+  const first = draft.found ? undefined : (list.find((f) => !isForeign(f)) ?? list[0]);
+  useEffect(() => {
+    if (first) onChange({ ...draft, found: first });
+  }, [draft, first, onChange]);
   return (
     <div className="an-founds">
       {list.map((f) => {
         const label = foundName(f);
         const on = draft.found !== null && foundName(draft.found) === label;
-        const foreign = f.recordsVisible === undefined ? !!server && f.serverName !== server : !f.recordsVisible;
         return (
           <label key={label} className={on ? "an-found on" : "an-found"}>
             <input type="radio" name={name} checked={on} onChange={() => onChange({ ...draft, found: f })} />
             <span>
               <b>{label}</b>
               <small>
-                {t(`stor.found.mode.${f.mode}`)} · {sizeText(f.sizeBytes)} ·{" "}
-                {t("stor.found.was", { name: f.archiveName })}
+                {[
+                  t(`stor.found.mode.${f.mode}`),
+                  sizeText(f.sizeBytes),
+                  t("stor.found.was", { name: f.archiveName }),
+                ].join(" · ")}
               </small>
               <small>{t("stor.found.period", { from: day(f.recordsFrom), to: day(f.recordsTo) })}</small>
-              {foreign && <small className="bk-bad">{t("stor.found.foreign", { name: f.serverName })}</small>}
+              {isForeign(f) && <small className="bk-bad">{t("stor.found.foreign", { name: f.serverName })}</small>}
             </span>
           </label>
         );

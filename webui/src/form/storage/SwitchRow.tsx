@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { Children, useId, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
 import type { MessageKey } from "../../core/i18n/languages";
 import { Switch } from "../Field";
@@ -18,4 +18,9 @@ export function SwitchRow({ label, on, disabled = false, onChange }: Props) {
       <Switch on={on} labelId={id} disabled={disabled} onChange={() => onChange(!on)} />
     </div>
   );
+}
+
+/** Переключатели друг под другом: двое и больше стоят колонкой. */
+export function SwitchRows({ children }: { children: ReactNode }) {
+  return Children.toArray(children).length > 1 ? <div className="sw-grp">{children}</div> : children;
 }

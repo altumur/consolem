@@ -60,7 +60,7 @@ test("тур: новый — через план; закрыть с правка
   await page.getByRole("button", { name: "Тур", exact: true }).click();
   await page.getByLabel("Имя тура").fill("Ночной");
   await page.getByRole("button", { name: "Отмена" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Отмена" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Отменить" }).click();
   await page.getByRole("button", { name: "Точка", exact: true }).click();
   await page.getByRole("button", { name: "Точку 3 выше" }).click();
   await page.locator(".cv-te").getByRole("button", { name: "Добавить в план" }).click();

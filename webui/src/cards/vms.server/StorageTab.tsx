@@ -9,7 +9,7 @@ import { archiveSpec, useArchiveWords } from "../../form/storage/archive";
 import { factsOf } from "../../form/storage/archiveFacts";
 import { CamerasTable } from "../../form/storage/cameras/CamerasTable";
 import { Choice } from "../../form/storage/inputs";
-import { NewArchiveButton } from "../../form/storage/newArchive/NewArchive";
+import { NewArchiveButton } from "../../form/storage/newArchive/NewArchiveButton";
 import { useSizeText } from "../../form/storage/size";
 import { useStorages } from "../../form/storage/useVolumes";
 import { UnitRow } from "../../tree/UnitRow";

@@ -36,7 +36,12 @@ export function ZoneSection({ settings, frame, shapes }: Props) {
           {family !== "linecross" && <DrawButton frame={frame} what="in" label={t("det.zone.addIn")} />}
           {has("extraZones") && <DrawButton frame={frame} what="ex" label={t("det.zone.addEx")} />}
           {family === "linecross" && (
-            <DrawButton frame={frame} what="line" label={t(line ? "det.zone.lineAgain" : "det.zone.drawLine")} />
+            <DrawButton
+              frame={frame}
+              what="line"
+              again={line}
+              label={t(line ? "det.zone.lineAgain" : "det.zone.drawLine")}
+            />
           )}
         </div>
       )}

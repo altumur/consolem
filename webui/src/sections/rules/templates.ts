@@ -135,10 +135,20 @@ const MAKE: Record<Id, Make> = {
   rarch: () => ({ runAt: { days: DAILY, time: "02:00" }, steps: [act("replicateFrom")] }),
 };
 
-/** Объект встаёт в события правила. */
+/** Объект (или несколько через запятую) встаёт в события правила и в шаги, которые забирают записи. */
 export const forUnit = (c: RuleContent, uid: string | undefined): RuleContent =>
-  uid ? { ...c, triggers: c.triggers.map((x) => ({ ...x, target: x.target ?? onlyUnit(uid) })) } : c;
-const onlyUnit = (uid: string) => ({ ...NO_TARGET, include: [{ uid }] });
+  uid
+    ? {
+        ...c,
+        triggers: c.triggers.map((x) => ({ ...x, target: x.target ?? onlyUnit(uid) })),
+        steps: c.steps.map((s): RuleStep => {
+          if (!isUnitStep(s)) return s;
+          if (s.action === "replicateFrom") return { ...s, params: { ...s.params, sourceId: uid } };
+          return s.action === "replicate" ? { ...s, target: s.target ?? onlyUnit(uid) } : s;
+        }),
+      }
+    : c;
+const onlyUnit = (uids: string) => ({ ...NO_TARGET, include: uids.split(",").map((uid) => ({ uid })) });
 
 /** Правило из карточки камеры без шаблона: её запись или её движение. */
 export function startWith(from: string, kinds: ReadonlyMap<string, UnitKind>, uid: string): Partial<RuleContent> {

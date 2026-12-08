@@ -1,6 +1,5 @@
 import { useT } from "../../core/i18n/I18n";
 import type { Unit } from "../../core/api/gen/contract.schemas";
-import { useNames } from "../RefField";
 import { BucketFields } from "./BucketFields";
 import { FolderField } from "./FolderField";
 import { Choice, Input } from "./inputs";
@@ -20,10 +19,17 @@ interface Props {
 export function VolumeFields({ place, value, self, onChange }: Props) {
   const disks = useDisks(place, self);
   const set = (change: VolumeProps) => onChange(changeVolume(place, value, change, disks));
+  const onBucket = place.address === "bucket";
+  const inFile = place.address === "nas" || value["mode"] === "file";
+  const ownService = ["azure", "minio", "s3c"].includes(place.provider ?? "");
   const size = (
     <SizeField
-      label={place.address === "nas" || value["mode"] === "file" ? "stor.size.file" : "stor.size"}
-      hint={SIZE_HINTS[place.address === "disk" && value["mode"] === "file" ? "file" : place.address]}
+      label={onBucket ? "stor.volume.size" : inFile ? "stor.size.file" : "stor.size"}
+      hint={
+        onBucket && ownService
+          ? undefined
+          : SIZE_HINTS[place.address === "disk" && value["mode"] === "file" ? "file" : place.address]
+      }
       bytes={value["sizeBytes"]}
       disk={place.address === "disk" ? disks.find((d) => d.disk === value["disk"]) : undefined}
       onChange={(sizeBytes) => set({ sizeBytes })}
@@ -38,12 +44,12 @@ export function VolumeFields({ place, value, self, onChange }: Props) {
           <NasPath
             place={place}
             value={value}
-            taken={nasKey(value["disk"]) !== nasKey(self?.properties["disk"])}
+            taken={(path) => nasKey(path) !== nasKey(self?.properties["disk"])}
             onChange={set}
           />
         </>
       )}
-      {place.address === "bucket" && <BucketFields provider={place.provider ?? "s3"} value={value} onChange={set} />}
+      {onBucket && <BucketFields provider={place.provider ?? "s3"} value={value} onChange={set} />}
       {!(place.address === "disk" && value["mode"] === "part") && size}
     </div>
   );
@@ -112,6 +118,8 @@ function DiskFields({ place, value, disks, onChange }: FieldsProps & { disks: Di
           hint={place.object ? "stor.dir.object" : "stor.dir.file"}
           value={str(value["dir"])}
           source={{ serverId: place.serverId }}
+          allowNew
+          start={value["disk"] ? `${str(value["disk"])}\\` : ""}
           onChange={(dir) => onChange({ dir })}
         />
       )}
@@ -146,33 +154,36 @@ export function NasPath({
   taken,
   hint = "stor.nas.pathHint",
   onChange,
-}: FieldsProps & { taken: boolean; hint?: "stor.nas.pathHint" | "stor.nas.foundHint" }) {
+}: FieldsProps & { taken: (path: string) => boolean; hint?: "stor.nas.pathHint" | "stor.nas.foundHint" }) {
   const t = useT();
-  const path = str(value["disk"]);
-  const owner = useNasOwner(place, taken ? path : "");
-  const error = path && !isNasPath(path) ? t("stor.nas.format") : owner ? t("stor.nas.taken", { name: owner }) : null;
+  const ownerOf = useNasOwner(place);
   return (
     <FolderField
       label="stor.nas.path"
       hint={hint}
-      placeholder="\\nas01\vms"
-      value={path}
-      error={error}
-      source={{
-        kind: place.kind,
-        login: str(value["login"]),
-        password: str(value["password"]),
-        serverId: place.serverId,
+      placeholder="\\\\nas01\\vms"
+      value={str(value["disk"])}
+      source={{ serverId: place.serverId, nas: { kind: place.kind } }}
+      login={{ login: str(value["login"]), password: str(value["password"]) }}
+      refuse={(path) => {
+        if (path && !isNasPath(path)) return t("stor.nas.format");
+        const name = taken(path) ? ownerOf(path) : null;
+        return name === null ? null : t("stor.nas.taken", { name });
       }}
-      onChange={(disk) => onChange({ disk })}
+      onChange={(disk, { login, password }) =>
+        onChange({ disk, ...(login && { login }), ...(password && { password }) })
+      }
     />
   );
 }
 
 /** Другое хранилище, чей том уже в этой папке NAS. */
-export function useNasOwner({ address, domainId, archiveId }: VolumePlace, path: string): string | null {
-  const { volumes } = useStorages(domainId);
-  const at = address === "nas" ? nasKey(path) : "";
-  const owner = at ? volumes.find((v) => v.parentId !== archiveId && nasKey(v.properties["disk"]) === at) : undefined;
-  return useNames(owner?.parentId ? [owner.parentId] : []).get(owner?.parentId ?? "") ?? null;
+export function useNasOwner({ address, domainId, archiveId }: VolumePlace) {
+  const { archives, volumes } = useStorages(domainId);
+  return (path: string): string | null => {
+    const at = address === "nas" ? nasKey(path) : "";
+    const other = (v: Unit) => v.parentId !== archiveId && nasKey(v.properties["disk"]) === at;
+    const volume = at ? volumes.find(other) : undefined;
+    return archives.find((a) => a.uid === volume?.parentId)?.name ?? null;
+  };
 }

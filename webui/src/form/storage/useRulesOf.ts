@@ -3,6 +3,9 @@ import { getTreePaths } from "../../core/api/gen/contract";
 import type { Rule, Unit } from "../../core/api/gen/contract.schemas";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { rulesQuery } from "../../core/rules";
+import { isOf } from "../../core/kinds/abilities";
+import { asEvents, isDetectorEvent } from "../detectors/events";
+import { asFields } from "../schema";
 import { recordAction, recordsMotion, type Places } from "./rules";
 
 export interface RecordingRule {
@@ -22,13 +25,23 @@ export function useRules(): Rule[] {
 /** Правила, которые пишут камеру или забирают её записи. */
 export function useRulesOf(cameras: readonly Unit[]): (uid: string) => RecordingRule[] {
   const rules = useRules();
+  const system = useSystem();
+  const byKind = [...system.kinds.values()]
+    .filter((k) => isOf(system, k.kind, "vms.detector/1"))
+    .map((k) => asEvents(asFields(k.schema)));
   const above = useAbove(rules.length ? cameras.map((c) => c.uid) : []);
   const byUid = new Map(cameras.map((c) => [c.uid, c]));
   return (uid) => {
     const camera = byUid.get(uid);
     if (!camera) return [];
     const places = placesOf(camera, above.get(uid) ?? []);
-    return rules.flatMap((rule) => {
+    const detectors = camera.status?.observed?.["detectorKinds"];
+    const silent = Array.isArray(detectors) && !detectors.length;
+    return rules.flatMap((full) => {
+      // Камера без детекторов события детектора не пришлёт
+      const rule = silent
+        ? { ...full, triggers: full.triggers.filter((x) => !byKind.some((k) => isDetectorEvent(x.event, k))) }
+        : full;
       const action = recordAction(rule, uid, places);
       return action ? [{ rule, action, motion: recordsMotion(rule, uid, places) }] : [];
     });

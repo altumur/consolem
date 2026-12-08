@@ -2,6 +2,7 @@ import { useT } from "../../core/i18n/I18n";
 import { Choice, Input } from "../../form/storage/inputs";
 import { UnitLink } from "../../form/storage/UnitLink";
 import type { EdgeDevice } from "../../form/storage/useEdgeDevices";
+import { edgeDays, useEdgeDays } from "../../form/storage/useEdgeVolume";
 import { toast } from "../../ui/toasts";
 import { DayLegend, DayStrip } from "./DayStrip";
 import { useFramesText, type ReplicationEdits } from "./useReplication";
@@ -48,9 +49,7 @@ export function Constant({ device, replication, rules }: Props) {
                 <small>{t(`edge.${type}.${device.onRecorder ? "recorder" : "camera"}`)}</small>
                 {type === "all" && (
                   <>
-                    <small className="er-fit">
-                      {t("edge.fit")} {t("edge.all.fit")}
-                    </small>
+                    <small className="er-fit">{`${t("edge.fit")} ${t("edge.all.fit")}`}</small>
                     <small className="er-ax">{t("edge.all.axxon")}</small>
                   </>
                 )}
@@ -83,27 +82,33 @@ export function Constant({ device, replication, rules }: Props) {
           </details>
         </fieldset>
         {device.onRecorder && <RecorderCameras device={device} replication={replication} />}
-        <Result replication={replication} rules={rules} />
+        <Result device={device} replication={replication} rules={rules} />
       </div>
     </section>
   );
 }
 
-function Result({ replication, rules }: Omit<Props, "device">) {
+function Result({ device, replication, rules }: Props) {
   const t = useT();
   const framesText = useFramesText();
+  const daysText = useEdgeDays();
   const { all, archiveId, frameSkip } = replication.value;
+  const place = device.onRecorder ? "recorder" : "card";
+  const what = framesText(frameSkip).toLowerCase();
+  const thin = frameSkip !== "none";
+  const name = archiveId ? `«${replication.archiveName(archiveId)}»` : t("edge.result.target");
+  const days = edgeDays(device);
+  const text = [
+    all
+      ? t(`edge.result.${thin ? "thin" : "all"}.${place}`, { name, what })
+      : t(`edge.result.${rules ? "rules" : "none"}.${place}`, { n: rules }),
+    !all && rules > 0 && thin && t("edge.frames.label", { what }),
+    (all || rules > 0) && days !== null && t("edge.result.keeps", { days: daysText(days) }),
+  ];
   return (
     <div className="nt er-what">
-      <b>{t("edge.result")}</b>{" "}
-      {all
-        ? archiveId
-          ? t("rec.edge.aboutAll", { name: replication.archiveName(archiveId) })
-          : t("edge.result.target")
-        : t(rules ? "rec.edge.aboutRules" : "rec.edge.aboutNone", { n: rules })}{" "}
-      {(all || rules > 0) &&
-        frameSkip !== "none" &&
-        t("edge.frames.label", { what: framesText(frameSkip).toLowerCase() })}
+      <b>{t("edge.result")}</b>
+      {` ${text.filter(Boolean).join(" ")}`}
     </div>
   );
 }
@@ -143,7 +148,7 @@ function RecorderCameras({ device: { cameras }, replication }: Omit<Props, "rule
                 />
               </td>
               <td>
-                <UnitLink uid={uid} tab="rec">
+                <UnitLink uid={uid} tab="rec" className="lk">
                   {name}
                 </UnitLink>
               </td>

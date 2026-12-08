@@ -1,6 +1,10 @@
+import { useQuery } from "@tanstack/react-query";
+import { FormattedMessage } from "react-intl";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
+import { unitQuery } from "../../core/units/queries";
+import { asFields } from "../schema";
 import { Button } from "../../ui/Button";
 import { SIZED, type Settings } from "./family";
 import { ClassChips, Help, isWhole, Section, sizeOf, SizeRows, SwitchRow } from "./rows";
@@ -57,10 +61,14 @@ export function SizeSection({ settings, shown = false, onShow }: SizeProps) {
 }
 
 /** Архив и показ: что сервер записывает и что видит оператор. */
-export function ArchiveSection({ settings: { family, values, has, set, locked, label } }: Props) {
+export function ArchiveSection({ settings: { family, values, has, set, locked, label, domainId } }: Props) {
   const t = useT();
   const go = useNav((s) => s.go);
-  const { apps } = useSystem();
+  const { apps, kinds } = useSystem();
+  const domain = useQuery({ ...unitQuery(domainId ?? ""), enabled: domainId !== null }).data;
+  const keep = domain?.properties["keep"] as { metaDays?: number } | undefined;
+  const byDomain = asFields(kinds.get(domain?.kind ?? "")?.schema).properties?.["keep"]?.properties?.["metaDays"];
+  const days = keep?.metaDays ?? (typeof byDomain?.default === "number" ? byDomain.default : 30);
   if (!["motion", "tracker", "neural"].includes(family) || !has("recordTracks")) return null;
   const on = (name: string, byDefault: boolean) => (values[name] ?? byDefault) === true;
   const tracks = on("showTracks", false);
@@ -71,6 +79,13 @@ export function ArchiveSection({ settings: { family, values, has, set, locked, l
     has(name) && (
       <SwitchRow
         label={label(name)}
+        short={t(
+          name === "showTrackLifespan"
+            ? "det.arc.name.Lifespan"
+            : name.endsWith("Mask")
+              ? "det.arc.name.Mask"
+              : "det.arc.name.Tracks",
+        )}
         help={t(`det.arc.${name}`)}
         on={on(name, byDefault)}
         disabled={locked || (name === "showTrackLifespan" && !tracks)}
@@ -93,7 +108,10 @@ export function ArchiveSection({ settings: { family, values, has, set, locked, l
       )}
       {apps.some((a) => a.id === "sys") && (
         <p className="sub dw-arc-keep">
-          {t("det.arc.keep")}{" "}
+          <FormattedMessage
+            id="det.arc.keep"
+            values={{ days: t("det.arc.keepDays", { n: days }), b: (p) => <b>{p}</b> }}
+          />{" "}
           <button
             type="button"
             className="lk"
