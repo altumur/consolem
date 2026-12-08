@@ -1,0 +1,21 @@
+import { useId } from "react";
+import { useT } from "../../core/i18n/I18n";
+import type { MessageKey } from "../../core/i18n/languages";
+import { Switch } from "../Field";
+
+interface Props {
+  label: MessageKey;
+  on: boolean;
+  disabled?: boolean;
+  onChange: (on: boolean) => void;
+}
+export function SwitchRow({ label, on, disabled = false, onChange }: Props) {
+  const t = useT();
+  const id = useId();
+  return (
+    <div className="ln ln-sw">
+      <div id={id}>{t(label)}</div>
+      <Switch on={on} labelId={id} disabled={disabled} onChange={() => onChange(!on)} />
+    </div>
+  );
+}

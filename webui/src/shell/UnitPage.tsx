@@ -28,6 +28,7 @@ import { FullScreenButton } from "./fullScreen";
 import { AllParams, PageTab, useAllParams } from "./PageTab";
 import { PlanDialog } from "./PlanDialog";
 import { StatusNotes } from "./StatusNotes";
+import { STORAGE_CARDS } from "./storages/StoragePlace";
 
 // Своя страница заменяет вкладки вида; вкладки механизма остаются
 const MECHANISM_TABS = new Set(["acc"]);
@@ -59,7 +60,7 @@ function UnitView({ unit }: { unit: Unit }) {
   const schema = useUnitSchema(unit);
   const page = usePage(unit);
   const all = useAllParams(page.open);
-  const card = all.on ? null : cardFor(system, unit, CARDS);
+  const card = all.on ? null : cardFor(system, unit, place.slice === "arch" ? STORAGE_CARDS : CARDS);
   const children = useChildList(card?.tabsByChildren ? unit.uid : null);
   const ownTabs = card
     ? card.tabs(unit, system, children).map(({ id, label }) => ({ id, label: t(label) }))
@@ -79,7 +80,7 @@ function UnitView({ unit }: { unit: Unit }) {
       <div className="hd">
         <div className="hd-act">
           <Crumbs unit={unit} />
-          {canAddUnder(system, unit.kind) && (
+          {!card?.ownAdd && canAddUnder(system, unit.kind) && (
             <Button
               small
               onClick={() => {
