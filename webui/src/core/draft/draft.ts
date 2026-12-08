@@ -57,6 +57,10 @@ export function shown(unit: Unit, draft: Draft | undefined, path: Path): unknown
   return own ? own.value : valueAt(unit, path);
 }
 
+/** Правки черновика строками плана. */
+export const draftRows = ({ base, edits }: Draft): PlanRow[] =>
+  edits.map(({ path, value }) => ({ path, from: valueAt(base, path), to: value }));
+
 /** План против свежего объекта. Другой уже записал то же — строки нет. */
 export function plan(draft: Draft, server: Unit): PlanRow[] {
   return draft.edits.flatMap(({ path, value }) => {

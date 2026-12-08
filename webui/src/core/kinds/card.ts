@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import type { Text, Unit, UnitKind } from "../api/gen/contract.schemas";
-import type { Path, PlanRow } from "../draft/draft";
+import type { QueryClient } from "@tanstack/react-query";
+import type { Draft, Path, PlanRow } from "../draft/draft";
 import type { useT } from "../i18n/I18n";
 import type { MessageKey } from "../i18n/languages";
 import type { System } from "./system";
@@ -14,6 +15,13 @@ export interface CardMenuItem {
   why?: (unit: Unit, read: (uid: string) => Unit | undefined) => MessageKey | null;
   /** Объект уже открыт */
   run: (uid: string) => void;
+}
+
+/** Строка плана своими словами. */
+export interface PlanLine {
+  label: string;
+  from: string;
+  to: string;
 }
 
 /** Карточка профиля: своя вёрстка вместо формы по схеме. */
@@ -35,6 +43,14 @@ export interface ProfileCard {
   planValues?: Readonly<Record<string, ComponentType<{ value: unknown }>>>;
   /** То же, когда хватает текста */
   planWords?: Readonly<Record<string, (value: unknown, t: ReturnType<typeof useT>) => string>>;
+  /** Свойство → его строки плана: несколько, одна или ни одной. Свойства нет в ответе — обычная строка */
+  planLines?: (
+    unit: Unit,
+    rows: readonly PlanRow[],
+    t: ReturnType<typeof useT>,
+  ) => ReadonlyMap<string, readonly PlanLine[]>;
+  /** Почему правки в план не пускать */
+  planBlock?: (draft: Draft, system: System, client: QueryClient) => Promise<MessageKey | null>;
   /** Под таблицей плана: чем грозят правки объекта */
   PlanNote?: ComponentType<{ unit: Unit; rows: readonly PlanRow[] }>;
   /** Слова плана о месте правки и его значениях, если схема их не даёт */

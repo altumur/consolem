@@ -9,7 +9,7 @@ import { LiveVideo } from "../frame/LiveVideo";
 import { Figure, SizeBox, Started } from "./figures";
 import type { Settings } from "./family";
 import { MarkFigures } from "./MarkFigures";
-import type { Size } from "./rows";
+import type { Size } from "./size";
 import type { Marks } from "./useMarks";
 import { useSizeBoxes } from "./useSizeBoxes";
 import { limitsOf, type Frame, type Shape } from "./useFrame";

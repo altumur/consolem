@@ -19,6 +19,7 @@ import { toast } from "../ui/toasts";
 import { cardFor } from "./cardFor";
 import { CARDS } from "./cards";
 import { PlanTable } from "./PlanTable";
+import { usePlanLines } from "./useRowText";
 
 /** План карточки uid: что изменится; без uid — план всех правок вкладки. Применяет и даёт отменить. */
 export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void }) {
@@ -29,6 +30,7 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
   const job = useJob();
+  const linesOf = usePlanLines();
   const [busy, setBusy] = useState(false);
   const prepared = useQuery({
     queryKey: ["plan", uid],
@@ -38,6 +40,10 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
       if (!(await flushPage())) toast(t("page.noFlush"));
       const { own, steps } = draftsOf(uid);
       if (isBusy(own.map((d) => d.base.uid))) return { plan: NO_PLAN, refused: "note.busy" as const };
+      for (const draft of own) {
+        const why = await cardFor(system, draft.base, CARDS)?.planBlock?.(draft, system, client);
+        if (why) return { plan: NO_PLAN, refused: why };
+      }
       const plan = await makePlan(client, own, steps);
       return { plan, refused: (await checkPlan(system.can, plan.units)) ? null : ("plan.invalid" as const) };
     },
@@ -64,7 +70,10 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
   const sent = units
     .map(({ unit, rows }) => ({ unit, rows: rows.filter((r) => !r.theirs) }))
     .filter((u) => u.rows.length);
-  const count = (list: readonly UnitPlan[]) => list.reduce((sum, u) => sum + u.rows.length, steps.length);
+  // С чужими правками выбирают по свойствам: считаем их, а не строки карточки
+  const split = new Set(units.filter((u) => !u.rows.some((r) => r.theirs)).map((u) => u.unit.uid));
+  const size = ({ unit: u, rows }: UnitPlan) => (split.has(u.uid) ? linesOf(u, rows).length : rows.length);
+  const count = (list: readonly UnitPlan[]) => list.reduce((sum, u) => sum + size(u), steps.length);
   const total = count(units);
   const ready = count(sent);
   const unit = useQuery({ ...unitQuery(uid ?? ""), enabled: uid !== undefined }).data;
@@ -81,8 +90,13 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
       const stepOf = (of: string, n: number) =>
         uid === undefined ? t("plan.step", { name: of, n }) : t("plan.step", { name, n: ready });
       const rows: JobRow[] = [
-        ...items.flatMap(({ unit: u, rows: list }, item) =>
-          list.map(() => ({ uid: u.uid, name: u.name, step: stepOf(u.name, list.length), item })),
+        ...items.flatMap((u, item) =>
+          Array.from({ length: size(u) }, () => ({
+            uid: u.unit.uid,
+            name: u.unit.name,
+            step: stepOf(u.unit.name, size(u)),
+            item,
+          })),
         ),
         ...more.map((s, i) => ({ uid: s.item.uid, name: s.label, step: stepOf(s.label, 1), item: items.length + i })),
       ];

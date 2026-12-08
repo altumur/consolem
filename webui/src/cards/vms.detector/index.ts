@@ -1,4 +1,5 @@
 import type { ProfileCard } from "../../core/kinds/card";
+import { planLines } from "./planLines";
 import { planWords } from "./planWords";
 import { lazyPart } from "../../ui/lazyPart";
 
@@ -8,6 +9,7 @@ export const detectorCard: ProfileCard = {
   for: "vms.detector/1",
   tabs,
   planWords,
+  planLines,
   Card: lazyPart(async () => (await import("./DetectorCard")).DetectorCard),
 };
 /** Поддетектор открывает окно своего детектора. */

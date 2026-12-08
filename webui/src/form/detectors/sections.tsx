@@ -7,7 +7,8 @@ import { unitQuery } from "../../core/units/queries";
 import { asFields } from "../schema";
 import { Button } from "../../ui/Button";
 import { SIZED, type Settings } from "./family";
-import { ClassChips, Help, isWhole, Section, sizeOf, SizeRows, SwitchRow } from "./rows";
+import { ClassChips, Help, Section, SizeRows, SwitchRow } from "./rows";
+import { isWhole, sizeOf } from "./size";
 
 export type Props = { settings: Settings };
 

@@ -1,16 +1,7 @@
 import { useT } from "../../core/i18n/I18n";
 import { SIZED, type Settings } from "../../form/detectors/family";
-import {
-  Help,
-  NumberInput,
-  NumberRow,
-  percent,
-  SegRow,
-  sizeOf,
-  SizeRows,
-  SwitchRow,
-  type Size,
-} from "../../form/detectors/rows";
+import { Help, NumberInput, NumberRow, SegRow, SizeRows, SwitchRow } from "../../form/detectors/rows";
+import { percent, sizeOf, type Size } from "../../form/detectors/size";
 import type { Sub } from "../../form/detectors/shapes";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";

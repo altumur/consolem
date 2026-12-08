@@ -53,6 +53,23 @@ export function foundRows(
   return rows;
 }
 
+/** Найденное — списком с путями, в порядке сервера. */
+export const flatRows = (hits: readonly TreeNode[], chains: ReadonlyMap<string, TreePathStep[][]>): NodeRow[] =>
+  hits.map((node) => ({
+    type: "node",
+    key: `/${node.id}`,
+    level: 0,
+    node,
+    parentKey: null,
+    expandable: false,
+    open: false,
+    count: undefined,
+    path: (chains.get(node.id)?.[0] ?? [])
+      .slice(0, -1)
+      .map((s) => s.name)
+      .join(" / "),
+  }));
+
 /** Группы консоли: в конце домена, в этом порядке. */
 const GROUPS = ["nofolder", "svcs"];
 const step = ({ id, kind, name }: TreePathStep): TreeNode => ({

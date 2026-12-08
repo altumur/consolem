@@ -10,7 +10,7 @@ import { unitsQuery } from "../../core/units/lists";
 import { asFields } from "../../form/schema";
 import { isAllocated } from "../../tree/servers/useServerMove";
 import { Icon } from "../../ui/Icon";
-import { hasNetwork, overlaps, rangeOf, type Range } from "./ports";
+import { hasNetwork, overlaps, peersOf, rangeOf, sizeNow, type Peer, type Range } from "./ports";
 import { textOf } from "./textOf";
 import { Prop, useLocked } from "./Prop";
 
@@ -46,9 +46,7 @@ function Connection({ unit }: { unit: Unit }) {
   const fields = asFields(kinds.get(unit.kind)?.schema).properties ?? {};
   const draft = useDrafts((s) => s.drafts[unit.uid]);
   const now = (name: string) => shown(unit, draft, ["properties", name]) ?? fields[name]?.default;
-  const { minimum: min = 1, maximum: max = Infinity } = fields["portRangeSize"] ?? {};
-  const size = now("portRangeSize");
-  const outside = typeof size === "number" && (!Number.isInteger(size) || size < min || size > max);
+  const { size, min, max, bad: outside } = sizeNow(unit, draft, fields["portRangeSize"]);
   const range = rangeOf(now("port"), size);
   const ip = now("publicIp");
   const peers = usePeers(unit, typeof ip === "string" ? ip.trim() : "", fields["portRangeSize"]?.default);
@@ -123,10 +121,6 @@ function InterfaceField({ unit }: { unit: Unit }) {
   );
 }
 
-interface Peer {
-  unit: Unit;
-  range: Range | null;
-}
 /** Другие серверы домена за тем же внешним адресом. */
 function usePeers(unit: Unit, ip: string, size: unknown): Peer[] {
   const domainId = unit.domainId ?? "";
@@ -135,9 +129,7 @@ function usePeers(unit: Unit, ip: string, size: unknown): Peer[] {
     enabled: ip !== "" && domainId !== "",
   });
   if (!ip || !data) return [];
-  return data
-    .filter((s) => s.uid !== unit.uid && isAllocated(s) && s.properties["publicIp"] === ip)
-    .map((s) => ({ unit: s, range: rangeOf(s.properties["port"], s.properties["portRangeSize"] ?? size) }));
+  return peersOf(data.filter(isAllocated), unit.uid, ip, size);
 }
 
 function Peers({ unit, ip, range, peers }: { unit: Unit; ip: string; range: Range | null; peers: readonly Peer[] }) {

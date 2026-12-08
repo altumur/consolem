@@ -15,7 +15,8 @@ import {
   peopleOf,
   type Gauge,
 } from "./marks";
-import { Help, NumberInput, NumberRow, percent, Section } from "./rows";
+import { Help, NumberInput, NumberRow, Section } from "./rows";
+import { percent } from "./size";
 import { useHalf } from "./useHalf";
 import type { Marks } from "./useMarks";
 
