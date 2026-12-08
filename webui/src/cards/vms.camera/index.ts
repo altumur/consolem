@@ -17,6 +17,6 @@ export const cameraCard: ProfileCard = {
   ],
   Card: lazyPart(async () => (await import("./CameraCard")).CameraCard),
   HeadActions: lazyPart(async () => (await import("./copy/CopyDialog")).CopyButton),
-  menu: ({ actions = [] }) => deviceItems(actions.map((a) => a.id)),
+  menu: deviceItems,
   planValues: { extraArchives: ExtraArchivesValue },
 };

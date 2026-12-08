@@ -103,3 +103,21 @@ test("система не собирает CSV: файл собирает кон
   );
   expect(text.split("\r\n")[1]).toMatch(/^[^;]+;\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d;/);
 });
+
+test("операции: шаг команды вида назван именем вида", async ({ page, openApp }) => {
+  await page.route(/\/operations(\?|$)/, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { items: object[] };
+    const item = { index: 0, targetId: "archive.local", kind: "archive.local", state: "ok", code: null };
+    const op = { id: "k", state: "done", single: true, ok: 1, failed: 0, total: 1, items: [item], revertOf: null };
+    const at = { actor: "admin", redoOf: null, createdAt: "2026-12-08T10:00:00Z", finishedAt: "2026-12-08T10:00:01Z" };
+    await route.fulfill({ response, json: { ...body, items: [{ ...op, ...at }, ...body.items] } });
+  });
+  const kinds = page.waitForResponse((r) => new URL(r.url()).pathname.endsWith("/kinds"));
+  await openApp("#log");
+  const { items } = (await (await kinds).json()) as { items: { kind: string; label: { text: string } }[] };
+  const label = items.find((k) => k.kind === "archive.local")?.label.text ?? "";
+  await page.locator("#tree").getByText("Операции").click();
+  await expect(page.locator("main tbody tr").first()).toContainText(label);
+  await expect(page.locator("main tbody tr").first()).not.toContainText("удалён");
+});

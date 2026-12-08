@@ -60,3 +60,28 @@ test("нераспределённые серверы: группа дерева
   await expect(page.getByText("Добавлено серверов: 2")).toBeVisible();
   expect(await left()).toBe(before - 2);
 });
+
+test("система без признаков шага move: флагов нет, мастер не обещает ждать связи", async ({ page, openApp }) => {
+  await page.route("**/reference", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { capabilities: { features: string[] } };
+    body.capabilities.features = body.capabilities.features.filter((f) => !f.startsWith("move"));
+    await route.fulfill({ response, json: body });
+  });
+  const sent: object[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.url().endsWith("/operations"))
+      sent.push(...(r.postDataJSON() as { items: object[] }).items);
+  });
+  await openApp(`#node=${DOMAIN}`);
+  await page.locator(".dom-acts").getByRole("button", { name: "Серверы", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("checkbox", { name: "Выбрать 10.30.0.16" }).check();
+  await dialog.getByRole("button", { name: "Далее" }).click();
+  await expect(dialog).toContainText("Нет связи · будет добавлен");
+  await dialog.getByRole("button", { name: /^Добавить 1/ }).click();
+  await page.getByRole("button", { name: /совпал/ }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).not.toHaveProperty("checkLicense");
+  expect(sent[0]).not.toHaveProperty("waitLink");
+});

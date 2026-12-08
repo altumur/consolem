@@ -38,7 +38,7 @@ export interface ProfileCard {
   /** Кнопки в шапке объекта */
   HeadActions?: ComponentType<{ unit: Unit }>;
   /** Свои пункты меню объекта */
-  menu?: (kind: UnitKind) => readonly CardMenuItem[];
+  menu?: (kind: UnitKind, system: System) => readonly CardMenuItem[];
   /** Значения свойств в плане, которые по схеме не прочитать */
   planValues?: Readonly<Record<string, ComponentType<{ value: unknown }>>>;
   /** То же, когда хватает текста */

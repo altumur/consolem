@@ -455,3 +455,30 @@ test.describe("часы браузера в другом поясе", () => {
     await expect(page.getByText("Что правило сделало бы в 03:07")).toBeVisible();
   });
 });
+
+test("событие «содержит»: слова читаемы, правка другого поля фразу не стирает", async ({ page, openApp, stand }) => {
+  await openApp();
+  const list = await read<{ items: (Rule & { version: string; triggers: object[] })[] }>(`${stand.url}/rules`);
+  const rule = list.items.find((r) => r.name === "Сирена по двери");
+  const source = (await read<{ items: { uid: string }[] }>(`${stand.url}/units?kind=eventsrc`)).items[0];
+  const own = "auto changedAt changedBy createdAt createdBy id mute order status version".split(" ");
+  const body = Object.fromEntries(Object.entries(rule ?? {}).filter(([key]) => !own.includes(key)));
+  const match = { line: { contains: "{молоко} {хлеб}" } };
+  const target = { include: [{ uid: source?.uid }], exclude: [], gone: [], fromEvent: false };
+  const answer = await fetch(`${stand.url}/rules/${rule?.id ?? ""}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", "If-Match": `"${rule?.version ?? ""}"` },
+    body: JSON.stringify({ ...body, triggers: [{ source: "unit", event: "text", target, match }] }),
+  });
+  expect(answer.status, await answer.text()).toBe(200);
+  await page.reload();
+  await openRules(page);
+  await row(page, "Сирена по двери").click();
+  await expect(page.locator("main")).toContainText("текст содержит «молоко хлеб»");
+  await page.getByLabel("Запусков в минуту").fill("9");
+  await page.getByRole("button", { name: "Показать план (1)" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Применить (1)" }).click();
+  await expect(page.getByText("Правило применено")).toBeVisible();
+  const saved = (await ruleOf(stand.url, "Сирена по двери")) as unknown as { triggers: { match: object }[] };
+  expect(saved.triggers[0]?.match).toEqual(match);
+});

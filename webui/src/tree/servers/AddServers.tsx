@@ -157,6 +157,8 @@ interface CheckProps {
 }
 function Check({ rows, domain, failed }: CheckProps) {
   const t = useT();
+  const { feature } = useSystem();
+  const offline = feature("moveWaitLink") ? "addsrv.later" : "addsrv.now";
   return (
     <>
       <p className="dc-total">
@@ -187,7 +189,7 @@ function Check({ rows, domain, failed }: CheckProps) {
                       <Icon name="triangle-alert" size={11} /> {why}
                     </span>
                   ) : (
-                    t(r.unit && isOffline(r.unit) ? "addsrv.later" : "addsrv.will")
+                    t(r.unit && isOffline(r.unit) ? offline : "addsrv.will")
                   )}
                 </td>
               </tr>
