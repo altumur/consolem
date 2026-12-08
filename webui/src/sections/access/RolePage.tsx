@@ -13,7 +13,7 @@ import { Members } from "./Members";
 import { equal, roleOf, type AccessRole } from "./model";
 import { Card, Page } from "./Page";
 import { activeHolders } from "./people";
-import { supervision } from "./plan";
+import { isSupervised, supervision } from "./plan";
 import { RoleDefaults } from "./RoleDefaults";
 import { RoleExceptions } from "./RoleExceptions";
 import { RoleFunctions } from "./RoleFunctions";
@@ -88,7 +88,7 @@ export function RolePage({ role }: { role: AccessRole }) {
       sub={[
         role.comment,
         words.schedule && t("access.loginWhen", { when: words.schedule(role.loginSchedule).toLowerCase() }),
-        boss && supervision(role, boss, words),
+        isSupervised(role) && boss && supervision(role, boss, words),
       ]
         .filter(Boolean)
         .join(" · ")}

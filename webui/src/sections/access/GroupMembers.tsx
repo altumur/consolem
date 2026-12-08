@@ -62,7 +62,10 @@ export function GroupMembers({ group }: { group: UserGroup }) {
                     <Button
                       small
                       title={t("access.exportMembers", { n: people.length })}
-                      onClick={() => saveCsv(fileName("group", group.name), usersCsv(state, people))}
+                      onClick={() => {
+                        saveCsv(fileName("group", group.name), usersCsv(state, people));
+                        toast(t("access.exported", { n: people.length }));
+                      }}
                     >
                       {t("access.exportCsv")}
                     </Button>

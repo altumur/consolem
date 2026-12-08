@@ -66,8 +66,9 @@ export function cardText(r: AccessRole, state: AccessState, w: Words): string {
     ...(w.supervised ? [supervision(r, boss, w)] : []),
   ].join("; ");
 }
+export const isSupervised = ({ supervision: s }: AccessRole) => s.login || s.export;
 export function supervision({ supervision: s }: AccessRole, boss: string | undefined, { t }: Words): string {
-  if (!boss || (!s.login && !s.export)) return t("access.noSupervision");
+  if (!boss || !(s.login || s.export)) return t("access.noSupervision");
   return t("access.supervisedBy", { what: s.login && s.export ? "both" : s.login ? "login" : "export", name: boss });
 }
 

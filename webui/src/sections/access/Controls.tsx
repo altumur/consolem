@@ -1,6 +1,8 @@
-import { useId, type CSSProperties, type ReactNode } from "react";
+import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
+import type { MessageKey } from "../../core/i18n/languages";
 import { Button } from "../../ui/Button";
+import { toast } from "../../ui/toasts";
 import { useAccess } from "./AccessProvider";
 import { levelsOf } from "./levels";
 import { dateIn, isPast, isSoon } from "./people";
@@ -98,6 +100,29 @@ export function TextField({ label, value, error, onChange, type = "text", ...res
         />
       )}
     </Labeled>
+  );
+}
+
+/** Поле, которое пишет в черновик, когда из него ушли. Плохое значение не принимает: возвращает прежнее и говорит почему. */
+export function EditField({
+  value,
+  check,
+  onChange,
+  ...rest
+}: Omit<TextFieldProps, "error"> & { check: (value: string) => MessageKey | null }) {
+  const t = useT();
+  const [typed, setTyped] = useState<string | null>(null);
+  const save = () => {
+    setTyped(null);
+    if (typed === null || typed === value) return;
+    const why = check(typed);
+    if (why) toast(t(why));
+    else onChange(typed.trim());
+  };
+  return (
+    <div onBlur={save} onKeyDown={(e) => e.key === "Enter" && save()}>
+      <TextField {...rest} value={typed ?? value} onChange={setTyped} />
+    </div>
   );
 }
 
