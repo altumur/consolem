@@ -373,7 +373,7 @@ function dcClash(cam,key,own){
   const d=own.find(x=>x.enabled!==false&&x.builtin&&(opts.find(o=>o.template===x.template)?.serverConflicts||[]).includes(mine));
   return d?{who:locName(d),builtin:locName(d)}:null;
 }
-function dcClashTip(c){return i18n("Встроенный детектор «{name}» на этой камере не работает вместе с этим детектором.").replace("{name}",c.builtin)}
+function dcClashTip(c){return i18n("Встроенный детектор «{name}» на этой камере не работает вместе с этим детектором. Выключите один из них на вкладке «Детекторы» камеры.").replace("{name}",c.builtin)}
 // Чем камера не подходит: null — подходит. again — повтор разрешён (по умолчанию его включил человек)
 function dcWhy(cam,key,again=dcAgainOn()){
   const own=camDetectors(cam),sv=srv(cam.id);
@@ -395,7 +395,8 @@ function dcWhy(cam,key,again=dcAgainOn()){
     if(clash)return`${i18n("мешает")} «${locName(clash)}»`;
   }
   const c=dcClash(cam,key,own);
-  return c?`${i18n("мешает")} «${c.who}»`:null;
+  // Сервер не пускает только включённые вместе: причина называет и действие (проход за человека, F387)
+  return c?`${i18n("мешает")} «${c.who}» — ${i18n("выключите его")}`:null;
 }
 // Подходящая камера, на которой такой детектор уже есть: сколько будет после создания
 function dcAgainNote(cam,key){
@@ -910,7 +911,7 @@ function renderDetCreate(){
       // Пробел F138: подходящая камера с таким детектором называет, каким по счёту будет новый
       const note=!dc.items.size?"":none?reasons.join(", "):ok<dc.items.size?`${i18n("получит")} ${ok} ${i18n("из")} ${dc.items.size}`:one?dcAgainNote(c,one):"";
       // Пробел F387: у отказа из-за конфликта встроенного с серверным подсказка называет встроенный детектор
-      const cl=one&&none?dcClash(c,one,camDetectors(c)):null,tip=cl&&note===`${i18n("мешает")} «${cl.who}»`?dcClashTip(cl):note;
+      const cl=one&&none?dcClash(c,one,camDetectors(c)):null,tip=cl&&note===`${i18n("мешает")} «${cl.who}» — ${i18n("выключите его")}`?dcClashTip(cl):note;
       const s=srv(c.id);
       return`<label class="cp-row ${none&&!on?"dc-off":""}"><input type="checkbox" ${on?"checked":""} ${none&&!on?"disabled":""} ${onEv("change",["dcCamToggle",`${c.id}`,onEv.checked])}><span class="cp-name">${treeIconHtml(c)} ${crumbTitle(c)}</span><span class="cp-meta">${[modelOf(c)||"—",serverNameOf(c)].map(escHtml).join(" · ")}${s&&hasNoSignal(s)?` · <span class="bk-bad">${i18n("сервер без связи")}</span>`:""}</span>${note?`<span class="cp-note" data-tip="${escHtml(tip)}">${escHtml(note)}</span>`:""}</label>`;
     }).join("")||`<div class="empty">${dc.ready?i18n("Ничего не найдено"):i18n("Загрузка…")}</div>`;

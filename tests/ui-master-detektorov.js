@@ -65,7 +65,7 @@ UiCheck(async ({ ok, until }) => {
   await until(() => dc && dc.ready);
   await wait(50);
   const vaRow = kindRow(DET_AK.faceVA), vaWhy = vaRow?.querySelector("small")?.textContent || "";
-  ok(!!vaRow && vaRow.querySelector("input").disabled && /^мешает «.+»$/.test(vaWhy), "«" + DET_AK.faceVA + "» на Складе офиса недоступен, причина под именем: " + vaWhy);
+  ok(!!vaRow && vaRow.querySelector("input").disabled && /^мешает «.+» — выключите его$/.test(vaWhy), "«" + DET_AK.faceVA + "» на Складе офиса недоступен, причина под именем: " + vaWhy);
   // Камера без detectorLimits — предела нет, как на сервере: в общем мастере переключатель есть
   await reopen();
   await pickKind("Оставленный предмет");
@@ -106,8 +106,8 @@ UiCheck(async ({ ok, until }) => {
   ok(await pickKind(faceName), "строка «" + faceName + "» есть");
   dcStepGo(1); await wait(80);
   const n1 = note(sklad);
-  ok(/^мешает «.+»$/.test(n1?.textContent || ""), "серверный вид, на камере включён встроенный «Лица»: " + n1?.textContent);
-  ok(/Встроенный детектор «.+» на этой камере не работает вместе с этим детектором\./.test(n1?.dataset.tip || ""), "подсказка строки называет встроенный детектор: " + n1?.dataset.tip);
+  ok(/^мешает «.+» — выключите его$/.test(n1?.textContent || ""), "серверный вид, на камере включён встроенный «Лица»: " + n1?.textContent);
+  ok(/Встроенный детектор «.+» на этой камере не работает вместе с этим детектором\. Выключите один из них/.test(n1?.dataset.tip || ""), "подсказка строки называет встроенный детектор: " + n1?.dataset.tip);
   // Обратное направление: встроенный шаблон со списком serverConflicts, на камере включён серверный детектор из списка
   const face = dc._tpl.find((t) => t.key === "t:tmpl.face");
   const fakeCam = { ...glav, detectorOptions: [{ ...face.o, serverConflicts: [DET_KIND_CODE.Движение] }] };
