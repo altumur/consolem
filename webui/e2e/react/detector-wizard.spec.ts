@@ -161,6 +161,9 @@ test("мастер на большой системе: камеры читает
   page.on("request", (r) => {
     if (r.url().includes("/units?")) asked.push(new URL(r.url()));
   });
+  // Числа срезов сдвигают кнопки: нажать после них
+  await expect(page.locator(".ph").getByRole("button", { name: /^Детекторы \d/ })).toBeVisible();
+  await expect(page.locator(".ph").getByRole("button", { name: /^Камеры ≈/ })).toBeVisible();
   await page
     .locator(".ph")
     .getByRole("button", { name: /^Детекторы/ })
