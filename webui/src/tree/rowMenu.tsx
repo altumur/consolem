@@ -16,7 +16,10 @@ import { useSystem } from "../core/kinds/SystemProvider";
 import { nodeLink } from "../core/nav/link";
 import { useNav } from "../core/nav/nav";
 import { useBusy } from "../core/ops/queue";
+import { groupPlace } from "../core/units/group";
 import { unitQuery } from "../core/units/queries";
+import { placeFor } from "../form/add/entries";
+import { openAddWizard } from "../form/add/store";
 import { canAddUnder } from "../form/AddDialog";
 import { openDetectorWizard } from "../form/detectors/wizard/draft";
 import { takesDetectors } from "../form/detectors/wizard/usePlan";
@@ -25,6 +28,7 @@ import { toast } from "../ui/toasts";
 import { useFolderMove, type FolderTask } from "./FolderDialog";
 import type { NodeRow } from "./rows";
 import { clearSelection, showSelection, useSelection } from "./selection";
+import { canAddServers, openAddServers } from "./servers/openAddServers";
 import { useTreeView } from "./useTree";
 
 /** Вырезанное в дереве: ждёт «Вставить». */
@@ -113,7 +117,12 @@ export function useRowMenu({ slice, group }: ReturnType<typeof useTreeView>, act
 
   return (row: NodeRow): MenuEntry[] => {
     const { id, name, kind, unit } = row.node;
-    if (row.node.group) return row.open ? [item("collapse", t("tree.menu.collapse"), () => act.collapse(row))] : [];
+    const collapse = row.open ? [item("collapse", t("tree.menu.collapse"), () => act.collapse(row))] : [];
+    const servers = (domainId: string) => [item("servers", t("addto.serversMenu"), () => openAddServers(domainId))];
+    if (row.node.group) {
+      const place = groupPlace(id);
+      return groups(collapse, place?.group === "unalloc" && canAddServers(system) ? servers(place.domainId) : []);
+    }
     if (marked.size > 1 && marked.has(id)) {
       const ids = [...marked];
       return groups(
@@ -126,13 +135,17 @@ export function useRowMenu({ slice, group }: ReturnType<typeof useTreeView>, act
         [{ ...item("delete", t("tree.menu.deleteMany", { n: ids.length }), () => act.remove(ids)), danger: true }],
       );
     }
-    const removal = removeLabel(kind, row.node.parentId?.startsWith("unalloc:") !== true);
+    const allocated = row.node.parentId?.startsWith("unalloc:") !== true;
+    const devices = allocated ? placeFor(system, { uid: id, kind, domainId: unit?.domainId }) : null;
+    const removal = removeLabel(kind, allocated);
     const starred = favorites.some((f) => f.id === id);
     const foldered = inFolders(system, kind) && (unit?.domainId ?? null) !== null;
     return groups(
       [...(place.node === id ? [] : [item("open", t("tree.menu.open"), () => act.open(row))]), ...links(id)],
-      row.open ? [item("collapse", t("tree.menu.collapse"), () => act.collapse(row))] : [],
+      collapse,
       [
+        ...(devices ? [item("devices", t("addto.devices"), () => openAddWizard(devices))] : []),
+        ...(isOf(system, kind, "core.domain/1") && canAddServers(system) ? servers(id) : []),
         ...(canAddUnder(system, kind) ? [item("add", t("card.add"), () => act.add(id))] : []),
         ...(takesDetectors(system, kind)
           ? [item("detectors", t("tree.menu.addDetectors"), () => openDetectorWizard({ uid: id, name }))]

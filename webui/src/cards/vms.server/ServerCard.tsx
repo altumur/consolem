@@ -1,6 +1,7 @@
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
+import { placeFor } from "../../form/add/entries";
 import { useNames } from "../../form/RefField";
 import { DeviceList } from "../../tree/contents/DeviceList";
 import { useAccept } from "../../tree/servers/AcceptDialog";
@@ -15,9 +16,12 @@ import { textOf } from "./textOf";
 import { WebTab } from "./web/WebTab";
 
 export function ServerCard({ unit, tab }: { unit: Unit; tab: string }) {
+  const system = useSystem();
   switch (tab) {
     case "cams":
-      return <DeviceList key={unit.uid} name={unit.name} where={{ serverId: unit.uid }} />;
+      return (
+        <DeviceList key={unit.uid} name={unit.name} where={{ serverId: unit.uid }} place={placeFor(system, unit)} />
+      );
     case "svc":
       return <ServicesTab unit={unit} />;
     case "disk":
