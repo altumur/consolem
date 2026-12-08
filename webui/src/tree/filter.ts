@@ -1,25 +1,40 @@
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
+import type { ListUnitsParams } from "../core/api/gen/contract.schemas";
 import type { KindsOf } from "./shape";
 
 export const STATUSES = ["run", "nosignal", "off", "license"] as const;
 export type Status = (typeof STATUSES)[number];
 
-/** Чем сужено дерево: текст поиска и состояние. */
+/** Отбор ассистента: дерево показывает только эти объекты. */
+export interface Picked {
+  id: string;
+  /** Список готов; нет — объекты листаются по filter */
+  ids?: readonly string[];
+  filter?: ListUnitsParams;
+  total: number;
+  /** Что отобрано, словами */
+  conditions: readonly string[];
+}
+/** Чем сужено дерево: текст поиска и состояние или отбор ассистента. */
 interface TreeFilter {
   q: string;
   /** q — короткий номер целиком */
   exactNumber: boolean;
   status: Status | null;
+  picked: Picked | null;
 }
-export const treeFilter = createStore<TreeFilter>(() => ({ q: "", exactNumber: false, status: null }));
+export const treeFilter = createStore<TreeFilter>(() => ({ q: "", exactNumber: false, status: null, picked: null }));
 export const useTreeFilter = <T>(pick: (s: TreeFilter) => T): T => useStore(treeFilter, pick);
 
 export function setQuery(q: string, exactNumber = false) {
-  treeFilter.setState({ q: q.trim(), exactNumber });
+  treeFilter.setState({ q: q.trim(), exactNumber, ...(q.trim() && { picked: null }) });
 }
 export function setStatus(status: Status | null) {
-  treeFilter.setState({ status });
+  treeFilter.setState({ status, ...(status && { picked: null }) });
+}
+export function setPicked(picked: Picked | null) {
+  treeFilter.setState(picked ? { picked, q: "", status: null } : { picked });
 }
 
 /** Виды, которые срез ищет. Документы и части детекторов строками дерева не бывают. */

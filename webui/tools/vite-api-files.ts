@@ -68,6 +68,10 @@ export function apiFiles(repo: string, kind: keyof typeof FILES): Plugin {
           for (const [name, content] of Object.entries(meta)) {
             tags.unshift({ tag: "meta", attrs: { name, content }, injectTo: "head" });
           }
+        } else {
+          // Модель публичной демо-страницы отвечает через службу (src/assistant/service.ts)
+          const service = { name: "consolem-assist-public", content: "https://cammeta-checks.taile99433.ts.net" };
+          tags.unshift({ tag: "meta", attrs: service, injectTo: "head" });
         }
         return tags;
       },

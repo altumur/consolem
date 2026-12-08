@@ -69,5 +69,5 @@ test("дерево: ссылка на объект не из папок выкл
   // Общее хранилище домена — в срезе «Хранилища»
   await openApp("?more#node=50000013-0000-4000-8000-000000000000");
   await expect(row).toContainText("Сетевое хранилище — Тревоги");
-  await expect(page.getByRole("button", { name: "Хранилища" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Хранилища", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
