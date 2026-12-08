@@ -48,3 +48,14 @@ test("камера: «Применить к другим…» — детекто
   await dialog.getByRole("button", { name: /Применить/ }).click();
   await expect(page.getByText("Применено: 2 изменения")).toBeVisible();
 });
+
+test("оповещатель: «Применить к другим…» — таким же объектам", async ({ page, openApp }) => {
+  await openApp("#node=30000002-0000-4000-8000-000000000000");
+  await page.getByRole("button", { name: "Применить к другим…" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("checkbox", { name: /^SMTP/ }).check();
+  await dialog.getByRole("checkbox", { name: /Email — дежурная смена/ }).check();
+  await dialog.getByRole("button", { name: "Показать план (1)" }).click();
+  await dialog.getByRole("button", { name: "Применить (1)" }).click();
+  await expect(page.getByText("Применено: 1 изменение")).toBeVisible();
+});

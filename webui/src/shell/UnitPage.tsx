@@ -18,6 +18,8 @@ import { usePageInvalid } from "../subsystem/openPage";
 import { PageFailed } from "../subsystem/PageFailed";
 import { usePage } from "../subsystem/usePage";
 import { AddButton } from "../tree/AddButton";
+import { UnitCopyButton } from "../tree/copy/UnitCopy";
+import { canCopySettings } from "../tree/handKinds";
 import { StarButton, UnitMenu } from "../tree/UnitMenu";
 import { openTask } from "../tree/unitTasks";
 import { Button } from "../ui/Button";
@@ -89,7 +91,11 @@ function UnitView({ unit }: { unit: Unit }) {
           <UpButton unit={unit} />
           <Crumbs unit={unit} />
           <AddButton unit={unit} />
-          {HeadActions && <HeadActions unit={unit} />}
+          {HeadActions ? (
+            <HeadActions unit={unit} />
+          ) : (
+            canCopySettings(system, unit.kind) && <UnitCopyButton unit={unit} />
+          )}
           {isOf(system, unit.kind, "vms.detector/1") && canDelete(system, unit.kind) && (
             <Button small danger onClick={() => openTask({ do: "remove", ids: [unit.uid] })}>
               {t("card.remove")}

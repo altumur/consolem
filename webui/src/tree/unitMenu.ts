@@ -33,7 +33,7 @@ import type { MenuEntry } from "../ui/Menu";
 import { toast } from "../ui/toasts";
 import { unitsQuery } from "../core/units/lists";
 import { canAddFolder } from "./contents/NewFolderRow";
-import { isHand } from "./handKinds";
+import { canCopySettings, isHand } from "./handKinds";
 import { menuGroups, menuItem } from "./menuItems";
 import { useCutPaste } from "./cutPaste";
 import { canAddServers, openAddServers } from "./servers/openAddServers";
@@ -293,7 +293,7 @@ export function useUnitMenu() {
       ...(named && !free && !domain && !server && !folder && !archive
         ? [menuItem("short", t("tree.menu.renameShort"), () => renameInTree({ id, field: "short" }), { why: whyShort })]
         : []),
-      ...(camera && system.can("createOperation")
+      ...(canCopySettings(system, kind) && system.can("createOperation")
         ? [menuItem("copy", t("tree.menu.copySettings"), () => ask("copy"), { icon: "square-check" })]
         : []),
       ...params,
