@@ -1,0 +1,28 @@
+// Английский прототипа 143 (docs/TEXTS.md, «Как менять текст безопасно»): подключён после assets/i18n-en.js
+Object.assign(window.I18N_EN,{
+"от":"from",
+"до":"to",
+"Значение, %":"Value, %",
+"Мин, %":"Min, %",
+"Макс, %":"Max, %",
+"Введите число от {min} до {max}.":"Enter a number from {min} to {max}.",
+"Введите число не меньше {min}.":"Enter a number that is {min} or more.",
+"Введите число не больше {max}.":"Enter a number that is {max} or less.",
+"Значение «от» больше значения «до». Исправьте границы.":"The \"from\" value is greater than the \"to\" value. Correct the limits.",
+"Мин больше Макс. Исправьте границы.":"Min is greater than Max. Correct the limits.",
+"Расписание удалено. Выберите другое расписание.":"The schedule was deleted. Select another schedule.",
+"{field} от {min} до {max}":"{field} from {min} to {max}",
+"{field} от {min}":"{field} from {min}",
+"{field} до {max}":"{field} to {max}",
+"нагрузка выше {min} %":"load above {min} %",
+"нагрузка ниже {min} %":"load below {min} %",
+"нагрузка выше {max} %":"load above {max} %",
+"нагрузка ниже {max} %":"load below {max} %",
+"нагрузка в диапазоне от {min} до {max} %":"load in the range from {min} to {max} %",
+"нагрузка вне диапазона от {min} до {max} %":"load outside the range from {min} to {max} %",
+"настоящее лицо":"real face",
+"подмена (фото, маска, экран)":"fake (photo, mask, screen)",
+"Диск":"Disk",
+"Границы входят в диапазон.":"The range includes both bounds.",
+"Граница входит в диапазон. Правило сработает, когда значение выйдет за границу.":"The range includes its bounds. The rule starts when the value goes past a bound."
+});

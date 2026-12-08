@@ -1619,7 +1619,6 @@
             "string",
             "null"
            ],
-           "format": "uuid",
            "description": "Сервер уже заведён (в домене или нераспределённый)"
           },
           "domainId": {
@@ -1627,7 +1626,6 @@
             "string",
             "null"
            ],
-           "format": "uuid",
            "description": "Домен, в котором сервер уже состоит"
           }
          },
@@ -2537,7 +2535,40 @@
          }
         }
        }
-      }
+      },
+      "allOf": [
+       {
+        "if": {
+         "properties": {
+          "metric": {
+           "const": "disk"
+          }
+         },
+         "required": [
+          "metric"
+         ]
+        },
+        "then": {
+         "properties": {
+          "disk": {
+           "type": "string",
+           "maxLength": 260,
+           "examples": [
+            "C:\\",
+            "D:\\",
+            "/var/archive"
+           ],
+           "x-label": {
+            "key": "field.event.load.high.disk",
+            "text": "Диск",
+            "lang": "ru"
+           },
+           "description": "Диск или папка, на которой растёт нагрузка. Есть только у метрики «диск» (if/then в params). Нет поля в правиле — любой диск"
+          }
+         }
+        }
+       }
+      ]
      },
      "right": {
       "level": "view"
@@ -2584,7 +2615,8 @@
          "text": "Расписание",
          "lang": "ru"
         },
-        "description": "uid расписания (GET /schedules). Нет поля в правиле — любое расписание. Правило с match.scheduleId слышит событие только с таким же значением"
+        "description": "uid расписания (GET /schedules). Нет поля в правиле — любое расписание. Правило с match.scheduleId слышит событие только с таким же значением",
+        "x-ui-widget": "schedule"
        }
       }
      },
@@ -2764,7 +2796,7 @@
        },
        "path": {
         "type": "string",
-        "description": "archive.local, с профиля vms.volume/1 1.4: папка на диске сервера, которую назвал человек. Сервер ищет тома только в ней и в её подпапках: файл .afs — по его папке, папку объектного хранилища — по ней самой, раздел SolidStore — по корню диска (D:\\). Нет поля — ищет на всех дисках сервера, как раньше"
+        "description": "archive.local, с профиля vms.volume/1 1.4: папка на диске сервера, которую назвал человек. Сервер ищет тома только в ней и в её подпапках: файл .afs — по его папке, папку объектного хранилища — по ней самой, раздел SolidStore — по корню диска (D:\\ на Windows, / на Linux). Запись пути — как у ОС сервера: на Windows буква диска (D:\\Axxon или D:/Axxon), регистр не важен; на Linux путь начинается с /, регистр важен (/mnt/Axxon и /mnt/axxon — разные папки). Нет поля — ищет на всех дисках сервера, как раньше"
        },
        "disk": {
         "type": "string",
@@ -2886,7 +2918,6 @@
       "properties": {
        "sourceId": {
         "type": "string",
-        "format": "uuid",
         "x-label": {
          "key": "field.archive.replicateFrom.sourceId",
          "text": "Откуда забрать",
@@ -2905,7 +2936,6 @@
         "maxItems": 64,
         "items": {
          "type": "string",
-         "format": "uuid",
          "x-ref": {
           "implements": [
            "vms.camera/1"
@@ -3018,7 +3048,6 @@
       "properties": {
        "sourceId": {
         "type": "string",
-        "format": "uuid",
         "x-label": {
          "key": "field.archive.replication.sourceId",
          "text": "Откуда",
@@ -3069,7 +3098,6 @@
       "properties": {
        "sourceId": {
         "type": "string",
-        "format": "uuid",
         "x-label": {
          "key": "field.archive.replication.sourceId",
          "text": "Откуда",
@@ -3120,7 +3148,6 @@
       "properties": {
        "sourceId": {
         "type": "string",
-        "format": "uuid",
         "x-label": {
          "key": "field.archive.replication.sourceId",
          "text": "Откуда",
@@ -3690,7 +3717,8 @@
         }
        }
       }
-     }
+     },
+     "description": "Подпапки папки NAS. Отказы: NAS не ответил — 503 UPSTREAM_UNAVAILABLE; NAS не принял учётную запись — 422 VALIDATION_FAILED, field: /params/login (нет такой учётной записи) или /params/password (пароль не подошёл); NAS не говорит, что именно не подошло, — field: /params/password. 401 не годится: консоль примет его за конец своей сессии"
     },
     {
      "id": "replicateFrom",
@@ -3710,7 +3738,6 @@
       "properties": {
        "sourceId": {
         "type": "string",
-        "format": "uuid",
         "x-label": {
          "key": "field.archive.replicateFrom.sourceId",
          "text": "Откуда забрать",
@@ -3729,7 +3756,6 @@
         "maxItems": 64,
         "items": {
          "type": "string",
-         "format": "uuid",
          "x-ref": {
           "implements": [
            "vms.camera/1"
@@ -3842,7 +3868,6 @@
       "properties": {
        "sourceId": {
         "type": "string",
-        "format": "uuid",
         "x-label": {
          "key": "field.archive.replication.sourceId",
          "text": "Откуда",
@@ -3893,7 +3918,6 @@
       "properties": {
        "sourceId": {
         "type": "string",
-        "format": "uuid",
         "x-label": {
          "key": "field.archive.replication.sourceId",
          "text": "Откуда",
@@ -3944,7 +3968,6 @@
       "properties": {
        "sourceId": {
         "type": "string",
-        "format": "uuid",
         "x-label": {
          "key": "field.archive.replication.sourceId",
          "text": "Откуда",
@@ -4943,7 +4966,6 @@
        "string",
        "null"
       ],
-      "format": "uuid",
       "x-ref": {
        "implements": [
         "vms.archive/1"
@@ -4974,7 +4996,6 @@
        "string",
        "null"
       ],
-      "format": "uuid",
       "description": "Основное хранилище записи",
       "x-ref": {
        "implements": [
@@ -4993,7 +5014,6 @@
        "string",
        "null"
       ],
-      "format": "uuid",
       "description": "Какой микрофон пишется в архив: id записи mic этой камеры. null — первый микрофон",
       "x-ui-widget": "ref",
       "readOnly": true
@@ -5093,7 +5113,6 @@
        "properties": {
         "archiveId": {
          "type": "string",
-         "format": "uuid",
          "x-ref": {
           "implements": [
            "vms.archive/1"
@@ -5147,7 +5166,6 @@
           "string",
           "null"
          ],
-         "format": "uuid",
          "description": "Откуда забирает режим replica: null — встроенное хранилище камеры (у камеры w2c — её карта), иначе archiveId другого архива этой камеры, вид с replicaSource. С встроенного — только основной поток: другой — 422 NOT_SUPPORTED, field: stream. Из архива — только его поток: другой — 422 VALIDATION_FAILED, field: stream. Нет источника, архив забирает у самого себя, цикл — 422 VALIDATION_FAILED, field: replicaFrom. Источник сняли позже: запись ждёт и говорит причину, уже забранное живёт своим сроком",
          "x-ref": {
           "implements": [
@@ -5431,7 +5449,6 @@
       "type": "array",
       "items": {
        "type": "string",
-       "format": "uuid",
        "x-ref": {
         "implements": [
          "vms.detector/1"
@@ -5513,7 +5530,6 @@
        "string",
        "null"
       ],
-      "format": "uuid",
       "description": "Откуда забирает режим replica: null — встроенное хранилище камеры (у камеры w2c — её карта), иначе archiveId другого архива этой камеры, вид с replicaSource. С встроенного — только основной поток: другой — 422 NOT_SUPPORTED, field: stream. Из архива — только его поток: другой — 422 VALIDATION_FAILED, field: stream. Нет источника, архив забирает у самого себя, цикл — 422 VALIDATION_FAILED, field: replicaFrom. Источник сняли позже: запись ждёт и говорит причину, уже забранное живёт своим сроком",
       "x-ref": {
        "implements": [
@@ -5577,7 +5593,6 @@
        "lang": "ru"
       },
       "type": "string",
-      "format": "uuid",
       "description": "Сервер: к которому подключены камера и регистратор (выводится из хранилища записи), сервер расчёта детектора, сервер службы. У eventsrc — запись: без него сервер выбирает система и предупреждает в faultText, переноса при падении нет",
       "x-ref": {
        "kinds": [
@@ -6072,7 +6087,6 @@
      },
      "templateId": {
       "type": "string",
-      "format": "uuid",
       "description": "configMode: template. Копируются разрешение и частота кадров потоков, сами потоки, firmware. Адрес, логин, пароль, имя, записи, папки, детекторы, norm — нет. Другая модель или нет камеры — 422 VALIDATION_FAILED, field: templateId",
       "x-immutable": true,
       "x-transient": true
@@ -6686,7 +6700,6 @@
       "properties": {
        "unitId": {
         "type": "string",
-        "format": "uuid",
         "x-ref": {
          "kinds": [
           "server"
@@ -6894,7 +6907,6 @@
          "properties": {
           "uid": {
            "type": "string",
-           "format": "uuid",
            "x-ref": {
             "implements": [
              "vms.camera/1"
@@ -10424,7 +10436,6 @@
          "properties": {
           "uid": {
            "type": "string",
-           "format": "uuid",
            "description": "Поток — дочерний объект вида stream"
           },
           "streamId": {
@@ -10519,7 +10530,6 @@
          "properties": {
           "uid": {
            "type": "string",
-           "format": "uuid",
            "description": "Поток — дочерний объект вида stream"
           },
           "streamId": {
@@ -10714,7 +10724,6 @@
           },
           "deviceId": {
            "type": "string",
-           "format": "uuid",
            "description": "Объект, чьё событие кончает запись. Нет поля — сама камера записи"
           }
          }
@@ -11056,7 +11065,6 @@
        },
        "exportAgent": {
         "type": "string",
-        "format": "uuid",
         "x-label": {
          "key": "field.camera.export.exportAgent",
          "text": "Агент экспорта",
@@ -11136,7 +11144,6 @@
           },
           "deviceId": {
            "type": "string",
-           "format": "uuid",
            "description": "Объект, чьё событие кончает запись. Нет поля — сама камера записи"
           }
          }
@@ -11175,7 +11182,6 @@
        },
        "tracks": {
         "type": "string",
-        "format": "uuid",
         "x-ref": {
          "implements": [
           "vms.detector/1"
@@ -11342,7 +11348,6 @@
        },
        "archive": {
         "type": "string",
-        "format": "uuid",
         "x-label": {
          "key": "field.camera.replicate.archive",
          "text": "Куда",
@@ -11416,7 +11421,7 @@
       "lang": "ru"
      },
      "execution": "instant",
-     "description": "Камера поворачивается на один шаг и возвращается. Отказ: у камеры нет PTZ, PTZ выключен, камера без связи."
+     "description": "Камера поворачивается на один шаг и возвращается. Отказ: у камеры нет PTZ, PTZ выключен, камера без связи. Команда поворачивает камеру: нужно право управления поворотом (класс tel, уровень не ниже LOWEST). Пока ngp не ответил на запрос о праве, поля right у команды нет: стенд право не судит"
     }
    ],
    "events": [
@@ -11436,7 +11441,6 @@
       "properties": {
        "detector": {
         "type": "string",
-        "format": "uuid",
         "x-ref": {
          "implements": [
           "vms.detector/1"
@@ -11467,7 +11471,6 @@
       "properties": {
        "detector": {
         "type": "string",
-        "format": "uuid",
         "x-ref": {
          "implements": [
           "vms.detector/1"
@@ -11498,7 +11501,6 @@
       "properties": {
        "detector": {
         "type": "string",
-        "format": "uuid",
         "x-ref": {
          "implements": [
           "vms.detector/1"
@@ -11529,7 +11531,6 @@
       "properties": {
        "detector": {
         "type": "string",
-        "format": "uuid",
         "x-ref": {
          "implements": [
           "vms.detector/1"
@@ -11560,7 +11561,6 @@
       "properties": {
        "detector": {
         "type": "string",
-        "format": "uuid",
         "x-ref": {
          "implements": [
           "vms.detector/1"
@@ -11591,7 +11591,6 @@
       "properties": {
        "detector": {
         "type": "string",
-        "format": "uuid",
         "x-ref": {
          "implements": [
           "vms.detector/1"
@@ -11633,7 +11632,6 @@
        },
        "detector": {
         "type": "string",
-        "format": "uuid",
         "x-ref": {
          "implements": [
           "vms.detector/1"
@@ -11863,7 +11861,8 @@
          "text": "Возраст",
          "lang": "ru"
         },
-        "description": "С профиля vms.camera/1 1.8. Возраст человека в годах. Есть, когда у детектора лиц включены возраст и пол или атрибуты лица (faceAttributes). Правило сравнивает на равенство; диапазон — позже"
+        "description": "С профиля vms.camera/1 1.8. Возраст человека в годах. Есть, когда у детектора лиц включены возраст и пол или атрибуты лица (faceAttributes). Правило сравнивает на равенство или диапазоном {min, max}",
+        "x-ui-unit": "лет"
        },
        "gender": {
         "type": "integer",
@@ -11899,13 +11898,14 @@
          "text": "Температура",
          "lang": "ru"
         },
-        "description": "С профиля vms.camera/1 1.8. Температура человека в градусах Цельсия. Есть у детектора лиц с контролем температуры"
+        "description": "С профиля vms.camera/1 1.8. Температура человека в градусах Цельсия. Есть у детектора лиц с контролем температуры",
+        "x-ui-unit": "°C"
        },
        "liveness": {
         "type": "boolean",
         "x-label": {
          "key": "field.event.face.list.liveness",
-         "text": "Живое лицо",
+         "text": "Лицо живое",
          "lang": "ru"
         },
         "description": "С профиля vms.camera/1 1.8. true — настоящее лицо, false — подмена (фото, маска, экран). Есть, когда у детектора лиц выбран алгоритм живости (liveness.algorithm не none)"
@@ -11958,7 +11958,19 @@
          "text": "Марка автомобиля",
          "lang": "ru"
         },
-        "description": "С профиля vms.camera/1 1.8. Марка автомобиля. Есть, когда у детектора номеров включено vehicleAttributes"
+        "description": "С профиля vms.camera/1 1.8. Марка автомобиля. Есть, когда у детектора номеров включено vehicleAttributes",
+        "examples": [
+         "Audi",
+         "BMW",
+         "Ford",
+         "Honda",
+         "Kia",
+         "Lada",
+         "Mercedes-Benz",
+         "Skoda",
+         "Toyota",
+         "Volkswagen"
+        ]
        },
        "vehicleColor": {
         "type": "string",
@@ -11968,7 +11980,17 @@
          "text": "Цвет автомобиля",
          "lang": "ru"
         },
-        "description": "С профиля vms.camera/1 1.8. Цвет автомобиля. Есть, когда у детектора номеров включено vehicleAttributes"
+        "description": "С профиля vms.camera/1 1.8. Цвет автомобиля. Есть, когда у детектора номеров включено vehicleAttributes",
+        "examples": [
+         "белый",
+         "чёрный",
+         "серый",
+         "серебристый",
+         "красный",
+         "синий",
+         "зелёный",
+         "жёлтый"
+        ]
        },
        "vehicleType": {
         "type": "string",
@@ -13281,7 +13303,6 @@
        "lang": "ru"
       },
       "type": "string",
-      "format": "uuid",
       "description": "Сервер: к которому подключены камера и регистратор (выводится из хранилища записи), сервер расчёта детектора, сервер службы. У eventsrc — запись: без него сервер выбирает система и предупреждает в faultText, переноса при падении нет",
       "x-ref": {
        "kinds": [
@@ -14594,7 +14615,6 @@
        "string",
        "null"
       ],
-      "format": "uuid",
       "description": "Устарело, вместо него overlays. Первая камера титров: сервер держит её равной overlays[0].cameraId. Правка cameraId без overlays ставит камеру первой с зоной прежней первой камеры (камера не из vms.camera/1 — 422, field /properties/cameraId), null очищает overlays. Правка с обоими полями — действует overlays. Здесь только настройка: титры рисует клиент просмотра поверх живого видео и архива",
       "x-ref": {
        "implements": [
@@ -14752,7 +14772,6 @@
        "properties": {
         "cameraId": {
          "type": "string",
-         "format": "uuid",
          "x-ref": {
           "implements": [
            "vms.camera/1"
@@ -14898,7 +14917,6 @@
        "lang": "ru"
       },
       "type": "string",
-      "format": "uuid",
       "description": "Сервер: к которому подключены камера и регистратор (выводится из хранилища записи), сервер расчёта детектора, сервер службы. У eventsrc — запись: без него сервер выбирает система и предупреждает в faultText, переноса при падении нет",
       "x-ref": {
        "kinds": [
@@ -14953,6 +14971,7 @@
       "type": "string",
       "x-search": true,
       "examples": [
+       "Commax",
        "Commax Complex Server",
        "Live Eye",
        "POSLegacy",
@@ -15317,7 +15336,6 @@
        "lang": "ru"
       },
       "type": "string",
-      "format": "uuid",
       "description": "Сервер, на котором работает модуль СКУД. Выбирают при создании корневого объекта, потом не меняют. Дочерним объектам сервер не задают: они берут сервер корня",
       "x-immutable": true,
       "x-ref": {
@@ -16402,7 +16420,7 @@
     "text": "Единица СКУД с командами",
     "lang": "ru"
    },
-   "version": "1.2",
+   "version": "1.3",
    "properties": [
     "enabled",
     "identifier",
@@ -16461,7 +16479,7 @@
     "text": "Камера",
     "lang": "ru"
    },
-   "version": "1.14",
+   "version": "1.16",
    "uses": [
     {
      "id": "vms.archive/1",
@@ -16575,7 +16593,7 @@
     "text": "Детектор",
     "lang": "ru"
    },
-   "version": "1.13",
+   "version": "1.14",
    "uses": [
     {
      "id": "vms.camera/1",
@@ -16721,7 +16739,7 @@
     "text": "Встроенное хранилище устройства",
     "lang": "ru"
    },
-   "version": "1.3",
+   "version": "1.4",
    "uses": [
     {
      "id": "vms.archive/1",
@@ -16781,7 +16799,7 @@
     "text": "Источник событий (касса)",
     "lang": "ru"
    },
-   "version": "1.6",
+   "version": "1.8",
    "uses": [
     {
      "id": "vms.camera/1",
@@ -16844,7 +16862,7 @@
     "text": "PTZ",
     "lang": "ru"
    },
-   "version": "1.5",
+   "version": "1.6",
    "uses": [
     {
      "id": "vms.camera/1",
@@ -16905,7 +16923,7 @@
     "text": "Сервер",
     "lang": "ru"
    },
-   "version": "1.8",
+   "version": "1.9",
    "uses": [
     {
      "id": "vms.archive/1",
@@ -17044,7 +17062,7 @@
     "text": "Том",
     "lang": "ru"
    },
-   "version": "1.8",
+   "version": "1.9",
    "uses": [
     {
      "id": "vms.archive/1",
@@ -37120,7 +37138,6 @@
       "optional": true,
       "schema": {
        "type": "string",
-       "format": "uuid",
        "x-ref": {
         "implements": [
          "vms.archive/1"
@@ -37148,7 +37165,6 @@
       "optional": true,
       "schema": {
        "type": "string",
-       "format": "uuid",
        "x-ref": {
         "implements": [
          "vms.archive/1"
@@ -37217,7 +37233,8 @@
    "whenAny",
    "condAny",
    "every",
-   "matchRange"
+   "matchRange",
+   "matchOutside"
   ],
   "access": {
    "features": [
@@ -37656,7 +37673,9 @@
     "journalSearch",
     "journalAudit",
     "autoRules",
-    "ruleSteps"
+    "ruleSteps",
+    "moveCheckLicense",
+    "moveWaitLink"
    ],
    "sections": [
     {

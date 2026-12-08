@@ -261,7 +261,7 @@
     assert.status(extra, 422, "VALIDATION_FAILED", "чужое поле");
     const plain = await run(undefined);
     assert.eq([plain.serverId ?? null, plain.category ?? "ip", plain.candidates.map((c) => c.id)], [null, "ip", FX.network.filter((c) => sees(c, null, "ip")).map((c) => c.id)], "без тела — как раньше: все серверы, ip");
-  }, { needs: ["startDiscovery", "getDiscovery"] });
+  }, { needs: ["startDiscovery", "getDiscovery"], since: "1.1" });
 
   /* ===== Виды, которые находит сервер ===== */
 
@@ -1727,7 +1727,7 @@
     assert.status(await props(env, free, { streamsMode: "console" }), 200, undefined, "камера не под регистратором правит поле, как раньше");
     const [rtsp] = await made(env, { kind: "ipsrv", name: "Регистратор RTSP", domainId: nvr.domainId, properties: { subtype: "nvr", vendor: "RTSP", ip: "10.7.7.7", port: 554 } });
     field(await props(env, rtsp, { streamsMode: "console" }), "VALIDATION_FAILED", P("streamsMode"), "регистратор RTSP: флажок не включается");
-  }, { needs: ["patchUnit", "createUnits", "kind:ipsrv", "kind:camera"], layer: "profile:vms.camera/1", since: "1.12" });
+  }, { needs: ["patchUnit", "createUnits", "kind:ipsrv", "kind:camera", "prop:camera.streamsMode", "prop:ipsrv.streamsMode"], layer: "profile:vms.camera/1", since: "1.12" });
 
   test("Титры кассы (overlayFontStyle, overlayFontHeight, F54): начертание — из перечня; высота — 0,02–0,5", async () => {
     const env = await makeEnv();
@@ -1745,12 +1745,16 @@
   test("Команда ptz.test (A12): PTZ-камера — 200; камера без PTZ — 422 NOT_SUPPORTED; PTZ выключен — 422 NOT_SUPPORTED", async () => {
     const env = await makeEnv();
     const run = (uid) => env.call("POST", `/units/${uid}/actions/ptz.test`, {});
-    assert.status(await run("30000013-0000-4000-8000-000000000000"), 200, undefined, "PTZ-камера");
-    assert.status(await run("30000051-0000-4000-8000-000000000000"), 422, "NOT_SUPPORTED", "камера без PTZ");
-    const cam = await env.ok("GET", "/units/30000013-0000-4000-8000-000000000000");
+    // Камеры — у системы, а не номера набора demo: в one-domain камеры без PTZ с номером из demo нет (запрос владельца 184500Z, п. 3)
+    const cams = (await env.pages("/units?kind=camera&limit=1000")).filter((u) => (u.status || {}).link !== "offline");
+    const ptzCam = cams.find((u) => u.properties.ptz === true && u.properties.ptzEnabled !== false), plain = cams.find((u) => !u.properties.ptz);
+    if (!ptzCam || !plain) ApiTest.skip("нужны камера с PTZ и камера без PTZ на связи");
+    assert.status(await run(ptzCam.uid), 200, undefined, "PTZ-камера");
+    assert.status(await run(plain.uid), 422, "NOT_SUPPORTED", "камера без PTZ");
+    const cam = await env.ok("GET", `/units/${ptzCam.uid}`);
     assert.status(await patch(env, cam, { properties: { ptzEnabled: false } }), 200, undefined, "выключили PTZ");
     assert.status(await run(cam.uid), 422, "NOT_SUPPORTED", "PTZ выключен");
-  }, { needs: ["runUnitAction", "implements:vms.ptz/1"], layer: "profile:vms.ptz/1", since: "1.5" });
+  }, { needs: ["runUnitAction", "listUnits", "implements:vms.ptz/1"], layer: "profile:vms.ptz/1", since: "1.5" });
 
   test("Источник: 0.0.0.0 и :: — 422 field: /properties/ip; без сервера выбирает система и предупреждает; второй на порт не запустится", async () => {
     const env = await makeEnv();
