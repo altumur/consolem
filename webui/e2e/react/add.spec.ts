@@ -93,7 +93,7 @@ test("RTSP: потоки камеры и регистратор с канала�
   await openWizard(page, "По адресу");
   const form = wizard(page);
   await form.getByLabel("Производитель", { exact: true }).fill("RTSP");
-  await page.getByRole("button", { name: "Закрыть. План останется" }).click();
+  await page.keyboard.press("Escape");
   await form.getByLabel("Адрес RTSP").fill("rtsp://10.79.0.1/a; rtsp://10.79.0.1/b");
   await form.getByLabel("Название").fill("Двойной поток");
   await form.getByRole("button", { name: "В план", exact: true }).click();
