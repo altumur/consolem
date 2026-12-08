@@ -4,6 +4,7 @@ import { useText } from "../core/i18n/useText";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
 import { Commands } from "../form/Commands";
+import { keepAll, showsAll } from "../form/allParams";
 import { asFields } from "../form/schema";
 import { KindNote } from "../form/SchemaCard";
 import { StateCard } from "../form/StateCard";
@@ -31,28 +32,15 @@ export function PageTab({ unit, hidden, onFail, onAll }: Props) {
   );
 }
 
-// Ключ общий с прежней консолью: у каких видов открывать сразу «Все параметры»
-const KEY = "cfg.formAll";
-function kindsWithAll(): Record<string, unknown> {
-  try {
-    return JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, unknown>;
-  } catch {
-    return {};
-  }
-}
-
 /** «Все параметры» объекта со своей страницей или карточкой: форма по схеме на том же черновике. */
 export function useAllParams(exists: boolean, kind: string) {
-  const t = useT();
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
-  const on = exists && (place.form === undefined ? kindsWithAll()[kind] === true : place.form === "all");
   const set = (all: boolean) => {
-    localStorage.setItem(KEY, JSON.stringify({ ...kindsWithAll(), [kind]: all || undefined }));
+    keepAll(kind, all);
     go({ ...place, tab: "gen", form: all ? "all" : "" });
   };
-  const label = t(on ? "page.back" : "page.all");
-  return { on, set, menu: exists ? [{ id: "all", label, onPick: () => set(!on) }] : [] };
+  return { on: exists && showsAll(place.form, kind), set };
 }
 
 export function AllParams({ unit, onBack }: { unit: Unit; onBack: () => void }) {

@@ -1,0 +1,335 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toggleFavorite, useFavorites } from "../core/favorites";
+import { useT } from "../core/i18n/I18n";
+import { useProblemText } from "../core/i18n/useProblemText";
+import {
+  canDelete,
+  canDeleteDomain,
+  canExclude,
+  canRename,
+  hasAbility,
+  inFolders,
+  isMovableFolder,
+  isOf,
+} from "../core/kinds/abilities";
+import { askCard, type CardRequest } from "../core/kinds/cardRequest";
+import { hasUnitPage } from "../core/kinds/system";
+import { useSystem } from "../core/kinds/SystemProvider";
+import { nodeLink } from "../core/nav/link";
+import { useNav } from "../core/nav/nav";
+import { pagePlace } from "../core/nav/rulesPage";
+import { useServersReason } from "../core/licenses/useServersReason";
+import { unitKey, unitQuery } from "../core/units/queries";
+import { otherGroups, placeFor } from "../form/add/entries";
+import { openAddWizard } from "../form/add/store";
+import { canAddUnder } from "../form/AddDialog";
+import { keepAll, showsAll } from "../form/allParams";
+import { openDetectorWizard } from "../form/detectors/wizard/draft";
+import { takesDetectors } from "../form/detectors/wizard/usePlan";
+import { asFields, entries } from "../form/schema";
+import { archiveKinds } from "../form/storage/newArchive/useArchiveForm";
+import type { Unit } from "../core/api/gen/contract.schemas";
+import type { MenuEntry } from "../ui/Menu";
+import { toast } from "../ui/toasts";
+import { unitsQuery } from "../core/units/lists";
+import { canAddFolder } from "./contents/NewFolderRow";
+import { isHand } from "./handKinds";
+import { menuGroups, menuItem } from "./menuItems";
+import { useCutPaste } from "./cutPaste";
+import { canAddServers, openAddServers } from "./servers/openAddServers";
+import { rowsInside } from "./marks";
+import { openTask, renameInTree, tasks } from "./unitTasks";
+import { useNewFolder } from "./useNewFolder";
+import { useTreeView } from "./useTree";
+
+/** Объект, для которого открывают меню: строка дерева или карточка. */
+export interface MenuTarget {
+  id: string;
+  name: string;
+  kind: string;
+  domainId: string | null;
+  parentId: string | null;
+  /** Сервер не принят в домен */
+  free: boolean;
+}
+
+/** Меню объекта: правый щелчок, «⋮» строки и «Ещё» карточки. */
+export function useUnitMenu() {
+  const t = useT();
+  const client = useQueryClient();
+  const system = useSystem();
+  const problemText = useProblemText();
+  const favorites = useFavorites();
+  const place = useNav((s) => s.place);
+  const go = useNav((s) => s.go);
+  const { slice, group } = useTreeView();
+  const clip = useCutPaste();
+  const newFolder = useNewFolder();
+  const serversReason = useServersReason();
+  const archives = useQuery({ ...unitsQuery({ implements: "vms.archive/1" }), enabled: slice === "arch" }).data;
+
+  return (target: MenuTarget): MenuEntry[] => {
+    const { id, name, kind, domainId, free } = target;
+    const is = (profile: string) => isOf(system, kind, profile);
+    const domain = is("core.domain/1");
+    const server = is("vms.server/1");
+    const folder = is("core.folder/1");
+    const archive = is("vms.archive/1");
+    const camera = is("vms.camera/1");
+    const detector = is("vms.detector/1");
+    const cached = client.getQueryData<Unit>(unitKey(id));
+    const read = (run: (unit: Unit) => void, uid = id) =>
+      void client.query(unitQuery(uid)).then(run, (e: unknown) => toast(problemText(e)));
+    const open = () => go({ ...place, app: "hw", node: id, tab: "gen" });
+    const ask = (what: CardRequest) => {
+      if (place.node !== id) open();
+      askCard(id, what);
+    };
+    const plus = { icon: "plus" } as const;
+    const danger = { danger: true } as const;
+
+    const links = [
+      ...(place.node === id ? [] : [menuItem("open", t("tree.menu.open"), open, { main: true })]),
+      menuItem(
+        "tab",
+        t("tree.menu.newTab"),
+        () => window.open(nodeLink({ node: id, slice, group, tab: "gen" }), "_blank", "noopener"),
+        { icon: "newTab" },
+      ),
+    ];
+    const starred = favorites.some((f) => f.id === id);
+    const star = menuItem(
+      "favorite",
+      t(starred ? "tree.menu.unstar" : "tree.menu.star"),
+      () => toggleFavorite({ id, name, slice }),
+      { icon: "star" },
+    );
+    const remove = (label: string) => menuItem("delete", label, () => openTask({ do: "remove", ids: [id] }), danger);
+    const addDetectors = menuItem(
+      "detectors",
+      t("tree.menu.addDetectors"),
+      () => openDetectorWizard(camera ? { uid: id, name } : null),
+      plus,
+    );
+    const paged = cached !== undefined && hasUnitPage(system, cached);
+    const hasForm =
+      (isHand(system, kind) || paged) && entries(asFields(system.kinds.get(kind)?.schema)).length > 0 && !folder;
+    const shown = place.node === id && showsAll(place.form, kind);
+    const params = hasForm
+      ? [
+          menuItem(
+            "params",
+            t(shown ? "page.back" : "page.all"),
+            () => {
+              keepAll(kind, !shown);
+              go({ ...place, app: "hw", node: id, tab: "gen", form: shown ? "" : "all" });
+            },
+            shown ? {} : { icon: "list" },
+          ),
+        ]
+      : [];
+    const rule = (from: string, unit: string, label: "tree.menu.ruleBy" | "tree.menu.ruleRelay") =>
+      menuItem("rule", t(label), () => go(pagePlace({ type: "new", start: "event", from, unit }), { link: true }));
+    const rules = !system.can("createRule")
+      ? []
+      : camera
+        ? [rule("motion", id, "tree.menu.ruleBy")]
+        : detector && target.parentId
+          ? [rule("motion", target.parentId, "tree.menu.ruleBy")]
+          : kind === "sensor" || kind === "acfa_sensor"
+            ? [rule("input", id, "tree.menu.ruleBy")]
+            : kind === "relay"
+              ? [rule("output", id, "tree.menu.ruleRelay")]
+              : [];
+    const newArchive = archiveKinds(system).length
+      ? [
+          menuItem(
+            "archive",
+            t("anew.button"),
+            () =>
+              read((unit) =>
+                archive
+                  ? read((at) => openTask({ do: "archive", place: at }), unit.parentId ?? unit.domainId ?? id)
+                  : openTask({ do: "archive", place: unit }),
+              ),
+            plus,
+          ),
+        ]
+      : [];
+    const exclude = canExclude(system, kind) && !free ? [remove(t("server.exclude.menu"))] : [];
+
+    // Короткие меню срезов
+    if (detector)
+      return menuGroups(
+        links,
+        [
+          ...(canAddUnder(system, kind)
+            ? [
+                menuItem(
+                  "subdetector",
+                  t("tree.menu.subdetector"),
+                  () => read((parent) => openTask({ do: "add", parent, kinds: null })),
+                  plus,
+                ),
+              ]
+            : []),
+          ...rules,
+          ...params,
+        ],
+        [star],
+        canDelete(system, kind) ? [remove(t("tree.menu.delete"))] : [],
+      );
+    if (slice === "det" && camera) return menuGroups(links, [addDetectors], params);
+    if (slice === "det" && (domain || server || folder)) return menuGroups(links, [addDetectors], params);
+    if (slice === "arch" && (domain || server)) {
+      const own = server ? (archives?.filter((a) => a.parentId === id) ?? []) : [];
+      const [only] = own;
+      return menuGroups(links, newArchive, params, [
+        ...(own.length === 1 && only
+          ? [
+              menuItem(
+                "delete",
+                t("tree.menu.deleteArchive", { name: only.name }),
+                () => openTask({ do: "remove", ids: [only.uid] }),
+                danger,
+              ),
+            ]
+          : []),
+        ...exclude,
+      ]);
+    }
+
+    const { rows, fold } = tasks.getState();
+    const row = rows.find((r) => r.type === "node" && r.node.id === id && r.expandable);
+    const collapse = row
+      ? [
+          menuItem("collapse", t("tree.menu.collapse"), () => {
+            for (const r of [row, ...rowsInside(rows, row)]) if (r.type === "node" && r.open) fold(r, false);
+          }),
+        ]
+      : [];
+
+    const devices = free ? null : placeFor(system, { uid: id, kind, domainId });
+    const others = free ? [] : otherGroups(system, { kind });
+    const services = others.find((g) => g.id === "service")?.kinds;
+    const acs = otherGroups(system, {
+      kind: [...system.kinds.keys()].find((k) => isOf(system, k, "core.domain/1")) ?? "",
+    });
+    const acsKinds = acs.find((g) => g.id === "acs")?.kinds;
+    const addTo = (kinds: readonly string[], parent: string) =>
+      read((unit) => openTask({ do: "add", parent: unit, kinds }), parent);
+    const volumes = [...system.kinds.keys()].filter((k) => isOf(system, k, "vms.volume/1"));
+    const add: MenuEntry[] = [
+      ...(devices ? [menuItem("devices", t("addto.devices"), () => openAddWizard(devices), plus)] : []),
+      ...(archive && volumes.some((k) => hasAbility(system, k, "create"))
+        ? [menuItem("volume", t("tree.menu.addVolume"), () => addTo(volumes, id), plus)]
+        : []),
+      ...(domain && canAddServers(system)
+        ? [
+            menuItem("servers", t("addto.serversMenu"), () => openAddServers(id), {
+              ...plus,
+              hint: serversReason(id) ?? undefined,
+            }),
+          ]
+        : []),
+      ...(domain && canAddFolder(system)
+        ? [menuItem("newFolder", t("tree.menu.newFolder"), () => void newFolder(null, id), plus)]
+        : []),
+      ...(server && !free && services
+        ? [menuItem("service", t("tree.menu.addService"), () => addTo(services, id), plus)]
+        : []),
+      ...(domain || archive || (server && !free) ? newArchive : []),
+      ...(folder && canAddFolder(system) && domainId
+        ? [menuItem("newFolder", t("tree.menu.newSubfolder"), () => void newFolder(id, domainId), plus)]
+        : []),
+      ...(isMovableFolder(system, kind)
+        ? [
+            menuItem(
+              "moveFolder",
+              t("tree.menu.moveFolder"),
+              () => openTask({ do: "folder", task: { ids: [id], how: "move" } }),
+              { icon: "folder" },
+            ),
+          ]
+        : []),
+      ...(acsKinds && domainId && (camera || ["acfa", "acfa_lock", "ipsrv"].includes(kind))
+        ? [menuItem("acs", t("tree.menu.addAcs"), () => addTo(acsKinds, domainId), plus)]
+        : []),
+      ...(camera && takesDetectors(system, kind) ? [addDetectors] : []),
+    ];
+
+    const foldered = inFolders(system, kind) && domainId !== null;
+    const toFolder = (how: "move" | "add", label: string) =>
+      menuItem(how, label, () => openTask({ do: "folder", task: { ids: [id], how } }), { icon: "folder" });
+    const why = !system.can("patchUnit")
+      ? t("tree.menu.noPatch")
+      : canRename(system, cached ?? { kind })
+        ? undefined
+        : t(cached?.writable ? "tree.menu.noRename" : "tree.menu.noRenameKind");
+    const whyShort =
+      !system.can("patchUnit") || !cached?.writable
+        ? why
+        : cached.writable.includes("short") || cached.writable.includes("properties.short")
+          ? undefined
+          : t("problem.NOT_SUPPORTED.short");
+    const named = !is("vms.volume/1");
+    const edit: MenuEntry[] = [
+      ...(clip.movable(kind) && (foldered || folder)
+        ? [menuItem("cut", t("tree.menu.cut"), () => clip.cut([id]), { icon: "scissors", keys: "Ctrl+X" })]
+        : []),
+      ...(clip.ids.length
+        ? [
+            menuItem("paste", t("tree.menu.paste"), () => clip.paste(id), {
+              icon: "clipboard-list",
+              keys: "Ctrl+V",
+              why: clip.target({ id, kind }) ? undefined : t("tree.menu.onlyFolder"),
+            }),
+          ]
+        : []),
+      ...(foldered ? [toFolder("move", t("tree.menu.move")), toFolder("add", t("tree.menu.addTo"))] : []),
+      ...(named && !free
+        ? [menuItem("rename", t("tree.menu.rename"), () => renameInTree({ id, field: "name" }), { why })]
+        : []),
+      ...(named && !free && !domain && !server && !folder && !archive
+        ? [menuItem("short", t("tree.menu.renameShort"), () => renameInTree({ id, field: "short" }), { why: whyShort })]
+        : []),
+      ...(camera && system.can("createOperation")
+        ? [menuItem("copy", t("tree.menu.copySettings"), () => ask("copy"), { icon: "square-check" })]
+        : []),
+      ...params,
+      ...rules,
+      star,
+    ];
+
+    const del: MenuEntry[] = [
+      ...exclude,
+      ...(folder
+        ? [
+            menuItem(
+              "clear",
+              t("tree.menu.clearFolder"),
+              () => openTask({ do: "clear", folder: { uid: id, name } }),
+              danger,
+            ),
+          ]
+        : []),
+      ...(canDeleteDomain(system, kind) ? [remove(t("domain.delete"))] : []),
+      ...(canDelete(system, kind)
+        ? [
+            remove(
+              t(
+                folder
+                  ? "tree.menu.deleteFolder"
+                  : archive
+                    ? "tree.menu.deleteStorage"
+                    : is("vms.volume/1")
+                      ? "tree.menu.deleteVolume"
+                      : "tree.menu.deleteOne",
+              ),
+            ),
+          ]
+        : []),
+    ];
+    return menuGroups(links, collapse, add, edit, del);
+  };
+}

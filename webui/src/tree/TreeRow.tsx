@@ -1,6 +1,7 @@
-import { memo, useEffect, type CSSProperties, type MouseEvent } from "react";
+import { memo, useEffect, useState, type CSSProperties, type MouseEvent } from "react";
 import { usePending } from "../core/deletion/deletion";
-import { useDrafts } from "../core/draft/drafts";
+import { drafts, useDrafts } from "../core/draft/drafts";
+import { useFavorites } from "../core/favorites";
 import { useT } from "../core/i18n/I18n";
 import { isOf } from "../core/kinds/abilities";
 import { archiveIcon } from "../core/kinds/archiveIcon";
@@ -12,12 +13,12 @@ import { kindIcon } from "../ui/kindIcon";
 import { Marked } from "../ui/Marked";
 import { useTreeFilter } from "./filter";
 import { RenameField } from "./RenameField";
-import { useCut } from "./rowMenu";
-import { nodeStatus, nodeTitle, type Fault } from "./nodeStatus";
+import { useCut } from "./cutPaste";
+import { nodeStatus, nodeTitle, shortOf, type Fault } from "./nodeStatus";
 import type { Mark } from "./marks";
 import type { MoreRow, NodeRow, Row } from "./rows";
 
-export type Part = "toggle" | "check" | "row";
+export type Part = "toggle" | "check" | "row" | "menu" | "star";
 interface Props {
   row: Row;
   id: string;
@@ -29,7 +30,8 @@ interface Props {
   held: boolean;
   /** Имя — жирным */
   strong: boolean;
-  /** Имя правят в строке */
+  /** Что правят в строке */
+  renaming: "name" | "short" | null;
   onRename?: ((name: string | null) => void) | undefined;
 }
 
@@ -43,11 +45,23 @@ export const TreeRow = memo(function TreeRow({
   onMore,
   held,
   strong,
+  renaming,
   onRename,
 }: Props) {
   const t = useT();
   if (row.type === "node")
-    return <Node row={row} id={id} current={current} mark={mark} onPart={onPart} strong={strong} onRename={onRename} />;
+    return (
+      <Node
+        row={row}
+        id={id}
+        current={current}
+        mark={mark}
+        onPart={onPart}
+        strong={strong}
+        renaming={renaming}
+        onRename={onRename}
+      />
+    );
   if (row.type === "more") return <More row={row} held={held} onMore={onMore} />;
   if (row.type === "caption")
     return (
@@ -82,6 +96,7 @@ function Node({
   mark,
   onPart,
   strong,
+  renaming,
   onRename,
 }: Omit<Props, "row" | "onMore" | "held"> & { row: NodeRow }) {
   const { node, level, expandable, open, hollow, count, label } = row;
@@ -89,17 +104,24 @@ function Node({
   const isDetector = isOf(system, node.kind, "vms.detector/1");
   const t = useT();
   const q = useTreeFilter((s) => s.q);
-  const draftName = useDrafts((s) => {
-    const edit = s.drafts[node.id]?.edits.find((e) => e.path[0] === "name");
+  const [under, setUnder] = useState(false);
+  const starred = useFavorites().some((f) => f.id === node.id);
+  const draftOf = (field: string) => (s: ReturnType<typeof drafts.getState>) => {
+    const edit = s.drafts[node.id]?.edits.find((e) => e.path.at(-1) === field && e.path.length < 3);
     return typeof edit?.value === "string" ? edit.value : undefined;
-  });
+  };
+  const draftName = useDrafts(draftOf("name"));
+  const draftShort = useDrafts(draftOf("short"));
+  const short = draftShort ?? shortOf(node);
   const edited = useDrafts((s) => node.id in s.drafts);
   const pending = usePending(node.id);
   const busy = useQueue((s) => busyOf(s.job).has(node.id));
   const cut = useCut().includes(node.id);
   const status = nodeStatus(node);
   const { off } = status;
+  const named = { ...node, ...(draftName !== undefined && { name: draftName }) };
   const place = node.group === true || status.lost !== null || !node.unit?.brief;
+  const inPlan = draftName !== undefined || draftShort !== undefined;
   const cls = [
     "n",
     place && "srv",
@@ -108,6 +130,7 @@ function Node({
     current && "on",
     mark === "on" && "mark",
     busy && "busy",
+    onRename && "renaming",
     hollow && "n-slice-empty",
     (off || pending || cut) && "off",
   ];
@@ -124,6 +147,8 @@ function Node({
       onClick={(e) => {
         onPart(row, "row", e);
       }}
+      onMouseEnter={() => setUnder(true)}
+      onMouseLeave={() => setUnder(false)}
     >
       <span
         className="tw"
@@ -137,14 +162,15 @@ function Node({
       </span>
       {node.kind !== "svcs" && <Check row={row} mark={mark} onPart={onPart} />}
       {node.kind !== "detkind" && <KindMark row={row} lost={status.lost} />}
-      <span className="nm" style={strong ? STRONG : undefined}>
+      <span className="nm" style={strong ? STRONG : undefined} title={label || onRename ? undefined : rowTip(row, t)}>
         {onRename ? (
-          <RenameField name={draftName ?? node.name} onDone={onRename} />
-        ) : (
-          <Marked
-            text={label?.name ?? nodeTitle(draftName === undefined ? node : { ...node, name: draftName })}
-            q={q}
+          <RenameField
+            name={renaming === "short" ? short : named.name}
+            mayBeEmpty={renaming === "short"}
+            onDone={onRename}
           />
+        ) : (
+          <Name text={label?.name ?? nodeTitle(named, short)} server={inPlan ? nodeTitle(node) : null} q={q} />
         )}
         {label?.also !== undefined && (
           <span className="dl-nm-cam">
@@ -160,7 +186,6 @@ function Node({
         </span>
       ) : null}
       <span className="n-meta">
-        <span className="n-cnt">{(!open || node.kind === "detkind") && !isDetector && count ? count : null}</span>
         {pending && <span className="sub">{t("delete.row", { n: Math.ceil(pending.leftMs / 1000) })}</span>}
         {busy && <span className="busy-chip">{t("tree.busy")}</span>}
         {edited && !pending && (
@@ -174,9 +199,86 @@ function Node({
         ) : (
           <span className="n-tail">{status.mark && <License />}</span>
         )}
+        <RowButtons row={row} under={under} starred={starred} onPart={onPart} />
       </span>
     </div>
   );
+}
+
+/** Имя; непримененное — курсивом. */
+function Name({ text, server, q }: { text: string; server: string | null; q: string }) {
+  const t = useT();
+  if (server === null) return <Marked text={text} q={q} />;
+  return (
+    <i className="nm-draft" title={t("tree.nameInPlan", { name: server })}>
+      <Marked text={text} q={q} />
+    </i>
+  );
+}
+
+/** Звезда и «⋮» — у строки под мышью; звезда избранного видна всегда. */
+function RowButtons({
+  row,
+  under,
+  starred,
+  onPart,
+}: Pick<Props, "onPart"> & { row: NodeRow; under: boolean; starred: boolean }) {
+  const t = useT();
+  const own = row.node.group !== true;
+  return (
+    <>
+      {own && (under || starred) ? (
+        <button
+          type="button"
+          className={starred ? "n-fav on" : "n-fav"}
+          tabIndex={-1}
+          aria-pressed={starred}
+          aria-label={t(starred ? "tree.menu.unstar" : "tree.menu.star")}
+          title={t(starred ? "tree.menu.unstar" : "tree.menu.star")}
+          onClick={(e) => {
+            e.stopPropagation();
+            onPart(row, "star", e);
+          }}
+        >
+          <Icon name="star" filled={starred} />
+        </button>
+      ) : (
+        <span className="n-fav" aria-hidden="true" />
+      )}
+      {own && under ? (
+        <button
+          type="button"
+          className="n-menu ta-in"
+          tabIndex={-1}
+          aria-haspopup="menu"
+          aria-label={t("tree.actions")}
+          title={t("tree.actions")}
+          onClick={(e) => {
+            e.stopPropagation();
+            onPart(row, "menu", e);
+          }}
+        >
+          <Icon name="ellipsis-vertical" size={16} />
+        </button>
+      ) : (
+        <span className="n-menu" aria-hidden="true" />
+      )}
+    </>
+  );
+}
+
+/** Подсказка имени: чего в строке не видно. */
+function rowTip({ node, count }: NodeRow, t: ReturnType<typeof useT>): string {
+  const ip = node.unit?.brief?.["ip"];
+  const { mark } = nodeStatus(node);
+  return [
+    nodeTitle(node),
+    typeof ip === "string" && ip ? `IP ${ip}` : "",
+    mark ? t(mark === "license" ? "tree.license" : `tree.tip.${mark}`) : "",
+    count ? t("tree.tip.inside", { n: count }) : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 function Check({ row, mark, onPart }: Pick<Props, "mark" | "onPart"> & { row: NodeRow }) {

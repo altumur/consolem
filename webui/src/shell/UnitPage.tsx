@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { getTreePaths } from "../core/api/gen/contract";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import { ApiError } from "../core/api/problem";
 import { dropDraft, useDrafts } from "../core/draft/drafts";
@@ -20,10 +19,8 @@ import { usePage } from "../subsystem/usePage";
 import { AddButton } from "../tree/AddButton";
 import { StarButton, UnitMenu } from "../tree/UnitMenu";
 import { Button } from "../ui/Button";
-import { Icon } from "../ui/Icon";
-import { kindIcon } from "../ui/kindIcon";
-import { Menu } from "../ui/Menu";
 import { CardError } from "./CardError";
+import { Crumbs, UpButton } from "./Crumbs";
 import { cardFor } from "./cardFor";
 import { CARDS } from "./cards";
 import { FullScreenButton } from "./fullScreen";
@@ -84,10 +81,11 @@ function UnitView({ unit }: { unit: Unit }) {
     <>
       <div className="hd">
         <div className="hd-act">
+          <UpButton unit={unit} />
           <Crumbs unit={unit} />
-          {!card?.ownAdd && <AddButton unit={unit} />}
+          <AddButton unit={unit} />
           {HeadActions && <HeadActions unit={unit} />}
-          <UnitMenu unit={unit} extra={all.menu} />
+          <UnitMenu unit={unit} />
           <StarButton unit={unit} />
           <FullScreenButton />
         </div>
@@ -129,71 +127,6 @@ function UnitView({ unit }: { unit: Unit }) {
       </div>
       <CardFoot uid={unit.uid} />
     </>
-  );
-}
-
-/** Путь к объекту по раскладке папок, а без неё — по первой. */
-function Crumbs({ unit }: { unit: Unit }) {
-  const t = useT();
-  const { layouts, can } = useSystem();
-  const place = useNav((s) => s.place);
-  const go = useNav((s) => s.go);
-  const layout = layouts[0]?.id ?? "";
-  const path = useQuery({
-    queryKey: ["path", layout, unit.uid],
-    enabled: layout !== "" && can("getTreePaths"),
-    staleTime: 60_000,
-    queryFn: () => getTreePaths({ layout, ids: unit.uid }),
-  });
-  const chain = (path.data?.items[0]?.chains[0] ?? []).slice(0, -1);
-  const open = (node: string) => go({ ...place, app: "hw", node, tab: "gen" }, { link: true });
-  // Длинный путь: первый и последний шаг, середина — под «…»
-  const hidden = chain.length > 2 ? chain.slice(1, -1) : [];
-  const crumb = ({ id, name }: { id: string; name: string }) => (
-    <span className="cr-it" key={id}>
-      <button type="button" className="cr-link" onClick={() => open(id)}>
-        {name}
-      </button>
-      <span className="cr-sep">/</span>
-    </span>
-  );
-  if (!chain.length) return <UnitTitle unit={unit} />;
-  return (
-    <nav className="cr hd-cr" aria-label={t("card.crumbs")}>
-      {chain.slice(0, 1).map(crumb)}
-      {hidden.length > 0 && (
-        <span className="cr-it cr-more">
-          <Menu
-            button={
-              <button type="button" className="cr-link cr-dots" aria-label={t("card.crumbsMore")}>
-                …
-              </button>
-            }
-            items={hidden.map(({ id, name }) => ({ id, label: name, onPick: () => open(id) }))}
-          />
-          <span className="cr-sep">/</span>
-        </span>
-      )}
-      {chain.slice(1).slice(-1).map(crumb)}
-      <span className="cr-it cr-last" title={unit.name}>
-        <span className="cr-cur">{unit.name}</span>
-      </span>
-    </nav>
-  );
-}
-
-/** Объект верхнего уровня: вместо пути — имя крупно. */
-function UnitTitle({ unit: { name, kind } }: { unit: Unit }) {
-  const { kinds } = useSystem();
-  const code = kinds.get(kind)?.icon ?? kind;
-  const icon = kindIcon(code);
-  return (
-    <h1 className="hd-ti">
-      <span className="hd-ic">
-        <span className={`ici ici-${code}`}>{icon && <Icon name={icon} />}</span>
-      </span>
-      {name}
-    </h1>
   );
 }
 

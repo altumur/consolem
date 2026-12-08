@@ -13,6 +13,7 @@ import { SessionClosed } from "../tree/servers/SessionClosed";
 import { useDetectorScope } from "../tree/detectors/useDetectorScope";
 import { useSelectionShown } from "../tree/selection";
 import { Tree } from "../tree/Tree";
+import { UnitDialogs } from "../tree/UnitDialogs";
 import { LongSelects } from "../ui/LongSelect";
 import { Splitter } from "../ui/Splitter";
 import { Tips } from "../ui/Tips";
@@ -108,6 +109,7 @@ export function Console() {
       <Dock rules={RULE_PARTS} onPlan={() => setPlan(true)} />
       {plan && <PlanDialog onClose={() => setPlan(false)} />}
       <SessionClosed />
+      <UnitDialogs />
       <Wizards />
       {apps.map(({ id }) => {
         const Background = SECTIONS[id]?.Background;

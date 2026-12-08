@@ -15,8 +15,6 @@ export interface ProfileCard {
   Card: ComponentType<{ unit: Unit; tab: string }>;
   /** Кнопки в шапке объекта */
   HeadActions?: ComponentType<{ unit: Unit }>;
-  /** Карточка создаёт содержимое сама: «Добавить» в шапке не нужна */
-  ownAdd?: true;
   /** Значения свойств в плане, которые по схеме не прочитать */
   planValues?: Readonly<Record<string, ComponentType<{ value: unknown }>>>;
   /** Под таблицей плана: чем грозят правки объекта */

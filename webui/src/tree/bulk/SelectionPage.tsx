@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
 import { hasAbility, isOf } from "../../core/kinds/abilities";
@@ -42,6 +42,21 @@ export function SelectionPage({ fullScreen }: { fullScreen: ReactNode }) {
   const lost = targets.filter((u) => offline.has(String(u.properties["serverId"])));
   const props = { units: targets, items: items.filter((i) => uids.includes(i.node.id)), world };
   const enable = (on: boolean) => setPlan({ ...NO_CHANGE, values: { enabled: on } });
+  const asked = useBulk((b) => b.ask);
+  const ready = asked !== null && units.length > 0;
+  // Просьба из меню дерева: план открыт, пока она не выполнена
+  const shownPlan = ready && asked !== "csv" ? { ...NO_CHANGE, values: { enabled: asked === "on" } } : plan;
+  const closePlan = () => {
+    bulk.setState({ ask: null });
+    setPlan(null);
+  };
+  const csv = useEffectEvent(() => {
+    bulk.setState({ ask: null });
+    more.save();
+  });
+  useEffect(() => {
+    if (ready && asked === "csv") csv();
+  }, [ready, asked]);
   const detect = () => {
     openDetectorWizard(null);
     editWizard(() => ({ cameras: uids }));
@@ -125,15 +140,15 @@ export function SelectionPage({ fullScreen }: { fullScreen: ReactNode }) {
         <Members items={items} />
       </div>
       {write && <Foot n={planOf(targets, change, world).targets.length} onPlan={() => setPlan(change)} />}
-      {plan && (
+      {shownPlan && (
         <BulkPlanDialog
           units={targets}
-          change={plan}
+          change={shownPlan}
           world={world}
-          onClose={() => setPlan(null)}
+          onClose={closePlan}
           onDone={() => {
-            setPlan(null);
-            if (plan === change) resetChange();
+            closePlan();
+            if (shownPlan === change) resetChange();
           }}
         />
       )}

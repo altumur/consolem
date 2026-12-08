@@ -123,7 +123,7 @@ export function useMore(selected: Selected, world: World, plan: (change: Change)
       {open === "remove" && <RemoveDialog ids={units.map((u) => u.uid)} onClose={close} />}
     </>
   );
-  return { items, dialogs };
+  return { items, dialogs, save };
 }
 
 /** Выборка файлом CSV. */

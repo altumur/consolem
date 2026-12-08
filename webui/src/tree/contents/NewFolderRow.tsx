@@ -10,7 +10,7 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { Icon } from "../../ui/Icon";
 import { toast } from "../../ui/toasts";
 
-const folderKind = ({ kinds }: System) =>
+export const folderKind = ({ kinds }: System) =>
   [...kinds.values()].find((k) => k.implements?.includes("core.folder/1") && k.capabilities?.includes("create"))?.kind;
 export const canAddFolder = (system: System) => system.can("createUnits") && folderKind(system) !== undefined;
 

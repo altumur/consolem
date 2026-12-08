@@ -1,0 +1,16 @@
+import { isOf } from "../core/kinds/abilities";
+import type { System } from "../core/kinds/system";
+
+// Виды и профили, у которых своя карточка; остальные показывает форма по схеме
+const PROFILES = ["core.domain/1", "core.folder/1", "vms.server/1", "vms.archive/1", "vms.volume/1", "vms.camera/1"];
+const MORE = ["vms.detector/1", "vms.edge/1", "vms.pos/1", "vms.input/1"];
+export const SERVICES = new Set(["email", "sms", "export", "input.keyboard"]);
+const KINDS = new Set([...SERVICES, "ipsrv", "channel", "mic", "sensor", "relay", "spk", "eventsrc", "storage"]);
+const ACS = new Set(["acfa", "acfa_lock", "acfa_sensor", "acfa_fence"]);
+
+export const isHand = (system: System, kind: string) =>
+  KINDS.has(kind) || ACS.has(kind) || [...PROFILES, ...MORE].some((p) => isOf(system, kind, p));
+export const isAcsUnit = (kind: string) => ACS.has(kind);
+/** Без окна «Применить к другим»: места, хранилища, детектор. */
+export const canCopySettings = (system: System, kind: string) =>
+  ![...PROFILES.slice(0, 5), "vms.detector/1", "vms.edge/1"].some((p) => isOf(system, kind, p));
