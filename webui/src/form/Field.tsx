@@ -25,6 +25,8 @@ export interface FieldProps {
   resets?: string | undefined;
   /** Подпись вместо подписи схемы */
   label?: string | undefined;
+  /** Подсказка под полем */
+  hint?: ReactNode;
   self?: { uid: string; domainId: string | null } | null;
 }
 
@@ -52,6 +54,7 @@ export function Field(props: FieldProps) {
       {caption}
       {control}
       {notes}
+      {props.hint}
     </div>
   );
   if (readOnly) {

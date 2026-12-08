@@ -1,12 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { revertOperation } from "../core/api/gen/contract";
+import type { Unit } from "../core/api/gen/contract.schemas";
 import { checkPlan, createApply, makePlan, type Plan, type UnitPlan } from "../core/draft/apply";
 import type { PlanRow } from "../core/draft/draft";
 import { drafts, type DraftStep } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
 import { useProblemText } from "../core/i18n/useProblemText";
 import { useSystem } from "../core/kinds/SystemProvider";
+import { unitKey } from "../core/units/queries";
 import { busyOf, queue, track } from "../core/ops/queue";
 import { asFields, type FieldSchema } from "../form/schema";
 import { useNames } from "../form/RefField";
@@ -108,6 +110,10 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
 
   const units = plan?.units ?? [];
   const steps = plan?.steps ?? [];
+  const byStepsOnly = [...new Set(steps.map((s) => s.owner))]
+    .filter((uid) => !units.some((u) => u.unit.uid === uid))
+    .flatMap((uid) => client.getQueryData<Unit>(unitKey(uid)) ?? [])
+    .map((unit): UnitPlan => ({ unit, rows: [] }));
   const total = units.reduce((sum, u) => sum + u.rows.length, steps.length);
   return (
     <Dialog
@@ -128,7 +134,7 @@ export function PlanDialog({ onClose }: { onClose: () => void }) {
       ) : total ? (
         <>
           <PlanTable units={units} steps={steps} />
-          {units.map(({ unit, rows }) => {
+          {[...units, ...byStepsOnly].map(({ unit, rows }) => {
             const Note = cardFor(system, unit, CARDS)?.PlanNote;
             return Note && <Note key={unit.uid} unit={unit} rows={rows} />;
           })}

@@ -1,5 +1,6 @@
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import type { Draft } from "../../../core/draft/draft";
+import type { DraftStep } from "../../../core/draft/drafts";
 
 interface Web {
   enabled: boolean;
@@ -38,7 +39,13 @@ export function webOf(unit: Unit, draft?: Draft): Web {
 export const lastEdit = (draft: Draft | undefined) => edits(draft).at(-1)?.path[2];
 
 export const certificateOf = ({ status }: Unit) => status?.observed?.["webCertificate"] ?? null;
-export const hasHttps = (unit: Unit) => certificateOf(unit) !== null;
+/** Шаг черновика с сертификатом и команды сервера */
+export const CERT = "webcert";
+export const SET = "webcert.set";
+export const REMOVE = "webcert.remove";
+/** Работает ли HTTPS; step — сертификат, который ждёт «Применить». */
+export const hasHttps = (unit: Unit, step?: DraftStep) =>
+  step ? step.item.action === SET : certificateOf(unit) !== null;
 interface Reserved {
   from: number;
   to: number;

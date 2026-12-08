@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { createOperation, getUnit, patchUnit, validateUnits } from "../api/gen/contract";
+import { createOperation, getUnit, patchUnit, runUnitAction, validateUnits } from "../api/gen/contract";
 import type { Operation, OperationItem, OperationRequest, Unit } from "../api/gen/contract.schemas";
 import { createAction } from "../api/action";
 import { ApiError } from "../api/problem";
@@ -88,8 +88,17 @@ export function createApply(client: QueryClient, { can, feature }: Pick<System, 
   // Камера стала писать по движению — правило записи заводит сервер
   const params = feature("autoRules") ? { autoRules: true } : undefined;
   const run = createAction<OperationRequest, Operation>((body) => createOperation(body, params));
-  return async ({ units, steps }: Pick<Plan, "units" | "steps">, title: string): Promise<Outcome> => {
+  return async ({ units, steps: all }: Pick<Plan, "units" | "steps">, title: string): Promise<Outcome> => {
     const out: Outcome = { ok: [], failed: [], steps: [], operationId: null };
+    for (const step of all.filter((s) => s.alone)) {
+      const { uid, action = "", params = {} } = step.item;
+      await runUnitAction(uid, action, { idempotencyKey: crypto.randomUUID(), params });
+      dropSteps([step]);
+      out.steps.push({ owner: step.owner, step: step.step, state: "ok" });
+      void client.invalidateQueries({ queryKey: unitKey(uid) });
+    }
+    const steps = all.filter((s) => !s.alone);
+    if (!units.length && !steps.length) return out;
     const settle = (at: UnitPlan, error: unknown) => {
       if (error === null) {
         dropEdits(at.unit.uid);

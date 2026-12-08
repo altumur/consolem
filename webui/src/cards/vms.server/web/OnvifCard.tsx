@@ -43,7 +43,9 @@ export function OnvifCard({ unit }: { unit: Unit }) {
           {typeof drivers === "string" && (
             <li className={enough ? "ok" : "bad"}>
               <Icon name={enough ? "circle-check" : "circle-x"} />{" "}
-              <span>{t("web.onvifDrivers", { version: drivers })}</span>
+              <span>
+                {t("web.onvifDrivers")} <b>{drivers}</b>.
+              </span>
             </li>
           )}
           <li>

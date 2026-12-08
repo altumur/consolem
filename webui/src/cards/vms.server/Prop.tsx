@@ -13,7 +13,7 @@ interface Props {
   /** Внутри свойства-объекта */
   within?: string;
   locked?: boolean;
-  label?: string;
+  label?: string | undefined;
   children?: ReactNode;
 }
 /** Поле сервера, без звёздочки обязательного; нет его в описании вида — нет и поля. children — подсказка под полем. */
@@ -25,7 +25,7 @@ export function Prop({ unit, name, within, locked = false, label, children }: Pr
   const schema = parent?.properties?.[name];
   if (!parent || !schema) return null;
   const path = ["properties", ...(within === undefined ? [] : [within]), name];
-  const field = (
+  return (
     <UnitField
       unit={unit}
       parent={{ ...parent, required: [] }}
@@ -33,14 +33,7 @@ export function Prop({ unit, name, within, locked = false, label, children }: Pr
       schema={schema}
       locked={locked || noRight}
       label={label}
+      hint={children}
     />
-  );
-  return children === undefined ? (
-    field
-  ) : (
-    <div>
-      {field}
-      {children}
-    </div>
   );
 }

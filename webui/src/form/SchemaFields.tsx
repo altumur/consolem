@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { ProblemError, Unit } from "../core/api/gen/contract.schemas";
 import { shown, type Path } from "../core/draft/draft";
 import { covers, editUnit, useDrafts } from "../core/draft/drafts";
@@ -30,7 +31,10 @@ export function UnitField({
   schema,
   locked,
   label,
+  hint,
 }: {
+  /** Подсказка под полем */
+  hint?: ReactNode;
   label?: string | undefined;
   unit: Unit;
   parent: FieldSchema;
@@ -65,6 +69,7 @@ export function UnitField({
     <Field
       name={name}
       label={label}
+      hint={hint}
       schema={schema}
       value={value === undefined && byDefault ? schema.default : value}
       readOnly={locked || isReadOnly(schema) || (unit.writable !== undefined && !unit.writable.includes(top))}
