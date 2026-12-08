@@ -263,7 +263,9 @@ function schWhenText(t){
 const RULE_SRV_STATUS={watching:"следит за событиями",refused:"отказано",unfit:"не годится",unchecked:"не проверено",off:"выключено режимом"};
 function ruleSrvStatusHtml(r){
   const s=r.status;if(!s||s.state==="off")return"";   // «выключено режимом» уже сказано полосой «Сейчас не действует»
-  return`<p class="sub" data-rule-status="${escHtml(s.state)}">${i18n("Сервер")}: ${i18n(RULE_SRV_STATUS[s.state]||s.state)}${s.reason?` — ${escHtml(s.reason)}`:""}</p>`;
+  // «Не проверено» говорит, что делать: правило работает, сервер проверит устройства на связи (Rule.status в контракте)
+  const todo=s.state==="unchecked"?` ${i18n("Правило работает. Сервер проверит устройства, когда связь с ними появится. Если устройство больше не нужно, уберите его из правила.")}`:"";
+  return`<p class="sub" data-rule-status="${escHtml(s.state)}">${i18n("Сервер")}: ${i18n(RULE_SRV_STATUS[s.state]||s.state)}${s.reason?` — ${escHtml(s.reason)}.`:""}${escHtml(todo)}</p>`;
 }
 function ruleStatusBand(r){
   const m=ruleMuteNow(r),w=ruleMaintNow(r),parts=[];
@@ -1412,7 +1414,7 @@ function ruleRunnersHtml(r){
 }
 // Переход в «Права» на роль: к исключению для правила, если оно задано, иначе к праву по умолчанию; место подсвечивается.
 function ruleGoRole(rid,k){
-  if(ruleGuard(()=>ruleGoRole(rid,k)))return;
+  if(ruleGuard(()=>ruleGoRole(rid,k),undefined,true))return;
   if(k==="obj")accJumpObj(rid,"macro:"+rule,(domains[0]||{}).id);else accJumpDef(rid,"macro");
 }
 

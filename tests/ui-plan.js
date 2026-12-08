@@ -1225,16 +1225,18 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(wizd === otherWiz && wizd.mode !== "device-add", "счётчик за другим окном мастер не подменяет");
   closeWizard();
 
-  // Счётчик: черновик правила спрашивает первым, после ответа план всё равно открывается
+  // Счётчик: черновик правила при уходе из «Автоматизации» остаётся без вопроса (решение владельца макета 2026-12-08),
+  // план открывается сразу
   goApp("rules");
   await until(() => rules.length > 0);
   ruleOpen(rules[0].id);
   ruleEdit((x) => { x.name += " черновик"; });
+  const draftId = rules[0].id;
   hdPlan.click();
-  ok(app === "rules" && document.getElementById("confirm").classList.contains("open") && !planInDrawer(), "счётчик: с черновиком правила сначала вопрос");
-  await confirmWith();
-  ok(app === "hw" && planInDrawer() && document.querySelectorAll("#planPanel .plan-row").length === 1, "счётчик: после ответа план открыт — " + app);
+  ok(app === "hw" && !document.getElementById("confirm").classList.contains("open") && planInDrawer() && document.querySelectorAll("#planPanel .plan-row").length === 1, "счётчик: с черновиком правила план открыт сразу, без вопроса — " + app);
+  ok(ruleDraft && ruleDraft.id === draftId, "черновик правила остался");
   closeWizard();
+  ruleRestore();
 
   // Карточка найденного устройства: перерисовка под планом не сбрасывает его форму, после закрытия «В план» на карточке работает
   planClear();
