@@ -126,7 +126,7 @@ test("мастер на большой системе: камеры читает
     if (r.url().includes("/units?")) asked.push(new URL(r.url()));
   });
   await page.getByRole("button", { name: "Детекторы", exact: true }).click();
-  await page.getByRole("button", { name: "Добавить детекторы" }).click();
+  await page.getByRole("button", { name: "Добавить детекторы" }).first().click();
   await page.getByRole("radio", { name: "Движение", exact: true }).check();
   await next(page);
   await expect(page.getByText("Консоль показывает не все камеры")).toBeVisible();

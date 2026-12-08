@@ -33,13 +33,6 @@ export const kindsOfView = ({ kinds }: Pick<System, "kinds">, view: string) =>
     .map((k) => k.kind)
     .join(",") || NO_KINDS;
 
-/** Объекты по uid; за раз сервер отдаёт не больше max (limits.idsMax). */
-export async function unitsByIds(ids: readonly string[], max: number): Promise<Unit[]> {
-  const parts: string[] = [];
-  for (let i = 0; i < ids.length; i += max) parts.push(ids.slice(i, i + max).join(","));
-  return (await Promise.all(parts.map((part) => listUnits({ ids: part, limit: max })))).flatMap((page) => page.items);
-}
-
 /** Начало отбора: не больше max объектов. Пришёл ещё один — это не все, дальше ищет сервер. */
 export const firstUnitsQuery = (params: ListUnitsParams, max: number) =>
   queryOptions({
