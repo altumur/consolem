@@ -12,6 +12,8 @@ export interface EditSection extends Omit<Section, "body"> {
   edits?: readonly Path[];
   /** Места правок в объектах под этим: «Отменить» вернёт и их */
   kids?: readonly { unit: Unit; path: Path }[];
+  /** Запомнить правки не в черновике объекта; ответ вернёт их по «Отменить» */
+  keep?: () => () => void;
   /** Раздел в правке не теряет «6 параметров» в оглавлении */
   keepSum?: boolean;
   /** Правку начинает body, а не «Изменить» в заголовке */
@@ -19,22 +21,28 @@ export interface EditSection extends Omit<Section, "body"> {
   body: ReactNode | ((editing: boolean, edit: () => void) => ReactNode);
 }
 
+interface Start {
+  now: readonly unknown[];
+  back: (() => void) | undefined;
+}
 /** Разделы карточки: значения текстом, поля — по «Изменить». Правка идёт в общий черновик. */
 export function EditSections({ unit, page, items }: { unit: Unit; page: string; items: EditSection[] }) {
   const t = useT();
   const { can } = useSystem();
   // Раздел в правке → значения, с которых её начали
-  const [open, setOpen] = useState<ReadonlyMap<string, readonly unknown[]>>(new Map());
+  const [open, setOpen] = useState<ReadonlyMap<string, Start>>(new Map());
   const close = (id: string) => setOpen((was) => new Map([...was].filter(([key]) => key !== id)));
   const placesOf = ({ edits = [], kids = [] }: EditSection) => [...edits.map((path) => ({ unit, path })), ...kids];
   const start = (s: EditSection) => {
     const all = drafts.getState().drafts;
     const now = placesOf(s).map((at) => shown(at.unit, all[at.unit.uid], at.path));
-    setOpen((was) => new Map(was).set(s.id, now));
+    const back = s.keep?.();
+    setOpen((was) => new Map(was).set(s.id, { now, back }));
   };
   const cancel = (s: EditSection) => {
-    const was = open.get(s.id) ?? [];
-    placesOf(s).forEach((at, i) => editUnit(at.unit, at.path, was[i]));
+    const was = open.get(s.id);
+    placesOf(s).forEach((at, i) => editUnit(at.unit, at.path, was?.now[i]));
+    was?.back?.();
     close(s.id);
   };
   return (

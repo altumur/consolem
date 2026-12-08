@@ -1393,6 +1393,15 @@
   margin-left: 0;
   margin-right: auto;
 }
+:where([dir="rtl"]) .dw-rod-r>.dw-in {
+  margin-left: 0;
+  margin-right: auto;
+}
+:where([dir="rtl"]) .dw-pc-k::before,
+:where([dir="rtl"]) .dw-wl-sw {
+  margin-right: 0;
+  margin-left: 6px;
+}
 :where([dir="rtl"]) .pm-frame-t {
   left: auto;
   right: 8px;

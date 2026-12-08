@@ -10,7 +10,7 @@ import { Confirm } from "../../../ui/Confirm";
 import { toast } from "../../../ui/toasts";
 import { HoldDialog } from "./HoldDialog";
 import { HoldWarnings } from "./HoldWarnings";
-import { useTime } from "./time";
+import { useTime } from "../../../form/frame/time";
 import type { Timeline } from "./useTimeline";
 
 const holdsKey = (uid: string) => ["holds", uid];

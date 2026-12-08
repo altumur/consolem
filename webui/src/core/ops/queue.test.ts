@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 import type { Operation } from "../api/gen/contract.schemas";
 import { dismiss, queue, track } from "./queue";
 
-const op = (state: string, done = 0) => ({ id: "o1", state, done, total: 2 }) as Operation;
+const op = (state: string, done = 0) => ({ id: "o1", state, done, total: 2, items: [] as unknown[] }) as Operation;
 
 test("мгновенную операцию не показывает, долгую показывает до конца", async () => {
   await track("A", op("done", 2));

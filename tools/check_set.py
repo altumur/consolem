@@ -509,7 +509,7 @@ PLAIN_SCRIPTS = {
     "assets/tour.js": "учебный режим: подменяет хранилище и сервер до модулей",
     "assets/tour-demos.js": "темы обучения: код вне набора, через мост",
 }
-PLAIN_OK_RE = re.compile(r"^(?:api/[\w.-]+\.js|assets/i18n-en-\d+\.js)$")  # тестовый сервер и клиент API; словарь прототипа
+PLAIN_OK_RE = re.compile(r"^(?:api/[\w.-]+\.js|assets/i18n-en-\d+\.js|assets/tour-demos-\d+\.js)$")  # тестовый сервер и клиент API; словарь и темы обучения прототипа
 SRC_RE = re.compile(r"""\bsrc\s*=\s*["']?([^"'\s>]+)""", re.I)
 MARKUP_ON_RE = re.compile(r"""<[a-zA-Z][^>]*?\s(on[a-z]+)\s*=""")
 

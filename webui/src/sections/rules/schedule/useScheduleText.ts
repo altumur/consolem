@@ -5,6 +5,7 @@ import { useT } from "../../../core/i18n/I18n";
 import { useLists } from "../queries";
 
 import { addDays, DAY_MIN, dateOf, dow as dayOf, hm, iso, minuteOf, type Interval, type Span } from "./math";
+import { wallDate, wallMs, wallNow } from "../../../core/zone";
 
 type DayRule = DayGroup["rules"][number];
 // Неделя, которая начинается с понедельника и с 1-го числа: нужны только названия
@@ -20,17 +21,17 @@ export function useScheduleText() {
   const { groups } = useLists();
 
   const dow = (n: number) => word(`rules.dow.${n}`, "");
-  const dayName = (n: number) => intl.formatDate(new Date(NAMES.y, NAMES.m, n), { weekday: "long" });
+  const dayName = (n: number) => intl.formatDate(wallMs(new Date(NAMES.y, NAMES.m, n)), { weekday: "long" });
   /** «мая» */
   const monthOf = (n: number) =>
     intl
-      .formatDateToParts(new Date(NAMES.y, n - 1, 1), { day: "numeric", month: "long" })
+      .formatDateToParts(wallMs(new Date(NAMES.y, n - 1, 1)), { day: "numeric", month: "long" })
       .find((p) => p.type === "month")?.value ?? "";
   const shortDate = (d: Date) => t("rules.date.short", { d: d.getDate(), m: String(d.getMonth() + 1) });
-  const dayDate = (text: string) => intl.formatDate(dateOf(text), { day: "numeric", month: "long" });
+  const dayDate = (text: string) => intl.formatDate(wallMs(dateOf(text)), { day: "numeric", month: "long" });
   const longDate = (text: string) => {
     if (!text) return "—";
-    const parts = intl.formatDateToParts(dateOf(text), { dateStyle: "long" });
+    const parts = intl.formatDateToParts(wallMs(dateOf(text)), { dateStyle: "long" });
     // В русском после года «г.»
     return parts
       .filter((p, i) => i < parts.length - 1 || p.type !== "literal")
@@ -38,8 +39,9 @@ export function useScheduleText() {
       .join("");
   };
   /** Время и, если не сегодня, день */
-  const when = (d: Date) => {
-    const now = new Date();
+  const when = (at: Date) => {
+    const d = wallDate(at.getTime());
+    const now = wallNow();
     const time = hm(minuteOf(d));
     if (iso(d) === iso(now)) return time;
     return iso(d) === iso(addDays(now, 1)) ? t("rules.date.tomorrow", { time }) : `${time} ${shortDate(d)}`;

@@ -67,7 +67,7 @@ export function useObjectTargets(q: string, open: boolean): { recent: Target[]; 
     sub: subOf(u),
     icon: kindIcon(kinds.get(u.kind)?.icon ?? u.kind),
     go: () => {
-      go({ app: "hw", node: u.uid, tab: "gen" }, { link: true });
+      go({ app: "hw", node: u.uid }, { link: true });
     },
   }));
   return q ? { recent: [], found: targets } : { recent: targets, found: [] };

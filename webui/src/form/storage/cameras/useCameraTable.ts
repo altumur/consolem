@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createSchedule } from "../../../core/api/gen/contract";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
+import { wallNow } from "../../../core/zone";
 import { editUnit, useDrafts } from "../../../core/draft/drafts";
 import { isOf } from "../../../core/kinds/abilities";
 import { useSystem } from "../../../core/kinds/SystemProvider";
@@ -109,7 +110,7 @@ export function useCameraTable(place: Unit, targets: readonly string[], q: strin
     canNewSchedule: can("createSchedule"),
     newSchedule: async ({ unit }: CameraLine) => {
       try {
-        const made = await createSchedule(blankSchedule(t("rec.schedule.newName", { name: unit.name }), new Date()));
+        const made = await createSchedule(blankSchedule(t("rec.schedule.newName", { name: unit.name }), wallNow()));
         await client.invalidateQueries({ queryKey: schedulesQuery.queryKey });
         editUnit(unit, ["properties", "recordScheduleId"], made.id);
       } catch (e) {

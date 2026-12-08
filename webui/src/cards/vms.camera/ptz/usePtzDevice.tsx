@@ -4,21 +4,14 @@ import { editUnit, useDrafts } from "../../../core/draft/drafts";
 import { useT } from "../../../core/i18n/I18n";
 import type { EditSection } from "../../../form/EditSections";
 import { FieldList } from "../../../form/FieldList";
-import { useNames } from "../../../form/RefField";
 import type { FieldSchema } from "../../../form/schema";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { PtzDeviceFields } from "./PtzDeviceFields";
+import { asPort, portKey, usePorts } from "./usePorts";
 
 const prop = (...path: string[]) => ["properties", ...path];
-const PATHS = [
-  prop("ptzEnabled"),
-  prop("ptzSource"),
-  prop("ptzPort", "unitId"),
-  prop("ptzPort", "port"),
-  prop("ptzProtocol"),
-  prop("ptzAddress"),
-];
+const PATHS = [prop("ptzEnabled"), prop("ptzSource"), prop("ptzPort"), prop("ptzProtocol"), prop("ptzAddress")];
 
 /** Раздел «Поворотное устройство»; null — сервер его не знает. */
 export function usePtzDevice(unit: Unit, schema: FieldSchema): EditSection | null {
@@ -29,17 +22,16 @@ export function usePtzDevice(unit: Unit, schema: FieldSchema): EditSection | nul
     const v = get(...path);
     return typeof v === "string" || typeof v === "number" ? String(v) : "";
   };
-  const owner = text("ptzPort", "unitId");
-  const names = useNames(owner ? [owner] : []);
+  const port = asPort(get("ptzPort"));
+  const portText = usePorts(schema, port).find((p) => p.key === portKey(port))?.label;
   if (!schema.properties?.["ptzEnabled"]) return null;
   const on = get("ptzEnabled") !== false;
   const byPort = get("ptzSource") === "port";
-  const known = unit.properties["ptz"] === true || (byPort && owner !== "");
+  const known = unit.properties["ptz"] === true || (byPort && port !== null);
   const status = t(on ? "cam.ptz.on" : "cam.ptz.off");
   const telemetry = byPort
     ? t("cam.ptz.portText", {
-        owner: names.get(owner) ?? "—",
-        port: text("ptzPort", "port") || "—",
+        port: portText ?? "—",
         protocol: text("ptzProtocol") || "—",
         address: text("ptzAddress") || "1",
       })

@@ -32,6 +32,8 @@ def files(root=ROOT):
     out = sorted(os.path.relpath(f, root) for f in glob.glob(os.path.join(root, "tests", "ui-*.js")))
     if os.path.isfile(os.path.join(root, "assets", "tour-demos.js")):
         out.append("assets/tour-demos.js")
+    # Копии тем обучения у прототипов (assets/tour-demos-NN.js) — тот же мост, что у общего файла
+    out += sorted(os.path.relpath(f, root) for f in glob.glob(os.path.join(root, "assets", "tour-demos-*.js")))
     return out
 
 

@@ -47,6 +47,8 @@ export interface WizardPlan {
   world: World;
   /** Почему камера не подходит; "" — подходит */
   why: (choice: Choice, camera: Unit) => string;
+  /** Аналитика, с которой вместе нельзя; "" — ничего не мешает */
+  clash: (choice: Choice, camera: Unit) => string;
   /** Камеры, которые получат детектор */
   fit: Unit[];
   /** Причина — сколько выбранных камер пропустим */
@@ -56,6 +58,8 @@ export interface WizardPlan {
   eventsOf: (choice: Choice) => NamedEvent[];
   /** Можно ли вообще завести правило */
   withRules: boolean;
+  /** Запись умеет писать в названный архив */
+  toArchive: boolean;
   /** Правила, которые уже ждут такое событие */
   rules: Rule[];
 }
@@ -128,8 +132,21 @@ export function usePlan(draft: WizardDraft, kind: UnitKind): WizardPlan {
     const refusal = refusalOf(what, camera, world);
     if (!refusal) return "";
     return refusal.code === "clash"
-      ? t("det.wz.no.clash", { name: refusal.unit.name })
+      ? t("det.wz.no.clash", { name: clashName(refusal.unit) })
       : t(`det.wz.no.${refusal.code}`);
+  };
+  // Аналитику называем видом, шаблон камеры — именем детектора
+  const clashName = ({ name, properties: { analyticsKind: code } }: Unit) =>
+    typeof code === "string" ? label("analyticsKind", code) : name;
+  const clash = (what: Choice, camera: Unit) => {
+    const refusal = what.values["analyticsKind"] === undefined ? null : refusalOf(what, camera, world);
+    if (refusal?.code !== "clash") return "";
+    const codes = rivals(conflicts, what.values["analyticsKind"]);
+    const near = world.byServer.get(camera.properties["serverId"]) ?? [];
+    const n = near.filter(
+      (d) => d.properties["enabled"] !== false && codes.includes(String(d.properties["analyticsKind"])),
+    ).length;
+    return t("det.wz.clash", { name: clashName(refusal.unit), n });
   };
   const fit: Unit[] = [];
   const skipped = new Map<string, number>();
@@ -168,10 +185,12 @@ export function usePlan(draft: WizardDraft, kind: UnitKind): WizardPlan {
     choice,
     world,
     why,
+    clash,
     fit,
     skipped,
     events,
     eventsOf: eventsBy,
+    toArchive: asFields(parent?.actions?.find((a) => a.id === "record")?.params).properties?.["archive"] !== undefined,
     withRules: system.can("createRule") && parent?.actions?.some((a) => a.id === "record" && a.ruleAction) === true,
     rules: system.can("putRule") ? (rules.data ?? []).filter((r) => suits(r, events)) : [],
   };

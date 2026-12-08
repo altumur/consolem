@@ -13,9 +13,17 @@ interface Options {
   shut?: boolean;
   /** Раздел → что написать вместо пустого значения */
   empty?: Readonly<Record<string, string>>;
+  /** Поля без вкладки и группы — в раздел «Параметры» */
+  rest?: boolean;
 }
+const REST = "rest";
 /** Разделы параметров схемы с этой вкладкой (x-ui-tab.key) — по группам x-ui-group. */
-export function useSchemaSections(unit: Unit, schema: FieldSchema, tabKey: string, { shut, empty }: Options = {}) {
+export function useSchemaSections(
+  unit: Unit,
+  schema: FieldSchema,
+  tabKey: string,
+  { shut, empty, rest }: Options = {},
+) {
   const t = useT();
   const text = useText();
   const draft = useDrafts((s) => s.drafts[unit.uid]);
@@ -23,8 +31,10 @@ export function useSchemaSections(unit: Unit, schema: FieldSchema, tabKey: strin
   for (const entry of entries(schema)) {
     const [, p] = entry;
     const group = p["x-ui-group"];
-    if (p["x-ui-tab"]?.key !== tabKey || !group) continue;
-    const key = group.key ?? group.text;
+    const tab = p["x-ui-tab"];
+    const isRest = rest && !tab && !group;
+    if (!isRest && (tab?.key !== tabKey || !group)) continue;
+    const key = group?.key ?? group?.text ?? REST;
     groups.set(key, [...(groups.get(key) ?? []), entry]);
   }
   return [...groups].map(([key, fields]): EditSection => {
@@ -37,7 +47,7 @@ export function useSchemaSections(unit: Unit, schema: FieldSchema, tabKey: strin
     const state = t((value ?? main?.[1].default) === true ? "common.on" : "common.off");
     return {
       id: key,
-      title: text(fields[0]?.[1]["x-ui-group"]),
+      title: key === REST ? t("card.params") : text(fields[0]?.[1]["x-ui-group"]),
       sum: main ? state : t("sections.params", { n: fields.length }),
       keepSum: true,
       mark: locked && (

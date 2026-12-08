@@ -1,3 +1,4 @@
+import { gpuId } from "../../core/units/group";
 import { useQuery } from "@tanstack/react-query";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { shown } from "../../core/draft/draft";
@@ -159,12 +160,13 @@ function Places({ unit }: { unit: Unit }) {
   }).data;
   const tab = (id: string) => () => go({ ...place, app: "hw", node: unit.uid, tab: id });
   const gpu = unit.status?.observed?.["gpu"] as { model?: string } | null | undefined;
+  const openGpu = () => go({ app: "hw", node: gpuId(unit.uid) }, { link: true });
   const records = ({ properties: { archiveId, recordMode } }: Unit) =>
     !!archiveId && !!recordMode && recordMode !== "none";
   const tiles: Tile[] = [
     { id: "svc", label: t("server.services"), value: services?.length ?? "…", onOpen: tab("svc") },
     { id: "rec", label: t("server.recording"), value: cameras?.filter(records).length ?? "…", onOpen: tab("disk") },
-    { id: "gpu", label: t("server.gpu"), value: gpu?.model ?? t("common.no") },
+    { id: "gpu", label: t("server.gpu"), value: gpu?.model ?? t("common.no"), ...(gpu && { onOpen: openGpu }) },
   ];
   if (isOf(system, unit.kind, "vms.webserver/1"))
     tiles.push({ id: "web", label: t("web.title"), value: web.tile, onOpen: tab("web") });

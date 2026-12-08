@@ -6,9 +6,11 @@ import { useT } from "../core/i18n/I18n";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { groupsOf, type Grouping, type SliceId } from "../core/kinds/system";
 import { useNav } from "../core/nav/nav";
+import { gpuId } from "../core/units/group";
 import { createBranchReader } from "./branchReader";
 import { kindRows } from "./detectors/kindRows";
 import { useDetectorKind, useDetectors } from "./detectors/useDetectors";
+import { gpuModel, useGpuCameras } from "./gpu";
 import { buildRows, type Pinned } from "./rows";
 import { treeShape } from "./shape";
 import { ALL_SLICES, isOpen, treeState } from "./treeState";
@@ -45,6 +47,8 @@ export function useTreeRows({ slice, group, view }: ReturnType<typeof useTreeVie
   const servers = useServerList();
   const archives = useArchiveList();
   const fill = useSliceFill(slice, group);
+  const gpuCameras = useGpuCameras(saved?.some((id) => id.startsWith(gpuId(""))) === true);
+  const gpus = useMemo(() => new Map(servers?.flatMap((s) => gpuModel(s))), [servers]);
   const shape = useMemo(
     () =>
       treeShape(
@@ -60,9 +64,9 @@ export function useTreeRows({ slice, group, view }: ReturnType<typeof useTreeVie
           unlinked: t("tree.group.unlinked"),
         },
         domain,
-        { servers: servers?.map((s) => s.uid), archives, domains: areas ?? [], fill },
+        { servers: servers?.map((s) => s.uid), archives, domains: areas ?? [], fill, gpus, gpuCameras },
       ),
-    [system, slice, group, t, domain, servers, archives, areas, fill],
+    [system, slice, group, t, domain, servers, archives, areas, fill, gpus, gpuCameras],
   );
   // Область по умолчанию раскрыта
   const domains = useMemo(

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useStore } from "zustand";
 import { useRoom } from "../assistant/useRoom";
 import { useDomainChoice, useDomains } from "../core/domain/domain";
 import { useT } from "../core/i18n/I18n";
+import { deletions } from "../core/deletion/deletion";
 import { useKeptDrafts } from "../core/draft/keep";
 import { leaveGuards } from "../core/draft/leave";
 import { learning } from "../core/learn/mode";
@@ -48,6 +50,7 @@ export function Console() {
   const main = useRef<HTMLElement>(null);
   const narrowed = useRoom(main);
   const [plan, setPlan] = useState(false);
+  const deleting = useStore(deletions, (s) => s.list.length);
   useLeaveWarning();
   useIdleExit();
   useKeptDrafts((n, lost) => {
@@ -120,7 +123,7 @@ export function Console() {
       <ConnectionNotes />
       <LongSelects />
       <Tips />
-      <Toasts>
+      <Toasts count={deleting}>
         <DeleteToasts />
       </Toasts>
     </div>

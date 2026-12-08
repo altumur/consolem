@@ -34,18 +34,19 @@ export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
             staleTime: 0,
           })
           .catch(() => null);
-        const chain = path?.items[0]?.chains[0] ?? [];
         const shape = treeShape(system, at.slice, at.group, NO_NAMES);
-        if (
-          !chain.length ||
-          !isLaidOut(system, chain, layout) ||
-          !chain.every((step, i) => {
-            const parent = chain[i - 1];
-            return shape.shows(stepNode(step, true), parent ? stepNode(parent, true) : null);
-          })
-        )
-          continue;
-        const { open, pins } = wayTo(system, chain, layout);
+        // Объект лежит в нескольких папках: раскрыты все
+        const chains = (path?.items[0]?.chains ?? []).filter(
+          (chain) =>
+            chain.length > 0 &&
+            isLaidOut(system, chain, layout) &&
+            chain.every((step, i) => {
+              const parent = chain[i - 1];
+              return shape.shows(stepNode(step, true), parent ? stepNode(parent, true) : null);
+            }),
+        );
+        if (!chains.length) continue;
+        const { open, pins } = waysTo(system, chains, layout);
         setOpen(`${at.slice}|${at.group}`, open, true);
         if (at.slice !== slice || at.group !== group) go({ ...place, slice: at.slice, group: at.group });
         treeState.setState((s) => ({ pinned: pins, wish: s.wish + 1 }));
@@ -60,22 +61,31 @@ export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
 
 function viewsFrom({ slices, layouts, kinds }: System, slice: SliceId, group: Grouping) {
   const all = slices.flatMap((s) => groupsOf(s, layouts, kinds).map((g) => ({ slice: s, group: g })));
-  return [{ slice, group }, ...all.filter((v) => v.slice !== slice || v.group !== group)];
+  const rest = all.filter((v) => v.slice !== slice || v.group !== group);
+  // Из «Хранилищ» — к серверам: там объект на том же месте
+  const near =
+    slice === "arch" ? rest.toSorted((a, b) => Number(a.group === "folder") - Number(b.group === "folder")) : rest;
+  return [{ slice, group }, ...near];
 }
 
 /** Путь сервер даёт и там, где раскладка объект не показывает: хранилище и сервер — не в папках, общее хранилище — не под сервером. */
 function isLaidOut(system: System, chain: readonly Pick<TreePathStep, "kind">[], layout: string): boolean {
   const top = chain.find(({ kind }) => !isOf(system, kind, "core.domain/1") && !isOf(system, kind, "core.folder/1"));
   if (!top) return true;
+  // «Хранилища»: камеры консоль там к пути не ведёт
+  if (layout === "archives")
+    return chain
+      .slice(chain.indexOf(top))
+      .every((s) => ["vms.server/1", "vms.archive/1", "vms.volume/1"].some((p) => isOf(system, s.kind, p)));
   if (layout === "folders") return !["vms.server/1", "vms.archive/1"].some((p) => isOf(system, top.kind, p));
   return layout !== "servers" || !isOf(system, top.kind, "vms.archive/1");
 }
 
 /** Что раскрыть на пути и какие строки поставить, если их страница ещё не прочитана. */
-function wayTo(system: System, chain: TreePathStep[], layout: string) {
-  const pins = new Map<string, TreeNode>();
+function waysTo(system: System, chains: readonly TreePathStep[][], layout: string) {
+  const pins = new Map<string, TreeNode[]>();
   const open: string[] = [];
-  chain.forEach((step, i) => {
+  const add = (chain: TreePathStep[]) => (step: TreePathStep, i: number) => {
     const parent = chain[i - 1];
     const inner = i < chain.length - 1;
     const node = stepNode(step, inner);
@@ -87,8 +97,11 @@ function wayTo(system: System, chain: TreePathStep[], layout: string) {
     // Сетевое хранилище: страница — домена, а строка — в группе
     if (parent && i === 1 && layout === "archives" && isOf(system, step.kind, "vms.archive/1"))
       open.push(groupId("asnet", parent.id));
-    pins.set(refKey({ layout, id: place }), node);
-  });
+    const key = refKey({ layout, id: place });
+    const pinned = pins.get(key) ?? [];
+    if (!pinned.some((n) => n.id === node.id)) pins.set(key, [...pinned, node]);
+  };
+  for (const chain of chains) chain.forEach(add(chain));
   return { open, pins };
 }
 

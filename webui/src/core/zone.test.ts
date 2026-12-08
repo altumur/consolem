@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { inputMs, localInput, setZone } from "./zone";
+import { inputMs, localInput, setZone, wallDate, wallMs, zoneOffset } from "./zone";
 
 test("поле времени — по поясу системы", () => {
   setZone("Asia/Vladivostok");
@@ -11,4 +11,13 @@ test("поле времени — по поясу системы", () => {
   setZone("Europe/Berlin");
   expect(inputMs("2026-03-29T01:30")).toBe(Date.UTC(2026, 2, 29, 0, 30));
   expect(inputMs("2026-03-29T03:30")).toBe(Date.UTC(2026, 2, 29, 1, 30));
+});
+
+test("поля Date — часы системы", () => {
+  setZone("Asia/Vladivostok");
+  const ms = Date.UTC(2026, 11, 8, 20, 30);
+  const d = wallDate(ms);
+  expect([d.getDate(), d.getHours(), d.getMinutes()]).toEqual([9, 6, 30]);
+  expect(wallMs(d)).toBe(ms);
+  expect(zoneOffset(ms)).toBe(-10 * 3_600_000);
 });

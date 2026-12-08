@@ -954,8 +954,9 @@ function goAddedServer(serverId){
   hwFlashLanding();
 }
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
-onReg({addToDomain,cam,excludeFromDomain,expRefLoad,find:function(...a){return find.apply(this,a)},goAddedServer,kids,
-  path,serverById,srv:function(...a){return srv.apply(this,a)}});
+onReg({addToDomain,cam:function(...a){return cam.apply(this,a)},excludeFromDomain,expRefLoad,
+  find:function(...a){return find.apply(this,a)},goAddedServer,kids,path,serverById,
+  srv:function(...a){return srv.apply(this,a)}});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {app,DEVICE_CATALOG,DEVICE_MODELS,i18n,locName,onReg,open,rule,ruleSet,ruleTabSet,searchMatchCache,sel,selSet,
   treeMatchCache,uiLang} from "./boot.js";

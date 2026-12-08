@@ -2,35 +2,46 @@ import { useQuery } from "@tanstack/react-query";
 import { useT } from "../core/i18n/I18n";
 import type { GroupPlace } from "../core/units/group";
 import { unitQuery } from "../core/units/queries";
+import { AddButton } from "../tree/AddButton";
 import { FolderContents } from "../tree/contents/FolderContents";
 import { Unallocated } from "../tree/servers/Unallocated";
+import { gpuOf } from "../tree/gpu";
 import { CrumbLine, UpTo } from "./Crumbs";
 import { FullScreenButton } from "./fullScreen";
+import { GpuPage } from "./GpuPage";
 
-/** Открыта группа дерева: «Без папки» или «Нераспределённые серверы». */
-export function GroupPage({ group: { group, domainId } }: { group: GroupPlace }) {
+/** Открыта группа дерева: «Без папки», «Нераспределённые серверы» или видеокарта. */
+export function GroupPage({ group: { group, ownerId } }: { group: GroupPlace }) {
   const t = useT();
-  const domain = useQuery(unitQuery(domainId)).data;
-  const name = t(group === "unalloc" ? "server.unallocated" : "tree.group.nofolder");
+  const owner = useQuery(unitQuery(ownerId)).data;
+  const domain = useQuery({ ...unitQuery(owner?.domainId ?? ""), enabled: group === "gpu" && !!owner?.domainId }).data;
+  const name =
+    group === "gpu"
+      ? (gpuOf(owner)?.model ?? "GPU")
+      : t(group === "unalloc" ? "server.unallocated" : "tree.group.nofolder");
+  const steps = [...(domain ? [domain] : []), ...(owner ? [owner] : [])];
   return (
     <>
       <div className="hd">
         <div className="hd-act">
-          {group === "nofolder" && domain && <UpTo to={{ id: domainId, name: domain.name, tab: "flds" }} />}
-          <CrumbLine steps={domain ? [{ id: domainId, name: domain.name }] : []} name={name} title={name} />
+          {group === "nofolder" && owner && <UpTo to={{ id: ownerId, name: owner.name, tab: "flds" }} />}
+          <CrumbLine steps={steps.map((s) => ({ id: s.uid, name: s.name }))} name={name} title={name} />
+          {group === "gpu" && owner && <AddButton unit={owner} />}
           <FullScreenButton />
         </div>
       </div>
       <div className={group === "unalloc" ? "sc sc-unalloc" : "sc"}>
-        {group === "unalloc" ? (
-          <Unallocated domainId={domainId} />
+        {group === "gpu" ? (
+          <GpuPage serverId={ownerId} />
+        ) : group === "unalloc" ? (
+          <Unallocated domainId={ownerId} />
         ) : (
           <FolderContents
             of="nofolder"
-            uid={domainId}
+            uid={ownerId}
             name={name}
-            domainId={domainId}
-            up={{ node: domainId, tab: "flds" }}
+            domainId={ownerId}
+            up={{ node: ownerId, tab: "flds" }}
           />
         )}
       </div>

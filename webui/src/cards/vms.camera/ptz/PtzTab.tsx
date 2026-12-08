@@ -12,7 +12,7 @@ import { ModeLine } from "../ModeLine";
 import { useSendMode } from "../sendMode";
 import { withAfter } from "../withAfter";
 import { PtzControl, type SideTab } from "./PtzControl";
-import { bound, TagTrack, useTracking } from "./TagTrack";
+import { TagTrack, useBound, useTracking } from "./TagTrack";
 import { readPresets } from "./tours";
 import { usePtzDevice } from "./usePtzDevice";
 
@@ -26,6 +26,7 @@ export function PtzTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
   const device = usePtzDevice(unit, schema);
   const driver = useCameraSections(unit, schema, "ptz");
   const tracking = useTracking(unit);
+  const bound = useBound(unit);
   const ptz = unit.properties["ptz"] === true;
   const on = shown(unit, draft, ["properties", "ptzEnabled"]) !== false;
   const byPort = shown(unit, draft, ["properties", "ptzSource"]) === "port";
@@ -82,7 +83,7 @@ export function PtzTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
   if (ptz && schema.properties?.["tagTrack"]) {
     const sum = t("cam.track.sum", {
       mode: t(`cam.track.${tracking.mode ?? "off"}`),
-      n: bound(tracking),
+      n: bound,
       all: tracking.overviews?.length ?? 0,
     });
     items.push({

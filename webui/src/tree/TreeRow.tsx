@@ -85,7 +85,6 @@ export const TreeRow = memo(function TreeRow({
   );
 });
 
-const DRAFT = { color: "var(--one-warning-icon)", fontSize: 9 };
 const STRONG = { font: "var(--one-type-label-strong)" };
 const indent = (level: number) => ({ "--l": level }) as CSSProperties;
 
@@ -132,7 +131,8 @@ function Node({
     busy && "busy",
     onRename && "renaming",
     hollow && "n-slice-empty",
-    (off || pending || cut) && "off",
+    pending && "pending",
+    (off || cut) && "off",
   ];
   return (
     <div
@@ -179,6 +179,20 @@ function Node({
           </span>
         )}
       </span>
+      {pending ? (
+        <span className="pending-chip">
+          {t(pending.paused ? "delete.rowPaused" : "delete.row", { n: Math.ceil(pending.leftMs / 1000) })}
+        </span>
+      ) : (
+        <>
+          {busy && <span className="busy-chip">{t("tree.busy")}</span>}
+          {edited && (
+            <span className="draft-chip" title={t(current ? "tree.draft.here" : "tree.draft.other")}>
+              {t("card.draft")}
+            </span>
+          )}
+        </>
+      )}
       {isDetector && count ? (
         <span className="dw-tsub" title={t("tree.subs", { n: count })}>
           <Icon name="list-tree" size={12} />
@@ -186,14 +200,6 @@ function Node({
         </span>
       ) : null}
       <span className="n-meta">
-        {pending && <span className="sub">{t("delete.row", { n: Math.ceil(pending.leftMs / 1000) })}</span>}
-        {busy && <span className="busy-chip">{t("tree.busy")}</span>}
-        {edited && !pending && (
-          // Знак, а не слово: в узком дереве слово отняло бы место у имени
-          <span role="img" aria-label={t("card.draft")} title={t("card.draft")} style={DRAFT}>
-            ●
-          </span>
-        )}
         {status.mark && status.mark !== "license" ? (
           <FaultMark fault={status.mark} />
         ) : (

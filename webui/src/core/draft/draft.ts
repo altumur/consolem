@@ -36,6 +36,13 @@ export function valueAt(of: unknown, path: Path): unknown {
   return path.reduce((v, key) => (isRecord(v) ? v[key] : undefined), of);
 }
 
+/** Тот же объект, где в этом месте стоит value. */
+export function withValue<T>(of: T, [key, ...rest]: Path, value: unknown): T {
+  if (key === undefined) return value as T;
+  const at: Record<string, unknown> = isRecord(of) ? of : {};
+  return { ...at, [key]: withValue(at[key], rest, value) } as T;
+}
+
 /** Правка поля. Вернули прежнее значение — правки нет; правок не осталось — черновика нет. */
 export function edit(draft: Draft | undefined, unit: Unit, path: Path, value: unknown): Draft | null {
   const base = draft?.base ?? unit;

@@ -1,13 +1,13 @@
 import { useStore } from "zustand";
-import type { Unit } from "../../../core/api/gen/contract.schemas";
-import { useT } from "../../../core/i18n/I18n";
-import { useProblemText } from "../../../core/i18n/useProblemText";
-import { MAX_RETRIES, type Refusal } from "../../../core/video/live";
-import { isPlaying, type Piece, type Player } from "../../../core/video/player";
+import type { Unit } from "../../core/api/gen/contract.schemas";
+import { useT } from "../../core/i18n/I18n";
+import { useProblemText } from "../../core/i18n/useProblemText";
+import { MAX_RETRIES, type Refusal } from "../../core/video/live";
+import { isPlaying, type Piece, type Player } from "../../core/video/player";
 import { useTime } from "./time";
 
 /** Что с видео: словами на кадре. */
-export function useLiveWords(unit: Unit, player: Player): string {
+export function useLiveWords(unit: Pick<Unit, "status">, player: Player): string {
   const t = useT();
   const time = useTime();
   const problemText = useProblemText();

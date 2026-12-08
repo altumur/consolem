@@ -19,7 +19,7 @@ test("камера, «Подключение»: изменить, отменит
   await expect(conn.getByText("изменено")).toBeVisible();
   await page.getByRole("button", { name: "Показать план (1)" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Применить (1)" }).click();
-  await expect(page.getByText("Применено: 1 изменение")).toBeVisible();
+  await expect(page.getByText(/^Применено: .*: 1 изменение/)).toBeVisible();
   const unit = (await (await fetch(`${stand.url}/units/${CAMERA}`)).json()) as { properties: Record<string, unknown> };
   expect(unit.properties["ip"]).toBe("192.168.2.99");
 });

@@ -8,6 +8,7 @@ import { subColor, type Sub } from "../../form/detectors/shapes";
 import type { Frame } from "../../form/detectors/useFrame";
 import { Switch } from "../../form/Field";
 import { Button } from "../../ui/Button";
+import { Chevron } from "../../ui/Chevron";
 import { Icon } from "../../ui/Icon";
 import { SubEditor } from "./SubEditor";
 import type { Subs } from "./useDetector";
@@ -95,7 +96,8 @@ export function SubTab({ settings, frame, list, sub, onTab, onOpen }: Props) {
   );
 }
 
-function useSubType({ schema }: Subs) {
+/** Тип поддетектора словами. */
+export function useSubType({ schema }: Subs) {
   const text = useText();
   const labels = schema.properties?.["subdetectorKind"]?.["x-enum-labels"];
   return ({ values }: Pick<Sub, "values">) => {
@@ -125,7 +127,7 @@ function SubRow({ sub, color, type, open, locked, onOpen, children }: RowProps) 
       <div className="dw-sub-h">
         <button type="button" className="dw-sub-t" aria-expanded={open} onClick={onOpen}>
           <span className="tw">
-            <Icon name={open ? "chevron-down" : "chevron-right"} />
+            <Chevron open={open} />
           </span>
           <i className="dw-sw" style={{ background: color }} />
           <span className="dw-sub-tt">

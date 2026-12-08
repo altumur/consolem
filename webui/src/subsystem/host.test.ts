@@ -58,7 +58,7 @@ const done = (p: ReturnType<typeof open>, more: Partial<Outcome> = {}): Outcome 
   ok: [{ unit: p.unit(), rows: [] }],
   failed: [],
   steps: [],
-  operationId: "op",
+  shown: true,
   ...more,
 });
 

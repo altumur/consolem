@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
+import { nodePlace } from "../../core/nav/usualTab";
 import { Button } from "../../ui/Button";
 import { FolderDialog, type FolderTask } from "../FolderDialog";
 import { showSelection } from "../selection";
@@ -35,7 +36,7 @@ export function SelectedBar({ selected, of, onRemove }: Props) {
         small
         disabled={!one}
         title={one ? undefined : t("contents.pickOne")}
-        onClick={() => one && go({ ...place, app: "hw", node: one.node.id, tab: "gen" }, { link: true })}
+        onClick={() => one && go(nodePlace(place, one.node.id), { link: true })}
       >
         {t("tree.menu.open")}
       </Button>

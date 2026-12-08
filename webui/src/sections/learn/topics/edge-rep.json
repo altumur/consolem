@@ -87,7 +87,7 @@
       {
         "ru": "Здесь датчики, реле, микрофоны и карта памяти. Фильтр оставит только встроенные хранилища.",
         "en": "Here you see sensors, relays, microphones and the memory card. The filter keeps only the built-in storages.",
-        "at": "css:#main > button Встроенное хранилище1",
+        "at": "css:#main > button Встроенные хранилища1",
         "do": "click"
       },
       {

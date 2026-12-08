@@ -1,4 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { useStore } from "zustand";
 import {
   useCallback,
   useEffect,
@@ -22,6 +23,7 @@ import { ContextMenu } from "../ui/ContextMenu";
 import { MenuAt } from "../ui/Menu";
 import { useT } from "../core/i18n/I18n";
 import { useNav } from "../core/nav/nav";
+import { nodePlace } from "../core/nav/usualTab";
 import { useDomains } from "../core/domain/domain";
 import { useWatch } from "../core/units/Live";
 import { Favorites } from "./Favorites";
@@ -37,7 +39,7 @@ import { useSliceCounts } from "./useSliceCounts";
 import { TreeHead } from "./TreeHead";
 import { TreeRow, type Part } from "./TreeRow";
 import { openTask, renameInTree, tasks, useTasks } from "./unitTasks";
-import { setOpen } from "./treeState";
+import { setOpen, treeState } from "./treeState";
 import { useEmptyMenu } from "./useEmptyMenu";
 import { useFound } from "./useFound";
 import { useReveal } from "./useReveal";
@@ -66,7 +68,7 @@ export function Tree({ note }: { note?: ReactNode }) {
   const selected = place.node ?? first?.node.id ?? null;
   const kindChoice = useKindChoice();
   const domains = useDomains().data;
-  const [picked, setPicked] = useState<string | null>(null);
+  const picked = useStore(treeState, (s) => s.picked);
   // Объект бывает в дереве не раз: подсвечена строка, по которой щёлкнули
   const current = useMemo(() => {
     const nodes = rows.filter((r) => r.type === "node");
@@ -125,15 +127,15 @@ export function Tree({ note }: { note?: ReactNode }) {
 
   const pick = useCallback(
     (row: NodeRow) => {
-      setPicked(row.key);
+      treeState.setState({ picked: row.key });
       const kind = kindOfRow(row.node.id);
       if (kind !== undefined) {
         chooseKind(kind);
-        go({ ...keepView(place), app: "hw", ...(domains?.[0] && { node: domains[0].uid }) });
+        go(domains?.[0] ? nodePlace(place, domains[0].uid) : { ...place, app: "hw" });
         return;
       }
       if (!selection.getState().checking) clearSelection();
-      go({ ...(place.app === "hw" ? keepView(place) : {}), app: "hw", node: row.node.id });
+      go(nodePlace(place.app === "hw" ? place : { app: "hw" }, row.node.id));
     },
     [go, place, domains],
   );
@@ -324,6 +326,3 @@ export function Tree({ note }: { note?: ReactNode }) {
 }
 
 const rowId = (key: string) => `row${key}`;
-function keepView({ slice, group, tab }: { slice?: string; group?: string; tab?: string }) {
-  return { ...(slice && { slice }), ...(group && { group }), ...(tab && { tab }) };
-}

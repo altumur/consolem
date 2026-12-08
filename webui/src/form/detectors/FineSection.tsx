@@ -97,7 +97,7 @@ function Fine({ field, settings, frame }: FineProps) {
         />
       );
     case "switch":
-      return <SwitchRow {...common} on={value === true} onChange={(v) => set(name, v, byDefault)} />;
+      return <SwitchRow {...common} apart on={value === true} onChange={(v) => set(name, v, byDefault)} />;
     case "stream":
     case "select":
       return <Choice field={field} settings={settings} />;
