@@ -11,6 +11,7 @@ import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
 import { unitQuery } from "../core/units/queries";
 import { SchemaCard, schemaTabs } from "../form/SchemaCard";
+import { useChildList } from "../form/useChildren";
 import { useUnitSchema } from "../form/useUnitSchema";
 import { usePageInvalid } from "../subsystem/openPage";
 import { PageFailed } from "../subsystem/PageFailed";
@@ -25,6 +26,8 @@ import { CARDS } from "./cards";
 import { FullScreenButton } from "./fullScreen";
 import { AllParams, PageTab, useAllParams } from "./PageTab";
 import { PlanDialog } from "./PlanDialog";
+import { StatusNotes } from "./StatusNotes";
+import { STORAGE_CARDS } from "./storages/StoragePlace";
 
 // Своя страница заменяет вкладки вида; вкладки механизма остаются
 const MECHANISM_TABS = new Set(["acc"]);
@@ -55,9 +58,10 @@ function UnitView({ unit }: { unit: Unit }) {
   const schema = useUnitSchema(unit);
   const page = usePage(unit);
   const all = useAllParams(page.open);
-  const card = all.on ? null : cardFor(system, unit, CARDS);
+  const card = all.on ? null : cardFor(system, unit, place.slice === "arch" ? STORAGE_CARDS : CARDS);
+  const children = useChildList(card?.tabsByChildren ? unit.uid : null);
   const ownTabs = card
-    ? card.tabs(unit, system).map(({ id, label }) => ({ id, label: t(label) }))
+    ? card.tabs(unit, system, children).map(({ id, label }) => ({ id, label: t(label) }))
     : schema
       ? schemaTabs(schema).map(({ id, label }) => ({ id, label: text(label ?? undefined) || t("card.main") }))
       : [];
@@ -74,7 +78,7 @@ function UnitView({ unit }: { unit: Unit }) {
       <div className="hd">
         <div className="hd-act">
           <Crumbs unit={unit} />
-          <AddButton unit={unit} />
+          {!card?.ownAdd && <AddButton unit={unit} />}
           {HeadActions && <HeadActions unit={unit} />}
           <UnitMenu unit={unit} extra={all.menu} />
           <StarButton unit={unit} />
@@ -98,6 +102,7 @@ function UnitView({ unit }: { unit: Unit }) {
         )}
       </div>
       <div className="sc">
+        <StatusNotes unit={unit} tab={tab} />
         {page.failed !== null && (
           <PageFailed
             what={t(card ? "page.failedCard" : "page.failedSchema")}

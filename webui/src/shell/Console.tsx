@@ -16,6 +16,7 @@ import { Toasts } from "../ui/Toasts";
 import { DeleteToasts } from "./DeleteToasts";
 import { DomainSwitch } from "./DomainSwitch";
 import { GroupPage } from "./GroupPage";
+import { GlobalSearch } from "./GlobalSearch";
 import { Header } from "./Header";
 import { asideWidth } from "./asideWidth";
 import { ConnectionNotes } from "./ConnectionNotes";
@@ -71,6 +72,7 @@ export function Console() {
           />
         )}
         <Header
+          search={section?.Search ? <section.Search common={<GlobalSearch />} /> : <GlobalSearch />}
           railShown={railShown}
           onRail={() => {
             setRailShown(!railShown);
@@ -85,6 +87,10 @@ export function Console() {
       <DetectorWizard />
       <AddWizard />
       <AddServers />
+      {apps.map(({ id }) => {
+        const Background = SECTIONS[id]?.Background;
+        return Background && <Background key={id} />;
+      })}
       <ConnectionNotes />
       <Toasts>
         <DeleteToasts />

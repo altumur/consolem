@@ -1,0 +1,251 @@
+import type {
+  ExportCamera,
+  ExportCreate,
+  ExportQuality,
+  ExportReference,
+  ExportCreateSpecial,
+} from "../../core/api/gen/contract.schemas";
+
+type Titles = NonNullable<ExportCreate["titles"]>;
+type Overlay = NonNullable<Titles["overlay"]>;
+export interface Period {
+  from: number;
+  to: number;
+}
+/** Заказ выгрузки, пока его заполняют. */
+export interface Order {
+  live: boolean;
+  /** Откуда заказ: «архив · камера «Въезд»» */
+  origin: string;
+  cameras: readonly ExportCamera[];
+  periods: readonly Period[];
+  bookmarkId: string | null;
+  format: string;
+  single: boolean;
+  /** null — имя даёт сервер */
+  name: string | null;
+  password: string;
+  comment: string;
+  supervisor: { login: string; password: string };
+  codec: string;
+  compression: string;
+  resolution: string;
+  fpsDivisor: number;
+  maxFps: number;
+  speed: number;
+  player: boolean;
+  audio: boolean;
+  maxFileMb: number;
+  detectorIds: readonly string[];
+  bookmarks: boolean;
+  privacy: NonNullable<NonNullable<ExportCreate["privacy"]>["mode"]>;
+  titles: readonly string[];
+  font: { family: string; size: number } | null;
+  color: string;
+  background: string;
+  /** Прозрачность фона титров, % */
+  alpha: number;
+  overlay: Overlay;
+  eventTitles: boolean;
+  eventOverlay: Overlay;
+}
+/** С чего начать заказ: камера, отрезок, закладка. */
+export type OrderStart = Partial<
+  Pick<Order, "live" | "origin" | "cameras" | "periods" | "bookmarkId" | "format" | "comment">
+>;
+
+export const FIRST_TITLES: readonly string[] = ["dateTime"];
+const MINUTE = 60_000;
+
+export function newOrder(start: OrderStart, { limits, fonts }: ExportReference, now: number): Order {
+  const font = fonts[0];
+  const size = font?.sizes[1] ?? font?.sizes[0];
+  return {
+    live: false,
+    origin: "",
+    cameras: [],
+    periods: [{ from: now - 10 * MINUTE, to: now - 5 * MINUTE }],
+    bookmarkId: null,
+    format: start.live ? "jpg" : "mkv",
+    single: true,
+    name: null,
+    password: "",
+    comment: "",
+    supervisor: { login: "", password: "" },
+    codec: "source",
+    compression: "default",
+    resolution: "source",
+    fpsDivisor: 1,
+    maxFps: 0,
+    speed: 1,
+    player: false,
+    audio: false,
+    maxFileMb: limits.maxFileMbDefault,
+    detectorIds: [],
+    bookmarks: false,
+    privacy: "none",
+    titles: FIRST_TITLES,
+    font: font && size !== undefined ? { family: font.id, size } : null,
+    color: "#FFFFFF",
+    background: "#000000",
+    alpha: 60,
+    overlay: "soft",
+    eventTitles: false,
+    eventOverlay: "soft",
+    ...start,
+  };
+}
+
+export const formatOf = (order: Order, reference: ExportReference) =>
+  reference.formats.find((f) => f.id === order.format);
+export const isFrame = (order: Order, reference: ExportReference) => formatOf(order, reference)?.kind === "frame";
+/** Титры отдельной дорожкой: у кадра и у части форматов её нет */
+export const hasSoftTitles = (order: Order, reference: ExportReference) =>
+  !isFrame(order, reference) && formatOf(order, reference)?.softTitles === true;
+
+type Has = (feature: string) => boolean;
+export const canGlue = (order: Order, reference: ExportReference, has: Has) =>
+  order.cameras.length > 1 &&
+  !isFrame(order, reference) &&
+  formatOf(order, reference)?.singleFile === "tracks" &&
+  has("exportSingleFile");
+
+/** Тело запроса: только то, что система умеет и что отличается от умолчания. */
+export function toRequest(order: Order, reference: ExportReference, has: Has): ExportCreate {
+  const format = formatOf(order, reference);
+  const frame = isFrame(order, reference);
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const [first] = order.periods;
+  const { supervisor } = order;
+  const quality: ExportQuality = has("exportTranscode")
+    ? {
+        ...(!frame && order.codec !== "source" && { codec: order.codec }),
+        ...(!frame && order.compression !== "default" && { compression: order.compression }),
+        ...(!frame && order.fpsDivisor > 1 && { fpsDivisor: order.fpsDivisor }),
+        ...(!frame && order.maxFps > 0 && { maxFps: Math.round(order.maxFps) }),
+        ...(!frame && order.speed > 1 && { speed: order.speed }),
+        ...(order.resolution !== "source" && { resolution: order.resolution }),
+      }
+    : {};
+  const special: ExportCreateSpecial = frame
+    ? {}
+    : {
+        ...(order.player && format?.player && has("exportPlayer") && { player: true }),
+        ...(order.audio && has("exportAudio") && { audio: true }),
+        ...(order.maxFileMb !== reference.limits.maxFileMbDefault && { maxFileMb: order.maxFileMb }),
+      };
+  const soft = hasSoftTitles(order, reference);
+  return {
+    mode: frame ? "frame" : "video",
+    cameras: order.cameras.map(({ uid, area }) => ({ uid, ...(area && has("exportArea") && { area }) })),
+    format: order.format,
+    ...(order.live && { source: "live" }),
+    ...(!frame && { periods: order.periods.map((p) => ({ from: iso(p.from), to: iso(p.to) })) }),
+    ...(frame && !order.live && first && { at: iso(first.from) }),
+    ...(order.bookmarkId !== null && { bookmarkId: order.bookmarkId }),
+    ...(order.name?.trim() && { name: order.name.trim() }),
+    ...(order.password && { password: order.password }),
+    ...(order.comment.trim() && { comment: order.comment.trim() }),
+    ...(supervisor.login && supervisor.password && { supervisor }),
+    ...(canGlue(order, reference, has) && { singleFile: order.single }),
+    ...(Object.keys(quality).length > 0 && { quality }),
+    ...(Object.keys(special).length > 0 && { special }),
+    ...(has("exportTracks") &&
+      (order.detectorIds.length > 0 || order.bookmarks) && {
+        highlight: {
+          ...(order.detectorIds.length > 0 && { detectorIds: [...order.detectorIds] }),
+          ...(order.bookmarks && { bookmarks: true }),
+        },
+      }),
+    ...(has("exportPrivacy") && order.privacy !== "none" && { privacy: { mode: order.privacy } }),
+    ...(has("exportTitles") &&
+      (order.titles.length > 0 || order.eventTitles) && {
+        titles: {
+          fields: [...order.titles],
+          color: order.color,
+          background: order.background,
+          backgroundAlpha: Math.max(0, Math.min(100, order.alpha)),
+          overlay: soft ? order.overlay : "burned",
+          ...(order.font && { font: order.font }),
+          ...(order.eventTitles &&
+            has("exportEventTitles") && {
+              eventSource: { on: true, overlay: soft ? order.eventOverlay : "burned" },
+            }),
+        },
+      }),
+  };
+}
+
+/** Заказ по прежнему запросу. Пароля сервер не отдаёт. */
+export function fromRequest(request: ExportCreate, origin: string, reference: ExportReference, now: number): Order {
+  const { quality = {}, special = {}, highlight = {}, titles, at } = request;
+  const start = newOrder({}, reference, now);
+  const moment = at === undefined ? null : Date.parse(at);
+  const periods =
+    request.periods?.map((p) => ({ from: Date.parse(p.from), to: Date.parse(p.to) })) ??
+    (moment === null ? start.periods : [{ from: moment, to: moment + 1000 }]);
+  const { family, size } = titles?.font ?? {};
+  return {
+    ...start,
+    origin,
+    live: request.source === "live",
+    cameras: request.cameras,
+    periods,
+    bookmarkId: request.bookmarkId ?? null,
+    format: request.format,
+    single: request.singleFile ?? true,
+    name: request.name ?? null,
+    comment: request.comment ?? "",
+    codec: quality.codec ?? start.codec,
+    compression: quality.compression ?? start.compression,
+    resolution: quality.resolution ?? start.resolution,
+    fpsDivisor: quality.fpsDivisor ?? 1,
+    maxFps: quality.maxFps ?? 0,
+    speed: quality.speed ?? 1,
+    player: special.player ?? false,
+    audio: special.audio ?? false,
+    maxFileMb: special.maxFileMb ?? start.maxFileMb,
+    detectorIds: highlight.detectorIds ?? [],
+    bookmarks: highlight.bookmarks ?? false,
+    privacy: request.privacy?.mode ?? "none",
+    titles: titles?.fields ?? (titles ? [] : start.titles),
+    font: family !== undefined && size !== undefined ? { family, size } : start.font,
+    color: titles?.color ?? start.color,
+    background: titles?.background ?? start.background,
+    alpha: titles?.backgroundAlpha ?? start.alpha,
+    overlay: titles?.overlay ?? "soft",
+    eventTitles: titles?.eventSource?.on ?? false,
+    eventOverlay: titles?.eventSource?.overlay ?? "soft",
+  };
+}
+
+/** Время, как в мониторе: «26.10.2026 11:12:01» по часам браузера. */
+export function timeText(ms: number): string {
+  const d = new Date(ms);
+  const two = (n: number) => String(n).padStart(2, "0");
+  const date = [two(d.getDate()), two(d.getMonth() + 1), d.getFullYear()].join(".");
+  return `${date} ${[d.getHours(), d.getMinutes(), d.getSeconds()].map(two).join(":")}`;
+}
+export function parseTime(text: string): number | null {
+  const m = /^(\d{2})\.(\d{2})\.(\d{4})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(text.trim());
+  if (!m) return null;
+  const [day = 0, month = 0, year = 0, hours = 0, minutes = 0, seconds = 0] = m.slice(1).map((x) => Number(x || 0));
+  const d = new Date(year, month - 1, day, hours, minutes, seconds);
+  return d.getMonth() === month - 1 && d.getDate() === day ? d.getTime() : null;
+}
+
+export type TabId = "main" | "quality" | "special" | "highlight" | "privacy" | "titles";
+/** Вкладка поля, на котором ошибка. Поле — JSON Pointer по телу запроса. */
+export function tabOfField(field = ""): TabId {
+  const root = field.split("/")[1];
+  switch (root) {
+    case "quality":
+    case "special":
+    case "highlight":
+    case "privacy":
+    case "titles":
+      return root;
+    default:
+      return "main";
+  }
+}

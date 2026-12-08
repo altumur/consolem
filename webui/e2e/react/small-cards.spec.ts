@@ -1,0 +1,162 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "../stand.ts";
+
+test.use({ ui: "new" });
+
+const id = (n: number) => `${n}-0000-4000-8000-000000000000`;
+const RECORDER = id(30000046);
+const BOARD = id(30000320);
+
+interface Unit {
+  uid: string;
+  kind: string;
+  name: string;
+  properties: Record<string, unknown>;
+}
+const read = async (url: string, uid: string) => (await (await fetch(`${url}/units/${uid}`)).json()) as Unit;
+const kids = async (url: string, uid: string) =>
+  ((await (await fetch(`${url}/units?parentId=${uid}&limit=100`)).json()) as { items: Unit[] }).items;
+
+async function apply(page: Page) {
+  await page.getByRole("button", { name: /Показать план/ }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /Применить/ })
+    .click();
+}
+
+test("регистратор открыт в дереве, в «Оборудовании»", async ({ page, openApp }) => {
+  await openApp(`#node=${RECORDER}&tab=gen`);
+  await expect(page.getByRole("treeitem", { name: /Dahua NVR/ }).first()).toBeVisible();
+});
+
+test("регистратор, «Каналы»: выключить отмеченную камеру", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${RECORDER}&tab=chan`);
+  const video = page.getByRole("region", { name: "Видеоканалы" });
+  await video.getByLabel("Имя или номер канала…").fill("Коридор 1");
+  await expect(video.getByRole("row")).toHaveCount(2);
+  await video.getByLabel("Отметить: Коридор 1").check();
+  await video.getByRole("button", { name: "Выключить" }).click();
+  await apply(page);
+  await expect
+    .poll(async () => (await kids(stand.url, RECORDER)).find((u) => u.name === "Коридор 1")?.properties["enabled"])
+    .toBe(false);
+});
+
+test("регистратор, «Каналы»: новый вход", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${RECORDER}&tab=chan`);
+  const inputs = page.getByRole("region", { name: "Входы" });
+  await inputs.getByRole("button", { name: "Добавить вход" }).click();
+  await inputs.getByRole("button", { name: "Добавить вход" }).click();
+  await inputs.getByRole("button", { name: "Убрать из черновика" }).last().click();
+  await inputs.getByLabel("Сброс тревоги, с Вход 1").fill("15");
+  await apply(page);
+  await expect
+    .poll(async () => (await kids(stand.url, RECORDER)).filter((u) => u.kind === "sensor"))
+    .toMatchObject([{ name: "Вход 1", properties: { alarmResetSec: 15 } }]);
+});
+
+test("регистратор, «Архив»: режим сразу всем камерам", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${RECORDER}&tab=rec`);
+  await page.getByLabel("Режим", { exact: true }).selectOption({ label: "Всегда" });
+  await apply(page);
+  await expect
+    .poll(async () => {
+      const cameras = (await kids(stand.url, RECORDER)).filter((u) => u.kind === "camera");
+      return [cameras.length, ...new Set(cameras.map((c) => c.properties["recordMode"]))];
+    })
+    .toEqual([10, "always"]);
+});
+
+test("регистратор: «Отправлять настройки устройству» спрашивает и пишет", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${RECORDER}&tab=gen`);
+  await page.getByRole("switch", { name: "Отправлять настройки устройству" }).click();
+  const question = page.getByRole("dialog");
+  await expect(question.getByText("во все его камеры (10)")).toBeVisible();
+  await question.getByRole("button", { name: "Включить" }).click();
+  await apply(page);
+  await expect.poll(async () => (await read(stand.url, RECORDER)).properties["streamsMode"]).toBe("console");
+});
+
+test("регистратор: замена устройства", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${RECORDER}&tab=gen`);
+  await page.getByRole("button", { name: "Заменить устройство…" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Каналы, камеры и архив останутся.")).toBeVisible();
+  await dialog.getByLabel("Новая модель").fill("NVR5232");
+  await dialog.getByRole("button", { name: "Выполнить" }).click();
+  await expect.poll(async () => (await read(stand.url, RECORDER)).properties["model"]).toBe("NVR5232");
+});
+
+test("плата ввода-вывода: допуск канала", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${BOARD}&tab=iob`);
+  const from = page.getByLabel("Температура, °C, от · Серверная");
+  const to = page.getByLabel("Температура, °C, до · Серверная");
+  await from.fill("30");
+  await expect(page.getByText("Ввести оба числа")).toBeVisible();
+  await to.fill("20");
+  await expect(page.getByText("Первое число больше второго.")).toBeVisible();
+  await to.fill("35");
+  await expect(page.getByText("Первое число больше второго.")).toBeHidden();
+  await apply(page);
+  await expect
+    .poll(async () => (await read(stand.url, BOARD)).properties["channelRanges"])
+    .toEqual(expect.arrayContaining([{ channel: 2, temperature: { min: 30, max: 35 } }]));
+});
+
+test("канал выключает свои входы и выходы", async ({ page, openApp, stand }) => {
+  const channel = id(30000052);
+  await openApp(`#node=${channel}&tab=gen`);
+  await page.getByRole("switch", { name: "Включён" }).click();
+  await apply(page);
+  await expect
+    .poll(async () => {
+      const inside = await kids(stand.url, channel);
+      return [inside.length > 0, inside.every((u) => u.properties["enabled"] === false)];
+    })
+    .toEqual([true, true]);
+});
+
+test("динамик: файл в списке", async ({ page, openApp, stand }) => {
+  const speaker = id(30000028);
+  await openApp(`#node=${speaker}&tab=gen`);
+  await page.getByRole("button", { name: "Добавить файл" }).click();
+  await page.getByLabel("Путь к файлу на сервере").fill("/sounds/gong.wav");
+  await page.getByLabel("Путь к файлу на сервере").press("Enter");
+  await apply(page);
+  await expect
+    .poll(async () => JSON.stringify((await read(stand.url, speaker)).properties))
+    .toContain("/sounds/gong.wav");
+});
+
+test("пульт: другая кнопка действия", async ({ page, openApp, stand }) => {
+  const pad = id(30000328);
+  await openApp(`#node=${pad}&tab=btn`);
+  await page
+    .getByRole("row", { name: /K2/ })
+    .getByRole("button", { name: /Назначить|Изменить/ })
+    .click();
+  await page.getByLabel("Или выбрать из списка").selectOption("7");
+  await apply(page);
+  await expect
+    .poll(async () => (await read(stand.url, pad)).properties["bindings"])
+    .toMatchObject({ laynext: "7", layprev: "K1" });
+});
+
+test("касса: титры", async ({ page, openApp, stand }) => {
+  const pos = id(30000082);
+  await openApp(`#node=${pos}&tab=overlay`);
+  await page.getByLabel("Высота текста, % кадра").fill("5");
+  await apply(page);
+  await expect.poll(async () => (await read(stand.url, pos)).properties["overlayFontHeight"]).toBe(0.05);
+});
+
+test("СКУД: подобъекты контроллера", async ({ page, openApp }) => {
+  await openApp(`#node=${id(30000083)}&tab=kids`);
+  await expect(page.getByText("датчики, замки, шлейфы")).toBeVisible();
+});
+
+test("над карточкой — плашка сбоя", async ({ page, openApp }) => {
+  await openApp(`#node=${id(30000071)}&tab=gen`);
+  await expect(page.getByText("Нет сигнала: Внутренняя ошибка драйвера.")).toBeVisible();
+});

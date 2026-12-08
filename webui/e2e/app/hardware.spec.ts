@@ -1,8 +1,7 @@
-import { expect, notYet, test } from "../stand.ts";
+import { expect, test } from "../stand.ts";
 
 // api/ACCEPTANCE.md, раздел 1
-test("П-01. Данные приходят с сервера", async ({ page, openApp, stand }, info) => {
-  notYet(info);
+test("П-01. Данные приходят с сервера", async ({ page, openApp, stand }) => {
   await openApp();
   const found = await fetch(`${stand.url}/units?kind=camera&q=${encodeURIComponent("Главный вход")}`);
   const { items } = (await found.json()) as { items: { uid: string; name: string; properties: { ip: string } }[] };
@@ -21,7 +20,7 @@ test("П-01. Данные приходят с сервера", async ({ page, op
     await page.getByText("1. Главный вход", { exact: true }).first().click();
     await main.getByRole("button", { name: "Подключение", exact: true }).click();
     await expect(field("Имя")).toHaveText("Главный вход");
-    await expect(field("IP-адрес и порт")).toContainText(camera.properties.ip);
+    await expect(field("IP(-адрес и порт)?")).toContainText(camera.properties.ip);
   });
   await test.step("id — UUID из набора: прямая ссылка открывает ту же камеру", async () => {
     await openApp(`?again#node=${camera.uid}`);

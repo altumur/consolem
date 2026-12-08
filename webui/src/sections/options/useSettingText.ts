@@ -1,0 +1,42 @@
+import { useT } from "../../core/i18n/I18n";
+import type { Setting } from "./settings";
+import { unitOf } from "./values";
+
+export const ZONES = ["Europe/Moscow", "Europe/Samara", "Asia/Yekaterinburg", "UTC"] as const;
+const isZone = (v: unknown): v is (typeof ZONES)[number] => ZONES.some((z) => z === v);
+
+const asText = (v: unknown) => (typeof v === "string" ? v : "");
+
+/** Значение опции словами. */
+export function useSettingText() {
+  const t = useT();
+  return ({ control }: Setting, value: unknown, empty = t("opt.none")): string => {
+    if (value === undefined || value === null || value === "") return empty;
+    if (Array.isArray(value)) return value.join(", ") || empty;
+    switch (control.type) {
+      case "bool":
+        return t(value === true ? "common.on" : "common.off");
+      case "secret":
+        return "••••";
+      case "point": {
+        const { lat, lon } = value as { lat: number; lon: number };
+        return `${String(lat)}, ${String(lon)}`;
+      }
+      case "duration": {
+        const unit = unitOf(Number(value));
+        return `${String(Number(value) / unit)} ${t(`opt.unit.${unit}`)}`;
+      }
+      case "number":
+        if (control.off && !Number(value)) return t(control.off);
+        return control.unit ? `${String(Number(value))} ${t(control.unit)}` : String(Number(value));
+      case "select": {
+        const option = control.options.find(([v]) => v === value);
+        return option ? t(option[1]) : asText(value);
+      }
+      case "zone":
+        return isZone(value) ? t(`opt.zone.${value}`) : asText(value);
+      default:
+        return asText(value);
+    }
+  };
+}

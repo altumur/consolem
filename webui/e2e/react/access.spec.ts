@@ -224,3 +224,185 @@ test("каталог: синхронизация", async ({ page, openApp }) => 
   await page.getByRole("button", { name: "Синхронизировать сейчас" }).click();
   await expect(page.getByText("Синхронизация «corp.local» завершена")).toBeVisible({ timeout: 15_000 });
 });
+
+/** Другой администратор меняет пользователя мимо этой страницы. */
+const otherEdits = async (url: string, login: string, patch: object) => {
+  const { version } = (await (await fetch(`${url}/access`)).json()) as { version: string };
+  const user = await users(url, login);
+  const value: Record<string, unknown> = { ...user, ...patch };
+  for (const key of ["hasPassword", "passwordByAdmin", "lockedUntil", "loginInvalid"])
+    Reflect.deleteProperty(value, key);
+  const res = await fetch(`${url}/access/apply`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      version,
+      changes: [{ kind: "user", id: user?.id, op: "set", value }],
+      history: [],
+      cellHistory: [],
+    }),
+  });
+  expect(res.status, await res.text()).toBe(200);
+};
+
+test("чужая правка: то же поле — консоль предупреждает, другое — сохраняется", async ({ page, openApp, stand }) => {
+  await openApp();
+  await openUser(page, "guard3");
+  await page.getByLabel("Имя", { exact: true }).fill("Моё имя");
+  await otherEdits(stand.url, "guard3", { name: "Чужое имя", email: "other@example.com" });
+  await expect(page.getByText("другой пользователь изменил то же самое")).toBeVisible();
+  await expect(page.getByLabel("E-mail")).toHaveValue("other@example.com");
+  await expect(page.getByLabel("Имя", { exact: true })).toHaveValue("Моё имя");
+  await page.getByRole("button", { name: "Применить…" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Моё имя");
+  await page.getByRole("dialog").getByRole("button", { name: "Применить", exact: true }).click();
+  await noDraft(page);
+  expect(await users(stand.url, "guard3")).toMatchObject({ name: "Моё имя", email: "other@example.com" });
+});
+
+test("другой сделал то же самое: черновика больше нет, и он не возвращается", async ({ page, openApp, stand }) => {
+  await openApp();
+  await openUser(page, "guard3");
+  await page.getByLabel("E-mail").fill("same@example.com");
+  await otherEdits(stand.url, "guard3", { email: "same@example.com" });
+  await noDraft(page);
+  await otherEdits(stand.url, "guard3", { email: "next@example.com" });
+  await expect(page.getByLabel("E-mail")).toHaveValue("next@example.com");
+  await noDraft(page);
+});
+
+test("правка, сделанная во время «Применить», остаётся в черновике", async ({ page, openApp, stand }) => {
+  await openApp();
+  await openUser(page, "guard3");
+  await page.getByLabel("E-mail").fill("first@example.com");
+  let held = true;
+  await page.route("**/access/apply", async (route) => {
+    await expect.poll(() => held).toBe(false);
+    await route.continue();
+  });
+  await apply(page);
+  await page.getByRole("dialog").getByRole("button", { name: "Закрыть" }).click();
+  await page.getByLabel("Имя", { exact: true }).fill("Позже");
+  held = false;
+  await expect.poll(async () => (await users(stand.url, "guard3"))?.email).toBe("first@example.com");
+  await expect(page.getByText("Изменения применены")).toBeVisible();
+  await expect(page.getByLabel("Имя", { exact: true })).toHaveValue("Позже");
+  await expect(page.getByText("Черновик: 1 изменение")).toBeVisible();
+});
+
+test("мастер закрыли: введённое ждёт, кроме пароля", async ({ page, openApp }) => {
+  await openApp();
+  await open(page);
+  const start = () => page.getByRole("button", { name: "Пользователь", exact: true }).click();
+  await start();
+  const wizard = page.getByRole("dialog");
+  await wizard.getByLabel("Логин").fill("tester");
+  await wizard.getByLabel("Пароль", { exact: true }).fill("Strong12345");
+  await wizard.getByRole("button", { name: "Далее" }).click();
+  await wizard.getByRole("button", { name: "Далее" }).click();
+  await page.keyboard.press("Escape");
+  await expect(wizard).toHaveCount(0);
+  await start();
+  await expect(wizard.getByRole("button", { name: "В черновик" })).toBeDisabled();
+  await wizard.getByRole("button", { name: "Учётная запись" }).click();
+  await expect(wizard.getByLabel("Логин")).toHaveValue("tester");
+  await expect(wizard.getByLabel("Пароль", { exact: true })).toHaveValue("");
+});
+
+test("исключения роли: кого и чего лишает понижение, «Убрать» возвращает", async ({ page, openApp }) => {
+  await openApp();
+  await open(page, "Охрана");
+  await tab(page, "Исключения");
+  await page.getByRole("button", { name: "+ Исключение" }).click();
+  await page.getByRole("searchbox", { name: "Найти объект" }).last().fill("Главный вход");
+  await page
+    .locator(".acc-expick .mi")
+    .filter({ hasText: /^Главный вход.*Камера/ })
+    .first()
+    .click();
+  await page.keyboard.press("Escape");
+  await page.getByLabel(/^Исключение для «Главный вход[^»]*»: камеры$/i).selectOption({ label: "Нет" });
+  await expect(page.getByText(/^Снимает права у/)).toHaveAttribute("title", /guard1: .+ → Нет/);
+  await page
+    .getByRole("row")
+    .filter({ hasText: "Главный вход" })
+    .getByRole("button", { name: "Убрать", exact: true })
+    .click();
+  await noDraft(page);
+});
+
+test("сравнение ролей: только различия", async ({ page, openApp }) => {
+  await openApp();
+  await open(page);
+  await page.getByRole("button", { name: "Сравнить роли" }).click();
+  await page.getByLabel("Первая роль").selectOption({ label: "Оператор" });
+  await page.getByLabel("Вторая роль").selectOption({ label: "Охрана" });
+  const rows = page.locator(".acc-cmp tbody tr:not(.acc-cmp-sec)");
+  const diffs = page.locator(".acc-cmp tbody tr.diff");
+  await expect(diffs.first()).toBeVisible();
+  const n = await diffs.count();
+  await expect(rows).toHaveCount(n);
+  await page.getByLabel(/Только различия/).uncheck();
+  await expect(diffs).toHaveCount(n);
+  expect(await rows.count()).toBeGreaterThan(n);
+});
+
+test("назначения роли: добавить и снять", async ({ page, openApp, stand }) => {
+  await openApp();
+  await open(page, "Оператор");
+  await tab(page, "Назначения");
+  await page.getByRole("button", { name: "Добавить пользователей…" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("textbox").or(dialog.getByRole("searchbox")).first().fill("guard3");
+  await dialog.getByRole("checkbox", { name: /^guard3/ }).check();
+  await dialog.getByRole("button", { name: /^В черновик/ }).click();
+  await apply(page);
+  await noDraft(page);
+  expect((await users(stand.url, "guard3"))?.roleIds).toContain(OPERATOR);
+  await page.getByPlaceholder("Поиск по логину").fill("guard3");
+  await page
+    .getByRole("row")
+    .filter({ has: page.getByRole("button", { name: "guard3", exact: true }) })
+    .getByRole("button", { name: "Снять" })
+    .click();
+  await apply(page);
+  await noDraft(page);
+  expect((await users(stand.url, "guard3"))?.roleIds).not.toContain(OPERATOR);
+});
+
+test("группа из выбранных пользователей: состав и роль", async ({ page, openApp, stand }) => {
+  await openApp();
+  await open(page, "Пользователи");
+  await page.getByPlaceholder("Поиск по логину").fill("guard3");
+  await page.getByRole("checkbox", { name: /guard3$/ }).check();
+  await page.getByRole("button", { name: "В группу…" }).click();
+  await page.getByRole("menuitem", { name: "Новая группа пользователей" }).click();
+  await page.getByRole("dialog").getByLabel("Название").fill("Патруль");
+  await page.getByRole("dialog").getByRole("button", { name: "В черновик" }).click();
+  await page.getByLabel("Назначить роль…").selectOption({ label: "Оператор" });
+  await apply(page);
+  await noDraft(page);
+  const { items } = (await (await fetch(`${stand.url}/access/groups?limit=1000`)).json()) as {
+    items: { name: string; roleIds: string[]; memberIds: string[] }[];
+  };
+  const made = items.find((g) => g.name === "Патруль");
+  expect(made?.roleIds).toEqual([OPERATOR]);
+  expect(made?.memberIds).toEqual([(await users(stand.url, "guard3"))?.id]);
+});
+
+test("«Проверка»: исправленное зачёркнуто, пока его не применили", async ({ page, openApp }) => {
+  await openApp();
+  await open(page);
+  await tab(page, "Проверка");
+  const fix = page
+    .locator(".acc-issue")
+    .filter({ has: page.getByRole("button", { name: "Выключить", exact: true }) })
+    .first();
+  const text = await fix.locator(".lk").innerText();
+  await fix.getByRole("button", { name: "Выключить", exact: true }).click();
+  const row = page.locator(".acc-issue").filter({ hasText: text });
+  await expect(row).toContainText("исправлено в черновике");
+  await expect(page.getByText("Черновик: 1 изменение")).toBeVisible();
+  await apply(page);
+  await expect(row).toHaveCount(0);
+});

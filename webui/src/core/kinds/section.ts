@@ -1,4 +1,7 @@
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
+import type { useT } from "../i18n/I18n";
+import type { Place } from "../nav/link";
+import type { System } from "./system";
 
 /** Экран раздела рельса. */
 export interface SectionScreen {
@@ -6,4 +9,10 @@ export interface SectionScreen {
   Aside?: ComponentType;
   /** Содержимое <main> */
   Main: ComponentType;
+  /** Работает всё время, пока раздел есть на рельсе */
+  Background?: ComponentType;
+  /** Что общий поиск находит в разделе: страницы, настройки */
+  finds?: (system: System, t: ReturnType<typeof useT>) => { title: string; sub: string; place: Place }[];
+  /** Поле поиска в шапке вместо общего; общее раздел получает и может вернуть */
+  Search?: ComponentType<{ common: ReactNode }>;
 }

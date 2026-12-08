@@ -12,6 +12,7 @@ import { Icon, type IconName } from "../ui/Icon";
 import { kindIcon } from "../ui/kindIcon";
 import { Marked } from "../ui/Marked";
 import { appLabel } from "./Rail";
+import { SECTIONS } from "./sections";
 
 const PAUSE = 250;
 const FOUND = 20;
@@ -107,6 +108,20 @@ export function GlobalSearch() {
             ]
           : []),
         ...sections.filter((s) => s.title.toLowerCase().includes(q.toLowerCase())),
+        ...apps
+          .flatMap((a) => SECTIONS[a.id]?.finds?.(system, t) ?? [])
+          .filter((f) => f.title.toLowerCase().includes(q.toLowerCase()))
+          .slice(0, FOUND)
+          .map((f): Target => ({
+            id: `${f.sub} ${f.title}`,
+            head: t("search.settings"),
+            title: f.title,
+            sub: f.sub,
+            icon: "settings",
+            go: () => {
+              go(f.place, { link: true });
+            },
+          })),
         ...(others.data?.items ?? []).map((u): Target => ({
           id: u.uid,
           head: t("search.elsewhere"),

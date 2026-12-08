@@ -44,6 +44,7 @@ interface Props {
 export function Wizard({ title, steps, at, onStep, sum, action, onDone, onCancel, onClose }: Props) {
   const t = useT();
   const step = steps[at];
+  const why = steps.slice(0, at + 1).find((s) => s.why)?.why;
   const last = at === steps.length - 1;
   return (
     <Dialog
@@ -54,9 +55,9 @@ export function Wizard({ title, steps, at, onStep, sum, action, onDone, onCancel
         <>
           <Button onClick={onCancel}>{t("common.cancel")}</Button>
           <span className="tfoot-gap" />
-          <span className="dc-sum">{step?.why ?? sum}</span>
+          <span className="dc-sum">{why ?? sum}</span>
           {at > 0 && <Button onClick={() => onStep(at - 1)}>{t("common.back")}</Button>}
-          <Button primary disabled={!!step?.why} onClick={last ? onDone : () => onStep(at + 1)}>
+          <Button primary disabled={!!why} onClick={last ? onDone : () => onStep(at + 1)}>
             {last ? action : t("access.next")}
           </Button>
         </>

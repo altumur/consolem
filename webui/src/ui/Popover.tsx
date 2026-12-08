@@ -12,7 +12,7 @@ export function Popover({ button, className, children }: Props) {
     <Base.Root>
       <Base.Trigger render={button} />
       <Base.Portal>
-        <Base.Positioner sideOffset={8} align="start" style={{ zIndex: 50 }}>
+        <Base.Positioner sideOffset={8} align="start" style={{ zIndex: 60 }}>
           <Base.Popup className={`${className} open`} style={{ position: "static" }}>
             {children}
           </Base.Popup>

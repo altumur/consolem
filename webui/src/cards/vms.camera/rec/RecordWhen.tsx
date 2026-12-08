@@ -11,6 +11,7 @@ import { useSystem } from "../../../core/kinds/SystemProvider";
 import { unitKey } from "../../../core/units/queries";
 import { useNav } from "../../../core/nav/nav";
 import { asFields } from "../../../form/schema";
+import { rulePlace } from "../../../form/storage/rulePlace";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { toast } from "../../../ui/toasts";
@@ -132,7 +133,7 @@ function Motion({ recording: { unit, props, detectors }, rules }: { recording: R
         {rule && (
           <>
             {t("rec.motion.rule")}{" "}
-            <button type="button" className="lk" onClick={() => go({ app: "rules", node: rule.id }, { link: true })}>
+            <button type="button" className="lk" onClick={() => go(rulePlace(rule.id), { link: true })}>
               «{rule.name}»
             </button>{" "}
             {t("rec.motion.starts")}

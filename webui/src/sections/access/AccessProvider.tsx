@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { createContext, use, useCallback, useMemo, useState, type ReactNode } from "react";
+import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
@@ -9,7 +9,7 @@ import { Button } from "../../ui/Button";
 import { toast } from "../../ui/toasts";
 import { isChanged } from "./changes";
 import { ACCESS, accessQuery, useFolders, type Snapshot } from "./data";
-import { accessDraft } from "./draftStore";
+import { accessDraft, settleDraft } from "./draftStore";
 import type { Change } from "./edits";
 import { lockout } from "./guard";
 import { rulesOf, type World } from "./levels";
@@ -47,10 +47,6 @@ function todayIso() {
   const d = new Date();
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 }
-const edited = (server: AccessState): AccessState => {
-  const { edit } = accessDraft.getState();
-  return edit ? rebase(edit.base, edit.draft, server) : server;
-};
 
 /** Права и черновик для частей раздела. */
 export function AccessProvider({ wait, children }: { wait: ReactNode; children: ReactNode }) {
@@ -58,19 +54,20 @@ export function AccessProvider({ wait, children }: { wait: ReactNode; children: 
   const problemText = useProblemText();
   const { limits } = useSystem();
   const access = useQuery(accessQuery(limits.pageMax));
-  const folders = useFolders();
+  const { folders, error: foldersError, refetch: readFolders } = useFolders();
   if (access.data && folders)
     return (
       <Ready snapshot={access.data} folders={folders}>
         {children}
       </Ready>
     );
-  if (!access.error) return wait;
+  const error = access.error ?? foldersError;
+  if (!error) return wait;
   return (
     <div className="sc">
       <div className="nt err" role="status">
-        {t("access.unreadable", { reason: problemText(access.error) })}{" "}
-        <Button small onClick={() => void access.refetch()}>
+        {t("access.unreadable", { reason: problemText(error) })}{" "}
+        <Button small onClick={() => void (access.error ? access.refetch() : readFolders())}>
           {t("common.retry")}
         </Button>
       </div>
@@ -93,18 +90,28 @@ function Ready({ snapshot, folders, children }: ReadyProps) {
   const [today] = useState(todayIso);
   const server = snapshot.state;
   const rules = useMemo(() => rulesOf(access, kinds), [access, kinds]);
+  const settle = useCallback(
+    (fresh: AccessState) => {
+      if (settleDraft(fresh)) toast(t("access.clash"));
+    },
+    [t],
+  );
+  useEffect(() => {
+    settle(server);
+  }, [settle, server]);
   const change = useCallback(
     (make: Change) => {
       // Правку могут принести с отсчётом, через минуту: берём то, что есть сейчас
       const fresh = client.getQueryData<Snapshot>(ACCESS)?.state ?? server;
-      const before = edited(fresh);
+      settle(fresh);
+      const before = accessDraft.getState().edit?.draft ?? fresh;
       const after = make(before);
       const why = lockout(before, after, userId, today);
       if (why) toast(t(`access.lockout.${why}`));
       else accessDraft.setState({ edit: isChanged(fresh, after) ? { base: fresh, draft: after } : null });
       return !why;
     },
-    [client, server, userId, today, t],
+    [client, server, userId, today, t, settle],
   );
   const value = useMemo((): AccessContext => {
     const state = edit ? rebase(edit.base, edit.draft, server) : server;

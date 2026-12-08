@@ -10,9 +10,9 @@ import { LevelSelect } from "./Controls";
 import { dropException, setObjectLevel } from "./edits";
 import { reveal, useFlashKey } from "./flash";
 import { notStopped, stopped } from "./issues";
-import { rank, roleLevel, type Target } from "./levels";
+import { effective, rank, roleLevel, type Target } from "./levels";
 import { List } from "./List";
-import { equal, roleOf, type AccessRole } from "./model";
+import { equal, roleOf, type AccessRole, type User } from "./model";
 import { Card } from "./Page";
 import { useDomainTargets } from "./targets";
 import { useWords } from "./useWords";
@@ -170,11 +170,9 @@ function ExceptionCell({ role, target, cls, locked }: Props & { target: Target; 
   const way = own && Math.sign(rank(rules, cls, own) - rank(rules, cls, plain.level));
   const weak = own ? notStopped(world, state, role, target, cls) : [];
   const cut = own ? stopped(world, state, role, target, cls) : [];
-  const logins = (list: readonly { login: string }[]) =>
-    list
-      .slice(0, 8)
-      .map((u) => u.login)
-      .join(", ");
+  const level = (u: User, plainRole?: string) =>
+    words.level(cls, effective(world, state, u, target, cls, plainRole).level);
+  const lines = (list: readonly User[], line: (u: User) => string) => list.slice(0, 8).map(line).join("\n");
   return (
     <>
       <div className="acc-exrow">
@@ -211,12 +209,12 @@ function ExceptionCell({ role, target, cls, locked }: Props & { target: Target; 
         )}
       </div>
       {weak.length > 0 && (
-        <div className="acc-exov" title={logins(weak)}>
+        <div className="acc-exov" title={lines(weak, (u) => `${u.login}: ${level(u)}`)}>
           {t("access.notStopped", { n: weak.length })}
         </div>
       )}
       {cut.length > 0 && (
-        <div className="acc-excut" title={logins(cut)}>
+        <div className="acc-excut" title={lines(cut, (u) => `${u.login}: ${level(u, role.id)} → ${level(u)}`)}>
           {t("access.stopped", { n: cut.length })}
         </div>
       )}

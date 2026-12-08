@@ -6,6 +6,7 @@ import { lockout } from "./guard";
 import { impactOf } from "./impact";
 import { issuesOf } from "./issues";
 import { chain, effective, folderLevel, join, roleLevel, rulesOf, type Folders, type Target } from "./levels";
+import { accessDraft, settleDraft, settleSent } from "./draftStore";
 import { rebase } from "./merge";
 import { equal, type AccessState } from "./model";
 import { activeRoles, canSignIn, isStale, roleEnd } from "./people";
@@ -358,5 +359,48 @@ describe("проверка", () => {
     expect(new Set(find(s))).toEqual(
       new Set(["oneAdmin", "noRoles:ivan", "role:grd:ivan", "unused:nil", "empty:nil", "noRoles:g", "noMembers:g"]),
     );
+  });
+});
+
+describe("черновик и чужие правки", () => {
+  const named = (name: string, email = "") => edit.patchUsers("ivan", () => ({ name, email }))(state);
+  const start = (draft: AccessState) => accessDraft.setState({ edit: { base: state, draft } });
+  const draftOf = () => accessDraft.getState().edit?.draft;
+
+  it("разные поля складываются молча", () => {
+    start(named("Иван"));
+    expect(settleDraft(named("", "i@example.com"))).toBe(false);
+    expect(draftOf() && person(draftOf() as AccessState, "ivan")).toMatchObject({
+      name: "Иван",
+      email: "i@example.com",
+    });
+  });
+  it("одно поле — столкновение, но один раз", () => {
+    start(named("Иван"));
+    const server = named("Пётр");
+    expect(settleDraft(server)).toBe(true);
+    expect(settleDraft(server)).toBe(false);
+  });
+  it("удалил то, что изменили, и изменил то, что удалили", () => {
+    const gone = edit.deleteUsers(["ivan"])(state);
+    start(gone);
+    expect(settleDraft(named("Пётр"))).toBe(true);
+    start(named("Иван"));
+    expect(settleDraft(gone)).toBe(true);
+    expect(draftOf()).toBeUndefined();
+  });
+  it("сделали то же самое — черновика нет", () => {
+    start(named("Иван"));
+    expect(settleDraft(named("Иван"))).toBe(false);
+    expect(draftOf()).toBeUndefined();
+  });
+  it("после записи остаётся только то, что правили позже", () => {
+    const sent = named("Иван");
+    start(named("Иван", "later@example.com"));
+    settleSent(sent, named("Иван"));
+    expect(draftOf() && person(draftOf() as AccessState, "ivan").email).toBe("later@example.com");
+    start(sent);
+    settleSent(sent, named("Иван"));
+    expect(draftOf()).toBeUndefined();
   });
 });

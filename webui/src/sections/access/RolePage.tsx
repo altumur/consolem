@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
+import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
 import { Icon } from "../../ui/Icon";
 import { useAccess } from "./AccessProvider";
@@ -29,6 +30,7 @@ export function RolePage({ role }: { role: AccessRole }) {
   const t = useT();
   const go = useGo();
   const words = useWords();
+  const { can } = useSystem();
   const { state, server, today, admin, isMine } = useAccess();
   const at = useNav((s) => s.place.tab) ?? "global";
   const tab = PARTS.includes(at) ? at : "perm";
@@ -37,7 +39,8 @@ export function RolePage({ role }: { role: AccessRole }) {
   const was = roleOf(server, role.id);
   const own = isMine(role.id);
   const { unr } = role.global;
-  const locked = own || unr;
+  const readOnly = !can("applyAccess");
+  const locked = own || unr || readOnly;
   const boss = role.supervision.roleId ? roleOf(state, role.supervision.roleId)?.name : undefined;
   const edited = {
     global: !equal(
@@ -120,7 +123,7 @@ export function RolePage({ role }: { role: AccessRole }) {
           ))}
         </div>
       )}
-      {tab === "members" && <Members role={role} locked={own || (unr && !admin)} />}
+      {tab === "members" && <Members role={role} locked={own || readOnly || (unr && !admin)} />}
       {tab === "history" && <History about={{ roleId: role.id }} />}
       {tab === "perm" && part === "global" && <RoleFunctions role={role} locked={locked} />}
       {tab === "perm" && part === "defs" && <RoleDefaults role={role} locked={locked} />}

@@ -8,11 +8,12 @@ import { useAccess } from "./AccessProvider";
 import { BulkAssign, BulkExpires, BulkTerm } from "./BulkDialogs";
 import { saveCsv, usersCsv } from "./csv";
 import { DeleteUsers } from "./Delete";
+import { GroupDialog } from "./GroupDialog";
 import { addMembers, patchUsers, removeMembers, unassign } from "./edits";
 import type { User } from "./model";
 import { PickBar, type Selection } from "./UserParts";
 
-type Open = { do: "assign"; roleId: string } | { do: "term" | "expires" | "off" | "delete" } | null;
+type Open = { do: "assign"; roleId: string } | { do: "term" | "expires" | "off" | "delete" | "group" } | null;
 
 /** Действия над выбранными пользователями: всё идёт в черновик. */
 export function UsersBar({ found, selection }: { found: readonly User[]; selection: Selection }) {
@@ -49,6 +50,8 @@ export function UsersBar({ found, selection }: { found: readonly User[]; selecti
     };
     return { id: g.id, label: g.name, disabled: !n, onPick };
   });
+  toGroup.push({ id: "gap", gap: true });
+  toGroup.push({ id: "new", label: t("access.newGroup"), onPick: () => setOpen({ do: "group" }) });
   const fromGroup = groups.flatMap((g): MenuEntry[] => {
     const gone = inGroup(g.memberIds);
     if (!gone.length) return [];
@@ -97,6 +100,7 @@ export function UsersBar({ found, selection }: { found: readonly User[]; selecti
       {open?.do === "assign" && <BulkAssign ids={ids} roleId={open.roleId} onClose={close} />}
       {open?.do === "term" && <BulkTerm ids={ids} onClose={close} />}
       {open?.do === "expires" && <BulkExpires ids={ids} onClose={close} />}
+      {open?.do === "group" && <GroupDialog memberIds={ids} onClose={close} />}
       {open?.do === "delete" && <DeleteUsers users={users} onClose={close} />}
       {open?.do === "off" && (
         <Confirm

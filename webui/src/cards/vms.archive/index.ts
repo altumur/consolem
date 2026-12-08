@@ -1,0 +1,20 @@
+import type { ProfileCard } from "../../core/kinds/card";
+import { hasProfile } from "../../core/kinds/system";
+import { archiveSpec } from "../../form/storage/archive";
+import { ArchiveCard } from "./ArchiveCard";
+
+export const archiveCard: ProfileCard = {
+  for: "vms.archive/1",
+  ownAdd: true,
+  tabs: (unit, system) => {
+    const { recordModes } = archiveSpec(system, unit.kind);
+    const edges = hasProfile(system.kinds, "vms.edge/1") && recordModes.includes("replica");
+    const list = [
+      { id: "cams", label: "arc.tab.cams", on: recordModes.length > 0 },
+      { id: "edge", label: "edge.list", on: edges },
+      { id: "arch", label: "arc.tab.arch", on: true },
+    ] as const;
+    return list.filter((x) => x.on);
+  },
+  Card: ArchiveCard,
+};

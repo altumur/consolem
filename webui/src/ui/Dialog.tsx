@@ -7,8 +7,9 @@ export const openDialogs = createStore<{ count: number }>(() => ({ count: 0 }));
 
 interface Props {
   title: ReactNode;
-  wide?: boolean;
   className?: string;
+  /** "full" — почти на весь экран */
+  wide?: boolean | "full";
   onClose: () => void;
   /** Куда встаёт фокус; нет — на первый элемент окна */
   focus?: RefObject<HTMLElement | null>;
@@ -33,7 +34,7 @@ export function Dialog({ title, wide = false, className = "", onClose, focus, fo
         <Base.Backdrop className="confirm open" style={{ padding: 0 }} />
         <Base.Viewport className="confirm open" style={{ background: "none" }}>
           <Base.Popup
-            className={`cbox bbox ${wide ? "bbox-wide" : ""} ${className}`}
+            className={`cbox bbox ${wide === "full" ? "xp-zw" : wide ? "bbox-wide" : ""} ${className}`}
             {...(focus && { initialFocus: focus })}
           >
             <Base.Title className="chead" render={<div />}>

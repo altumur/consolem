@@ -82,7 +82,7 @@ export const keysQuery = (pageMax: number, userId?: string) =>
   });
 
 /** Папки доменов по порядку дерева; корневая папка — сам домен. */
-export function useFolders(): Folders | null {
+export function useFolders() {
   const { limits } = useSystem();
   const domains = useDomains();
   const units = useQuery({
@@ -90,8 +90,8 @@ export function useFolders(): Folders | null {
     staleTime: 60_000,
     queryFn: () => readAll((ask) => listUnits({ ...ask, implements: "core.folder/1" }), limits.pageMax),
   });
-  return useMemo(() => {
-    if (!units.data || domains.isPending) return null;
+  const folders = useMemo((): Folders | null => {
+    if (!units.data || domains.isLoading || domains.error) return null;
     const list: Folder[] = [];
     const add = (folder: Folder) => {
       list.push(folder);
@@ -100,7 +100,9 @@ export function useFolders(): Folders | null {
     };
     for (const d of domains.data ?? []) add({ id: d.uid, name: d.name, parent: null, domain: d.uid, depth: 0 });
     return new Map(list.map((f) => [f.id, f]));
-  }, [units.data, domains.data, domains.isPending]);
+  }, [units.data, domains.data, domains.isLoading, domains.error]);
+  const refetch = () => Promise.all([units.refetch(), domains.refetch()]);
+  return { folders, error: units.error ?? domains.error, refetch };
 }
 
 // Больше не читаем: расчёт последствий покажет прочитанное
