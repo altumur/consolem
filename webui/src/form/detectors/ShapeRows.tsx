@@ -1,0 +1,137 @@
+import { useT } from "../../core/i18n/I18n";
+import { Button } from "../../ui/Button";
+import { Icon } from "../../ui/Icon";
+import type { Point } from "../frame/geometry";
+import { NumberInput } from "./rows";
+import { isFixed, POINTS_MAX, type Frame, type Shape } from "./useFrame";
+
+interface Props {
+  frame: Frame;
+  shapes: readonly Shape[];
+  locked: boolean;
+  /** Пояснение фигуры */
+  about: (shape: Shape) => string;
+}
+/** Строки зон: раскрытая показывает свои точки. */
+export function ShapeRows({ frame, shapes, locked, about }: Props) {
+  const t = useT();
+  return shapes.map((shape) => {
+    const { key, color, name, points, remove } = shape;
+    const on = frame.selected === key;
+    if (isFixed(shape))
+      return (
+        <div className="dw-ar" key={key}>
+          <span className="tw" />
+          <i className="dw-sw" style={{ background: color }} />
+          <span>{t("det.zone.line")}</span>
+          <span className="sub">{about(shape)}</span>
+        </div>
+      );
+    return (
+      <div key={key}>
+        <div className={on ? "dw-ar sel" : "dw-ar"}>
+          <button
+            type="button"
+            className="dw-ar-t"
+            aria-expanded={on}
+            title={t(on ? "det.zone.hidePoints" : "det.zone.showPoints")}
+            onClick={() => frame.select(on ? null : key)}
+          >
+            <span className="tw">
+              <Icon name={on ? "chevron-down" : "chevron-right"} />
+            </span>
+            <i className="dw-sw" style={{ background: color }} />
+            <span className="dw-ar-n">{name}</span>
+            <span className="sub">
+              {[about(shape), t("det.points", { n: points.length })].filter(Boolean).join(" · ")}
+            </span>
+          </button>
+          {remove && !locked && (
+            <Button small className="dw-del" aria-label={t("det.zone.remove", { name })} onClick={remove}>
+              <Icon name="trash" />
+            </Button>
+          )}
+        </div>
+        {on && <PointRows frame={frame} shape={shape} locked={locked} />}
+      </div>
+    );
+  });
+}
+
+const percent = (v: number) => Math.round(v * 1000) / 10;
+function PointRows({ frame, shape: { key, points, set }, locked }: { frame: Frame; shape: Shape; locked: boolean }) {
+  const t = useT();
+  const few = points.length <= 3;
+  const first = points[0] ?? [0, 0];
+  const last = points.at(-1) ?? first;
+  const middle: Point = [(first[0] + last[0]) / 2, (first[1] + last[1]) / 2];
+  return (
+    <div className="dw-pts">
+      {points.map((p, i) => (
+        <div className={frame.areas.point === i ? "dw-pt sel" : "dw-pt"} key={i}>
+          <button type="button" className="lk dw-pt-n" title={t("det.point.pick")} onClick={() => frame.select(key, i)}>
+            {i + 1}
+          </button>
+          {(["X", "Y"] as const).map((axis) => (
+            <label key={axis}>
+              {axis}{" "}
+              <NumberInput
+                label={t("det.point.axis", { n: i + 1, axis })}
+                min={0}
+                max={100}
+                step={0.1}
+                disabled={locked}
+                value={percent(p[axis === "X" ? 0 : 1])}
+                onChange={(n) => {
+                  if (n !== undefined) set(points.with(i, axis === "X" ? [n / 100, p[1]] : [p[0], n / 100]));
+                }}
+              />
+            </label>
+          ))}
+          <span className="sub">{t("det.ofFrame")}</span>
+          {!locked && (
+            <Button
+              small
+              className="dw-del"
+              aria-label={t("det.point.remove", { n: i + 1 })}
+              title={few ? t("det.zone.fewPoints") : undefined}
+              disabled={few}
+              onClick={() => {
+                set(points.toSpliced(i, 1));
+                frame.select(key);
+              }}
+            >
+              <Icon name="trash" />
+            </Button>
+          )}
+        </div>
+      ))}
+      {!locked && (
+        <div className="dw-row">
+          <Button
+            small
+            disabled={points.length >= POINTS_MAX}
+            onClick={() => {
+              set([...points, middle]);
+              frame.select(key, points.length);
+            }}
+          >
+            <Icon name="plus" />
+            {t("det.point.add")}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Кнопка «нарисовать». */
+export function DrawButton({ frame, what, label }: { frame: Frame; what: string; label: string }) {
+  const on = frame.draw?.key === what;
+  return (
+    <Button small className={on ? "on" : ""} aria-pressed={on} onClick={() => frame.start(on ? null : what)}>
+      <Icon name="plus" />
+      {label}
+    </Button>
+  );
+}

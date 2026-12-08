@@ -3,6 +3,8 @@ import { useText } from "../core/i18n/useText";
 import { useSystem } from "../core/kinds/SystemProvider";
 import type { KnownSlice, SliceId } from "../core/kinds/system";
 import type { MessageKey } from "../core/i18n/languages";
+import { openDetectorWizard } from "../form/detectors/wizard/draft";
+import { detectorKind } from "../form/detectors/wizard/usePlan";
 import { useNav } from "../core/nav/nav";
 import { Icon } from "../ui/Icon";
 import { StatusChoice } from "./StatusChoice";
@@ -28,7 +30,8 @@ interface Props {
 export function TreeHead({ tree: { slice, group, groups, view }, onCollapse, onReveal }: Props) {
   const t = useT();
   const text = useText();
-  const { slices, layouts } = useSystem();
+  const system = useSystem();
+  const { slices, layouts } = system;
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
   const label = (id: SliceId) =>
@@ -76,6 +79,17 @@ export function TreeHead({ tree: { slice, group, groups, view }, onCollapse, onR
               <span>{t("tree.folders")}</span>
             </button>
             <StatusChoice />
+            {slice === "det" && detectorKind(system) && (
+              <button
+                type="button"
+                className="ph-tool"
+                aria-label={t("det.wz.title")}
+                title={t("det.wz.title")}
+                onClick={() => openDetectorWizard(null)}
+              >
+                <Icon name="plus" />
+              </button>
+            )}
             <button
               type="button"
               className="ph-tool"

@@ -1,14 +1,16 @@
-import { arrowStep, distance, shift, type Point } from "./geometry";
+import { arrowStep, distance, nearSide, shift, type Point } from "./geometry";
 
-export const MASK_COLOR = "#fbbf24";
 type Area = readonly Point[];
-export type Tool = "poly" | "rect";
+/** area — протянуть прямоугольник или щёлкать многоугольник; line — протянуть; quad — четыре щелчка */
+export type Tool = "poly" | "rect" | "area" | "line" | "quad";
 export interface Limits {
   areas: number;
   points: number;
+  /** Области, у которых число точек постоянно: линия, четырёхугольник */
+  fixed?: readonly boolean[];
 }
-/** Редактор маски: области и то, что делает мышь. */
-export interface Mask {
+/** Редактор областей на кадре: области и то, что делает мышь. */
+export interface Areas {
   areas: readonly Area[];
   tool: Tool | null;
   /** Выбранная область и её точка */
@@ -25,7 +27,7 @@ export interface Mask {
 const CLOSE = 3;
 const MIN_SIDE = 0.02;
 
-export const openMask = (areas: readonly Area[]): Mask => ({
+export const openAreas = (areas: readonly Area[]): Areas => ({
   areas,
   tool: null,
   area: null,
@@ -35,41 +37,41 @@ export const openMask = (areas: readonly Area[]): Mask => ({
   drag: null,
   refusal: null,
 });
-const idle = (m: Mask): Mask => ({ ...m, tool: null, started: [], cursor: null, drag: null });
-const replace = (m: Mask, index: number, area: Area): Mask => ({
+const idle = (m: Areas): Areas => ({ ...m, tool: null, started: [], cursor: null, drag: null });
+const replace = (m: Areas, index: number, area: Area): Areas => ({
   ...m,
   areas: m.areas.map((a, i) => (i === index ? area : a)),
 });
 
 /** Взять инструмент; тот же — положить. */
-export const pickTool = (m: Mask, tool: Tool): Mask => ({
+export const pickTool = (m: Areas, tool: Tool): Areas => ({
   ...idle(m),
   tool: m.tool === tool ? null : tool,
   area: null,
   point: null,
 });
-export const pickArea = (m: Mask, index: number): Mask => ({
+export const pickArea = (m: Areas, index: number): Areas => ({
   ...idle(m),
   area: m.area === index ? null : index,
   point: null,
 });
-export const removeArea = (m: Mask, index: number): Mask => ({
+export const removeArea = (m: Areas, index: number): Areas => ({
   ...idle(m),
   areas: m.areas.filter((_, i) => i !== index),
   area: null,
   point: null,
 });
-export const clearAreas = (m: Mask): Mask => ({ ...idle(m), areas: [], area: null, point: null });
+export const clearAreas = (m: Areas): Areas => ({ ...idle(m), areas: [], area: null, point: null });
 
-function addArea(m: Mask, area: Area, limits: Limits): Mask {
+function addArea(m: Areas, area: Area, limits: Limits): Areas {
   if (m.areas.length >= limits.areas) return { ...idle(m), refusal: "manyAreas" };
   return { ...idle(m), areas: [...m.areas, area], area: m.areas.length, point: null };
 }
-export function closeArea(m: Mask, limits: Limits): Mask {
-  if (m.tool !== "poly" || !m.started.length) return m;
+export function closeArea(m: Areas, limits: Limits): Areas {
+  if ((m.tool !== "poly" && m.tool !== "area") || !m.started.length) return m;
   return m.started.length < 3 ? { ...m, refusal: "fewPoints" } : addArea(m, m.started, limits);
 }
-function closeRect(m: Mask, [x, y]: Point, limits: Limits): Mask {
+function closeRect(m: Areas, [x, y]: Point, limits: Limits): Areas {
   const [from] = m.started;
   if (!from) return m;
   const [x0, x1] = [Math.min(from[0], x), Math.max(from[0], x)];
@@ -86,14 +88,15 @@ function closeRect(m: Mask, [x, y]: Point, limits: Limits): Mask {
     limits,
   );
 }
-function addPoint(m: Mask, at: Point, limits: Limits): Mask {
+function addPoint(m: Areas, at: Point, limits: Limits): Areas {
   const [first] = m.started;
   const last = m.started.at(-1);
   if (first && m.started.length >= 3 && distance(at, first) <= CLOSE) return closeArea(m, limits);
   // Второй щелчок двойного
   if (last && distance(at, last) <= 1) return m;
   if (m.started.length >= limits.points) return { ...m, refusal: "manyPoints" };
-  return { ...m, started: [...m.started, at] };
+  const started = [...m.started, at];
+  return m.tool === "quad" && started.length === 4 ? addArea(m, started, limits) : { ...m, started };
 }
 
 /** Фигуры под мышью: «область», «область:точка», «область+сторона». */
@@ -102,10 +105,9 @@ function parseHit(hit: string | null) {
   return m ? { area: Number(m[1]), sign: m[2], at: Number(m[3]) } : null;
 }
 
-export function down(m: Mask, at: Point, hit: string | null, limits: Limits): Mask {
-  if (m.tool === "poly") return addPoint(m, at, limits);
-  if (m.tool === "rect")
-    return m.started.length ? closeRect(m, at, limits) : { ...m, started: [at], drag: { what: "rect" } };
+export function down(m: Areas, at: Point, hit: string | null, limits: Limits): Areas {
+  if (m.tool === "poly" || m.tool === "quad" || (m.tool === "area" && m.started.length)) return addPoint(m, at, limits);
+  if (m.tool) return m.started.length ? closeRect(m, at, limits) : { ...m, started: [at], drag: { what: "rect" } };
   const on = parseHit(hit);
   const area = on && m.areas[on.area];
   if (!area) {
@@ -121,7 +123,7 @@ export function down(m: Mask, at: Point, hit: string | null, limits: Limits): Ma
       point: null,
     };
   }
-  if (on.sign === "+")
+  if (on.sign === "+" && !limits.fixed?.[on.area])
     return {
       ...replace(m, on.area, area.toSpliced(on.at + 1, 0, at)),
       area: on.area,
@@ -132,7 +134,7 @@ export function down(m: Mask, at: Point, hit: string | null, limits: Limits): Ma
   return { ...m, area: on.area, point: null, drag: { what: "area", from: at, was: area } };
 }
 
-export function move(m: Mask, at: Point): Mask {
+export function move(m: Areas, at: Point): Areas {
   if (m.started.length) return { ...m, cursor: at };
   const { drag } = m;
   const area = m.area === null ? undefined : m.areas[m.area];
@@ -143,36 +145,45 @@ export function move(m: Mask, at: Point): Mask {
   return { ...replace(m, m.area, moved), drag: { what: "point", moved: true } };
 }
 
-export function up(m: Mask, limits: Limits): Mask {
+export function up(m: Areas, limits: Limits): Areas {
   const { drag, cursor } = m;
   const [from] = m.started;
   // Щелчок без протяжки ставит первый угол, второй щелчок — противоположный
-  if (drag?.what === "rect")
-    return from && cursor && distance(from, cursor) > 2 ? closeRect(m, cursor, limits) : { ...m, drag: null };
+  if (drag?.what === "rect") {
+    if (!from || !cursor || distance(from, cursor) <= 2)
+      return { ...m, drag: null, ...(m.tool === "line" && { started: [], cursor: null }) };
+    return m.tool === "line" ? addArea(m, [from, cursor], limits) : closeRect(m, cursor, limits);
+  }
   return drag?.what === "point" && drag.moved ? { ...m, drag: null, point: null } : { ...m, drag: null };
 }
 
-function removePoint(m: Mask, index: number, point: number): Mask {
+function removePoint(m: Areas, index: number, point: number, { fixed }: Limits): Areas {
   const area = m.areas[index];
-  if (!area) return m;
+  if (!area || fixed?.[index]) return m;
   if (area.length <= 3) return { ...m, refusal: "fewPoints" };
   return { ...replace(m, index, area.toSpliced(point, 1)), point: null };
 }
-/** Правый щелчок: убрать последнюю точку начатой области или точку под мышью. */
-export function context(m: Mask, hit: string | null): Mask {
-  if (m.tool === "poly" && m.started.length) return { ...m, started: m.started.slice(0, -1) };
+/** Правый щелчок: убрать последнюю точку начатой области или точку под мышью; на стороне — добавить точку. */
+export function context(m: Areas, hit: string | null, limits: Limits, at?: Point): Areas {
+  if (m.tool) return m.tool === "rect" ? m : { ...m, started: m.started.slice(0, -1) };
   const on = parseHit(hit);
-  return on?.sign === ":" ? removePoint(m, on.area, on.at) : m;
+  const area = on && m.areas[on.area];
+  if (!area) return m;
+  if (on.sign === ":") return removePoint(m, on.area, on.at, limits);
+  const side = on.sign === "+" ? on.at : at ? nearSide(area, at) : null;
+  if (!at || side === null || limits.fixed?.[on.area]) return m;
+  if (area.length >= limits.points) return { ...m, refusal: "manyPoints" };
+  return { ...replace(m, on.area, area.toSpliced(side + 1, 0, at)), area: on.area, point: side + 1 };
 }
 
 /** Клавиша на кадре; null — не наша. */
-export function key(m: Mask, name: string, shiftKey: boolean, limits: Limits): Mask | null {
+export function key(m: Areas, name: string, shiftKey: boolean, limits: Limits): Areas | null {
   const erase = name === "Delete" || name === "Backspace";
   if (name === "Escape") {
     if (m.point !== null) return { ...m, point: null };
     return m.tool ? idle(m) : null;
   }
-  if (m.started.length && m.tool === "poly") {
+  if (m.started.length && m.tool !== "rect") {
     if (name === "Enter") return closeArea(m, limits);
     if (name === "Backspace") return { ...m, started: m.started.slice(0, -1) };
   }
@@ -180,6 +191,6 @@ export function key(m: Mask, name: string, shiftKey: boolean, limits: Limits): M
   const area = m.area === null ? undefined : m.areas[m.area];
   // Стрелки на кадре никогда не уходят дереву: там они переключили бы камеру
   if (m.area === null || !area) return step ? m : null;
-  if (erase) return m.point === null ? removeArea(m, m.area) : removePoint(m, m.area, m.point);
+  if (erase) return m.point === null ? removeArea(m, m.area) : removePoint(m, m.area, m.point, limits);
   return step && replace(m, m.area, shift(area, ...step));
 }

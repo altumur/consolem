@@ -1,0 +1,211 @@
+import { useState } from "react";
+import type { UnitKind } from "../../../core/api/gen/contract.schemas";
+import { useT } from "../../../core/i18n/I18n";
+import type { MessageKey } from "../../../core/i18n/languages";
+import { useProblemText } from "../../../core/i18n/useProblemText";
+import { useSystem } from "../../../core/kinds/SystemProvider";
+import { Button } from "../../../ui/Button";
+import { Confirm } from "../../../ui/Confirm";
+import { Icon } from "../../../ui/Icon";
+import { WizardWindow } from "../../../ui/WizardWindow";
+import { CamerasStep } from "./CamerasStep";
+import {
+  closeWizard,
+  dropWizard,
+  editWizard,
+  hasWork,
+  startWizard,
+  STEPS,
+  useWizard,
+  wizard,
+  type StepId,
+  type WizardDraft,
+} from "./draft";
+import { EndStep } from "./EndStep";
+import { RuleStep } from "./RuleStep";
+import { SetupStep } from "./SetupStep";
+import { useCreate } from "./useCreate";
+import { detectorKind, usePlan, type WizardPlan } from "./usePlan";
+import { WhatStep } from "./WhatStep";
+
+const LABEL: Record<StepId, MessageKey> = {
+  what: "det.wz.step.what",
+  cams: "det.wz.step.cams",
+  setup: "det.wz.step.setup",
+  rule: "det.wz.step.rule",
+  end: "det.wz.step.end",
+};
+// Ширину окна для шага знает общая таблица стилей
+const WIDTH: Record<StepId, string> = {
+  what: "dc-w-what",
+  cams: "dc-w-cams",
+  setup: "dc-w-zones",
+  rule: "dc-w-rule",
+  end: "dc-w-end",
+};
+const stepsOf = ({ camera }: WizardDraft) => STEPS.filter((s) => s !== "cams" || !camera);
+
+/** Мастер добавления детекторов: окно, а пока оно закрыто — строка с черновиком. */
+export function DetectorWizard() {
+  const t = useT();
+  const system = useSystem();
+  const draft = useWizard((s) => s.draft);
+  const open = useWizard((s) => s.open);
+  const asked = useWizard((s) => s.asked);
+  const [dropping, setDropping] = useState(false);
+  const kind = detectorKind(system);
+  if (!kind || !draft) return null;
+  const drop = () => {
+    if (hasWork(draft)) setDropping(true);
+    else dropWizard();
+  };
+  return (
+    <>
+      {open ? (
+        <Window draft={draft} kind={kind} onDrop={drop} />
+      ) : (
+        hasWork(draft) && <Dock draft={draft} onDrop={drop} />
+      )}
+      {dropping && (
+        <Confirm
+          title={t("det.wz.drop")}
+          action={t("det.wz.dropAction")}
+          danger
+          onConfirm={dropWizard}
+          onClose={() => setDropping(false)}
+        >
+          {t("det.wz.dropAbout")}
+        </Confirm>
+      )}
+      {asked && (
+        <Confirm
+          title={t("det.wz.unfinished")}
+          action={t("det.wz.restart")}
+          onConfirm={() => startWizard(asked)}
+          onClose={() => wizard.setState({ asked: null })}
+        >
+          {t("det.wz.restartAbout")}
+        </Confirm>
+      )}
+    </>
+  );
+}
+
+function Dock({ draft, onDrop }: { draft: WizardDraft; onDrop: () => void }) {
+  const t = useT();
+  const steps = stepsOf(draft);
+  return (
+    <div className="wz-docks">
+      <div className="dc-dock" role="status">
+        <span className="dc-dock-t">
+          <b>{t("det.wz.dock")}</b>
+          <small>
+            {t("det.wz.dockStep", {
+              n: steps.indexOf(draft.step) + 1,
+              total: steps.length,
+              step: t(LABEL[draft.step]),
+            })}
+          </small>
+        </span>
+        <Button small primary onClick={() => wizard.setState({ open: true })}>
+          {t("det.wz.continue")}
+        </Button>
+        <Button small className="btn-icon" aria-label={t("det.wz.dropAction")} onClick={onDrop}>
+          <Icon name="x" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function Window({ draft, kind, onDrop }: { draft: WizardDraft; kind: UnitKind; onDrop: () => void }) {
+  const t = useT();
+  const problemText = useProblemText();
+  const plan = usePlan(draft, kind);
+  const { busy, create } = useCreate();
+  const { fit, skipped, events, choice, withRules } = plan;
+  const ruleOff = plan.ready && choice !== null && fit.length > 0 && (!events.length || !withRules);
+  const steps = stepsOf(draft);
+  const usable = steps.filter((s) => s !== "rule" || !ruleOff);
+  const ok: Record<StepId, boolean> = {
+    what: choice !== null && (!draft.camera || fit.length > 0),
+    cams: fit.length > 0,
+    setup: true,
+    rule: true,
+    end: true,
+  };
+  const step = usable.includes(draft.step) ? draft.step : "end";
+  const at = usable.indexOf(step);
+  const go = (id: StepId | undefined) => id && editWizard(() => ({ step: id }));
+  const next = usable[at + 1];
+  const before = usable[at - 1];
+  const missed = [...skipped.values()].reduce((a, b) => a + b, 0);
+  const summary = !choice
+    ? t("det.wz.sum.what")
+    : fit.length
+      ? [t("det.wz.total", { n: fit.length, cameras: fit.length }), missed && t("det.wz.sum.skip", { n: missed })]
+          .filter(Boolean)
+          .join(" · ")
+      : t("det.wz.sum.cams");
+  return (
+    <WizardWindow
+      title={draft.camera ? t("det.wz.titleOne", { name: draft.camera.name }) : t("det.wz.title")}
+      steps={steps.map((id, i) => ({
+        id,
+        label: t(LABEL[id]),
+        reach: steps.slice(0, i).every((s) => ok[s]),
+        off: id === "rule" && ruleOff ? t("det.wz.noRule") : undefined,
+      }))}
+      current={step}
+      onStep={(id) => go(steps.find((s) => s === id))}
+      note={t("det.wz.saved")}
+      className={WIDTH[step]}
+      closeLabel={t("det.wz.close")}
+      onClose={closeWizard}
+      foot={
+        <>
+          <Button onClick={onDrop}>{t("common.cancel")}</Button>
+          <span className="tfoot-gap" />
+          <span className="dc-sum">{summary}</span>
+          {before && <Button onClick={() => go(before)}>{t("det.wz.back")}</Button>}
+          {next ? (
+            <Button primary disabled={!ok[step]} onClick={() => go(next)}>
+              {t("det.wz.next")}
+            </Button>
+          ) : (
+            <Button primary busy={busy} disabled={!fit.length} onClick={() => void create(draft, plan)}>
+              {t("det.wz.create", { n: fit.length })}
+            </Button>
+          )}
+        </>
+      }
+    >
+      {plan.error ? (
+        <div className="nt err">{problemText(plan.error)}</div>
+      ) : (
+        <Step step={step} draft={draft} plan={plan} onNext={() => go(next)} />
+      )}
+    </WizardWindow>
+  );
+}
+
+interface StepProps {
+  step: StepId;
+  draft: WizardDraft;
+  plan: WizardPlan;
+  onNext: () => void;
+}
+function Step({ step, draft, plan, onNext }: StepProps) {
+  switch (step) {
+    case "what":
+      return <WhatStep draft={draft} plan={plan} />;
+    case "cams":
+      return <CamerasStep draft={draft} plan={plan} />;
+    case "setup":
+      return <SetupStep draft={draft} plan={plan} onNext={onNext} />;
+    case "rule":
+      return <RuleStep draft={draft} plan={plan} />;
+    case "end":
+      return <EndStep draft={draft} plan={plan} />;
+  }
+}

@@ -1,8 +1,9 @@
 import { useId } from "react";
 import { useT } from "../../../core/i18n/I18n";
-import { HEIGHT, WIDTH, type Point } from "./geometry";
-import { MASK_COLOR, type Mask } from "./mask";
+import { HEIGHT, WIDTH, type Point } from "../../../form/frame/geometry";
+import type { Areas } from "../../../form/frame/areas";
 
+export const MASK_COLOR = "#fbbf24";
 const svg = ([x, y]: Point) => `${(x * WIDTH).toFixed(1)},${(y * HEIGHT).toFixed(1)}`;
 const MOSAIC = [
   ["#6b7686", 0, 0],
@@ -12,7 +13,7 @@ const MOSAIC = [
 ] as const;
 
 /** Области маски на кадре. */
-export function MaskShapes({ mask, view, maxPoints }: { mask: Mask; view: boolean; maxPoints: number }) {
+export function MaskShapes({ mask, view, maxPoints }: { mask: Areas; view: boolean; maxPoints: number }) {
   const t = useT();
   const mosaic = useId();
   const fill = `url(#${mosaic})`;
