@@ -1060,7 +1060,9 @@
     ["device.lost", "device.restored", "tamper", "fire", "smoke", "face.list", "plate.list", "alarm.closed", "alarm.confirmed", "rec.lost", "arm.off", "ptz.failed"]
       .forEach((id) => assert.ok(ids.includes(id), `у камеры есть событие ${id}`));
     const lost = camera.events.find((e) => e.id === "device.lost");
-    assert.eq(lost.params.properties.thresholdSec.enum, ["10", "30", "60", "300"], "уточнение порога обрыва");
+    const thr = (id) => camera.events.find((e) => e.id === id).params?.properties?.thresholdSec;
+    assert.eq([lost.params.properties.thresholdSec.type, lost.params.properties.thresholdSec.minimum, lost.params.properties.thresholdSec.maximum, thr("device.restored")?.type],
+      ["integer", 0, 3600, "integer"], "порог обрыва — целое 0–3600 с, у восстановления связи — тоже (D7)");
     const plate = camera.events.find((e) => e.id === "plate.list");
     assert.eq([plate.params.properties.presence.enum.filter((x) => x !== "none"), camera.events.find((e) => e.id === "fire").ends], [["yes", "no"], true], "presence: yes и no, огонь имеет конец (none — с 0.41.0, только у системы со списками)");
     const made = await env.ok("POST", "/rules", onEvent({ triggers: [trig("plate.list", camA.id, { presence: "yes" })] }));
@@ -1623,7 +1625,7 @@
 
   // Пункт D6: «вне диапазона» — ключ outside: true в диапазоне (0.71.0, признак matchOutside)
   const srvUnit = () => (FX.units || []).find((x) => x.kind === "server");
-  // Числовой percent — как у вида после перехода на integer: набор до перехода объявляет строку, поэтому поле объявляет сам тест
+  // Числовой percent: набор demo объявляет целое (D6); тест объявляет поле сам, чтобы не зависеть от описания вида у бэкенда
   const numericLoad = () => FX.kinds.map((k) => (k.kind !== "server" ? k : Object.assign({}, k, { events: k.events.map((e) => (e.id !== "load.high" ? e
     : Object.assign({}, e, { params: Object.assign({}, e.params, { properties: Object.assign({}, e.params.properties, { percent: { type: "integer", minimum: 0, maximum: 100 } }) }) }))) })));
   const loadRule = (srv, match) => onEvent({ triggers: [{ source: "unit", kinds: ["server"], event: "load.high", target: dev(srv.uid), match }] });

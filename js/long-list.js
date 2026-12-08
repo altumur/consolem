@@ -10,7 +10,7 @@ function cbxFits(s){
 function cbxItems(s){
   const out=[];
   [...s.children].forEach(c=>{
-    const one=(o,g)=>{if(!o.hidden)out.push({v:o.value,l:o.textContent,g,dis:o.disabled,on:o.selected})};
+    const one=(o,g)=>{if(!o.hidden)out.push({v:o.value,l:o.textContent,g,f:o.dataset.find||"",dis:o.disabled,on:o.selected})};
     if(c.tagName==="OPTGROUP")[...c.children].forEach(o=>one(o,c.label));else one(c,"");
   });
   return out;
@@ -52,7 +52,7 @@ function cbxType(e){typeLater("cbx",cbxPaint,!cbx?.q.value.trim(),e)}
 function cbxPaint(){
   const c=cbx;if(!c)return;
   const t=c.q.value.trim();
-  const hit=c.items.filter(x=>matchesText(t,x.l,x.g));
+  const hit=c.items.filter(x=>matchesText(t,x.l,x.g,x.f));   // data-find у пункта — ещё слова для поиска (значения полей события)
   c.shown=c.cat?hit.filter(x=>x.g===c.cat||x.v===""&&!x.g):hit;
   if(!c.chips.hidden){
     const n=g=>hit.filter(x=>x.v!==""&&(!g||x.g===g)).length;
@@ -63,7 +63,7 @@ function cbxPaint(){
   c.shown.forEach((x,i)=>{
     if(x.g&&x.g!==g&&!c.cat)h+=`<div class="cbx-g" role="presentation">${hlText(x.g,t)}</div>`;
     g=x.g;
-    h+=`<div class="cbx-o" id="cbxO${i}" role="option" data-i="${i}" aria-selected="${x.on}"${x.dis?` aria-disabled="true"`:""}>${hlText(x.l,t)}</div>`;
+    h+=`<div class="cbx-o" id="cbxO${i}" role="option" data-i="${i}" aria-selected="${x.on}"${x.dis?` aria-disabled="true"`:""}>${hlText(x.l,t)}${cbxWhy(x,t)}</div>`;
   });
   const other=c.cat&&t&&hit.some(x=>x.v!==""&&x.g!==c.cat);
   c.list.innerHTML=h||`<div class="cbx-none">${i18n(c.cat?`В «${c.cat}» ничего не найдено`:"Ничего не найдено")}${other?` — ${i18n("есть в других категориях. Выбрать «Все»")}`:""}</div>`;
@@ -72,6 +72,12 @@ function cbxPaint(){
   c.foot.textContent=t||c.cat?`${i18n("Показано")} ${c.shown.filter(x=>x.v!=="").length} ${i18n("из")} ${c.items.filter(x=>x.v!=="").length}`:"";
   const cur=t?-1:c.shown.findIndex(x=>x.on&&!x.dis);
   cbxActive(cur>=0?cur:c.shown.findIndex(x=>!x.dis));
+}
+// Пункт найден не по своему тексту, а по слову из data-find («диск» у нагрузки сервера) — показываем это слово
+function cbxWhy(x,t){
+  if(!t||!x.f||matchesText(t,x.l,x.g))return"";
+  const w=x.f.split("|").find(v=>matchesText(t,v));
+  return w?` <small class="cbx-why">${i18n("есть значение")} «${hlText(w,t)}»</small>`:"";
 }
 function cbxCat(g){
   const c=cbx;if(!c)return;
@@ -176,4 +182,4 @@ onListen(import.meta.url,document,"keydown",e=>{
 import {i18n,onListen,typeDrop,typeFlush,typeLater} from "./boot.js";
 import {escHtml,hlText,matchesText} from "./nav-toasts.js";
 export {cbx,CBX_MIN,cbxActive,cbxCat,cbxCatStep,cbxClose,cbxFits,cbxFollow,cbxItems,cbxKey,cbxOpen,cbxPaint,cbxPick,
-  cbxPlace,cbxStep,cbxType};
+  cbxPlace,cbxStep,cbxType,cbxWhy};

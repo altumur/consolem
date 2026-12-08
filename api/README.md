@@ -300,8 +300,18 @@
 
 - **`outside: true` в диапазоне** `RuleTrigger.match` (и в событии шага `waitEvent`): `{min, max, outside: true}` совпадает с числом вне `[min, max]`; граница — внутри. Нужна хотя бы одна граница, `outside` — булево; иначе `422 VALIDATION_FAILED`, `field: match.<поле>`, `params.reason: range`. Без `outside` смысл диапазона не меняется. Кодов событий в механизме нет.
 - **Признак `matchOutside`** в `reference.ruleFeatures` (рядом с `matchRange`): без него включённое правило с `outside` — `422 NOT_SUPPORTED`, `rule.featureNotDeclared`, `feature: matchOutside`. Старый сервер видит объект с `outside` как обычное значение и не срабатывает.
-- **Данные видов** (`demo.json`, без версии): `load.high.disk` (только при `metric: disk`, `if/then`), `examples` у `vehicleMake` и `vehicleColor`, `x-ui-widget: schedule` у `sched.edge.scheduleId`, `x-ui-unit` у `age` и `temperature`. Тип `percent` и `thresholdSec` пока не менялся (решение владельца 2026-12-08, перенос — позже).
+- **Данные видов** (`demo.json`, без версии): `load.high.disk` (только при `metric: disk`, `if/then`), `examples` у `vehicleMake` и `vehicleColor`, `x-ui-widget: schedule` у `sched.edge.scheduleId`, `x-ui-unit` у `age` и `temperature`. Тип `percent` и `thresholdSec` — раздел «Ломающие изменения в данных видов (при 0.71.0)» ниже.
 - **Тесты:** «Вне диапазона (0.71.0)» (два теста, `tests/api-automation.js`) — `needs: ruleFeature:matchOutside`.
+
+## Ломающие изменения в данных видов (при 0.71.0)
+
+Правку сделал mockup по [ответу владельца контракта о пробелах](requests/2026-11-12-104207Z-mockup-axxon-one-gaps-contract-response.md), раздел 2 (пробелы D6 и D7). Это данные видов в `api/fixtures/demo.json`, а не `api/openapi.json`: версия контракта прежняя, уведомление не нужно.
+
+- **`load.high.percent`** (вид `server`): было `string` с `enum` `"70"`, `"80"`, `"90"`; стало `integer`, `minimum: 0`, `maximum: 100`, `x-ui-unit: "%"`. В `match` правила — число или диапазон (`{min}`, `{max}`, `{min, max, outside: true}`).
+- **`device.lost.thresholdSec`** (вид `camera`): было `string` с `enum` `"10"`, `"30"`, `"60"`, `"300"`; стало `integer`, `0`–`3600`, `x-ui-widget: number`, `x-ui-unit: "с"`.
+- **`device.restored.thresholdSec`** (вид `camera`): новое поле, как у `device.lost`.
+- **Сохранённые правила.** Правило со строкой (`percent: "80"`) больше не совпадает с событием, где число. В наборах таких правил нет; бэкенд переводит сохранённые строки в числа.
+- **Тест:** «Новые события видов…» (`tests/api-automation.js`) проверяет тип `integer` и пределы.
 
 ## Что добавлено в 0.70.0
 

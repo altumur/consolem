@@ -2481,33 +2481,14 @@
         }
        },
        "percent": {
-        "type": "string",
-        "enum": [
-         "70",
-         "80",
-         "90"
-        ],
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100,
+        "x-ui-unit": "%",
         "x-label": {
          "key": "field.event.load.high.percent",
          "text": "Порог",
          "lang": "ru"
-        },
-        "x-enum-labels": {
-         "70": {
-          "key": "field.event.load.high.percent.70",
-          "text": "70%",
-          "lang": "ru"
-         },
-         "80": {
-          "key": "field.event.load.high.percent.80",
-          "text": "80%",
-          "lang": "ru"
-         },
-         "90": {
-          "key": "field.event.load.high.percent.90",
-          "text": "90%",
-          "lang": "ru"
-         }
         }
        },
        "trend": {
@@ -12496,39 +12477,15 @@
       "type": "object",
       "properties": {
        "thresholdSec": {
-        "type": "string",
-        "enum": [
-         "10",
-         "30",
-         "60",
-         "300"
-        ],
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 3600,
+        "x-ui-widget": "number",
+        "x-ui-unit": "с",
         "x-label": {
          "key": "field.event.device.lost.thresholdSec",
          "text": "Порог обрыва",
          "lang": "ru"
-        },
-        "x-enum-labels": {
-         "10": {
-          "key": "field.event.device.lost.thresholdSec.10",
-          "text": "обрыв дольше 10 с",
-          "lang": "ru"
-         },
-         "30": {
-          "key": "field.event.device.lost.thresholdSec.30",
-          "text": "обрыв дольше 30 с",
-          "lang": "ru"
-         },
-         "60": {
-          "key": "field.event.device.lost.thresholdSec.60",
-          "text": "обрыв дольше 1 мин",
-          "lang": "ru"
-         },
-         "300": {
-          "key": "field.event.device.lost.thresholdSec.300",
-          "text": "обрыв дольше 5 мин",
-          "lang": "ru"
-         }
         }
        }
       }
@@ -12546,6 +12503,23 @@
      },
      "right": {
       "level": "FULL"
+     },
+     "params": {
+      "type": "object",
+      "properties": {
+       "thresholdSec": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 3600,
+        "x-ui-widget": "number",
+        "x-ui-unit": "с",
+        "x-label": {
+         "key": "field.event.device.restored.thresholdSec",
+         "text": "Порог обрыва",
+         "lang": "ru"
+        }
+       }
+      }
      }
     },
     {
