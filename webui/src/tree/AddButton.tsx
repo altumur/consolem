@@ -7,6 +7,7 @@ import { useNav } from "../core/nav/nav";
 import { otherGroups, placeFor } from "../form/add/entries";
 import { openAddWizard } from "../form/add/store";
 import { AddDialog, canAddUnder } from "../form/AddDialog";
+import { NewArchive } from "../form/storage/newArchive/NewArchive";
 import { Button } from "../ui/Button";
 import { ButtonChevron } from "../ui/Chevron";
 import { Icon } from "../ui/Icon";
@@ -22,6 +23,7 @@ export function AddButton({ unit }: { unit: Unit }) {
   const go = useNav((s) => s.go);
   /** Из каких видов выбирать; null — из всех, что бывают под объектом */
   const [adding, setAdding] = useState<{ kinds: readonly string[] | null } | null>(null);
+  const [newArchive, setNewArchive] = useState(false);
   // Нераспределённый сервер ещё не в домене
   const inDomain = isAllocated(unit);
   const devices = inDomain ? placeFor(system, unit) : null;
@@ -30,7 +32,11 @@ export function AddButton({ unit }: { unit: Unit }) {
     ...(isOf(system, unit.kind, "core.domain/1") && canAddServers(system)
       ? [{ id: "servers", label: t("addto.servers"), onPick: () => openAddServers(unit.uid) }]
       : []),
-    ...others.map(({ id, kinds }) => ({ id, label: t(`addto.${id}`), onPick: () => setAdding({ kinds }) })),
+    ...others.map(({ id, kinds }) => ({
+      id,
+      label: t(`addto.${id}`),
+      onPick: () => (id === "archive" ? setNewArchive(true) : setAdding({ kinds })),
+    })),
   ];
   const folder = devices?.folderId !== undefined;
   const bare = menu.length === 0 && inDomain && canAddUnder(system, unit.kind);
@@ -66,6 +72,7 @@ export function AddButton({ unit }: { unit: Unit }) {
           />
         )}
       </span>
+      {newArchive && <NewArchive place={unit} onClose={() => setNewArchive(false)} />}
       {adding && (
         <AddDialog
           parent={unit}
