@@ -12,6 +12,9 @@ import type { IconName } from "../ui/Icon";
 import type { MenuEntry } from "../ui/Menu";
 import { toast } from "../ui/toasts";
 import { MenuLabel } from "./bulk/MenuLabel";
+import { archiveKinds, openNewArchive } from "../form/storage/newArchive/openNewArchive";
+import { useServersReason } from "../core/licenses/useServersReason";
+import { useNewFolder } from "./useNewFolder";
 import { canAddServers, openAddServers } from "./servers/openAddServers";
 
 const PLUS: IconName = "plus";
@@ -22,6 +25,8 @@ export function useEmptyMenu(slice: string): MenuEntry[] {
   const client = useQueryClient();
   const system = useSystem();
   const problemText = useProblemText();
+  const newFolder = useNewFolder();
+  const serversReason = useServersReason();
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
   const chosen = useDomainChoice();
@@ -56,16 +61,33 @@ export function useEmptyMenu(slice: string): MenuEntry[] {
     label: <MenuLabel icon={PLUS}>{label}</MenuLabel>,
   });
   if (slice === "det") return [item("detectors", t("tree.menu.addDetectors"), () => openDetectorWizard(null))];
-  if (slice === "arch") return [];
+  if (slice === "arch") {
+    const host = domain ?? domains[0];
+    if (!host || !archiveKinds(system).length) return [];
+    return [item("archive", t("anew.button"), () => openNewArchive(system, host))];
+  }
+  // Действию нужен домен на экране
+  const open = (uid: string) => {
+    if (place.node !== uid) go({ ...place, app: "hw", node: uid, tab: "gen" });
+  };
+  const noServers = domain && serversReason(domain.uid);
   return [
     ...(domain && canAddServers(system)
-      ? [item("servers", t("tree.empty.servers"), () => openAddServers(domain.uid))]
+      ? [
+          {
+            ...item("servers", t("tree.empty.servers"), () => {
+              open(domain.uid);
+              openAddServers(domain.uid);
+            }),
+            ...(noServers && { disabled: true, hint: noServers }),
+          },
+        ]
       : []),
     ...(domain && folder
       ? [
           item("folder", t("tree.empty.folder"), () => {
-            const name = t("contents.newFolderName");
-            void create({ kind: folder, name, domainId: domain.uid, properties: {} });
+            open(domain.uid);
+            void newFolder(null, domain.uid);
           }),
         ]
       : []),

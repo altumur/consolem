@@ -123,6 +123,7 @@ export function useCameraTable(place: Unit, targets: readonly string[], q: strin
     whyNot: (line: CameraLine): string | null => {
       if (line.row) return null;
       const target = byId.get(line.archiveId);
+      if (!line.archiveId) return t("acam.noTargets");
       if (target?.properties["admits"] === false) return t("arc.closed");
       // В резерв камера пишет только вместе с основным хранилищем: его настраивают у неё
       const server = servers.find((s) => s.uid === serverOf(line.unit));

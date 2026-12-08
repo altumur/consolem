@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
+import { archiveIcon } from "../../core/kinds/archiveIcon";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { unitsQuery } from "../../core/units/lists";
 import { archiveSpec, useArchiveWords } from "../../form/storage/archive";
@@ -39,5 +40,6 @@ export function StorageRow({ archive, volumes }: { archive: Unit; volumes: reado
     typeof days === "number" && t("server.days", { n: days }),
     cameras && t("server.cameras.n", { n: cameras.length }),
   ];
-  return <UnitRow unit={archive} sub={sub.filter(Boolean).join(" · ")} />;
+  const icon = archiveIcon(system, archive.kind);
+  return <UnitRow unit={archive} {...(icon && { icon })} sub={sub.filter(Boolean).join(" · ")} />;
 }

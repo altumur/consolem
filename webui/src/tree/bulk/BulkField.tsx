@@ -51,7 +51,7 @@ export function BulkSelect({
   options,
   note,
   ...rest
-}: Common & { options: readonly { value: unknown; label: string }[]; note?: ReactNode }) {
+}: Common & { options: readonly { value: unknown; label: string; disabled?: boolean }[]; note?: ReactNode }) {
   const t = useT();
   const id = useId();
   const value = useBulk((s) => s.change.values[rest.name]);
@@ -62,7 +62,7 @@ export function BulkSelect({
       <select id={id} value={at} onChange={(e) => setValue(rest.name, options[Number(e.target.value)]?.value)}>
         <option value={-1}>{t(mixed ? "bulk.mixed" : "bulk.keep")}</option>
         {options.map((o, i) => (
-          <option key={i} value={i}>
+          <option key={i} value={i} disabled={o.disabled}>
             {o.label}
           </option>
         ))}

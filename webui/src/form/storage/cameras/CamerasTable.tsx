@@ -1,8 +1,10 @@
-import { Fragment, useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import type { DiscoveryCandidate, Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
 import { useNav } from "../../../core/nav/nav";
+import { Facets } from "../../../tree/contents/Facets";
+import { filterItems, type Filter as Facet } from "../../../tree/contents/items";
 import { Button } from "../../../ui/Button";
 import { matches } from "../../../ui/pages";
 import { Pager } from "../../../ui/Pager";
@@ -13,11 +15,14 @@ import { useRulesOf } from "../useRulesOf";
 import { str } from "../volume";
 import { CameraRow } from "./CameraRow";
 import { FoundRow } from "./FoundRow";
+import { NoCameras } from "./NoCameras";
 import { RecorderRow } from "./RecorderRow";
 import { SelectedCameras } from "./SelectedCameras";
 import { TableHead } from "./TableHead";
+import { useCameraFacets } from "./useCameraFacets";
 import { useCameraTable } from "./useCameraTable";
 import type { Found } from "./useFound";
+import { useSaveCameras } from "./useSaveCameras";
 
 type Filter = Binding | "all" | "none";
 const FILTERS: readonly Filter[] = ["all", "here", "free", "other", "none"];
@@ -29,25 +34,32 @@ interface Props {
   targets: readonly string[];
   /** Найденное в сети */
   found?: Found;
+  /** Рядом с поиском */
+  bar?: ReactNode;
 }
 /** Камеры хранилища или сервера: кто пишет, в каком режиме и сколько хранится. */
-export function CamerasTable({ place, targets, found }: Props) {
+export function CamerasTable({ place, targets, found, bar }: Props) {
   const t = useT();
   const problemText = useProblemText();
   const go = useNav((s) => s.go);
   const [filter, setFilter] = useState<Filter>("all");
+  const [facet, setFacet] = useState<Facet>({});
   const [q, setQ] = useState("");
   const table = useCameraTable(place, targets, q);
   const [sort, setSort] = useState<{ by: Sort; desc: boolean }>({ by: "name", desc: false });
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const onServer = targets.length > 1 || targets[0] !== place.uid;
   const days = (id: string) => Number(table.archive(id)?.properties["retentionDays"] ?? 0);
-  const shownLines = table.lines.filter((line) => {
+  const foundLines = table.lines.filter((line) => {
     const { unit, binding } = line;
     const ip = str(unit.properties["ip"]) || (table.recorder(line)?.ip ?? "");
     const words = ["mac", "vendor", "model"].map((name) => str(unit.properties[name]));
     return (filter === "all" || binding === filter) && matches(q, unit.name, ip, ...words);
   });
+  const facetOf = useCameraFacets();
+  const scope = foundLines.map((line) => ({ ...facetOf(line), line }));
+  const shownLines = onServer ? filterItems(scope, facet).map((s) => s.line) : foundLines;
+  const saveCsv = useSaveCameras(place, table, targets);
   const sorted = sortLines(shownLines, sort.by, sort.desc, days);
   const lines = onServer ? sorted : byRecorder(sorted);
   const candidates = filter === "all" || filter === "none" ? (found?.list ?? []) : [];
@@ -78,6 +90,11 @@ export function CamerasTable({ place, targets, found }: Props) {
     setQ(text);
     pages.setPage(1);
   };
+  const narrow = (value: Facet) => {
+    setFacet(value);
+    setChecked(new Set());
+    pages.setPage(1);
+  };
   const count = (value: Filter) => {
     const extra = found?.list.length ?? 0;
     if (value === "none") return extra;
@@ -91,20 +108,33 @@ export function CamerasTable({ place, targets, found }: Props) {
   const columns = SORTS.length + 2;
   return (
     <>
-      <div className="lan-chips">
-        {FILTERS.filter((value) => value !== "none" || !onServer).map((value) => (
-          <button
-            key={value}
-            type="button"
-            className={value === filter ? "stchip on" : "stchip"}
-            aria-pressed={value === filter}
-            onClick={() => pick(value)}
-          >
-            <span className="stchip-lab">{t(`acam.filter.${value}`)}</span>
-            <span className="stchip-cnt">{count(value)}</span>
-          </button>
-        ))}
-      </div>
+      {onServer && !table.lines.length && !q && <NoCameras server={place} />}
+      {onServer ? (
+        <Facets
+          items={scope}
+          shown={shownLines.length}
+          filter={facet}
+          more={table.more}
+          max={4}
+          table={{ total: table.lines.length, q: q.trim() }}
+          onChange={narrow}
+        />
+      ) : (
+        <div className="lan-chips">
+          {FILTERS.map((value) => (
+            <button
+              key={value}
+              type="button"
+              className={value === filter ? "stchip on" : "stchip"}
+              aria-pressed={value === filter}
+              onClick={() => pick(value)}
+            >
+              <span className="stchip-lab">{t(`acam.filter.${value}`)}</span>
+              <span className="stchip-cnt">{count(value)}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="lan-bar">
         <SearchBox filter value={q} placeholder={t("acam.search")} onChange={search} />
         {found && (
@@ -116,6 +146,12 @@ export function CamerasTable({ place, targets, found }: Props) {
             }}
           >
             {t("acam.refresh")}
+          </Button>
+        )}
+        {bar}
+        {onServer && (
+          <Button small onClick={() => void saveCsv(sorted)}>
+            {t("contents.csv")}
           </Button>
         )}
       </div>
@@ -222,9 +258,10 @@ export function CamerasTable({ place, targets, found }: Props) {
             {found?.busy && <span className="sub">{t("acam.searchingNow", { n: found.progress })}</span>}
             <Button
               small
-              disabled={!q.trim() && filter === "all"}
+              disabled={!q.trim() && filter === "all" && !Object.values(facet).some(Boolean)}
               onClick={() => {
                 pick("all");
+                setFacet({});
                 setQ("");
               }}
             >

@@ -155,3 +155,16 @@ test("том на NAS: сервер ищет записи, когда парол
   await dialog.getByLabel("Путь к папке").press("Enter");
   await expect.poll(() => asked).toEqual([expect.objectContaining({ password: "секрет", disk: "\\\\nas01\\vms" })]);
 });
+
+test("камеры сервера: отбор по производителю и таблица файлом", async ({ page, openApp }) => {
+  await openApp(`#node=${SERVER}&tab=disk`);
+  const rows = page.getByRole("table").filter({ hasText: "Прореживание" }).locator("tbody tr");
+  await page.getByRole("button", { name: /^Sony/ }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(page.getByText("1 из 20")).toBeVisible();
+  const saved = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Сохранить в CSV" }).click();
+  expect((await saved).suggestedFilename()).toContain("_devices.csv");
+  await page.getByRole("button", { name: "Сбросить фильтр" }).click();
+  await expect(rows).toHaveCount(10);
+});

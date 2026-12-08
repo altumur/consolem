@@ -1,5 +1,6 @@
 import { useNav } from "../core/nav/nav";
 import { AddDialog } from "../form/AddDialog";
+import { CameraDialog } from "./CameraDialog";
 import { ClearFolder } from "./ClearFolder";
 import { FolderDialog } from "./FolderDialog";
 import { RemoveDialog } from "./RemoveDialog";
@@ -16,6 +17,8 @@ export function UnitDialogs() {
       return <RemoveDialog ids={task.ids} onClose={close} />;
     case "folder":
       return <FolderDialog task={task.task} onClose={close} />;
+    case "camera":
+      return <CameraDialog unit={task.unit} onClose={close} />;
     case "clear":
       return <ClearFolder {...task.folder} onClose={close} />;
     case "add":
