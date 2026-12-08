@@ -9,7 +9,7 @@ import { addRole, addUser, assign, patchGroups, toggle, together } from "./edits
 import { groupOf, type AccessRole } from "./model";
 import { isPast, letsIn } from "./people";
 import { baseRights, wizardFolders } from "./roleBase";
-import { Supervision } from "./RoleFunctions";
+import { Supervision } from "./Supervision";
 import { RoleWizardRights } from "./RoleWizardRights";
 import { NO_ONE, RoleWizardWho, type Who } from "./RoleWizardWho";
 import { useGo } from "./useGo";

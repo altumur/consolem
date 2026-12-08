@@ -15,18 +15,8 @@ import { activeHolders, allRoleIds, holders, isActive, isPast, roleEnd, roleSour
 import { PickUsersDialog } from "./PickUsers";
 import { SyncState } from "./SyncState";
 import { useGo } from "./useGo";
-import {
-  EndChip,
-  GroupSource,
-  NodeLink,
-  PickAll,
-  PickBar,
-  PickOne,
-  rowClass,
-  UserState,
-  useSelection,
-  Via,
-} from "./UserParts";
+import { EndChip, GroupSource, NodeLink, rowClass, UserState, Via } from "./UserParts";
+import { PickAll, PickBar, PickOne, useSelection } from "./Picks";
 
 interface Props {
   role: AccessRole;

@@ -1,17 +1,15 @@
 import { useState } from "react";
 import { useTypeText } from "../../form/detectors/useTypeText";
-import { isRecord } from "../../core/draft/draft";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { usePending } from "../../core/deletion/deletion";
 import { useT } from "../../core/i18n/I18n";
-import { useText } from "../../core/i18n/useText";
 import { canDelete } from "../../core/kinds/abilities";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
 import { openDetectorWizard } from "../../form/detectors/wizard/draft";
 import { takesDetectors } from "../../form/detectors/wizard/usePlan";
 import { EditSections } from "../../form/EditSections";
-import { asFields, type FieldSchema } from "../../form/schema";
+import { type FieldSchema } from "../../form/schema";
 import { useSchemaSections } from "../../form/schemaSections";
 import { UnitBadge } from "../../form/UnitBadge";
 import { DeleteDialog } from "../../tree/DeleteDialog";
@@ -19,6 +17,7 @@ import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { ModeLine } from "./ModeLine";
 import { useCameraParts, useChildren } from "./useChildren";
+import { useDetectorType, useZoneText } from "./useDetectorWords";
 
 const PAGE = 10;
 
@@ -220,38 +219,4 @@ function Subdetectors({ uid, onOpen }: { uid: string; onOpen: (uid: string) => v
       ))}
     </div>
   );
-}
-
-/** Вид детектора словами; вид вне перечня называет аналитика или шаблон камеры. */
-function useDetectorType(camera: Unit) {
-  const t = useT();
-  const text = useText();
-  const { kinds } = useSystem();
-  return ({ kind, properties }: Unit): string => {
-    const fields = asFields(kinds.get(kind)?.schema).properties;
-    const label = (name: string) => {
-      const code = properties[name];
-      return typeof code === "string" ? text(fields?.[name]?.["x-enum-labels"]?.[code]) || code : "";
-    };
-    if (properties["detectorKind"] !== "other") return label("detectorKind");
-    const options = camera.properties["detectorOptions"];
-    const option: unknown = Array.isArray(options)
-      ? options.find((o: unknown) => isRecord(o) && o["template"] === properties["template"])
-      : null;
-    const byTemplate = isRecord(option) && typeof option["name"] === "string" ? option["name"] : "";
-    return label("analyticsKind") || byTemplate || t("cam.det.other");
-  };
-}
-
-function useZoneText() {
-  const t = useT();
-  const { kinds } = useSystem();
-  return ({ kind, properties }: Unit): string => {
-    if (!asFields(kinds.get(kind)?.schema).properties?.["zone"]) return "";
-    const { zone } = properties;
-    const line = isRecord(zone) && zone["shape"] === "line";
-    if (line) return t("cam.det.line");
-    if (properties["detectorKind"] === "linecross") return t("cam.det.noLine");
-    return t(zone ? "cam.det.area" : "cam.det.whole");
-  };
 }

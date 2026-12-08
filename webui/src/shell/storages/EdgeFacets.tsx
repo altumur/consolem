@@ -1,6 +1,6 @@
 import { useT } from "../../core/i18n/I18n";
 import { OVERVIEW } from "../../form/storage/edge";
-import type { EdgeLine } from "./EdgeOverview";
+import type { EdgeLine } from "./EdgeRow";
 
 export type EdgeFilter = { [D in (typeof DIMS)[number]]?: string | undefined };
 const DIMS = ["state", "rep", "server"] as const;

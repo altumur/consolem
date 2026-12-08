@@ -14,7 +14,8 @@ import { Card } from "./Page";
 import { allRoleIds } from "./people";
 import { PickUsersDialog } from "./PickUsers";
 import { SyncButton, useSyncAgo } from "./SyncState";
-import { LdapChip, NodeLink, PickAll, PickBar, PickOne, rowClass, UserState, useSelection } from "./UserParts";
+import { LdapChip, NodeLink, rowClass, UserState } from "./UserParts";
+import { PickAll, PickBar, PickOne, useSelection } from "./Picks";
 import { useWords } from "./useWords";
 import { until } from "./words";
 

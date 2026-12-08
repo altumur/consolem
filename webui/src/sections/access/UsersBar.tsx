@@ -12,7 +12,7 @@ import { DeleteUsers } from "./Delete";
 import { GroupDialog } from "./GroupDialog";
 import { addMembers, patchUsers, removeMembers, unassign } from "./edits";
 import type { User } from "./model";
-import { PickBar, type Selection } from "./UserParts";
+import { PickBar, type Selection } from "./Picks";
 
 type Open = { do: "assign"; roleId: string } | { do: "term" | "expires" | "off" | "delete" | "group" } | null;
 

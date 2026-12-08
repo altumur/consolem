@@ -8,7 +8,9 @@ import { Conditions, hasSensitivity, IndoorCount } from "../../form/detectors/Co
 import type { Settings } from "../../form/detectors/family";
 import { FineSection } from "../../form/detectors/FineSection";
 import { Section } from "../../form/detectors/rows";
-import { ArchiveSection, ClassSection, ListSection, MetaSections, SizeSection } from "../../form/detectors/sections";
+import { ArchiveSection, ClassSection, SizeSection } from "../../form/detectors/sections";
+import { MetaSections } from "../../form/detectors/MetaSections";
+import { ListSection } from "../../form/detectors/ListSection";
 import type { Sub } from "../../form/detectors/shapes";
 import type { Frame, Shape } from "../../form/detectors/useFrame";
 import { ZoneSection } from "../../form/detectors/ZoneSection";

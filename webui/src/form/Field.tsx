@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { useIntl } from "react-intl";
 import { useT } from "../core/i18n/I18n";
 import { Suggest } from "../ui/Suggest";
@@ -6,6 +6,8 @@ import { RefField } from "./RefField";
 import { isNullable, typeOf, widgetOf, type FieldSchema } from "./schema";
 import { useFieldText } from "./useFieldText";
 import { unitLabel, useValueText } from "./useValueText";
+import { JsonInput } from "./JsonInput";
+import { Notes } from "./FieldNotes";
 
 export interface FieldProps {
   name: string;
@@ -208,22 +210,6 @@ export function Field(props: FieldProps) {
   }
 }
 
-function Notes({ schema, error, inherited, resets }: FieldProps) {
-  const t = useT();
-  const notes = [
-    error !== undefined && (
-      <span key="error" className="bk-bad">
-        {error}
-      </span>
-    ),
-    inherited !== undefined && <span key="inherited">{inherited}</span>,
-    resets !== undefined && <span key="resets">{t("field.resets", { name: resets })}</span>,
-    schema["x-ui-advanced"] && <span key="advanced">{t("field.advanced")}</span>,
-  ].filter(Boolean);
-  if (!notes.length) return null;
-  return <small className="sub">{notes.flatMap((n, i) => (i ? [" · ", n] : [n]))}</small>;
-}
-
 interface SwitchProps {
   on: boolean;
   labelId: string;
@@ -250,39 +236,5 @@ export function Switch({ on, labelId, disabled = false, title, onChange }: Switc
         onChange();
       }}
     />
-  );
-}
-
-/** Геометрия и массивы чисел — текстом JSON. Пока не разобрать, правки нет. */
-function JsonInput({
-  id,
-  bad,
-  value,
-  onChange,
-}: { id: string; bad: boolean } & Pick<FieldProps, "value" | "onChange">) {
-  const t = useT();
-  const outside = value === undefined || value === null ? "" : JSON.stringify(value);
-  const [typed, setTyped] = useState<string | null>(null);
-  const broken = typed !== null;
-  return (
-    <>
-      <input
-        id={id}
-        type="text"
-        className={bad || broken ? "bad sf-bad" : undefined}
-        value={typed ?? outside}
-        onChange={(e) => {
-          const s = e.target.value;
-          try {
-            const next: unknown = s.trim() === "" ? undefined : JSON.parse(s);
-            setTyped(null);
-            onChange(next);
-          } catch {
-            setTyped(s);
-          }
-        }}
-      />
-      {broken && <small className="sub bk-bad">{t("field.json")}</small>}
-    </>
   );
 }
