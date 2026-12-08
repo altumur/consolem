@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { editUnit, useDrafts } from "../../core/draft/drafts";
 import { useT } from "../../core/i18n/I18n";
@@ -12,8 +13,9 @@ import type { Frame, Shape } from "../../form/detectors/useFrame";
 import { ZoneSection } from "../../form/detectors/ZoneSection";
 import { Switch } from "../../form/Field";
 import { NameField } from "../../form/SchemaCard";
-import { entries, type FieldSchema } from "../../form/schema";
-import { SchemaFields } from "../../form/SchemaFields";
+import { Placement } from "../../form/Placement";
+import { entries, widgetOf, type FieldSchema } from "../../form/schema";
+import { GroupFields, SchemaFields } from "../../form/SchemaFields";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { toast } from "../../ui/toasts";
@@ -102,7 +104,13 @@ function Head({ unit, camera, settings, blocked }: Pick<Props, "unit" | "camera"
         />
       </div>
       <p className="sub">
-        {[type, t(settings.builtin ? "det.onCamera" : "det.onServer"), camera?.name].filter(Boolean).join(" · ")}
+        {[
+          (settings.family === "other" && settings.option?.name) || type,
+          t(settings.builtin ? "det.onCamera" : "det.onServer"),
+          camera?.name,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       </p>
       <div className="dw-state">
         {observed?.licenseExceeded && (
@@ -140,7 +148,12 @@ function DetectorTab(props: Props) {
   if (family === "other")
     return (
       <>
-        <Fields {...props} title={t("det.params")} names={OTHER(schema)} />
+        <Fields
+          {...props}
+          title={t("det.params")}
+          names={otherNames(settings)}
+          after={<Placement unit={unit} schema={schema} editing only={settings.builtin ? "alarmKinds" : undefined} />}
+        />
         {all}
       </>
     );
@@ -177,12 +190,11 @@ function mainNames(settings: Settings): string[] {
   const noSensitivity = hasSensitivity(settings) || (option !== null && option.sensitivityMin === null);
   return [...(builtin ? [] : ["detectorKind"]), ...(noSensitivity ? [] : ["sensitivity"])];
 }
-// Геометрию правят на кадре, выключатель стоит в заголовке
-const DRAWN = new Set(["enabled", "zone", "extraZones", "zoneTo", "speedCalibArea"]);
-const OTHER = (schema: FieldSchema) =>
-  entries(schema)
-    .map(([name]) => name)
-    .filter((name) => !DRAWN.has(name));
+/** Остальное у вида без своей вкладки — в «Все параметры». */
+const otherNames = (settings: Settings) => [
+  ...mainNames(settings),
+  ...(settings.builtin ? [] : ["analyticsKind", "stream", "serverId", "params"]),
+];
 
 interface FieldsProps {
   unit: Unit;
@@ -192,12 +204,15 @@ interface FieldsProps {
   names: string[];
   /** Без имени и размещения */
   bare?: boolean;
+  after?: ReactNode;
 }
 /** Раздел с полями по схеме. */
-function Fields({ unit, schema, settings, title, names, bare = false }: FieldsProps) {
+function Fields({ unit, schema, settings, title, names, bare = false, after }: FieldsProps) {
   const t = useT();
   const fields = entries(schema).filter(([name]) => names.includes(name));
   if (bare && !fields.length) return null;
+  // Название группы уже стоит в заголовке раздела
+  const group = bare ? fields.find(([, p]) => widgetOf(p) === "group") : undefined;
   return (
     <Section title={title}>
       <div className="g">
@@ -215,8 +230,13 @@ function Fields({ unit, schema, settings, title, names, bare = false }: FieldsPr
             </label>
           </>
         )}
-        <SchemaFields unit={unit} schema={schema} fields={fields} locked={settings.locked} />
+        {group ? (
+          <GroupFields unit={unit} path={["properties", group[0]]} schema={group[1]} locked={settings.locked} />
+        ) : (
+          <SchemaFields unit={unit} schema={schema} fields={fields} locked={settings.locked} />
+        )}
       </div>
+      {after && <div style={{ marginBlockStart: 12 }}>{after}</div>}
     </Section>
   );
 }

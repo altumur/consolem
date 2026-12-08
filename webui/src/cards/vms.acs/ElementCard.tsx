@@ -5,6 +5,7 @@ import { shown } from "../../core/draft/draft";
 import { editUnit, useDrafts } from "../../core/draft/drafts";
 import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
+import { useFieldText } from "../../form/useFieldText";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { unitQuery } from "../../core/units/queries";
 import { ChildList } from "../../form/ChildList";
@@ -79,17 +80,20 @@ async function templatesOf(client: QueryClient, uid: string | null): Promise<Tem
 function Option({ unit, option }: { unit: Unit; option: TemplateOption }) {
   const id = useId();
   const { can } = useSystem();
+  const fieldText = useFieldText();
   const { key, options } = option;
   const path = ["properties", "properties", key];
   const own = useDrafts((s) => shown(unit, s.drafts[unit.uid], path)) as TemplateOption["default"];
   const common = { id, value: own ?? option.default ?? options?.[0] ?? "", disabled: !can("patchUnit") };
   return (
     <div>
-      <label htmlFor={id}>{key}</label>
+      <label htmlFor={id}>{fieldText.label(key, undefined)}</label>
       {options ? (
         <select {...common} onChange={(e) => editUnit(unit, path, e.target.value)}>
           {options.map((x) => (
-            <option key={x}>{x}</option>
+            <option key={x} value={x}>
+              {fieldText.value({}, x)}
+            </option>
           ))}
         </select>
       ) : (

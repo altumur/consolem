@@ -6,7 +6,7 @@ import { isOf } from "../../../core/kinds/abilities";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { Chips } from "../../../form/Chips";
 import { asFields } from "../../../form/schema";
-import { serverLabels, useAlarmKinds } from "../serverLabels";
+import { serverLabels, useAlarmKinds } from "../../../form/serverLabels";
 import type { Recording } from "./useRecording";
 
 /** Общее у обхода и скана: чем и что искать. */

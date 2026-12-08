@@ -3,10 +3,10 @@ import { listUnits } from "../core/api/gen/contract";
 import type { AssistChange, AssistExport, AssistPlanItem } from "../core/api/gen/contract.schemas";
 import { pointerPath } from "../core/draft/draft";
 import { useT } from "../core/i18n/I18n";
-import { useText } from "../core/i18n/useText";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { timeText } from "../form/export/order";
 import { asFields, type FieldSchema } from "../form/schema";
+import { useFieldText } from "../form/useFieldText";
 import { useValueText } from "../form/useValueText";
 import type { Plan } from "./chat";
 import { useDrafted } from "./planEdits";
@@ -38,7 +38,7 @@ export function PlanEntry({ plan, items }: Props) {
 
 function Change({ change: { field, before, after, why }, kind }: { change: AssistChange; kind: string | undefined }) {
   const t = useT();
-  const text = useText();
+  const fieldText = useFieldText();
   const valueText = useValueText();
   const { kinds } = useSystem();
   const path = pointerPath(field);
@@ -47,7 +47,7 @@ function Change({ change: { field, before, after, why }, kind }: { change: Assis
     (s, key) => s.properties?.[key] ?? {},
     asFields(kinds.get(kind ?? "")?.schema),
   );
-  const label = field === "/name" ? t("card.name") : text(schema["x-label"]) || own.join("/");
+  const label = field === "/name" ? t("card.name") : fieldText.label(own.at(-1) ?? field, schema);
   // Секрет: сервер называет только его номер
   const show = (v: unknown) => (schema.writeOnly ? (typeof v === "string" ? v : "—") : valueText(schema, v));
   return <div className="asst-chg">{t("asst.plan.change", { label, from: show(before), to: show(after), why })}</div>;

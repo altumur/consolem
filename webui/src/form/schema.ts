@@ -3,6 +3,7 @@ import type { JsonSchema, Text } from "../core/api/gen/contract.schemas";
 /** Поле схемы вида: что из JSON Schema и расширений x-* понимает форма. Незнакомое пропускает. */
 export interface FieldSchema {
   type?: string | string[];
+  title?: string;
   enum?: (string | number)[];
   items?: FieldSchema;
   properties?: Record<string, FieldSchema>;

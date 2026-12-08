@@ -1,15 +1,22 @@
-import type { Unit } from "../../core/api/gen/contract.schemas";
-import { shown } from "../../core/draft/draft";
-import { editUnit, useDrafts } from "../../core/draft/drafts";
-import { useT } from "../../core/i18n/I18n";
-import { useSystem } from "../../core/kinds/SystemProvider";
-import { Chips } from "../../form/Chips";
-import { FieldList, pick } from "../../form/FieldList";
-import type { FieldSchema } from "../../form/schema";
+import type { Unit } from "../core/api/gen/contract.schemas";
+import { shown } from "../core/draft/draft";
+import { editUnit, useDrafts } from "../core/draft/drafts";
+import { useT } from "../core/i18n/I18n";
+import { useSystem } from "../core/kinds/SystemProvider";
+import { Chips } from "./Chips";
+import { FieldList, pick } from "./FieldList";
+import type { FieldSchema } from "./schema";
 import { serverLabels, useAlarmKinds } from "./serverLabels";
 
 /** «Размещение и тревоги»: метки серверов и что считать тревогой. */
-export function Placement({ unit, schema, editing }: { unit: Unit; schema: FieldSchema; editing: boolean }) {
+interface Props {
+  unit: Unit;
+  schema: FieldSchema;
+  editing: boolean;
+  /** Только это поле */
+  only?: string | undefined;
+}
+export function Placement({ unit, schema, editing, only }: Props) {
   const t = useT();
   const system = useSystem();
   const draft = useDrafts((s) => s.drafts[unit.uid]);
@@ -18,7 +25,7 @@ export function Placement({ unit, schema, editing }: { unit: Unit; schema: Field
     { name: "labels", label: t("cam.place.labels"), options: serverLabels(system) },
     { name: "alarmKinds", label: t("cam.place.alarms"), options: alarms },
   ]
-    .filter(({ name }) => pick(schema, [name]).length)
+    .filter(({ name }) => (only ?? name) === name && pick(schema, [name]).length)
     .map((row) => {
       const v = shown(unit, draft, ["properties", row.name]);
       return { ...row, value: Array.isArray(v) ? v.map(String) : [] };

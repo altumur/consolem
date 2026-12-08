@@ -1,10 +1,10 @@
 import { useId, useState, type ReactNode } from "react";
 import { useIntl } from "react-intl";
 import { useT } from "../core/i18n/I18n";
-import { useText } from "../core/i18n/useText";
 import { Suggest } from "../ui/Suggest";
 import { RefField } from "./RefField";
 import { isNullable, typeOf, widgetOf, type FieldSchema } from "./schema";
+import { useFieldText } from "./useFieldText";
 import { unitLabel, useValueText } from "./useValueText";
 
 export interface FieldProps {
@@ -30,11 +30,11 @@ export interface FieldProps {
 export function Field(props: FieldProps) {
   const { name, schema, value, onChange, readOnly = false, required = false, error, secretSet = false } = props;
   const t = useT();
-  const text = useText();
+  const fieldText = useFieldText();
   const intl = useIntl();
   const valueText = useValueText();
   const id = useId();
-  const label = props.label ?? (text(schema["x-label"]) || name);
+  const label = props.label ?? fieldText.label(name, schema);
   const bad = error !== undefined;
   const cls = bad ? "bad sf-bad" : undefined;
   const notes = <Notes {...props} />;
@@ -63,7 +63,6 @@ export function Field(props: FieldProps) {
     );
   }
   const string = typeof value === "string" || typeof value === "number" ? String(value) : "";
-  const enumLabel = (of: FieldSchema, v: string | number) => text(of["x-enum-labels"]?.[String(v)]) || String(v);
   const common = { id, className: cls, "aria-invalid": bad || undefined };
 
   switch (widgetOf(schema)) {
@@ -97,7 +96,7 @@ export function Field(props: FieldProps) {
           {string !== "" && !schema.enum?.some((x) => String(x) === string) && <option value={string}>{string}</option>}
           {schema.enum?.map((x) => (
             <option key={x} value={x}>
-              {enumLabel(schema, x)}
+              {fieldText.value(schema, x)}
             </option>
           ))}
         </select>,
@@ -116,7 +115,7 @@ export function Field(props: FieldProps) {
                   onChange(on.includes(x) ? on.filter((v) => v !== x) : [...on, x]);
                 }}
               />{" "}
-              {enumLabel(items, x)}
+              {fieldText.value(items, x)}
             </label>
           ))}
         </div>,

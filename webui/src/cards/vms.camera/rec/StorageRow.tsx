@@ -4,7 +4,7 @@ import { Chips } from "../../../form/Chips";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { Menu } from "../../../ui/Menu";
-import { serverLabels } from "../serverLabels";
+import { serverLabels } from "../../../form/serverLabels";
 import { useDuration } from "../useDuration";
 import { changeRow, isRecordMode, modeChoices, replicaStream, sourcesOf, type Row } from "./recording";
 import { ReplicaSource } from "./ReplicaSource";

@@ -23,6 +23,7 @@ import { Dialog } from "../ui/Dialog";
 import { toast } from "../ui/toasts";
 import { ParamsForm } from "./ParamsForm";
 import { asFields, defaults, entries } from "./schema";
+import { useFieldText } from "./useFieldText";
 import { useValueText } from "./useValueText";
 
 /** Команды, которые дают объекту. Команды только для правил и команды вида сюда не входят. */
@@ -76,6 +77,7 @@ type Run = (action: ActionDescriptor, params: Record<string, unknown>) => Promis
 export function useRunAction(unit: Unit): Run {
   const t = useT();
   const text = useText();
+  const fieldText = useFieldText();
   const valueText = useValueText();
   const problemText = useProblemText();
   const client = useQueryClient();
@@ -91,7 +93,7 @@ export function useRunAction(unit: Unit): Run {
         const schema = asFields(action.result);
         const parts = Object.entries(answer.result).map(([key, v]) => {
           const field = schema.properties?.[key] ?? {};
-          return `${text(field["x-label"]) || key}: ${valueText(field, v)}`;
+          return `${fieldText.label(key, field)}: ${valueText(field, v)}`;
         });
         toast(parts.length ? `${name}. ${parts.join(", ")}` : t("card.done", { name }));
         if (answer.unit) client.setQueryData(unitKey(uid), answer.unit);

@@ -6,12 +6,12 @@ import type { PlanRow } from "../core/draft/draft";
 import { drafts, type DraftStep } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
 import { useProblemText } from "../core/i18n/useProblemText";
-import { useText } from "../core/i18n/useText";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { track } from "../core/ops/queue";
 import { asFields, type FieldSchema } from "../form/schema";
 import { useNames } from "../form/RefField";
 import { refOf } from "../form/schema";
+import { useFieldText } from "../form/useFieldText";
 import { useValueText } from "../form/useValueText";
 import { applyWithPage, flushPage, tellPageErrors } from "../subsystem/openPage";
 import { Button } from "../ui/Button";
@@ -172,7 +172,7 @@ function PlanTable({ units, steps }: { units: UnitPlan[]; steps: DraftStep[] }) 
 
 function Change({ plan: { unit }, row, many }: { plan: UnitPlan; row: PlanRow; many: boolean }) {
   const t = useT();
-  const text = useText();
+  const fieldText = useFieldText();
   const valueText = useValueText();
   const system = useSystem();
   const card = cardFor(system, unit, CARDS);
@@ -195,7 +195,7 @@ function Change({ plan: { unit }, row, many }: { plan: UnitPlan; row: PlanRow; m
   return (
     <tr>
       {many && <td>{unit.name}</td>}
-      <td>{row.path[0] === "name" ? t("card.name") : text(schema["x-label"]) || row.path.at(-1)}</td>
+      <td>{row.path[0] === "name" ? t("card.name") : fieldText.label(row.path.at(-1) ?? "", schema)}</td>
       <td className="bk-note">{show(row.from)}</td>
       <td>
         <b>{show(row.to)}</b>
