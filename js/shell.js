@@ -85,9 +85,10 @@ function navJump(pos){
   // Шаг уводит с правила, у которого есть неприменённые правки, — сначала вопрос.
   // «Остаться» возвращает указатель браузера на место: popstate с прежним шагом ничего не делает.
   const to=navHist[pos].loc;
-  if(app==="rules"&&ruleDraft&&(to.app!=="rules"||to.rule!==ruleDraft.id)){
+  // Черновик правила может ждать и в другом разделе (ruleGuard, leave): шаг к другому правилу спрашивает откуда угодно
+  if(ruleDraft&&(app==="rules"||to.app==="rules")&&(to.app!=="rules"||to.rule!==ruleDraft.id)){
     const back=navPos-pos;
-    if(ruleGuard(()=>navJump(pos),()=>{try{history.go(back)}catch(e){}}))return;
+    if(ruleGuard(()=>navJump(pos),()=>{try{history.go(back)}catch(e){}},to.app!=="rules"||ruleSpecial(to.rule)))return;
   }
   navPos=pos;navApply(navHist[pos].loc);navSync();
 }
@@ -814,7 +815,7 @@ import {csDirtyList,csLeaveAsk} from "./devices.js";
 import {cutBuf,cutClear,treeCut,treePaste} from "./folders.js";
 import {detKindIds,dwSubCtx} from "./detectors.js";
 import {expJobTitle,expRowOf,expSel,expSelSet} from "./video.js";
-import {ruleDraft,ruleGuard} from "./rules.js";
+import {ruleDraft,ruleGuard,ruleSpecial} from "./rules.js";
 import {ruleCtx,schName} from "./schedules-modes.js";
 import {accFlash,accFoc,accFocSet,accGroupName,accMemSel,accMenuClose,accMenuOpen,accRole,accRoleName,accSel,
   accSelMeSet,accSelSet,accTab,accTabSet,accTipClose,accUG,accUGName,accUser,accUserMenu,accUsers,

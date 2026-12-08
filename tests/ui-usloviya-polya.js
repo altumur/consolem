@@ -285,6 +285,68 @@ UiCheck(async ({ ok, until }) => {
   const sk = TRIGGER_KINDS.find((k) => k.match.some((m) => m.ft === "sched"));
   ok(!night || (sk && trigFind(sk).split("|").includes("Ночь")), "поиск событий: имя расписания «Ночь» находит событие расписания: " + (sk ? trigFind(sk) : "нет события"));
   ok(/^Сервер не принял правило/.test(problemText({ code: "RULE_INVALID" })), "ошибка RULE_INVALID — словами, а не кодом");
+
+  // ── Тупики вокруг правки (второй проход, решения владельца 2026-12-08) ──
+  const lbl15 = triggerBare({ sub: lhK.sub, kind: lhK.kind, match: { metric: "cpu", percent: 15 } });
+  ok(/15 %/.test(lbl15) && !/диапазоне/.test(lbl15), "значение нагрузки в событии — «15 %», не «в диапазоне от 15 до 15»: " + lbl15);
+  const ckh = ruleCheckEvHtml(lhK, { ev: { metric: "cpu", percent: 15 } }, 0);
+  ok(ckh.includes("Значение, %") && !ckh.includes("Порог"), "пробный запуск: поле нагрузки — «Значение, %», не «Порог»");
+  open("load.high", { metric: "cpu", trend: "down" });
+  ok(main().textContent.includes("или ниже"), "«падает» и одно значение: после поля — «или ниже»");
+  ruleEdit((x) => { x.when[0].match.trend = "up"; }); paint();
+  ok(main().textContent.includes("или выше"), "«растёт»: после поля — «или выше»");
+  ruleEdit((x) => { x.then = [ruleNewAct(ACTION_KINDS.find((a) => a.action === "alarm"), null, x)]; }); paint();
+  ok(curRule().then[0].action === "alarm" && /одна тревога на каждую камеру/.test(main().textContent), "тревога у события сервера: подсказка «одна тревога на камеру» и уведомления");
+  close();
+  ok(actAlarmSrvNote({ when: [{ sub: "det", kind: "motion" }] }, { action: "alarm" }) === "", "у события камеры подсказки о тревоге нет");
+  // Окно выбора сервера: поиск по имени камеры находит её сервер; щелчок мимо окна не закрывает его
+  ruleEdit((x) => { x.when = [{ sub: lhK.sub, kind: lhK.kind, ref: "", match: {} }]; }); paint();
+  rulePickRef("when", 0);
+  const camQ = rulePkDevices("Главный вход");
+  ok(camQ.includes(`data-tok="${srv0.id}"`) && camQ.includes("есть камера «Главный вход»"), "поиск «Главный вход» в окне серверов находит сервер этой камеры");
+  ok(/камеры/.test(document.getElementById("rpQ")?.placeholder || ""), "поле поиска в окне серверов говорит о камерах: " + document.getElementById("rpQ")?.placeholder);
+  rulePkTok(srv0.id, "dev:" + srv0.id);
+  bmBackdropClick();
+  ok(document.getElementById("bmodal").classList.contains("open") && rulePk.toks.includes(srv0.id), "щелчок мимо окна выбора: окно открыто, выбор на месте");
+  closeBulkModal(); ruleRestore(); paint();
+  // Шаблон «Начало расписания — запись»
+  const sr = RULE_TPL.find((t) => t.id === "schrec");
+  const skK = TRIGGER_KINDS.find((k) => k.kind === "sched.edge");
+  const skP = triggerBare({ sub: skK.sub, kind: skK.kind, match: { edge: "start", scheduleId: night.id } });
+  ok(/начало, расписание «Ночь»/.test(skP), "итог события расписания: «начало, расписание «Ночь»»: " + skP);
+  ok(sr && ruleTplDeclared(sr) && sr.make().when[0].kind === "sched.edge" && sr.make().when[0].match.edge === "start", "шаблон «Начало расписания — запись» есть");
+  // «Не проверено» говорит, что делать
+  ok(/Правило работает\. Сервер проверит устройства/.test(ruleSrvStatusHtml({ status: { state: "unchecked", reason: "«Парковка»: нет связи" } })), "«не проверено»: что делать");
+  // Мастер нового правила: высота окна одна на оба шага
+  ruleNewOpen();
+  const hb = () => document.querySelector("#bmodal .dc-box")?.getBoundingClientRect().height || 0;
+  const h0 = hb(); ruleNewGo(1); const h1 = hb();
+  ok(h0 > 0 && Math.abs(h0 - h1) < 2, `мастер правила: высота не меняется между шагами (${Math.round(h0)} → ${Math.round(h1)})`);
+  rnw.tpl = ""; ruleNewCreate();
+  // Уход из «Автоматизации» с черновиком: вопроса нет, черновик на месте после возврата
+  ruleEdit((x) => { delete x._auto; x.name = "Черновик при уходе"; }); paint();
+  const dId = curRule().id;
+  ok(setApp("hw") !== false && app === "hw" && !document.getElementById("confirm")?.classList.contains("open"), "уход из «Автоматизации» с черновиком — без вопроса");
+  setApp("rules"); paint();
+  ok(ruleDraft && ruleDraft.id === dId && curRule()?.name === "Черновик при уходе", "вернулись — черновик на месте");
+  // Страница без правила («Режимы») черновик не трогает — вопроса нет
+  ruleOpen("modes"); paint();
+  ok(rule === "modes" && !document.getElementById("confirm")?.classList.contains("open") && ruleDraft?.id === dId, "«Режимы» с черновиком — без вопроса, черновик остался");
+  // Вне раздела шаг истории запомнил другое правило — вход в «Автоматизацию» открывает правило черновика
+  const other = rules.find((x) => !x._new && x.id !== dId);
+  setApp("hw"); ruleSet(other.id); setApp("rules"); paint();
+  ok(rule === dId && curRule()?.name === "Черновик при уходе", "вход в «Автоматизацию» открывает правило черновика, а не другое");
   ruleRestore(); paint();
+  // Вне «Автоматизации» правила читают применённое состояние: правка черновика ещё не на сервере
+  ruleOpen(other.id); paint();
+  const oName = other.name;
+  ruleEdit((x) => { x.name = oName + " (черновик)"; }); paint();
+  ok(rulesApplied().find((x) => x.id === other.id)?.name === oName && !rulesApplied().some((x) => x._new), "rulesApplied: имя «до» правки, новых правил нет");
+  ruleRestore(); paint();
+  // Шаблоны: заголовок каждой группы — один раз
+  ruleNewOpen(); ruleNewGo(1);
+  const grps = [...document.querySelectorAll("#bmodal .rl-tpl-g")].map((g) => g.textContent);
+  ok(grps.length > 1 && new Set(grps).size === grps.length, "шаблоны: группы не повторяются: " + grps.join(" | "));
+  rnw.tpl = ""; ruleNewCreate(); ruleRestore(); paint();
 });
 }
