@@ -1816,7 +1816,7 @@
     const kinds = (await env.ok("GET", "/kinds")).items;
     const has = kinds.filter((k) => (k.events || []).some((e) => e.id === "text")).map((k) => k.kind);
     const e = kinds.find((k) => k.kind === "eventsrc").events.find((x) => x.id === "text");
-    assert.eq([has, Object.keys(e.params.properties)], [["eventsrc"], ["word"]], "событие — у вида источника");
+    assert.eq([has, Object.keys(e.params.properties).includes("word")], [["eventsrc"], true], "событие — у вида источника, слово word есть (с 0.73.0 — ещё и строка line)");
   }, { needs: ["kind:eventsrc"] });
 
   /* ===== Единицы СКУД ===== */

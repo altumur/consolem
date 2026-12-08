@@ -1782,8 +1782,16 @@
     function rangeProblem(c) {
       const numeric = (t, k) => kinds.list().some((kd) => (!(t.kinds || []).length || t.kinds.includes(kd.kind)) && (kd.events || []).some((e) => e.id === t.event &&
         [].concat((((e.params || {}).properties || {})[k] || {}).type || []).some((x) => x === "integer" || x === "number")));
+      const text = (t, k) => kinds.list().some((kd) => (!(t.kinds || []).length || t.kinds.includes(kd.kind)) && (kd.events || []).some((e) => e.id === t.event &&
+        [].concat((((e.params || {}).properties || {})[k] || {}).type || []).some((x) => x === "string")));
       const check = (t) => {
         for (const [k, v] of Object.entries((t && t.match) || {})) {
+          // С 0.73.0 (пробел F266): {contains: "<фраза>"} — только у поля, которое событие объявило строкой; в фразе есть слово
+          if (engine.isContains(v)) {
+            if (!text(t, k) || !engine.containsWords(v.contains).length)
+              return problem(422, "VALIDATION_FAILED", `Фраза {contains} у поля ${k}: нужно строковое поле события и хотя бы одно слово`, { field: `match.${k}`, params: { reason: "text", param: k } });
+            continue;
+          }
           if (!engine.isRange(v)) continue;
           const num = (x) => x == null || (typeof x === "number" && Number.isFinite(x));
           const out = !("outside" in v) || (typeof v.outside === "boolean" && (v.min != null || v.max != null));   // outside — boolean и хотя бы одна граница

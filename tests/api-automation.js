@@ -1683,6 +1683,90 @@
     }
   }, { needs: ["kind:server", "createRule", "listRules", "ruleFeature:matchOutside"] });
 
+  // Пункт F266: «содержит» — {contains: "<фраза>"} у строкового поля события (0.73.0, признак matchText)
+  const textSrc = () => (FX.units || []).find((x) => x.kind === "eventsrc");
+  const textRule = (src, match) => onEvent({ triggers: [{ source: "unit", kinds: ["eventsrc"], event: "text", target: dev(src.uid), match }] });
+  test("Содержит текст (0.73.0): {contains} слышит строку, где есть каждое слово, без учёта регистра; без скобок — вся фраза; не строка, нет поля, не все слова — не слышит; равенство — как раньше", async () => {
+    const src = textSrc();
+    if (!src) return "в наборе нет источника текста";
+    const env = await makeEnv();
+    const desc = await env.ok("GET", "/kinds/eventsrc");
+    const line = (((desc.events || []).find((e) => e.id === "text") || {}).params || { properties: {} }).properties.line;
+    if (!line || line.type !== "string") return "система не объявила строковое line у события text";
+    const mk = (match) => env.ok("POST", "/rules", textRule(src, match));
+    const both = await mk({ line: { contains: "{ОТМЕНА} {скидка}" } }), phrase = await mk({ line: { contains: "  итого к оплате " } }), one = await mk({ line: { contains: "{чек}" } }), eq = await mk({ line: "ОТМЕНА" });
+    const all = [both, phrase, one, eq];
+    const n = async (r) => (await fireList(env, r.id)).length;
+    const fire = async (match) => {
+      const was = await Promise.all(all.map(n));
+      assert.status(await unitEvent(env, src.uid, "text", match), 200, null, `text ${JSON.stringify(match)}`);
+      return (await Promise.all(all.map(n))).map((x, i) => x - was[i]);
+    };
+    assert.eq(await fire({ line: "Чек 15: отмена, СКИДКА 10%" }), [1, 0, 1, 0], "оба слова есть, регистр разный; слова в другом порядке и внутри строки");
+    assert.eq(await fire({ line: "чек: отмена" }), [0, 0, 1, 0], "нет слова «скидка» — «И» не выполнено");
+    assert.eq(await fire({ line: "Итого к оплате: 100" }), [0, 1, 0, 0], "без скобок — вся фраза как одно слово, пробелы по краям не важны");
+    assert.eq(await fire({ line: "Итого оплате к" }), [0, 0, 0, 0], "слова фразы в другом порядке без скобок — не вся фраза");
+    assert.eq(await fire({ line: "ОТМЕНА" }), [0, 0, 0, 1], "равенство: точное значение — как раньше");
+    assert.eq(await fire({ line: 5 }), [0, 0, 0, 0], "значение события не строка — не совпало");
+    assert.eq(await fire({ word: "ОТМЕНА" }), [0, 0, 0, 0], "поля line нет в событии — не совпало");
+    // Пробный запуск понимает {contains} так же
+    const test = (value) => env.ok("POST", "/rules/test", { ruleId: null, rule: textRule(src, { line: { contains: "{отмена} {скидка}" } }),
+      events: [{ source: "unit", event: "text", match: { line: value }, deviceId: src.uid }], at: null, branches: {}, log: false });
+    assert.ok((await test("СКИДКА и ОТМЕНА")).checks.some((c) => c.code === "event.came" && c.ok), "пробный запуск: оба слова — подошло");
+    assert.ok(!(await test("только отмена")).checks.some((c) => c.code === "event.came"), "пробный запуск: одно слово — не подошло");
+  }, { needs: ["kind:eventsrc", "testEvent", "createRule", "listRules", "testRule", "ruleFeature:matchText"] });
+
+  test("Содержит текст (0.73.0): пустая фраза, поле не строка и не объявленное — 422 VALIDATION_FAILED match.<поле> reason text; система без признака matchText — 422 NOT_SUPPORTED rule.featureNotDeclared; прежний запрос — прежний ответ", async () => {
+    const src = textSrc();
+    if (!src) return "в наборе нет источника текста";
+    const full = await makeEnv();
+    for (const [match, field, msg] of [[{ line: { contains: "" } }, "match.line", "пустая фраза"], [{ line: { contains: "{ }" } }, "match.line", "скобки без слов"], [{ line: { contains: "   " } }, "match.line", "одни пробелы"], [{ line: { contains: 5 } }, "match.line", "фраза не строка"],
+      [{ nothing: { contains: "x" } }, "match.nothing", "поле не объявлено"]]) {
+      const res = await full.call("POST", "/rules", textRule(src, match));
+      assert.status(res, 422, "VALIDATION_FAILED", msg);
+      assert.eq([res.body.field, res.body.params.reason], [field, "text"], msg);
+    }
+    const cam = await full.call("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { age: { contains: "1" } })] }));
+    assert.status(cam, 422, "VALIDATION_FAILED", "{contains} у числового поля");
+    const wait = await full.call("POST", "/rules", blank({ steps: [step, { control: "waitEvent", event: { source: "unit", kinds: ["eventsrc"], event: "text", target: dev(src.uid), match: { line: { contains: "{a}" } } }, sec: 30, yes: [], no: [] }] }));
+    assert.status(wait, 201, null, "{contains} в шаге waitEvent проходит");
+    // Прежние запросы: равенство и слово word — как раньше; {} и объект с другими ключами — обычное значение
+    for (const match of [{ line: "x" }, { word: "x" }, { line: { contains: "x", other: 1 } }, { line: {} }])
+      assert.status(await full.call("POST", "/rules", textRule(src, match)), 201, null, `прежний запрос ${JSON.stringify(match)}`);
+    const ref = await full.ok("GET", "/reference");
+    const env = await makeEnv({ fixturePatch: { reference: { ruleFeatures: (ref.ruleFeatures || []).filter((f) => f !== "matchText") } } });
+    const res = await env.call("POST", "/rules", textRule(src, { line: { contains: "{a}" } }));
+    assert.status(res, 422, "NOT_SUPPORTED", "{contains} без признака");
+    assert.eq([res.body.params?.issue?.code, res.body.params?.issue?.params?.feature], ["rule.featureNotDeclared", "matchText"], "причина — признак matchText");
+    assert.status(await env.call("POST", "/rules", textRule(src, { line: "x" })), 201, null, "равенство без признака — как раньше");
+  }, { needs: ["kind:eventsrc", "kind:camera", "createRule", "ruleFeature:matchText"] });
+
+  // Данные видов 0.73.0: событие output.off, архив у записи, пресет у поворотной камеры, строка line у текста
+  test("Данные видов (0.73.0): relay.output.off рядом с output.on; archiveId (x-ref на архивы) у rec.started и rec.stopped; preset от 1 у ptz.moved и ptz.failed, у ptz.manual нет; line у text", async () => {
+    const env = await makeEnv();
+    const ev = (desc, id) => (desc.events || []).find((e) => e.id === id);
+    const props = (desc, id) => ((ev(desc, id) || {}).params || { properties: {} }).properties;
+    const relay = await env.ok("GET", "/kinds/relay"), camera = await env.ok("GET", "/kinds/camera"), text = await env.ok("GET", "/kinds/eventsrc");
+    if (!ev(relay, "output.on")) return "система не объявила output.on";
+    assert.ok(ev(relay, "output.off") && !ev(relay, "output.off").ends && !ev(relay, "output.off").params, "output.off есть, без ends и params");
+    for (const id of ["rec.started", "rec.stopped"]) assert.eq([props(camera, id).archiveId?.type, props(camera, id).archiveId?.["x-ref"]?.implements], ["string", ["vms.archive/1"]], `${id}: archiveId — ссылка на архив`);
+    for (const id of ["ptz.moved", "ptz.failed"]) assert.eq([props(camera, id).preset?.type, props(camera, id).preset?.minimum], ["integer", 1], `${id}: preset — целое от 1`);
+    assert.ok(!ev(camera, "ptz.manual").params, "ptz.manual без поля");
+    assert.eq(props(text, "text").line?.type, "string", "text: line — строка");
+    // Поля работают как равенство: правило с archiveId и preset слышит только своё
+    const arch = (FX.units || []).find((x) => x.kind === "archive.local");
+    if (arch) {
+      const r = await env.ok("POST", "/rules", onEvent({ triggers: [trig("rec.started", camA.id, { archiveId: arch.uid })] }));
+      assert.status(await unitEvent(env, camA.id, "rec.started", { archiveId: "other" }), 200);
+      assert.status(await unitEvent(env, camA.id, "rec.started", { archiveId: arch.uid }), 200);
+      assert.eq((await fireList(env, r.id)).length, 1, "rec.started: слышит только свой архив");
+    }
+    const p = await env.ok("POST", "/rules", onEvent({ triggers: [trig("ptz.moved", camA.id, { preset: 3 })] }));
+    assert.status(await unitEvent(env, camA.id, "ptz.moved", { preset: 2 }), 200);
+    assert.status(await unitEvent(env, camA.id, "ptz.moved", { preset: 3 }), 200);
+    assert.eq((await fireList(env, p.id)).length, 1, "ptz.moved: слышит только свой пресет");
+  }, { needs: ["kind:camera", "kind:relay", "kind:eventsrc", "testEvent", "createRule", "listRules"] });
+
   // Пункт DX1: каталог переменных шаблона
   test("Переменные шаблона (0.45.0): reference.templateVars — имя и подпись; переменная каталога в тексте действия проходит, чужая — 422 RULE_INVALID action.unknownVar", async () => {
     const env = await makeEnv();
