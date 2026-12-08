@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, type CSSProperties } from "react";
 import type { SetupUiLink } from "../core/api/gen/contract.schemas";
 import { useT } from "../core/i18n/I18n";
 import { useLanguage } from "../core/i18n/language";
@@ -55,6 +55,7 @@ export function Frame({ owner, open, origin, hidden = false, loading, draft, onR
   const problemText = useProblemText();
   const system = useSystem();
   const live = useLive();
+  const watcher = useId();
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -122,7 +123,12 @@ export function Frame({ owner, open, origin, hidden = false, loading, draft, onR
       () => openDialogs.getState().count > 0,
     );
     const about = { owner, readOnly, t, text, asking, system: () => getSystem(), hidden: () => isHidden() };
-    const outside = { watch: live.watchMore, go: (uid: string, tab?: string) => follow(uid, tab) };
+    const outside = {
+      watch: (ids: string[]) => {
+        live.watchMore(watcher, ids);
+      },
+      go: (uid: string, tab?: string) => follow(uid, tab),
+    };
     const host = createHost({
       win,
       from: address.from,

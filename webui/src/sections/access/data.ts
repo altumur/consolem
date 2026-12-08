@@ -1,4 +1,4 @@
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
   getAccess,
@@ -14,6 +14,7 @@ import { useDomains } from "../../core/domain/domain";
 import { isOf } from "../../core/kinds/abilities";
 import type { System } from "../../core/kinds/system";
 import { useSystem } from "../../core/kinds/SystemProvider";
+import { unitsByIds } from "../../core/units/lists";
 import type { Folder, Folders } from "./levels";
 import { omit, type AccessState } from "./model";
 
@@ -119,6 +120,27 @@ export function unitsQuery(system: System) {
         can("listRules") ? listRules().then((r) => r.items) : [],
       ]);
       return { units: units.filter((u) => !isOf(system, u.kind, "vms.stream/1")).map(brief), rules: rules.map(named) };
+    },
+  });
+}
+/** Только объекты исключений и те, под кем они стоят: ради них всю систему не читаем. */
+export function exceptionsQuery({ can, limits }: System, keys: readonly string[]) {
+  return queryOptions({
+    queryKey: ["units", "accessExceptions", keys],
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+    queryFn: async () => {
+      const units: Unit[] = [];
+      const asked = new Set<string>();
+      let ids = keys.filter((k) => !/^(plug|macro):/.test(k)).map((k) => k.replace("vw:", ""));
+      while (ids.length) {
+        for (const id of ids) asked.add(id);
+        const found = await unitsByIds(ids, limits.idsMax);
+        units.push(...found);
+        ids = [...new Set(found.flatMap((u) => u.parentId ?? []))].filter((id) => !asked.has(id));
+      }
+      const macros = can("listRules") && keys.some((k) => k.startsWith("macro:"));
+      return { units: units.map(brief), rules: macros ? (await listRules()).items.map(named) : [] };
     },
   });
 }

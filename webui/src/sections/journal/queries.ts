@@ -38,7 +38,8 @@ export function usePage() {
   const { cursor, trail, size, reveal } = useJournal((s) => s);
   return useQuery({
     queryKey: ["journal", "list", p, cursor, size, reveal],
-    staleTime: 0,
+    // Части экрана, которые встают после списка, не читают его снова
+    staleTime: LIVE_PAUSE,
     placeholderData: keepPreviousData,
     queryFn: () => readPage(p, cursor, size, reveal, trail.length * size),
   });

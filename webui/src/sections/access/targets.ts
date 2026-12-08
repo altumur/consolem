@@ -5,7 +5,7 @@ import { useT } from "../../core/i18n/I18n";
 import { useDomainChoice } from "../../core/domain/domain";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useAccess } from "./AccessProvider";
-import { unitsQuery, type UnitBrief } from "./data";
+import { exceptionsQuery, unitsQuery, type UnitBrief } from "./data";
 import { kindClasses, type Rules, type Target } from "./levels";
 import { usePluginNames } from "./useWords";
 
@@ -52,23 +52,35 @@ export function targetsOf(
   ];
 }
 
-/** Все объекты прав; undefined — ещё читаются. */
-export function useTargets(): readonly Target[] | undefined {
+type Read = { units: UnitBrief[]; rules: { id: string; name: string }[] };
+function useTargetsOf(data: Read | undefined): readonly Target[] | undefined {
   const t = useT();
-  const system = useSystem();
+  const { kinds } = useSystem();
   const { world } = useAccess();
   const plugins = usePluginNames();
-  const { data } = useQuery(unitsQuery(system));
   return useMemo(
     () =>
       data &&
-      targetsOf(data.units, system.kinds, world.rules, {
+      targetsOf(data.units, kinds, world.rules, {
         plugins,
         rules: data.rules,
         wall: (name) => t("access.videoWall", { name }),
       }),
-    [data, system, world.rules, plugins, t],
+    [data, kinds, world.rules, plugins, t],
   );
+}
+/** Все объекты прав — читается вся система; undefined — ещё читаются. */
+export function useTargets(): readonly Target[] | undefined {
+  return useTargetsOf(useQuery(unitsQuery(useSystem())).data);
+}
+/** Объекты, на которые у ролей есть исключения. */
+export function useExceptions(): readonly Target[] | undefined {
+  const { server, state } = useAccess();
+  const keys = useMemo(
+    () => [...new Set([...server.roles, ...state.roles].flatMap((r) => Object.keys(r.objectAccess)))].sort(),
+    [server, state],
+  );
+  return useTargetsOf(useQuery(exceptionsQuery(useSystem(), keys)).data);
 }
 /** Объекты домена, выбранного в рельсе, и то, что вне доменов. */
 export function useDomainTargets(): readonly Target[] | undefined {

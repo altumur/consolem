@@ -6,14 +6,14 @@ import { keysQuery } from "./data";
 import { issuesOf, type Issue } from "./issues";
 import type { AccessState } from "./model";
 import { useAccessReference } from "./useWords";
-import { useTargets } from "./targets";
+import { useExceptions } from "./targets";
 
 /** Проблемы черновика; from — другого состояния прав. */
 export function useIssues(from?: AccessState): Issue[] {
   const { can, limits } = useSystem();
   const { state, world, myId } = useAccess();
   const { staleDays, expiringSoonDays } = useAccessReference();
-  const targets = useTargets();
+  const targets = useExceptions();
   const keys = useQuery({ ...keysQuery(limits.pageMax), enabled: can("listAccessKeys") }).data?.items;
   const of = from ?? state;
   return useMemo(

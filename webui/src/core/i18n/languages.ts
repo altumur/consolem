@@ -1,5 +1,6 @@
 import type ru from "../../../lang/ru.json";
 import enFile from "../../../lang/en.json?url";
+import serverFile from "../../../lang/server/en.json?url";
 import ruFile from "../../../lang/ru.json?url";
 
 export type MessageKey = keyof typeof ru;
@@ -41,9 +42,10 @@ export function findLanguage(code: string | null, list = LANGUAGES): Language {
   return found;
 }
 
-/** Строки языка; чего в нём нет — по-английски. */
+/** Строки языка; чего в нём нет — по-английски. Подписи сервера — тоже: учебный сервер говорит только по-русски. */
 export async function loadMessages(language: Language): Promise<Messages> {
-  if (language.code === "ru" || language.code === "en") return language.load();
-  const [english, own] = await Promise.all([read(enFile), language.load()]);
-  return { ...english, ...own };
+  if (language.code === "ru") return language.load();
+  const readEnglish = async () => (language.code === "en" ? {} : read(enFile));
+  const [server, spare, own] = await Promise.all([read(serverFile), readEnglish(), language.load()]);
+  return { ...server, ...spare, ...own };
 }

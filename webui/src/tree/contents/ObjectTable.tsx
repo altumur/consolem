@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
+import { useWatchRows } from "../../core/units/Live";
 import { useNav } from "../../core/nav/nav";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
@@ -46,6 +47,7 @@ export function ObjectTable({ items, name, more, busy, tools, bar, first }: Prop
   const selected = picked.length ? picked : found.filter((i) => i.node.id === current);
   const real = (list: readonly Item[]) => list.filter((i) => !i.node.group);
   const pageIds = real(pages.rows).map((i) => i.node.id);
+  useWatchRows(pageIds);
   const full = pageIds.length > 0 && pageIds.every((id) => marked.has(id));
   const folders = real(items).filter((i) => i.folder).length;
   const devices = items.length - items.filter((i) => i.folder).length;

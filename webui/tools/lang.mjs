@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
+import { untranslated } from "./serverLabels.mjs";
 import { parse, TYPE } from "@formatjs/icu-messageformat-parser";
 
 const REQUIRED = ["ru", "en"];
@@ -82,6 +83,8 @@ if (process.argv[1] === import.meta.filename) {
   else {
     const { errors, report } = checkLanguages(path.join(webui, "lang"));
     console.log(report.join("\n"));
+    // Не отказ: подписи добавляют и команды бэкендов
+    console.log(`Подписи сервера по-английски: без перевода ${untranslated().length} (node tools/serverLabels.mjs)`);
     if (errors.length) {
       console.error(errors.join("\n"));
       process.exitCode = 1;

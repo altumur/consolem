@@ -1,5 +1,6 @@
 import { Fragment, useId, useState } from "react";
 import { useT } from "../../core/i18n/I18n";
+import { useWatchRows } from "../../core/units/Live";
 import { useNav } from "../../core/nav/nav";
 import { useNames } from "../../form/RefField";
 import { Button } from "../../ui/Button";
@@ -55,6 +56,7 @@ export function DeviceTable({ items, columns, name, more, busy }: Props) {
           : (folders.get(x.at) ?? ""),
     );
   const ids = pages.rows.map((i) => i.node.id);
+  useWatchRows(ids);
   const full = ids.length > 0 && ids.every((id) => marked.has(id));
   const wide = Object.keys(widths).length > 0;
   // Узкая карточка прячет столбцы сервера, пока человек не задал ширину сам

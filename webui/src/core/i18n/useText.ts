@@ -6,8 +6,10 @@ import type { Text } from "../api/gen/contract.schemas";
 export function useText() {
   const intl = useIntl();
   return useCallback(
-    (text: Text | undefined) =>
-      text?.key && text.key in intl.messages ? intl.formatMessage({ id: text.key }) : (text?.text ?? ""),
+    (text: Text | undefined) => {
+      const own = text?.key ? intl.messages[text.key] : undefined;
+      return typeof own === "string" ? own : (text?.text ?? "");
+    },
     [intl],
   );
 }

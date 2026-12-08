@@ -1,6 +1,7 @@
 import type { InfiniteData, QueryClient } from "@tanstack/react-query";
 import type { GetTreeChildren200, StreamMessage, TreeNode, Unit } from "../api/gen/contract.schemas";
 import { noteClosed } from "./closedPrompts";
+import { uidsIn, withFresh } from "./liveLists";
 import { childrenKey, observedBrief, unitKey } from "./queries";
 
 interface Options {
@@ -110,9 +111,11 @@ export function createLiveUpdates({ client, readUnits, idsMax, delay = 100 }: Op
     });
   }
 
-  // Строки дерева: одно чтение и одна запись в кэш на пачку событий
+  // Строки дерева и таблиц: одно чтение на пачку событий
   async function refreshRows(uids: string[]) {
     const shown = shownIn(branchesOf(client));
+    for (const [, data] of client.getQueriesData({ queryKey: ["units"], type: "active" }))
+      for (const uid of uidsIn(data)) shown.add(uid);
     const ids = uids.filter((uid) => shown.has(uid));
     for (let i = 0; i < ids.length; i += idsMax) {
       let units: Unit[];
@@ -124,6 +127,9 @@ export function createLiveUpdates({ client, readUnits, idsMax, delay = 100 }: Op
       }
       const byUid = new Map(units.map((u) => [u.uid, u]));
       client.setQueriesData<Branch>({ queryKey: ["tree"] }, (branch) => branch && withUnits(branch, byUid));
+      client.setQueriesData({ queryKey: ["units"], type: "active" }, (data: unknown) =>
+        withFresh(data, byUid, withUnit),
+      );
     }
   }
 

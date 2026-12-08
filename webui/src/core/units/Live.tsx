@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { createContext, useContext, useEffect, useEffectEvent, useMemo, useRef, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useEffectEvent, useId, useMemo, useRef, type ReactNode } from "react";
 import { connection } from "../api/connection";
 import { listUnits, putStreamWatch } from "../api/gen/contract";
 import type { StreamMessage } from "../api/gen/contract.schemas";
@@ -11,8 +11,8 @@ type Listener = (m: StreamMessage) => void;
 interface LiveAccess {
   /** Что на экране, важное — первым */
   watch: (ids: string[]) => void;
-  /** Что сверх того просит своя страница подсистемы */
-  watchMore: (ids: string[]) => void;
+  /** Что сверх того просит таблица или своя страница подсистемы; owner — кто просит */
+  watchMore: (owner: string, ids: string[]) => void;
   /** Сообщения потока как есть */
   listen: (fn: Listener) => () => void;
 }
@@ -25,7 +25,7 @@ export function Live({ children }: { children: ReactNode }) {
   const { idsMax, watchMax } = limits;
   const watches = can("putStreamWatch");
   // Список переживает переоткрытие потока
-  const wanted = useRef({ screen: [] as string[], more: [] as string[] });
+  const wanted = useRef({ screen: [] as string[], more: new Map<string, string[]>() });
   const send = useRef<() => void>(() => undefined);
   const listeners = useRef(new Set<Listener>());
   const access = useMemo<LiveAccess>(
@@ -34,8 +34,8 @@ export function Live({ children }: { children: ReactNode }) {
         wanted.current.screen = screen;
         send.current();
       },
-      watchMore: (more) => {
-        wanted.current.more = more;
+      watchMore: (owner, ids) => {
+        wanted.current.more.set(owner, ids);
         send.current();
       },
       listen: (fn) => {
@@ -62,7 +62,7 @@ export function Live({ children }: { children: ReactNode }) {
     });
     send.current = () => {
       const { screen, more } = wanted.current;
-      stream.watch([...screen.slice(0, 1), ...more, ...screen.slice(1)]);
+      stream.watch([...screen.slice(0, 1), ...[...more.values()].flat(), ...screen.slice(1)]);
     };
     send.current();
     return () => {
@@ -97,4 +97,16 @@ export function useWatch(ids: string[]) {
   useEffect(() => {
     watch(ids);
   }, [watch, ids]);
+}
+/** Строки таблицы: их событий дерево не просит. */
+export function useWatchRows(ids: readonly string[]) {
+  const { watchMore } = useLive();
+  const owner = useId();
+  const key = ids.join();
+  useEffect(() => {
+    watchMore(owner, key ? key.split(",") : []);
+    return () => {
+      watchMore(owner, []);
+    };
+  }, [watchMore, owner, key]);
 }

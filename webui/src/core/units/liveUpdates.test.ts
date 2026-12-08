@@ -62,6 +62,22 @@ describe("события потока", () => {
     expect(rows().every((n) => n.unit?.status?.link === "offline")).toBe(true);
   });
 
+  test("состояние доходит и до строк таблиц", async () => {
+    const { client, live } = setup([]);
+    const tables = [
+      { key: ["units", "all"], data: [unit("c1", { status: { link: "online" } })] },
+      { key: ["units", "contents"], data: { pages: [{ items: [unit("c1")] }], pageParams: [null] } },
+      { key: ["units", "nested"], data: { pages: [{ found: [{ node: node("c1"), at: null }] }], pageParams: [null] } },
+    ];
+    for (const { key, data } of tables) {
+      client.setQueryData(key, data);
+      new QueryObserver(client, { queryKey: key, staleTime: Infinity }).subscribe(() => undefined);
+    }
+    live.push(event("entity.changed", { entityId: "c1", version: "v2", payload: { status: true } }));
+    await vi.runAllTimersAsync();
+    for (const { key } of tables) expect(JSON.stringify(client.getQueryData(key))).toContain('"link":"offline"');
+  });
+
   test("чужая правка видна в строке: имя, связь и только свойства строки", async () => {
     const { live, rows } = setup(["c1", "c2"]);
     live.push(event("entity.changed", { entityId: "c1", version: "v2" }));
