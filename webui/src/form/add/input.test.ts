@@ -40,6 +40,7 @@ describe("CSV", () => {
     vendor: (v: string) => (v.toLowerCase() === "hikvision" ? "Hikvision" : null),
     archive: (name: string) => (name === "А" ? "a1" : null),
     folder: () => null,
+    name: () => "",
   };
   test("заголовок на любом языке, запятая в кавычках", () => {
     expect(parseCsv('Модель,IP-адрес,Имя объекта\r\nX,10.0.0.1,"Вход, двор"\r\n')).toEqual([

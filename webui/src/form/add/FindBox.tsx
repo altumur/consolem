@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { Icon } from "../../ui/Icon";
 
@@ -14,14 +14,31 @@ interface Props {
   /** Подписи прицела: показать все, показать отмеченные */
   all: string;
   some: string;
+  /** Воронка */
   children: ReactNode;
+  /** Её окошко */
+  popup?: ReactNode;
+  box?: RefObject<HTMLDivElement | null>;
 }
 /** Поиск в списке мастера: рядом — «только отмеченные» и воронка. */
-export function FindBox({ value, placeholder, title, onChange, marked, only, onOnly, all, some, children }: Props) {
+export function FindBox({
+  value,
+  placeholder,
+  title,
+  onChange,
+  marked,
+  only,
+  onOnly,
+  all,
+  some,
+  children,
+  popup,
+  box,
+}: Props) {
   const t = useT();
   const on = only && marked > 0;
   return (
-    <div className="dev-sq-wrap">
+    <div className="dev-sq-wrap" ref={box}>
       <div className="sq">
         <span className="sq-lead" aria-hidden>
           <Icon name="search" />
@@ -58,6 +75,7 @@ export function FindBox({ value, placeholder, title, onChange, marked, only, onO
         </span>
         <span className="sq-focus-wrap sq-filt-wrap">{children}</span>
       </div>
+      {popup}
     </div>
   );
 }

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { ButtonChevron } from "../../ui/Chevron";
+import { useOutside } from "./useOutside";
 
 /** Сколько полей у найденного. */
 export const VIEWS = ["compact", "standard", "extended"] as const;
@@ -20,16 +21,7 @@ export function useView() {
 
 export function ViewMenu({ view, onChange }: { view: View; onChange: (view: View) => void }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return undefined;
-    const outside = (e: MouseEvent) => {
-      if (e.target instanceof Node && !box.current?.contains(e.target)) setOpen(false);
-    };
-    document.addEventListener("mousedown", outside);
-    return () => document.removeEventListener("mousedown", outside);
-  }, [open]);
+  const { box, open, setOpen } = useOutside();
   return (
     <div ref={box} className="dev-fields-wrap">
       <button

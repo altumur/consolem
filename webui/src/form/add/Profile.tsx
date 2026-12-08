@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { FormattedMessage } from "react-intl";
 import { listUnits } from "../../core/api/gen/contract";
 import type { Unit } from "../../core/api/gen/contract.schemas";
@@ -7,6 +7,7 @@ import { useT } from "../../core/i18n/I18n";
 import { ButtonChevron } from "../../ui/Chevron";
 import { Icon } from "../../ui/Icon";
 import { editAdd, useAdd } from "./store";
+import { useOutside } from "./useOutside";
 
 const OWN = ["current", "default"] as const;
 const ALL = [...OWN, "template"] as const;
@@ -85,9 +86,8 @@ function useTemplates({ domainId, vendor, model }: Like): readonly Unit[] {
 export function ProfileMenu({ like }: { like: Like }) {
   const t = useT();
   const { config, template } = useAdd((s) => s);
-  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const box = useRef<HTMLDivElement>(null);
+  const { box, open, setOpen } = useOutside();
   const cameras = useTemplates(like);
   const picked = cameras.find((u) => u.uid === template);
   const q = query.trim().toLowerCase();
@@ -100,17 +100,6 @@ export function ProfileMenu({ like }: { like: Like }) {
     editAdd({ config: mode, template: uid });
     close();
   };
-  useEffect(() => {
-    if (!open) return undefined;
-    const outside = (e: MouseEvent) => {
-      if (e.target instanceof Node && !box.current?.contains(e.target)) {
-        setOpen(false);
-        setQuery("");
-      }
-    };
-    document.addEventListener("mousedown", outside);
-    return () => document.removeEventListener("mousedown", outside);
-  }, [open]);
   const empty = config === "template" && !picked;
   const value =
     config === "template" ? (picked ? cameraLabel(picked) : t("add.config.pickCamera")) : t(`add.config.${config}`);
@@ -122,7 +111,10 @@ export function ProfileMenu({ like }: { like: Like }) {
         className="dev-tpl-btn"
         aria-label={t("add.config.label")}
         aria-expanded={open}
-        onClick={() => (open ? close() : setOpen(true))}
+        onClick={() => {
+          setQuery("");
+          setOpen(!open);
+        }}
       >
         <span className={empty ? "dev-tpl-val ph" : "dev-tpl-val"}>{value}</span>
         <span className={open ? "dev-tpl-chev up" : "dev-tpl-chev"}>

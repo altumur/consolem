@@ -5,6 +5,7 @@ import { useNav } from "../core/nav/nav";
 import { Icon } from "../ui/Icon";
 import { ModeButton } from "../sections/rules/modes/ModeButton";
 import { PromptBell } from "../sections/rules/prompts/PromptBell";
+import { PlanCount } from "./PlanCount";
 import { QueueStatus } from "./QueueStatus";
 import { theme } from "../ui/theme";
 
@@ -57,6 +58,7 @@ export function Header({ railShown, onRail, search }: Props) {
         </button>
       </div>
       {search}
+      <PlanCount />
       <ModeButton />
       <QueueStatus />
       <AssistButton />

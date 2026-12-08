@@ -175,7 +175,7 @@ function What({ facts }: { facts: Facts }) {
           {tab === "net" && <FoundTab facts={facts} />}
           {tab === "hand" && <ManualTab facts={facts} />}
           {tab === "file" && <FileTab facts={facts} />}
-          {tab === "system" && <SystemTab domainId={facts.domainId} folder={folder} />}
+          {tab === "system" && <SystemTab key={folder} facts={facts} folder={folder} />}
         </div>
       </div>
     </>

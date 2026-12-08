@@ -58,10 +58,10 @@ test("диапазон адресов; план переживает закры�
 }) => {
   await openApp(`#node=${DOMAIN}&tab=gen`);
   await openWizard(page, "По адресу");
-  await page.getByRole("button", { name: "Несколько устройств" }).click();
   await byAddress(page, "10.77.0.1");
+  await page.getByRole("button", { name: "Несколько устройств" }).click();
   await wizard(page).getByLabel("Последний IP-адрес").fill("10.77.0.3");
-  await wizard(page).getByRole("button", { name: "В план", exact: true }).click();
+  await wizard(page).getByRole("button", { name: "В план: 3", exact: true }).click();
   await page.getByRole("button", { name: "Закрыть: черновик сохранится" }).click();
   await page.getByRole("button", { name: "Продолжить" }).click();
   await page.getByLabel("Отметить все").check();
@@ -94,11 +94,12 @@ test("RTSP: потоки камеры и регистратор с канала�
   const form = wizard(page);
   await form.getByLabel("Производитель", { exact: true }).fill("RTSP");
   await page.keyboard.press("Enter");
-  await form.getByLabel("Адрес RTSP").fill("rtsp://10.79.0.1/a; rtsp://10.79.0.1/b");
+  await form.getByLabel("RTSP", { exact: true }).fill("rtsp://10.79.0.1/a; rtsp://10.79.0.1/b");
   await form.getByLabel("Название").fill("Двойной поток");
   await form.getByRole("button", { name: "В план", exact: true }).click();
-  await form.getByLabel("Адрес RTSP").fill("rtsp://10.79.0.2/{канал}");
   await form.getByLabel("Каналы").fill("3");
+  await form.getByLabel("Каналы").blur();
+  await form.getByLabel("Шаблон адреса RTSP").fill("rtsp://10.79.0.2/{канал}");
   await form.getByLabel("Название").fill("Рекордер");
   await form.getByRole("button", { name: "В план", exact: true }).click();
   await page.getByRole("button", { name: "Далее" }).click();
@@ -126,9 +127,10 @@ test("из файла: готовое в план, неготовое — с п�
   await page
     .locator("input[type=file]")
     .setInputFiles({ name: "list.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
-  await expect(page.getByText("list.csv · Строк: 3 · Можно добавить: 2")).toBeVisible();
+  await expect(page.getByText("list.csv · строк: 3 · можно добавить: 2")).toBeVisible();
   await expect(page.getByRole("row", { name: /Пропуск \(отчёт\)/ }).getByRole("checkbox")).toBeDisabled();
-  await page.getByRole("button", { name: /^Готово/ }).click();
+  await page.getByRole("button", { name: "Фильтр списка" }).click();
+  await page.getByLabel("Поправить в плане").uncheck();
   await wizard(page).getByLabel("Отметить все").check();
   await page.getByRole("button", { name: "В план (1)" }).click();
   await apply(page);

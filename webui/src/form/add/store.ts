@@ -41,12 +41,12 @@ interface State {
   send: boolean;
   rows: readonly PlanRow[];
   /** Заведённое раньше, что кладут в папку */
-  links: readonly (Added & { folder: string })[];
+  links: readonly (Added & { kind: string; folder: string })[];
   added: readonly Added[];
   /** Вкладка «По адресу»: что введено */
   hand: Partial<Device>;
   /** Вкладка «Из файла» */
-  file: { name: string; rows: readonly CsvRow[] } | null;
+  file: { name: string; rows: readonly CsvRow[]; n: number } | null;
   /** Вкладка «В сети»: правки найденного и отметки */
   edits: Readonly<Record<string, Partial<Device>>>;
   marked: ReadonlySet<string>;
@@ -150,6 +150,9 @@ export function editRows(ids: ReadonlySet<string>, change: (row: PlanRow) => Par
 }
 export const removeRow = (id: string) => wizard.setState(({ rows }) => ({ rows: rows.filter((r) => r.id !== id) }));
 
+/** Строка файла среди добавленного. */
+export const fileKey = (domainId: string, d: Device) => `${domainId}|${addressOf(d) || d.rtsp}`;
+
 /** Ответ сервера на план: добавленное ушло, отказы остались с причиной. */
 export function settle(
   added: ReadonlyMap<string, Added>,
@@ -162,7 +165,8 @@ export function settle(
       ...Object.fromEntries(
         rows.flatMap((r) => {
           const unit = added.get(r.id);
-          return unit && r.candidateId ? [[r.candidateId, unit.uid]] : [];
+          const key = r.candidateId ?? (r.source === "file" ? fileKey(r.domainId, r.device) : "");
+          return unit && key ? [[key, unit.uid]] : [];
         }),
       ),
     },

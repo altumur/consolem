@@ -4,37 +4,38 @@ import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { unitsQuery } from "../../core/units/lists";
 import { Button } from "../../ui/Button";
-import { matches } from "../../ui/pages";
 import { saveCsv } from "../../ui/csv";
-import { SearchBox } from "../../ui/SearchBox";
-import { toast } from "../../ui/toasts";
 import { csvDevices, csvSample, decodeCsv, parseCsv } from "./csv";
-import { deviceKinds, isRtsp, knownVendor, newDevice, vendorsOf } from "./device";
-import { FileTable, STATES, type Line, type State } from "./FileTable";
+import { deviceKinds, isRtsp, knownVendor, modelsOf, newDevice, vendorsOf, type Device } from "./device";
+import { FileLines } from "./FileLines";
+import type { Line } from "./FileTable";
 import { addressOf } from "./issues";
-import { editAdd, useAdd } from "./store";
+import { editAdd, fileKey, useAdd } from "./store";
 import type { Facts } from "./useFacts";
-import { usePush } from "./usePush";
 
 /** Вкладка «Из файла»: CSV со списком устройств. */
 export function FileTab({ facts }: { facts: Facts }) {
   const t = useT();
   const file = useAdd((s) => s.file);
+  const [error, setError] = useState("");
   const read = async (list: FileList | null) => {
     const picked = list?.[0];
     if (!picked) return;
+    setError("");
     try {
       const rows = parseCsv(decodeCsv(await picked.arrayBuffer()));
-      if (rows.length) editAdd({ file: { name: picked.name, rows } });
-      else toast(t("add.file.empty"));
+      editAdd({ file: rows.length ? { name: picked.name, rows, n: Date.now() } : null });
+      if (!rows.length) setError(t("add.file.empty"));
     } catch {
-      toast(t("add.file.unreadable"));
+      editAdd({ file: null });
+      setError(t("add.file.unreadable"));
     }
   };
   return (
     <div className="plan-left-body">
-      <div className="dev-wrap">
-        {file ? <Lines key={file.name} facts={facts} onFiles={read} /> : <Drop onFiles={read} />}
+      <div className={file ? "dev-wrap" : "dev-wrap dev-wrap-scroll"}>
+        {file ? <Lines key={file.n} facts={facts} onFiles={read} /> : <Drop facts={facts} onFiles={read} />}
+        {error && <div className="nt err">{error}</div>}
       </div>
     </div>
   );
@@ -63,8 +64,10 @@ const Picker = ({ onFiles }: { onFiles: OnFiles }) => (
   <input type="file" accept=".csv,text/csv" onChange={(e) => void onFiles(e.target.files)} />
 );
 
-function Drop({ onFiles }: { onFiles: OnFiles }) {
+function Drop({ facts, onFiles }: { facts: Facts; onFiles: OnFiles }) {
   const t = useT();
+  const archive = facts.archiveOptions("")[0]?.label;
+  const folder = facts.folders[0]?.label;
   const { over, handlers } = useDrop(onFiles);
   const sample = () => {
     const headers = {
@@ -85,8 +88,28 @@ function Drop({ onFiles }: { onFiles: OnFiles }) {
       folder: t("add.f.folder"),
       rtsp: t("add.csv.rtsp"),
     };
-    const row = { ip: "192.168.1.100", port: "80", vendor: "Hikvision", model: "DS-2CD2143G2", login: "admin" };
-    saveCsv("devices-example.csv", csvSample(headers, { ...row, record: t("add.record.motion") }));
+    const all = { vendor: "Hikvision", port: "80", login: "admin", password: "password" };
+    saveCsv(
+      "devices-example.csv",
+      csvSample(headers, [
+        {
+          ...all,
+          ...{ ip: "192.168.1.101", model: "DS-2CD2143G2", identifier: "16", short: "1" },
+          ...{ name: t("add.csv.camera", { x: 101 }), lat: "53.212558", lon: "50.204991", azimuth: "0" },
+          ...{ archive: archive ?? "", record: t("add.record.motion"), folder: folder ?? "" },
+        },
+        {
+          ...all,
+          ...{ ip: "192.168.1.200", model: "DS-7716NI-I4/16P", short: "nvr1", name: t("add.csv.nvr") },
+          ...{ lat: "53.21", lon: "50.20", record: t("add.record.none") },
+        },
+        {
+          ...all,
+          ...{ ip: "192.168.1.210", port: "554", vendor: "RTSP", model: "8_channel_device", short: "dvr1" },
+          ...{ name: t("add.csv.dvr"), record: t("add.record.none"), rtsp: t("add.csv.dvrUrl") },
+        },
+      ]),
+    );
   };
   return (
     <div className={over ? "csv-drop over" : "csv-drop"} {...handlers}>
@@ -107,117 +130,69 @@ function Drop({ onFiles }: { onFiles: OnFiles }) {
 function useLines(facts: Facts): Line[] {
   const t = useT();
   const system = useSystem();
-  const { file, rows, server } = useAdd((s) => s);
+  const { file, rows, server, done } = useAdd((s) => s);
   const folders = useQuery(unitsQuery({ implements: "core.folder/1", domainId: facts.domainId })).data ?? [];
-  const archives = facts.archives(server || facts.firstServer);
+  const at = server || facts.firstServer;
+  const reach = facts.archives(at);
+  const every = facts.archiveOptions("");
   const camera = deviceKinds(system)[0] ?? "camera";
   const vendors = vendorsOf(system, camera);
-  const byName = (list: readonly { uid: string; name: string }[]) => (name: string) =>
-    list.find((x) => x.name === name || x.uid === name)?.uid ?? null;
-  const planned = new Set(rows.map((r) => addressOf(r.device) || r.device.rtsp));
   const found = csvDevices(file?.rows ?? [], {
     camera,
     vendor: (name) => knownVendor(vendors, name),
-    archive: byName(archives),
-    folder: byName(folders),
+    archive: (name) => {
+      const own = server ? reach.find((a) => a.name === name || a.uid === name)?.uid : undefined;
+      const any = every.find((a) => a.label === name || a.value === name)?.value;
+      return own ?? (server && any ? null : (any ?? ""));
+    },
+    folder: (name) => folders.find((f) => f.name === name || f.uid === name)?.uid ?? null,
+    name: (row, n, hub) => (hub ? row.model || t("add.csv.hub") : t("add.csv.camera", { x: row.ip ?? n })),
   });
   return found.map((line, i) => {
     const device = newDevice(line.device);
-    const unknown =
-      !line.skip && device.kind === camera && !isRtsp(system, device) && !knownVendor(vendors, device.vendor);
+    const key = addressOf(device) || device.rtsp;
+    const odd = line.skip || device.kind !== camera || device.rtsp ? null : oddity(device);
     return {
       ...line,
       n: i + 1,
-      state: line.skip || line.problems.length ? "bad" : unknown ? "fix" : "ok",
-      planned: planned.has(addressOf(device) || device.rtsp),
-      why: [
-        ...(line.skip ? [t("add.file.skip")] : line.problems.map((p) => t(`add.file.why.${p}`))),
-        ...(unknown ? [t("add.file.why.vendor")] : []),
-      ],
+      state: line.skip || line.problems.length ? "bad" : odd ? "fix" : "ok",
+      planned:
+        key && !line.problems.length ? rows.find((r) => (addressOf(r.device) || r.device.rtsp) === key)?.id : undefined,
+      added: done[fileKey(facts.domainId, device)],
+      why: [...line.problems, ...(odd ? [odd] : [])].map((p) => t(`add.file.why.${p}`)),
     };
   });
+  function oddity(d: Device): "rtsp" | "vendor" | "model" | null {
+    if (isRtsp(system, d)) return "rtsp";
+    if (!knownVendor(vendors, d.vendor)) return vendors.length ? "vendor" : null;
+    const models = modelsOf(system, camera, d.vendor);
+    return models.length && !models.includes(d.model) ? "model" : null;
+  }
 }
 
 function Lines({ facts, onFiles }: { facts: Facts; onFiles: OnFiles }) {
   const t = useT();
-  const push = usePush();
-  const { file, folder, server } = useAdd((s) => s);
+  const name = useAdd((s) => s.file?.name ?? "");
   const { over, handlers } = useDrop(onFiles);
   const lines = useLines(facts);
-  const [marked, setMarked] = useState<ReadonlySet<number>>(new Set());
-  const [query, setQuery] = useState("");
-  const [state, setState] = useState<State | null>(null);
-  const can = (l: Line) => l.state !== "bad" && !l.planned;
-  const shown = lines.filter(
-    ({ device: d, ...l }) => (!state || l.state === state) && matches(query, d.ip, d.vendor, d.model, d.name),
-  );
-  const free = shown.filter(can);
-  const picked = lines.filter((l) => can(l) && marked.has(l.n));
-  const all = free.length > 0 && free.every((l) => marked.has(l.n));
-  const mark = (list: readonly Line[], on: boolean) => {
-    const ids = new Set(list.map((l) => l.n));
-    setMarked(new Set([...[...marked].filter((n) => !ids.has(n)), ...(on ? ids : [])]));
-  };
-  const serverId = server || facts.firstServer;
-  const put = () => {
-    push(
-      picked.map(({ device }) => ({
-        source: "file",
-        device: newDevice({ ...device, folder: device.folder || folder }),
-        serverId,
-        domainId: facts.domainId,
-      })),
-    );
-    setMarked(new Set());
-  };
+  const skipped = lines.filter((l) => l.skip).length;
   return (
     <>
       <div className={over ? "csv-drop csv-file over" : "csv-drop csv-file"} {...handlers}>
         <span className="csv-file-name">
           {t("add.file.sum", {
-            name: file?.name ?? "",
+            name,
             n: lines.length,
-            ok: lines.filter((l) => l.state !== "bad").length,
+            ok: lines.filter((l) => l.state !== "bad" && !l.planned && !l.added).length,
           })}
+          {skipped > 0 && t("add.file.sumSkip", { n: skipped })}
         </span>
         <label className="btn s" style={{ display: "inline-flex" }}>
           {t("add.file.other")}
           <Picker onFiles={onFiles} />
         </label>
       </div>
-      <div className="dev-search-head">
-        <div className="dev-toolbar">
-          <div className="dev-toolbar-row">
-            <input
-              type="checkbox"
-              aria-label={t("add.markAll")}
-              checked={all}
-              disabled={!free.length}
-              onChange={() => mark(free, !all)}
-            />
-            <span />
-            <SearchBox value={query} placeholder={t("add.file.find")} onChange={setQuery} />
-            <div className="dev-toolbar-actions">
-              {STATES.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  className={s === state ? "stchip on" : "stchip"}
-                  aria-pressed={s === state}
-                  onClick={() => setState(s === state ? null : s)}
-                >
-                  <span className="stchip-lab">{t(`add.file.state.${s}`)}</span>
-                  <span className="stchip-cnt">{lines.filter((l) => l.state === s).length}</span>
-                </button>
-              ))}
-              <Button primary small disabled={!picked.length} onClick={put}>
-                {t("add.toPlanN", { n: picked.length })}
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
-      <FileTable lines={shown} can={can} marked={marked} onMark={(l, on) => mark([l], on)} />
+      <FileLines lines={lines} facts={facts} />
     </>
   );
 }
