@@ -2,174 +2,79 @@ import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
-import { useText } from "../../core/i18n/useText";
+import { isOf } from "../../core/kinds/abilities";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { schedulesQuery } from "../../core/schedules";
-import { useNames } from "../../form/RefField";
-import { asFields, type Entry } from "../../form/schema";
+import { modelOf } from "../../core/units/modelOf";
+import { asFields } from "../../form/schema";
+import { useFieldText } from "../../form/useFieldText";
 import { useValueText } from "../../form/useValueText";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
-import type { Item } from "../contents/items";
-import { modelOf } from "../contents/items";
 import { BulkField, BulkSelect } from "./BulkField";
-import { bulk, setChange, useBulk } from "./draft";
-import { bulkFields, hasField } from "./fields";
-import { groupBy, type World } from "./plan";
-import { useArchives, useFolders } from "./useSelected";
+import { setChange, useBulk } from "./draft";
+import { hasField } from "./fields";
+import { useSetScope } from "./Scope";
+import { tally } from "./scope";
+import { useArchives, useDetectors } from "./useSelected";
 
 interface Props {
   units: readonly Unit[];
-  items: readonly Item[];
-  world: World;
 }
-/** Общие параметры: состояние, учётные данные, параметры вида, расположение. */
-export function GeneralTab({ units, world }: Props) {
-  const t = useT();
-  const system = useSystem();
-  const fields = bulkFields(system, units);
-  const pick = (...names: string[]) => fields.filter(([name]) => names.includes(name));
-  const rest = fields.filter(([name]) => !["enabled", "login", "password"].includes(name));
-  const kinds = new Set(units.map((u) => u.kind));
-  const solo = units.every((u) => !bulkFields(system, [u]).length);
-  return (
-    <>
-      <Fields title={t("bulk.state")} units={units} fields={pick("enabled")} />
-      <Fields title={t("bulk.access")} units={units} fields={pick("login", "password")} note={t("bulk.accessNote")} />
-      <Fields title={t("bulk.params")} units={units} fields={rest} />
-      {units.some(world.inFolders) && <Folders units={units} />}
-      {(kinds.size > 1 || !fields.length) && (
-        <Card title={t("bulk.hidden")}>
-          <p className="sub">{t(solo ? "bulk.solo" : kinds.size > 1 ? "bulk.manyKinds" : "bulk.noFields")}</p>
-        </Card>
-      )}
-      <p className="sub">{t("bulk.ownNote")}</p>
-    </>
-  );
-}
+const useFields = (units: readonly Unit[]) =>
+  asFields(useSystem().kinds.get(units[0]?.kind ?? "")?.schema).properties ?? {};
 
-function Fields({
-  title,
-  units,
-  fields,
-  note,
-}: {
-  title: string;
-  units: readonly Unit[];
-  fields: readonly Entry[];
-  note?: string;
-}) {
-  if (!fields.length) return null;
-  return (
-    <Card title={title}>
-      <div className="g">
-        {fields.map(([name, schema]) => (
-          <BulkField key={name} units={units} name={name} schema={schema} />
-        ))}
-      </div>
-      {note && <p className="sub">{note}</p>}
-    </Card>
-  );
-}
-
-function Folders({ units }: { units: readonly Unit[] }) {
+/** Оставить правке камеры одной модели. */
+function Models({ models }: { models: readonly [string, number][] }) {
   const t = useT();
-  const { addTo, removeFrom } = useBulk((s) => s.change);
-  const folders = useFolders();
-  const domains = new Set(units.map((u) => u.domainId));
-  const here = new Set(units.flatMap((u) => u.folders ?? []));
+  const set = useSetScope();
   return (
-    <Card title={t("bulk.place")}>
-      <div className="g">
-        <FolderSelect
-          label={t("folder.add")}
-          value={addTo}
-          list={domains.size === 1 ? folders.filter((f) => domains.has(f.domainId)) : []}
-          onChange={(v) => setChange({ addTo: v })}
-        />
-        <FolderSelect
-          label={t("bulk.removeFrom")}
-          value={removeFrom}
-          list={folders.filter((f) => here.has(f.uid))}
-          onChange={(v) => setChange({ removeFrom: v })}
-        />
-      </div>
-      {domains.size > 1 && <p className="sub">{t("folder.mixed")}</p>}
-    </Card>
-  );
-}
-function FolderSelect({
-  label,
-  value,
-  list,
-  onChange,
-}: {
-  label: string;
-  value: string | null;
-  list: readonly Unit[];
-  onChange: (value: string | null) => void;
-}) {
-  const t = useT();
-  const id = useId();
-  return (
-    <div className={value === null ? undefined : "bk-set"}>
-      <label htmlFor={id}>{label}</label>
-      <select id={id} value={value ?? ""} disabled={!list.length} onChange={(e) => onChange(e.target.value || null)}>
-        <option value="">{t("bulk.keep")}</option>
-        {list
-          .toSorted((a, b) => a.name.localeCompare(b.name))
-          .map((f) => (
-            <option key={f.uid} value={f.uid}>
-              {f.name}
-            </option>
-          ))}
-      </select>
+    <div className="bk-keep">
+      {models.map(([model, n]) => (
+        <Button
+          small
+          key={model}
+          title={t("bulk.onlyModelHint")}
+          onClick={() => set(model ? { kind: "camera", model } : { kind: "camera" })}
+        >
+          {t("bulk.onlyModel", { model: model || t("bulk.noModel"), n })}
+        </Button>
+      ))}
     </div>
   );
 }
 
 /** Видео: только у камер одной модели, у других моделей значения другие. */
-export function VideoTab({ units, items }: Props) {
+export function VideoTab({ units }: Props) {
   const t = useT();
-  const { kinds } = useSystem();
-  const models = groupBy(items, modelOf);
-  if (models.size > 1)
+  const { res, fps } = useFields(units);
+  const models = tally(units, modelOf);
+  if (models.length > 1)
     return (
       <Card title={t("bulk.tab.video")}>
-        <div className="nt">{t("bulk.oneModel", { n: models.size })}</div>
-        <div className="bk-keep">
-          {[...models].map(([model, list]) => {
-            const first = list[0];
-            return (
-              first && (
-                <Button
-                  small
-                  key={model}
-                  onClick={() => bulk.setState({ scope: { vendor: first.vendor, model: first.model } })}
-                >
-                  {t("bulk.onlyModel", { model: model || t("bulk.noModel"), n: list.length })}
-                </Button>
-              )
-            );
-          })}
-        </div>
+        <div className="nt">{t("bulk.oneModel", { n: models.length })}</div>
+        <Models models={models} />
       </Card>
     );
-  const { res, fps } = asFields(kinds.get(units[0]?.kind ?? "")?.schema).properties ?? {};
   const options = units
     .map((u) => u.properties["resOptions"])
     .map((list) => (Array.isArray(list) ? list.filter((x) => typeof x === "string") : []))
     .reduce((a, b) => a.filter((x) => b.includes(x)));
   return (
-    <Fields
-      title={t("bulk.tab.video")}
-      units={units}
-      fields={[
-        ...(res ? [["res", { ...res, ...(options.length && { enum: options }) }] as Entry] : []),
-        ...(fps ? [["fps", fps] as Entry] : []),
-      ]}
-      note={t("bulk.videoNote")}
-    />
+    <Card title={t("bulk.tab.video")}>
+      <div className="g">
+        {res && (
+          <BulkField
+            units={units}
+            name="res"
+            title={t("bulk.res")}
+            schema={{ ...res, ...(options.length && { enum: options }) }}
+          />
+        )}
+        {fps && <BulkField units={units} name="fps" title={t("bulk.fps")} schema={fps} />}
+      </div>
+      <p className="sub">{t("bulk.oneModelNote", { model: models[0]?.[0] || t("bulk.noModel") })}</p>
+    </Card>
   );
 }
 
@@ -179,36 +84,35 @@ const GROUP_MODES = ["none", "always", "motion", "sched"];
 /** Архив и режим записи. */
 export function ArchiveTab({ units }: Props) {
   const t = useT();
-  const text = useText();
   const valueText = useValueText();
+  const fieldText = useFieldText();
   const system = useSystem();
   const values = useBulk((s) => s.change.values);
   const archives = useArchives();
   const schedules = useQuery({ ...schedulesQuery, enabled: system.can("listSchedules") }).data ?? [];
-  const servers = new Set(units.map((u) => u.properties["serverId"]));
-  const domains = new Set(units.map((u) => u.domainId));
-  const fit = archives.filter((a) => (a.parentId === null ? domains.has(a.domainId) : servers.has(a.parentId)));
-  const owners = useNames([...new Set(fit.flatMap((a) => a.parentId ?? []))]);
+  const { recordMode: mode, archiveId, preRecordSec, recordScheduleId } = useFields(units);
+  const total = units.length;
+  // Хранилище сервера — только его камерам; у сетевого сервера нет
+  const fits = (a: Unit) =>
+    units.filter(({ domainId, properties: { serverId } }) =>
+      a.parentId === null ? a.domainId === domainId : !serverId || serverId === a.parentId,
+    ).length;
   const names = new Map(archives.map((a) => [a.uid, a.name]));
-  const fields = asFields(system.kinds.get(units[0]?.kind ?? "")?.schema).properties ?? {};
-  const mode = fields["recordMode"];
-  const label = (name: string) => text(fields[name]?.["x-label"]) || name;
-  const archiveName = (v: unknown) => (typeof v === "string" ? (names.get(v) ?? v) : t("bulk.noArchive"));
   return (
     <Card title={t("bulk.archive")}>
       <div className="g">
-        {fields["archiveId"] && (
+        {archiveId && (
           <BulkSelect
             units={units}
             name="archiveId"
-            label={label("archiveId")}
-            said={archiveName}
+            label={t("bulk.archive.label")}
+            said={(v) => (typeof v === "string" ? (names.get(v) ?? v) : t("bulk.notSet"))}
             options={[
               { value: null, label: t("bulk.noArchive") },
-              ...fit.map((a) => ({
-                value: a.uid,
-                label: [a.name, owners.get(a.parentId ?? "")].filter(Boolean).join(" · "),
-              })),
+              ...archives.flatMap(({ uid, name, ...a }) => {
+                const n = fits({ uid, name, ...a });
+                return n ? [{ value: uid, label: n < total ? t("bulk.archive.fits", { name, n, total }) : name }] : [];
+              }),
             ]}
           />
         )}
@@ -216,7 +120,7 @@ export function ArchiveTab({ units }: Props) {
           <BulkSelect
             units={units}
             name="recordMode"
-            label={label("recordMode")}
+            label={t("bulk.archive.mode")}
             said={(v) => valueText(mode, v)}
             options={GROUP_MODES.filter((m) => mode.enum?.includes(m) && (m !== "sched" || schedules.length)).map(
               (m) => ({ value: m, label: valueText(mode, m) }),
@@ -227,16 +131,77 @@ export function ArchiveTab({ units }: Props) {
           <BulkSelect
             units={units}
             name="recordScheduleId"
-            label={label("recordScheduleId")}
+            label={fieldText.label("recordScheduleId", recordScheduleId)}
             said={(v) => schedules.find((s) => s.id === v)?.name ?? "—"}
             options={schedules.map((s) => ({ value: s.id, label: s.name }))}
           />
         )}
-        {fields["preRecordSec"] && units.some((u) => hasField(system, u, "preRecordSec")) && (
-          <BulkField units={units} name="preRecordSec" schema={fields["preRecordSec"]} />
+        {preRecordSec && units.some((u) => hasField(system, u, "preRecordSec")) && (
+          <BulkField units={units} name="preRecordSec" title={t("bulk.archive.pre")} schema={preRecordSec} />
         )}
       </div>
       <p className="sub">{t("bulk.archiveNote")}</p>
+    </Card>
+  );
+}
+
+/** Детекторы: какие есть и какой добавить всем камерам одной модели. */
+export function DetectorTab({ units }: Props) {
+  const t = useT();
+  const id = useId();
+  const system = useSystem();
+  const fieldText = useFieldText();
+  const added = useBulk((s) => s.change.addDetector);
+  const uids = new Set(units.map((u) => u.uid));
+  const own = useDetectors().filter((d) => uids.has(d.parentId ?? ""));
+  const det = [...system.kinds.values()].find(
+    (k) => isOf(system, k.kind, "vms.detector/1") && k.createParents?.includes(units[0]?.kind ?? ""),
+  );
+  const schema = asFields(det?.schema).properties?.["detectorKind"] ?? {};
+  const nameOf = (code: string) => fieldText.value(schema, code);
+  const models = tally(units, modelOf);
+  const list = tally(own, (d) => String(d.properties["detectorKind"])).map(([code, n]) => `${nameOf(code)} ×${n}`);
+  const have = (
+    <p className="sub">{list.length ? t("bulk.det.have", { list: list.join(" · ") }) : t("bulk.det.none")}</p>
+  );
+  if (models.length > 1)
+    return (
+      <Card title={t("bulk.tab.det")}>
+        <div className="nt">{t("bulk.det.models", { n: models.length })}</div>
+        <Models models={models} />
+        {have}
+      </Card>
+    );
+  const without = units.filter(
+    (u) => !own.some((d) => d.parentId === u.uid && d.properties["detectorKind"] === added?.code),
+  );
+  const codes = (schema.enum ?? []).filter((c): c is string => typeof c === "string" && c !== "other");
+  return (
+    <Card title={t("bulk.tab.det")}>
+      <div className="g">
+        {det && system.can("createUnits") && (
+          <div className={added ? "bk-set" : undefined}>
+            <label htmlFor={id}>{t("bulk.det.add")}</label>
+            <select
+              id={id}
+              value={added?.code ?? ""}
+              onChange={({ target: { value: code } }) =>
+                setChange({ addDetector: code ? { kind: det.kind, code, name: nameOf(code) } : null })
+              }
+            >
+              <option value="">{t("bulk.keep")}</option>
+              {codes.map((code) => (
+                <option key={code} value={code}>
+                  {nameOf(code)}
+                </option>
+              ))}
+            </select>
+            {added && <div className="bk-hint">{t("bulk.det.lack", { n: without.length, total: units.length })}</div>}
+          </div>
+        )}
+      </div>
+      {have}
+      <p className="sub">{t("bulk.det.note")}</p>
     </Card>
   );
 }

@@ -6,26 +6,38 @@ import { Confirm } from "../../ui/Confirm";
 import { toast } from "../../ui/toasts";
 import { fingerprintOf, useServerMove } from "./useServerMove";
 
+interface Options {
+  /** Серверы без связи ждут её */
+  waitLink?: boolean;
+  /** Итог: кого принимали и отказы по uid */
+  onDone?: (servers: readonly Unit[], failed: ReadonlyMap<string, string>) => void;
+}
 /** Принять серверы в домен. У коробок с отпечатком сначала спрашивает о нём: иначе примут чужую. */
-export function useAccept(domainId: string, onStart?: () => void) {
+export function useAccept(domainId: string, { waitLink = false, onDone }: Options = {}) {
   const t = useT();
   const move = useServerMove();
-  const domain = useNames([domainId]).get(domainId) ?? "";
-  const [asked, setAsked] = useState<readonly Unit[] | null>(null);
-  const run = async (servers: readonly Unit[]) => {
-    onStart?.();
-    const { ok, reason } = await move(servers, domainId);
-    const failed = servers.length - ok;
+  const own = { uid: domainId, name: useNames([domainId]).get(domainId) ?? "" };
+  const [asked, setAsked] = useState<{ servers: readonly Unit[]; to: typeof own } | null>(null);
+  const run = async (servers: readonly Unit[], { uid, name: domain }: typeof own) => {
+    const { ok, reason, failed, waiting } = await move(servers, uid, waitLink);
+    onDone?.(servers, failed);
     if (servers.length === 1 && reason) toast(reason);
-    else if (reason) toast(t("server.accept.partly", { n: ok, failed, reason }));
+    else if (reason) toast(t("server.accept.partly", { n: ok, failed: failed.size, reason }));
+    else if (waiting) toast(t("server.accept.wait", { n: ok, m: waiting }));
     else toast(ok === 1 ? t("server.accept.one", { domain }) : t("server.accept.many", { n: ok }));
   };
   return {
-    accept: (servers: readonly Unit[]) => {
-      if (servers.some(fingerprintOf)) setAsked(servers);
-      else void run(servers);
+    accept: (servers: readonly Unit[], to = own) => {
+      if (servers.some(fingerprintOf)) setAsked({ servers, to });
+      else void run(servers, to);
     },
-    dialog: asked && <Fingerprints servers={asked} onConfirm={() => void run(asked)} onClose={() => setAsked(null)} />,
+    dialog: asked && (
+      <Fingerprints
+        servers={asked.servers}
+        onConfirm={() => void run(asked.servers, asked.to)}
+        onClose={() => setAsked(null)}
+      />
+    ),
   };
 }
 

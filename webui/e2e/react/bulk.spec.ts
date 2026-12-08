@@ -19,14 +19,15 @@ const check = (page: import("@playwright/test").Page, name: string) =>
 
 test("выборка: галочка папки, план с пропущенными, применение и отмена", async ({ page, stand }) => {
   await check(page, FOLDER).click({ force: true });
-  await expect(page.getByRole("heading", { name: "11 объектов" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "11 камер" })).toBeVisible();
   await expect(page.locator("#selBar")).toContainText("Отмечено 11 из 500");
   await page.getByLabel("Имя пользователя").fill("guard");
-  await expect(page.locator("#bulkFoot")).toContainText("Изменится: 1 параметр у 6 объектов");
+  await expect(page.locator("#bulkFoot")).toContainText("Изменится: 1 параметр · 11 операций у 11 объектов");
   await page.getByRole("button", { name: "Показать план (1)" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("План: 6 объектов, 1 шаг");
-  await expect(dialog).toContainText("План пропустит 5 объектов: сервер без связи");
+  await expect(dialog).toContainText("План: 11 объектов, 1 шаг");
+  await expect(dialog).toContainText("5 объектов на сервере без связи. Консоль убрала их из плана");
+  await expect(dialog.getByRole("cell", { name: "6 / 11" })).toBeVisible();
   await dialog.getByRole("button", { name: "Применить (6)" }).click();
   await expect(page.getByText(/Применено: 6 изменений. не вошло в план: 5/)).toBeVisible({ timeout: 20_000 });
   const login = async () => ((await (await fetch(`${stand.url}/units/${ONE}`)).json()) as Read).properties["login"];
@@ -42,7 +43,10 @@ test("выборка: открыть объект и вернуться; Ctrl и
   await rows.filter({ hasText: "2a. Запасной вход" }).click({ modifiers: ["Control"] });
   await rows.filter({ hasText: "1. Главный вход" }).click({ modifiers: ["Shift"] });
   await expect(page.getByRole("heading", { name: /объект/ })).toBeVisible();
-  await page.locator("main .it").first().getByRole("button").first().click();
+  await page
+    .locator("main")
+    .getByRole("link", { name: /Запасной вход/ })
+    .click();
   await expect(page.locator("#selBar")).toContainText("К выборке");
   await page.getByRole("button", { name: /К выборке/ }).click();
   await expect(page.getByRole("heading", { name: /объект/ })).toBeVisible();
@@ -57,7 +61,7 @@ test("выборка: «Применить к», видео только одн�
   await expect(page.getByText(/Изменения получат 3 из 11/)).toBeVisible();
   await expect(page.getByLabel("Разрешение")).toBeVisible();
   await page.getByRole("button", { name: "Архив", exact: true }).click();
-  await page.getByLabel("Когда писать").selectOption({ label: "Всегда" });
+  await page.getByLabel("Режим", { exact: true }).selectOption({ label: "Всегда" });
   await expect(page.locator("#bulkFoot")).toContainText("Изменится: 1 параметр");
   await page.getByRole("button", { name: "Сбросить" }).click();
   await expect(page.locator("#bulkFoot")).toContainText("Ничего не изменено");
@@ -71,13 +75,15 @@ test("выборка: имена по шаблону, CSV, удаление с �
   await page.getByLabel("Шаблон имени").selectOption("vendor-model");
   await expect(page.locator(".bk-prev")).toContainText("Hikvision DS-2CD2143G2");
   await page.getByRole("button", { name: "В план" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Имена по шаблону");
+  await page.getByRole("dialog").getByRole("button", { name: "Назад" }).click();
   await expect(page.getByRole("button", { name: "Показать план (1)" })).toBeEnabled();
   const file = page.waitForEvent("download");
   await more.click();
-  await page.getByRole("menuitem", { name: "Экспорт выборки в CSV" }).click();
+  await page.getByRole("menuitem", { name: "Экспорт выборки в CSV (11)" }).click();
   expect((await file).suggestedFilename()).toBe("vyborka-11.csv");
   await more.click();
-  await page.getByRole("menuitem", { name: "Удалить…" }).click();
+  await page.getByRole("menuitem", { name: "Удалить… (11)" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("button", { name: "Удалить" })).toBeDisabled();
   await dialog.getByRole("textbox").fill("11");

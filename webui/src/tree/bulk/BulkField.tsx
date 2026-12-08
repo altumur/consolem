@@ -8,15 +8,23 @@ import { useValueText } from "../../form/useValueText";
 import { setValue, useBulk } from "./draft";
 import { spread } from "./fields";
 
-const SHOWN = 3;
-
+interface FieldProps {
+  units: readonly Unit[];
+  name: string;
+  schema: FieldSchema;
+  /** Под полем вместо значений у объектов */
+  note?: ReactNode;
+  focus?: boolean;
+  /** Своя подпись вместо подписи схемы */
+  title?: string;
+}
 /** Поле по схеме, одно на всех. */
-export function BulkField({ units, name, schema }: { units: readonly Unit[]; name: string; schema: FieldSchema }) {
+export function BulkField({ units, name, schema, note, focus = false, title }: FieldProps) {
   const t = useT();
   const fieldText = useFieldText();
   const valueText = useValueText();
   const widget = widgetOf(schema);
-  const label = fieldText.label(name, schema);
+  const label = title ?? fieldText.label(name, schema);
   const said = (v: unknown) =>
     name === "enabled" ? t(v === false ? "common.no" : "common.yes") : valueText({ ...schema, writeOnly: false }, v);
   const options =
@@ -28,7 +36,7 @@ export function BulkField({ units, name, schema }: { units: readonly Unit[]; nam
   return options ? (
     <BulkSelect units={units} name={name} label={label} options={options} said={said} />
   ) : (
-    <BulkInput units={units} name={name} label={label} schema={schema} said={said} />
+    <BulkInput units={units} name={name} label={label} schema={schema} said={said} note={note} focus={focus} />
   );
 }
 
@@ -62,7 +70,7 @@ export function BulkSelect({
   );
 }
 
-function BulkInput({ schema, ...rest }: Common & { schema: FieldSchema }) {
+function BulkInput({ schema, focus, ...rest }: Common & { schema: FieldSchema; note: ReactNode; focus: boolean }) {
   const t = useT();
   const id = useId();
   const value = useBulk((s) => s.change.values[rest.name]);
@@ -70,9 +78,10 @@ function BulkInput({ schema, ...rest }: Common & { schema: FieldSchema }) {
   const number = widgetOf(schema) === "number";
   const mixed = !secret && spread(rest.units, rest.name).length > 1;
   return (
-    <Box id={id} {...rest} note={secret ? t("bulk.secret") : undefined}>
+    <Box id={id} {...rest}>
       <input
         id={id}
+        autoFocus={focus}
         type={secret ? "password" : number ? "number" : "text"}
         autoComplete={secret ? "new-password" : "off"}
         min={schema.minimum}
@@ -99,8 +108,7 @@ function Box({
   const t = useT();
   const set = useBulk((s) => name in s.change.values);
   const values = spread(units, name);
-  const list = values.slice(0, SHOWN).map(({ value, n }) => `${said(value)} ×${n}`);
-  if (values.length > SHOWN) list.push(t("bulk.moreValues", { n: values.length - SHOWN }));
+  const list = values.map(({ value, n }) => `${said(value)} ×${n}`);
   return (
     <div className={set ? "bk-set" : undefined}>
       <label htmlFor={id}>{label}</label>

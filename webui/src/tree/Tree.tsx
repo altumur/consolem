@@ -35,6 +35,7 @@ import { FoundBar, FoundEnd } from "./FoundBar";
 import { TreeHead } from "./TreeHead";
 import { TreeRow, type Part } from "./TreeRow";
 import { setOpen } from "./treeState";
+import { useEmptyMenu } from "./useEmptyMenu";
 import { useFound } from "./useFound";
 import { useReveal } from "./useReveal";
 import { useTreeMarks } from "./useTreeMarks";
@@ -48,6 +49,7 @@ export function Tree({ note }: { note?: ReactNode }) {
   const client = useQueryClient();
   const system = useSystem();
   const tree = useTreeView();
+  const empty = useEmptyMenu(tree.slice);
   const { view } = tree;
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
@@ -246,7 +248,7 @@ export function Tree({ note }: { note?: ReactNode }) {
       {note}
       {found && <FoundBar found={found} current={current?.node.id ?? null} onStep={pick} onShow={show} />}
       <ContextMenu
-        items={menuRow ? menu(menuRow) : []}
+        items={menuRow ? menu(menuRow) : empty}
         area={
           <div
             className={checking ? "tree selmode" : "tree"}

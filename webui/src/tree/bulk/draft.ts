@@ -9,8 +9,10 @@ interface State {
   /** «Применить к»: кому из отмеченных */
   scope: Filter;
   tab: string;
+  /** Что просит меню дерева: включить, выключить, выгрузить */
+  ask: "on" | "off" | "csv" | null;
 }
-const EMPTY: State = { change: NO_CHANGE, scope: {}, tab: "gen" };
+const EMPTY: State = { change: NO_CHANGE, scope: {}, tab: "gen", ask: null };
 /** Правка выборки. Живёт, пока есть отмеченные: можно открыть объект и вернуться. */
 export const bulk = createStore<State>(() => EMPTY);
 export const useBulk = <T>(pick: (s: State) => T): T => useStore(bulk, pick);
@@ -28,5 +30,5 @@ export function setValue(name: string, value: unknown) {
 }
 export const setChange = (part: Partial<Change>) => bulk.setState((s) => ({ change: { ...s.change, ...part } }));
 export const resetChange = () => bulk.setState({ change: NO_CHANGE });
-export const changeCount = ({ values, template, addTo, removeFrom }: Change) =>
-  Object.keys(values).length + [template, addTo, removeFrom].filter((x) => x !== null).length;
+export const changeCount = ({ values, template, addTo, removeFrom, addDetector }: Change) =>
+  Object.keys(values).length + [template, addTo, removeFrom, addDetector].filter((x) => x !== null).length;

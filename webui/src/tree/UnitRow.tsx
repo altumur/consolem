@@ -5,13 +5,25 @@ import { useNav } from "../core/nav/nav";
 import { Icon } from "../ui/Icon";
 import { kindIcon } from "../ui/kindIcon";
 
+interface Props {
+  unit: Unit;
+  /** Вместо имени */
+  title?: ReactNode;
+  sub?: ReactNode;
+  /** До перехода к объекту */
+  onOpen?: () => void;
+  children?: ReactNode;
+}
 /** Строка списка: объект, щелчок открывает его. */
-export function UnitRow({ unit, sub, children }: { unit: Unit; sub?: ReactNode; children?: ReactNode }) {
+export function UnitRow({ unit, title, sub, onOpen, children }: Props) {
   const { kinds } = useSystem();
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
   const icon = kindIcon(kinds.get(unit.kind)?.icon ?? unit.kind);
-  const open = () => go({ ...place, app: "hw", node: unit.uid, tab: "gen" }, { link: true });
+  const open = () => {
+    onOpen?.();
+    go({ ...place, app: "hw", node: unit.uid, tab: "gen" }, { link: true });
+  };
   return (
     <div
       className="it"
@@ -26,7 +38,7 @@ export function UnitRow({ unit, sub, children }: { unit: Unit; sub?: ReactNode; 
         <span className="ici">{icon ? <Icon name={icon} /> : "•"}</span>
       </span>
       <span>
-        {unit.name}
+        {title ?? unit.name}
         {sub && <small>{sub}</small>}
       </span>
       {children}

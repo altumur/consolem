@@ -12,6 +12,7 @@ export interface Probed {
 export interface ServerRow extends Omit<Probed, "status"> {
   key: string;
   name: string;
+  unit: Unit | undefined;
   /** net — сервер сам нашёлся в сети */
   status: Probed["status"] | "net";
 }
@@ -34,22 +35,25 @@ export function serverRows(unallocated: readonly Unit[], probed: readonly Probed
   const byId = new Map(unallocated.map((u) => [u.uid, u]));
   const seen = new Set(probed.map((p) => p.serverId));
   return [
-    ...probed.map((p) => ({
-      ...p,
-      key: p.serverId ?? `${p.ip}:${p.port}`,
-      name: byId.get(p.serverId ?? "")?.name ?? "",
-    })),
+    ...probed.map((p) => {
+      const unit = byId.get(p.serverId ?? "");
+      return { ...p, key: p.serverId ?? `${p.ip}:${p.port}`, name: unit?.name ?? "", unit };
+    }),
     ...unallocated
       .filter((u) => !seen.has(u.uid))
-      .map(({ uid, name, properties: { ip, port } }): ServerRow => ({
-        key: uid,
-        name,
-        ip: typeof ip === "string" ? ip : "",
-        port: typeof port === "number" ? port : SERVER_PORT,
-        status: "net",
-        serverId: uid,
-        domainId: null,
-      })),
+      .map((unit): ServerRow => {
+        const { ip, port } = unit.properties;
+        return {
+          key: unit.uid,
+          name: unit.name,
+          unit,
+          ip: typeof ip === "string" ? ip : "",
+          port: typeof port === "number" ? port : SERVER_PORT,
+          status: "net",
+          serverId: unit.uid,
+          domainId: null,
+        };
+      }),
   ];
 }
 export const isNew = ({ status }: ServerRow) => status === "found" || status === "net";

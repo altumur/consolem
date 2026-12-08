@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Unit } from "../../core/api/gen/contract.schemas";
-import { nameBy, NO_CHANGE, planOf, type World } from "./plan";
+import { allStepsOf, nameBy, NO_CHANGE, opsOf, planOf, type World } from "./plan";
 
 const unit = (uid: string, properties: Record<string, unknown> = {}, more: Partial<Unit> = {}) =>
   ({ uid, kind: "camera", name: uid, parentId: null, domainId: "d", version: "1", properties, ...more }) as Unit;
@@ -16,6 +16,7 @@ const world: World = {
   kindName: () => "Камера",
   domainOf: (f) => (f === "far" ? "d2" : "d"),
   inFolders: () => true,
+  detectors: new Map([["a", new Set(["motion"])]]),
 };
 const plan = (units: Unit[], values: Record<string, unknown>) => {
   const { targets, skips } = planOf(units, { ...NO_CHANGE, values }, world);
@@ -30,6 +31,18 @@ test("в план идёт только то, что у объекта друг�
     to: { c: { enabled: true } },
     skips: [],
   });
+});
+
+test("детектор — тем, у кого такого нет; логин с паролем — один шаг", () => {
+  const addDetector = { kind: "det", code: "motion", name: "Движение" };
+  const change = { ...NO_CHANGE, addDetector, values: { login: "x", password: "y" } };
+  const units = [unit("a"), unit("c", { serverId: "lost" })];
+  const { targets, skips } = planOf(units, change, world);
+  expect(targets.map((x) => `${x.unit.uid}:${x.parts.join("+")}`)).toEqual(["a:login+password"]);
+  expect(skips.map((s) => `${s.unit.uid}:${s.reason}`)).toEqual(["c:offline"]);
+  const all = allStepsOf(units, change, world);
+  expect([...all.keys()]).toEqual(["login", "addDetector"]);
+  expect(opsOf(all)).toBe(3);
 });
 
 test("без связи и занятые не входят, если им есть что менять", () => {

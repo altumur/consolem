@@ -9,6 +9,7 @@ import { KindNote } from "../form/SchemaCard";
 import { StateCard } from "../form/StateCard";
 import { UnitFrame } from "../subsystem/UnitFrame";
 import { Button } from "../ui/Button";
+import { RulesCard } from "./parts";
 
 interface Props {
   unit: Unit;
@@ -27,9 +28,11 @@ export function PageTab({ unit, hidden, onFail, onAll }: Props) {
       <UnitFrame unit={unit} hidden={hidden} onFail={onFail} onAll={onAll} />
       {!hidden && kind && <Commands unit={unit} kind={kind} />}
       {!hidden && <StateCard unit={unit} schema={asFields(kind?.statusSchema)} />}
+      {!hidden && IN_RULES.has(unit.kind) && <RulesCard unit={unit} />}
     </>
   );
 }
+const IN_RULES = new Set(["camera", "sensor", "relay", "acfa_sensor"]);
 
 // Ключ общий с прежней консолью: у каких видов открывать сразу «Все параметры»
 const KEY = "cfg.formAll";

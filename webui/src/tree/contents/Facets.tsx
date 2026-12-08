@@ -12,7 +12,6 @@ export function Facets({
   shown,
   filter,
   more,
-  words = "contents",
   max = 6,
   table,
   onChange,
@@ -23,8 +22,6 @@ export function Facets({
   filter: Filter;
   /** Прочитано не всё: счёт — по прочитанному */
   more: boolean;
-  /** Что делает отбор: показывает строки или выбирает, кому правка */
-  words?: "contents" | "bulk";
   /** Сколько значений в строке, остальные — по «ещё» */
   max?: number;
   /** Таблица устройств: отбор виден всегда, итог считает и поиск. total — строк без поиска */
@@ -35,7 +32,7 @@ export function Facets({
   const text = useText();
   const { kinds } = useSystem();
   const [open, setOpen] = useState<readonly Dim[]>([]);
-  const rows = facets(items, filter, !!table || words === "bulk");
+  const rows = facets(items, filter, !!table);
   const said = (Object.entries(filter) as [Dim, string][]).filter(([, value]) => value);
   if (!rows.length && !said.length && !table) return null;
   const label = (dim: Dim, value: string) => {
@@ -58,9 +55,9 @@ export function Facets({
   return (
     <div className={`bk-sum bk-scope ${table ? "lan-scope" : "fl-facets"}`}>
       <div className="bk-scope-h">
-        <span className="bk-scope-l">{t(`${words}.show`)}</span>
+        <span className="bk-scope-l">{t("contents.show")}</span>
         <button type="button" className={said.length ? "stchip" : "stchip on"} onClick={() => onChange({})}>
-          <span className="stchip-lab">{t(`${words}.all`)}</span>
+          <span className="stchip-lab">{t("contents.all")}</span>
           <span className="stchip-cnt">
             {items.length}
             {more && "+"}
@@ -95,7 +92,7 @@ export function Facets({
       })}
       {(said.length > 0 || table?.q) && (
         <div className="bk-scope-sum on">
-          <FormattedMessage id={what ? `${words}.filtered` : "contents.shown"} values={{ n: shown, total, what, b }} />
+          <FormattedMessage id={what ? "contents.filtered" : "contents.shown"} values={{ n: shown, total, what, b }} />
           {more && ` · ${t("contents.byRead")}`}
         </div>
       )}

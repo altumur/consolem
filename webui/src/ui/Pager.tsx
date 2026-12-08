@@ -14,26 +14,30 @@ export function Pager({
   noun,
   children,
   end,
+  flat = false,
 }: Omit<Pages<unknown>, "rows"> & {
   /** Что в списке, словом под число: «папок» */
   noun?: string | undefined;
   children?: ReactNode;
   /** После номеров страниц */
   end?: ReactNode;
+  /** Не прижат к низу карточки */
+  flat?: boolean;
 }) {
   const t = useT();
+  const cls = flat ? "tfoot tfoot-flat" : "tfoot";
   if (!total && end)
     return (
-      <div className="tfoot">
+      <div className={cls}>
         <span className="sub">{t("pager.none")}</span>
         {children}
         <span className="tfoot-gap" />
         {end}
       </div>
     );
-  if (!total) return children ? <div className="tfoot">{children}</div> : null;
+  if (!total) return children ? <div className={cls}>{children}</div> : null;
   return (
-    <div className="tfoot">
+    <div className={cls}>
       <span className="sub">
         {[t("pager.shown", { from: (at - 1) * size + 1, to: Math.min(total, at * size), total }), noun]
           .filter(Boolean)
