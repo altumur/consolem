@@ -3,6 +3,7 @@ import { useCallback } from "react";
 import { useStore } from "zustand";
 import { getTreePaths } from "../core/api/gen/contract";
 import type { TreeNode, TreePathStep } from "../core/api/gen/contract.schemas";
+import { hasAbility, isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { groupsOf, layoutOf, type Grouping, type SliceId, type System } from "../core/kinds/system";
 import { useNav } from "../core/nav/nav";
@@ -37,7 +38,12 @@ export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
         const last = chain.at(-1);
         const parent = chain.at(-2);
         const shape = treeShape(system, at.slice, at.group, NO_NAMES);
-        if (!last || !shape.shows(stepNode(last, false), parent ? stepNode(parent, true) : null)) continue;
+        if (
+          !last ||
+          !isLaidOut(system, chain, layout) ||
+          !shape.shows(stepNode(last, false), parent ? stepNode(parent, true) : null)
+        )
+          continue;
         const { open, pins } = wayTo(system, chain, layout);
         setOpen(`${at.slice}|${at.group}`, open, true);
         if (at.slice !== slice || at.group !== group) go({ ...place, slice: at.slice, group: at.group });
@@ -54,6 +60,14 @@ export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
 function viewsFrom({ slices, layouts, kinds }: System, slice: SliceId, group: Grouping) {
   const all = slices.flatMap((s) => groupsOf(s, layouts, kinds).map((g) => ({ slice: s, group: g })));
   return [{ slice, group }, ...all.filter((v) => v.slice !== slice || v.group !== group)];
+}
+
+/** Путь сервер даёт и там, где раскладка объект не показывает: хранилище и сервер — не в папках, общее хранилище — не под сервером. */
+export function isLaidOut(system: System, chain: readonly Pick<TreePathStep, "kind">[], layout: string): boolean {
+  const top = chain.find(({ kind }) => !isOf(system, kind, "core.domain/1") && !isOf(system, kind, "core.folder/1"));
+  if (!top) return true;
+  if (layout === "folders") return hasAbility(system, top.kind, "folders");
+  return layout !== "servers" || !isOf(system, top.kind, "vms.archive/1");
 }
 
 /** Что раскрыть на пути и какие строки поставить, если их страница ещё не прочитана. */
