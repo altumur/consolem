@@ -137,7 +137,10 @@ export function UserGroups({ user }: { user: User }) {
             style={{ width: "auto", minWidth: 220 }}
             aria-label={t("access.joinGroup")}
             value=""
-            onChange={(e) => change(addMembers(e.target.value, [user.id]))}
+            onChange={(e) => {
+              const name = groupOf(state, e.target.value)?.name ?? "";
+              if (change(addMembers(e.target.value, [user.id]))) toast(t("access.userJoined", { name }));
+            }}
           >
             <option value="">{t("access.joinGroup")}</option>
             {free.map((g) => (
@@ -184,7 +187,9 @@ export function UserGroups({ user }: { user: User }) {
                     ? t("access.catalogMembers", { name: catalogOf(state, g.source.catalogId)?.name ?? "" })
                     : undefined
               }
-              onClick={() => change(removeMembers(g.id, [user.id]))}
+              onClick={() => {
+                if (change(removeMembers(g.id, [user.id]))) toast(t("access.userLeft", { name: g.name }));
+              }}
             >
               {t("access.exclude")}
             </Button>

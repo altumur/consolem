@@ -17,6 +17,8 @@ export interface Tab {
 interface Props {
   /** Путь: узел раздела и подпись; "" — начало раздела */
   crumbs?: readonly (readonly [node: string, label: ReactNode])[];
+  /** Черта и после последнего узла пути */
+  crumbsOpen?: boolean;
   title: ReactNode;
   icon?: ReactNode;
   sub?: ReactNode;
@@ -29,7 +31,7 @@ interface Props {
   children: ReactNode;
 }
 /** Страница раздела: путь, заголовок, черновик, вкладки. */
-export function Page({ crumbs = [], title, icon, sub, tabs, under, tab, onTab, actions, children }: Props) {
+export function Page({ crumbs = [], crumbsOpen, title, icon, sub, tabs, under, tab, onTab, actions, children }: Props) {
   const t = useT();
   const go = useGo();
   const { changed } = useAccess();
@@ -49,6 +51,7 @@ export function Page({ crumbs = [], title, icon, sub, tabs, under, tab, onTab, a
                 </button>
               </Fragment>
             ))}
+            {crumbsOpen && <span className="cr-sep">/</span>}
           </div>
         )}
         <div className="hd-act">

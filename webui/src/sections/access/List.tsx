@@ -4,6 +4,7 @@ import type { MessageKey } from "../../core/i18n/languages";
 import { Pager } from "../../ui/Pager";
 import { matches } from "../../ui/pages";
 import { SearchBox } from "../../ui/SearchBox";
+import { usePageHeight } from "../../ui/usePageHeight";
 import { usePages } from "../../ui/usePages";
 
 interface Props<T> {
@@ -47,6 +48,7 @@ export function List<T>({
   const [q, setQ] = useState("");
   const found = q.trim() ? items.filter((x) => matches(q.trim(), ...text(x))) : items;
   const pages = usePages(found);
+  const list = usePageHeight(pages);
   const rows = pages.rows.map(row);
   const search = searchable && items.length > 0 && (
     <SearchBox
@@ -71,11 +73,11 @@ export function List<T>({
       {bar?.(found)}
       {!items.length ? (
         <p className="sub">{empty}</p>
-      ) : !found.length ? (
-        <p className="sub">{t("common.nothing")}</p>
       ) : (
-        <div className="pg-rows">
-          {head ? (
+        <div className="pg-rows" ref={list}>
+          {!found.length ? (
+            <p className="sub">{t("common.nothing")}</p>
+          ) : head ? (
             <table className={className}>
               <thead>{head(pages.rows)}</thead>
               <tbody>{rows}</tbody>
@@ -86,7 +88,7 @@ export function List<T>({
         </div>
       )}
       {extra}
-      <Pager {...pages} noun={unit && t(unit, { n: found.length })} />
+      <Pager {...pages} emptied={items.length > pages.size} noun={unit && t(unit, { n: found.length })} />
     </>
   );
 }

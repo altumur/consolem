@@ -155,10 +155,9 @@ function Secret({ made, login, onClose }: { made: AccessKeySecret; login: string
   return (
     <Dialog
       title={t("access.keyNamed", { name: made.name })}
-      wide
       onClose={() => undefined}
       foot={
-        <Button primary onClick={onClose}>
+        <Button small primary onClick={onClose}>
           {t("access.ready")}
         </Button>
       }

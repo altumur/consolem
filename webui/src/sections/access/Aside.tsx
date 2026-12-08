@@ -9,7 +9,7 @@ import { Chevron } from "../../ui/Chevron";
 import { Icon, type IconName } from "../../ui/Icon";
 import { AccessProvider, useAccess } from "./AccessProvider";
 import { chain } from "./levels";
-import { editedIds, editedRoles } from "./changes";
+import { editedIds, editedRoles, editedUsers } from "./changes";
 import { keysQuery } from "./data";
 import { startGroup } from "./GroupDialog";
 import { activeHolders, isActive } from "./people";
@@ -84,7 +84,7 @@ function Tree() {
     setShut(next);
   };
   const roles = editedRoles(server, state);
-  const users = editedIds(server.users, state.users);
+  const users = editedUsers(server, state);
   const groups = editedIds(server.groups, state.groups);
   // Открытый пользователь остаётся на виду
   const shown = state.users.filter((u, i) => i < USERS_SHOWN || at === `user:${u.id}`);
@@ -131,7 +131,7 @@ function Tree() {
           ))}
           {state.users.length > shown.length && (
             <Row level={1} node="users" plain>
-              <span className="sub">{t("access.moreUsers", { n: state.users.length - shown.length })}</span>
+              {t("access.moreUsers", { n: state.users.length - shown.length })}
             </Row>
           )}
         </>
@@ -253,7 +253,7 @@ function Row({ node, level = 0, icon, bare, count, off, edited, editedTip, tip, 
         {onToggle && <Chevron open={open === true} />}
       </span>
       {icon && (bare ? <Icon name={icon} /> : <Ici name={icon} />)}
-      <span className="nm">{children}</span>
+      <span className={plain ? "nm sub" : "nm"}>{children}</span>
       {edited && (
         <span className="acc-mod" title={editedTip}>
           ●

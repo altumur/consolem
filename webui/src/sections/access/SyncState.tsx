@@ -64,6 +64,7 @@ export function useSync(catalogId: string, groupId: string | null = null) {
   const known = !!catalogOf(server, catalogId) && (!groupId || server.groups.some((g) => g.id === groupId));
   const group = groupOf(server, groupId ?? "");
   const name = group?.name ?? catalogOf(server, catalogId)?.name ?? "";
+  const isGroup = !!group;
   const status = group ? group.source?.status : catalogOf(server, catalogId)?.status;
   const started = useRef<"asked" | "run" | null>(null);
   // Итог приходит изменением прав: сначала «идёт», потом конец
@@ -71,9 +72,9 @@ export function useSync(catalogId: string, groupId: string | null = null) {
     if (status === "run" && started.current) started.current = "run";
     else if (started.current === "run") {
       started.current = null;
-      if (status === "ok") toast(t("access.syncDone", { name }));
+      if (status === "ok") toast(t(isGroup ? "access.syncDoneGroup" : "access.syncDone", { name }));
     }
-  }, [status, name, t]);
+  }, [status, name, isGroup, t]);
   const start = () => {
     started.current = "asked";
     run.mutate();

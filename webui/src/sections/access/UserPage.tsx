@@ -10,7 +10,8 @@ import { useAccess } from "./AccessProvider";
 import { DeleteUser } from "./Delete";
 import { EffectiveAccess } from "./EffectiveAccess";
 import { History } from "./History";
-import { catalogOf, equal, userOf, type User } from "./model";
+import { editedUsers } from "./changes";
+import { catalogOf, userOf, type User } from "./model";
 import { Page } from "./Page";
 import { PasswordDialog } from "./Password";
 import { UserAccount } from "./UserAccount";
@@ -32,7 +33,7 @@ export function UserPage({ user }: { user: User }) {
       id: "account",
       label: (
         <>
-          {t("access.account")} {!equal(was, user) && <span className="acc-mod">●</span>}
+          {t("access.account")} {editedUsers(server, state).has(user.id) && <span className="acc-mod">●</span>}
         </>
       ),
     },

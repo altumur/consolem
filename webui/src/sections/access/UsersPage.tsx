@@ -3,7 +3,7 @@ import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Button } from "../../ui/Button";
 import { useAccess } from "./AccessProvider";
-import { editedIds } from "./changes";
+import { editedUsers } from "./changes";
 import { Filters } from "./Controls";
 import { List } from "./List";
 import { groupsOf, roleOf, type User } from "./model";
@@ -128,7 +128,7 @@ function UserTable({ users, selection }: { users: readonly User[]; selection: Re
   const { can } = useSystem();
   const { state, server, today, myId } = useAccess();
   const { staleDays } = useAccessReference();
-  const edited = editedIds(server.users, state.users);
+  const edited = editedUsers(server, state);
   const write = can("applyAccess");
   return (
     <Card title={t("access.users")}>
@@ -146,7 +146,7 @@ function UserTable({ users, selection }: { users: readonly User[]; selection: Re
         unit="access.unit.users"
         head={(page) => (
           <tr>
-            {write && <PickAll page={page} selection={selection} />}
+            {write && <PickAll title="access.pickPageAll" page={page} selection={selection} />}
             <th>{t("access.login")}</th>
             <th>{t("access.name")}</th>
             <th>{t("access.roles")}</th>

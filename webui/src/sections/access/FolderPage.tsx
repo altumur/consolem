@@ -29,6 +29,7 @@ export function FolderPage({ folder }: { folder: Folder }) {
   return (
     <Page
       crumbs={[["", t("rail.access")], ...above.map((id) => [`grp:${id}`, world.folders.get(id)?.name] as const)]}
+      crumbsOpen
       icon={<Icon name={root ? "house" : "folder"} size={22} />}
       title={words.place(folder.id)}
       sub={root ? t("access.rootSub") : t("access.folderSub", { domain: world.folders.get(folder.domain)?.name ?? "" })}
@@ -92,8 +93,10 @@ function Contents({ folder }: { folder: Folder }) {
                   key={x.id}
                   type="button"
                   className="it"
-                  style={{ textAlign: "start" }}
-                  onClick={() => leave({ app: "hw", node: x.id }, { link: true })}
+                  style={{ textAlign: "start", width: "100%" }}
+                  onClick={() =>
+                    leave({ app: "hw", node: x.id, tab: x.classes.includes("cam") ? "acc" : "gen" }, { link: true })
+                  }
                 >
                   <span>
                     <TargetIcon target={x} />

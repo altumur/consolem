@@ -1,8 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 import { useIntl } from "react-intl";
-import { Pager } from "../../../ui/Pager";
-import { usePages } from "../../../ui/usePages";
 import type { AccessUser, ReferenceAccess, Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
@@ -67,7 +65,6 @@ function Users({ access, reference, seeing }: Props & { seeing: UserLevel[] }) {
   const rows = [...(only ? seeing : access.users)].sort(
     (a, b) => rank(reference, b.level) - rank(reference, a.level) || a.user.login.localeCompare(b.user.login),
   );
-  const pages = usePages(rows);
   return (
     <>
       <div className="acc-bar" style={{ marginBlockEnd: 8 }}>
@@ -86,7 +83,7 @@ function Users({ access, reference, seeing }: Props & { seeing: UserLevel[] }) {
             </tr>
           </thead>
           <tbody>
-            {pages.rows.map((row) => (
+            {rows.map((row) => (
               <tr key={row.user.id} className={row.active ? undefined : "off"}>
                 <td>
                   <Go node={`user:${row.user.id}`} tab="access">
@@ -107,6 +104,7 @@ function Users({ access, reference, seeing }: Props & { seeing: UserLevel[] }) {
                 </td>
                 <td>
                   <Popover
+                    gap={4}
                     className="acc-menu"
                     button={
                       <button type="button" className="ch-act">
@@ -124,7 +122,6 @@ function Users({ access, reference, seeing }: Props & { seeing: UserLevel[] }) {
       ) : (
         <p className="sub">{t("cam.acc.nobody")}</p>
       )}
-      <Pager {...pages} />
     </>
   );
 }

@@ -126,7 +126,7 @@ export function Matrix({ rows, first, inFolder = false }: { rows: MatrixRow[]; f
     ? [
         ...["", ...levelsOf(world.rules, picked.cls)].map((level) => ({
           id: level || "-",
-          label: words.level(picked.cls, level || null),
+          label: level ? words.level(picked.cls, level) : t("common.notSet"),
           title: note(`levelHint.${picked.cls}`, level),
           checked: own(picked.row, picked.cls) === level,
           onPick: () => put(picked.row, picked.cls, level),
