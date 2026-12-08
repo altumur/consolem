@@ -11,20 +11,21 @@ export const flatSteps = (list: readonly RuleStep[]): RuleStep[] =>
   list.flatMap((s) => ("yes" in s ? [s, ...flatSteps(s.yes as RuleStep[]), ...flatSteps(s.no as RuleStep[])] : [s]));
 
 // «Устройство из события»: действие получает камера, если на неё и событие
-const steps = (rule: Rule, action: string, uid: string, places: Places) =>
+type Events = ReadonlySet<string>;
+const steps = (rule: Rule, action: string, uid: string, places: Places, never?: Events) =>
   flatSteps(rule.steps).some(
     (s) =>
       "action" in s &&
       s.action === action &&
       (s.target?.fromEvent === true
-        ? rule.triggers.some((t) => reaches(t.target, uid, places))
+        ? rule.triggers.some((t) => !never?.has(t.event) && reaches(t.target, uid, places))
         : reaches(s.target, uid, places)),
   );
 
-/** Что правило делает с записью камеры: пишет, забирает с карты памяти или ничего. */
-export function recordAction(rule: Rule, uid: string, places: Places): "record" | "replicate" | null {
-  if (steps(rule, "record", uid, places)) return "record";
-  return steps(rule, "replicate", uid, places) ? "replicate" : null;
+/** Что правило делает с записью камеры: пишет, забирает с карты памяти или ничего. never — события, которых у неё не бывает. */
+export function recordAction(rule: Rule, uid: string, places: Places, never?: Events): "record" | "replicate" | null {
+  if (steps(rule, "record", uid, places, never)) return "record";
+  return steps(rule, "replicate", uid, places, never) ? "replicate" : null;
 }
 
 /** Правило пишет камеру по движению. */

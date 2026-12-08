@@ -56,7 +56,7 @@ test("камера, «Архив»: по движению — детектор �
   await storages.getByRole("button", { name: "Изменить" }).click();
   await storages.getByLabel("Режим записи").selectOption({ label: "По движению" });
   await expect(storages.getByText("нет детектора движения")).toBeVisible();
-  await storages.getByRole("button", { name: "Создать детектор движения" }).click();
+  await storages.getByRole("button", { name: "Создать детектор и правило записи" }).click();
   await expect(storages.getByText("Сервер создаст правило записи")).toBeVisible();
   await storages.getByRole("button", { name: "Добавить в план" }).click();
   await page.getByRole("button", { name: /Показать план/ }).click();

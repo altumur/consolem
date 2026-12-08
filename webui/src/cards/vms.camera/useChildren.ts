@@ -35,5 +35,6 @@ export function useEdgeStorage(unit: Unit): Unit | undefined {
   const system = useSystem();
   const edgeOf = (list: Unit[]) => list.find((c) => isOf(system, c.kind, "vms.edge/1"));
   const own = edgeOf(useChildList(unit.uid));
-  return edgeOf(useChildList(unit.parentId)) ?? own;
+  const recorder = edgeOf(useChildList(unit.parentId));
+  return own ?? recorder;
 }

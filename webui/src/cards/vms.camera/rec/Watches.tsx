@@ -20,6 +20,7 @@ import { useTime } from "../view/time";
 import { ArchiveField, jobBody, JobFields, KindField, NEW_JOB, useDetectorKinds, type Job } from "./JobFields";
 import { useJobRequest, watchesKey } from "./useJobs";
 import type { Recording } from "./useRecording";
+import { Labelled } from "../../../ui/Labelled";
 
 /** Обход архива устройства: детектор всё время проверяет карту памяти. */
 export function Watches({ recording }: { recording: Recording }) {
@@ -67,7 +68,7 @@ function WatchRow({ recording, watch }: { recording: Recording; watch: ArchiveWa
     <tr>
       <td id={watch.id}>{name}</td>
       <td>
-        {watch.through ? time.full(Date.parse(watch.through)) : "—"}
+        {watch.through ? time.time(Date.parse(watch.through)) : "—"}
         {watch.overrunSec > 0 && (
           <div className="bk-hint">{t("rec.watch.overrun", { time: duration(watch.overrunSec) })}</div>
         )}
@@ -147,6 +148,7 @@ function WatchDialog({
   const { busy, run } = useJobRequest(watchesKey(uid));
   const [job, setJob] = useState<Fields>({
     ...NEW_JOB,
+    detectorKind: kinds.list[0] ?? NEW_JOB.detectorKind,
     start: "now",
     keep: "none",
     preSec: 5,
@@ -176,6 +178,7 @@ function WatchDialog({
       foot={
         <>
           <Button onClick={onClose}>{t("common.cancel")}</Button>
+          <span className="tfoot-gap" />
           <Button primary busy={busy} onClick={() => void save()}>
             {t(watch ? "rec.save" : "rec.watch.create")}
           </Button>
@@ -184,30 +187,36 @@ function WatchDialog({
     >
       <div className="g">
         {watch ? (
-          <label>
-            {t("rec.job.kind")}
-            <input disabled value={kinds.label(watch.detectorKind)} />
-          </label>
+          <Labelled label={t("rec.job.kind")}>
+            {(id) => <input id={id} disabled value={kinds.label(watch.detectorKind)} />}
+          </Labelled>
         ) : (
           <KindField job={job} onChange={set} />
         )}
-        <label>
-          {t("rec.watch.start")}
-          <select
-            value={job.start}
-            onChange={(e) => set({ start: e.target.value === "earliest" ? "earliest" : "now" })}
-          >
-            <option value="now">{t("rec.watch.start.now")}</option>
-            <option value="earliest">{t("rec.watch.start.earliest")}</option>
-          </select>
-        </label>
-        <label>
-          {t("rec.watch.keep")}
-          <select value={job.keep} onChange={(e) => set({ keep: e.target.value === "hits" ? "hits" : "none" })}>
-            <option value="none">{t("rec.watch.keep.none")}</option>
-            <option value="hits">{t("rec.watch.keep.hits")}</option>
-          </select>
-        </label>
+        <Labelled label={t("rec.watch.start")}>
+          {(id) => (
+            <select
+              id={id}
+              value={job.start}
+              onChange={(e) => set({ start: e.target.value === "earliest" ? "earliest" : "now" })}
+            >
+              <option value="now">{t("rec.watch.start.now")}</option>
+              <option value="earliest">{t("rec.watch.start.earliest")}</option>
+            </select>
+          )}
+        </Labelled>
+        <Labelled label={t("rec.watch.keep")}>
+          {(id) => (
+            <select
+              id={id}
+              value={job.keep}
+              onChange={(e) => set({ keep: e.target.value === "hits" ? "hits" : "none" })}
+            >
+              <option value="none">{t("rec.watch.keep.none")}</option>
+              <option value="hits">{t("rec.watch.keep.hits")}</option>
+            </select>
+          )}
+        </Labelled>
         {job.keep === "hits" && (
           <ArchiveField
             recording={recording}
@@ -217,16 +226,18 @@ function WatchDialog({
           />
         )}
         {SECONDS.map((name) => (
-          <label key={name}>
-            {t(`rec.watch.${name}`)}
-            <input
-              type="number"
-              min={0}
-              max={MAX_SECONDS}
-              value={job[name]}
-              onChange={(e) => set({ [name]: Math.max(0, Math.min(MAX_SECONDS, Number(e.target.value) || 0)) })}
-            />
-          </label>
+          <Labelled key={name} label={t(`rec.watch.${name}`)}>
+            {(id) => (
+              <input
+                id={id}
+                type="number"
+                min={0}
+                max={MAX_SECONDS}
+                value={job[name]}
+                onChange={(e) => set({ [name]: Math.max(0, Math.min(MAX_SECONDS, Number(e.target.value) || 0)) })}
+              />
+            )}
+          </Labelled>
         ))}
         <JobFields recording={recording} job={job} onChange={set} />
       </div>

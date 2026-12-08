@@ -1,10 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
-import { createSchedule, createUnits, patchUnit } from "../../../core/api/gen/contract";
+import { Fragment, useId, useState, type ReactNode } from "react";
+import { createUnits, patchUnit } from "../../../core/api/gen/contract";
 import { pagePlace } from "../../../core/nav/rulesPage";
 import { rulesQuery } from "../../../core/rules";
-import { blankSchedule, schedulesQuery } from "../../../core/schedules";
-import type { Unit } from "../../../core/api/gen/contract.schemas";
+import { useScheduleParts } from "../../../core/scheduleParts";
+import { blankSchedule } from "../../../core/schedules";
+import { flatSteps } from "../../../form/storage/rules";
+import type { ScheduleWrite, Unit } from "../../../core/api/gen/contract.schemas";
 import { ifMatch } from "../../../core/api/request";
 import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
@@ -35,7 +37,7 @@ export function RecordWhen({ recording, rules, mode, editing }: Props) {
     <tr className="ca-when">
       <td colSpan={4}>
         {mode === "motion" ? (
-          <Motion recording={recording} rules={rules} />
+          <Motion recording={recording} rules={rules} editing={editing} />
         ) : (
           <Schedule recording={recording} editing={editing} />
         )}
@@ -56,66 +58,78 @@ const NEW = "+new";
 function Schedule({ recording, editing }: { recording: Recording; editing: boolean }) {
   const { unit, props, schedules, setProp } = recording;
   const t = useT();
+  const field = useId();
   const { can } = useSystem();
+  const { Text, Never, New } = useScheduleParts();
   const go = useNav((s) => s.go);
-  const client = useQueryClient();
-  const problemText = useProblemText();
-  const create = async () => {
-    try {
-      const made = await createSchedule(blankSchedule(t("rec.schedule.newName", { name: unit.name }), new Date()));
-      await client.invalidateQueries({ queryKey: schedulesQuery.queryKey });
-      setProp("recordScheduleId", made.id);
-    } catch (e) {
-      toast(problemText(e));
-    }
-  };
+  const [first, setFirst] = useState<ScheduleWrite | null>(null);
   const id = props["recordScheduleId"];
   const picked = schedules.find((s) => s.id === id);
   return (
     <>
       <div className="ca-sch">
-        <label>
-          {t("rec.schedule")}{" "}
-          {editing ? (
-            <select
-              value={picked?.id ?? ""}
-              onChange={(e) => {
-                if (e.target.value === NEW) void create();
-                else setProp("recordScheduleId", e.target.value);
-              }}
-            >
-              {!picked && (
-                <option value="" disabled>
-                  {t("rec.schedule.pick")}
-                </option>
-              )}
-              {schedules.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-              {can("createSchedule") && <option value={NEW}>{t("rules.sch.addShared")}</option>}
-            </select>
-          ) : (
-            (picked?.name ?? "—")
+        <label htmlFor={field}>{t("rec.schedule")}</label>
+        <select
+          id={field}
+          title={picked?.name}
+          disabled={!editing}
+          value={picked?.id ?? ""}
+          onChange={(e) => {
+            if (e.target.value !== NEW) setProp("recordScheduleId", e.target.value);
+            else setFirst(blankSchedule(t("rec.schedule.newName", { name: unit.name }), new Date()));
+          }}
+        >
+          {!picked && (
+            <option value="" disabled>
+              {t("rec.schedule.pick")}
+            </option>
           )}
-        </label>
+          {schedules.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+          {can("createSchedule") && <option value={NEW}>{t("rules.sch.addShared")}</option>}
+        </select>
         {picked && (
-          <button
-            type="button"
-            className="lk"
-            onClick={() => go(pagePlace({ type: "schedule", id: picked.id }), { link: true })}
-          >
-            {t("rec.schedule.open")}
-          </button>
+          <>
+            <span className="sub">{Text && <Text schedule={picked} />}</span>
+            <button
+              type="button"
+              className="lk"
+              onClick={() => go(pagePlace({ type: "schedule", id: picked.id }), { link: true })}
+            >
+              {t("rec.schedule.open")}
+            </button>
+          </>
         )}
       </div>
       {!picked && <Gap>{t(id ? "rec.schedule.gone" : "rec.schedule.none")}</Gap>}
+      {picked && Never && (
+        <Never schedule={picked}>
+          <Gap>{t("rec.schedule.never", { name: picked.name })}</Gap>
+        </Never>
+      )}
+      {first && New && (
+        <New
+          first={first}
+          onDone={(made) => {
+            setFirst(null);
+            if (made !== null) setProp("recordScheduleId", made);
+          }}
+        />
+      )}
     </>
   );
 }
 
-function Motion({ recording: { unit, props, detectors }, rules }: { recording: Recording; rules: RecordingRule[] }) {
+const NAMED = 2;
+/** Сколько секунд правило пишет после конца события. */
+function afterOf(rule: RecordingRule["rule"]): number {
+  const step = flatSteps(rule.steps).find((s) => "action" in s && s.action === "record");
+  return step && "params" in step ? Number((step.params as Record<string, unknown>)["afterSec"]) || 0 : 0;
+}
+function Motion({ recording: { unit, props, detectors }, rules, editing }: Omit<Props, "mode">) {
   const t = useT();
   const system = useSystem();
   const go = useNav((s) => s.go);
@@ -152,32 +166,55 @@ function Motion({ recording: { unit, props, detectors }, rules }: { recording: R
       <>
         <Gap>{t("rec.motion.noDetector")}</Gap>
         {system.can("createUnits") && (
-          <Button small primary busy={busy} onClick={() => void run(addDetector)}>
-            <Icon name="plus" /> {t("rec.motion.createDetector")}
-          </Button>
+          <div className="ca-when-add">
+            <Button
+              small
+              primary
+              busy={busy}
+              className={editing ? "" : "cs-hide"}
+              onClick={() => void run(addDetector)}
+            >
+              <Icon name="plus" size={13} />{" "}
+              {t(automatic && !rule ? "rec.motion.createBoth" : "rec.motion.createDetector")}
+            </Button>
+          </div>
         )}
       </>
     );
-  const names = used.map((d) =>
-    t("rec.motion.name", {
-      name: d.name,
-      place: t(d.properties["builtin"] === true ? "rec.motion.builtin" : "rec.motion.server"),
-    }),
-  );
+  const after = rule ? afterOf(rule) : 0;
   return (
     <>
       <div className="ca-when-ok">
-        {t("rec.motion.detectors", { n: used.length, names: names.join(", ") })}{" "}
+        {t("rec.motion.detectors", { n: used.length })}{" "}
+        {used.slice(0, NAMED).map((d, i) => (
+          <Fragment key={d.uid}>
+            {i > 0 && ", "}
+            <button
+              type="button"
+              className="lk"
+              onClick={() => go({ app: "hw", node: d.uid, tab: "gen" }, { link: true })}
+            >
+              «{d.name}»
+            </button>
+            {` (${t(d.properties["builtin"] === true ? "rec.motion.builtin" : "rec.motion.server")})`}
+          </Fragment>
+        ))}
+        {used.length > NAMED && ` ${t("rec.motion.more", { n: used.length - NAMED })}`}
+        {". "}
         {rule && (
           <>
             {t("rec.motion.rule")}{" "}
             <button type="button" className="lk" onClick={() => go(rulePlace(rule.id), { link: true })}>
               «{rule.name}»
             </button>{" "}
-            {t("rec.motion.starts")}
+            {t("rec.motion.starts")} {after > 0 ? t("rec.motion.after", { n: after }) : t("rec.motion.noAfter")}{" "}
+            <button type="button" className="lk" onClick={() => go(rulePlace(rule.id), { link: true })}>
+              {t("rec.motion.editRule")}
+            </button>
           </>
         )}
         {!rule && automatic && !applied && t("rec.motion.willCreate")}
+        {!rule && !system.can("listRules") && t("rec.motion.noRead")}
       </div>
       {!rule && system.can("listRules") && (!automatic || applied) && (
         <>

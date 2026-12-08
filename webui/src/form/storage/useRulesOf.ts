@@ -20,7 +20,7 @@ export function useRules(): Rule[] {
 }
 
 /** Правила, которые пишут камеру или забирают её записи. */
-export function useRulesOf(cameras: readonly Unit[]): (uid: string) => RecordingRule[] {
+export function useRulesOf(cameras: readonly Unit[], never?: ReadonlySet<string>): (uid: string) => RecordingRule[] {
   const rules = useRules();
   const above = useAbove(rules.length ? cameras.map((c) => c.uid) : []);
   const byUid = new Map(cameras.map((c) => [c.uid, c]));
@@ -29,7 +29,7 @@ export function useRulesOf(cameras: readonly Unit[]): (uid: string) => Recording
     if (!camera) return [];
     const places = placesOf(camera, above.get(uid) ?? []);
     return rules.flatMap((rule) => {
-      const action = recordAction(rule, uid, places);
+      const action = recordAction(rule, uid, places, never);
       return action ? [{ rule, action, motion: recordsMotion(rule, uid, places) }] : [];
     });
   };

@@ -83,14 +83,15 @@ export function Constant({ device, replication, rules }: Props) {
           </details>
         </fieldset>
         {device.onRecorder && <RecorderCameras device={device} replication={replication} />}
-        <Result replication={replication} rules={rules} />
+        <Result device={device} replication={replication} rules={rules} />
       </div>
     </section>
   );
 }
 
-function Result({ replication, rules }: Omit<Props, "device">) {
+function Result({ device, replication, rules }: Props) {
   const t = useT();
+  const place = device.onRecorder ? "recorder" : "card";
   const framesText = useFramesText();
   const { all, archiveId, frameSkip } = replication.value;
   return (
@@ -98,9 +99,9 @@ function Result({ replication, rules }: Omit<Props, "device">) {
       <b>{t("edge.result")}</b>{" "}
       {all
         ? archiveId
-          ? t("rec.edge.aboutAll", { name: replication.archiveName(archiveId) })
+          ? t(`rec.edge.aboutAll.${place}`, { name: replication.archiveName(archiveId) })
           : t("edge.result.target")
-        : t(rules ? "rec.edge.aboutRules" : "rec.edge.aboutNone", { n: rules })}{" "}
+        : t(`rec.edge.${rules ? "aboutRules" : "aboutNone"}.${place}`, { n: rules })}{" "}
       {(all || rules > 0) &&
         frameSkip !== "none" &&
         t("edge.frames.label", { what: framesText(frameSkip).toLowerCase() })}

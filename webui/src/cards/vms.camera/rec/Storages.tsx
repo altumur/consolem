@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useT } from "../../../core/i18n/I18n";
+import { useSystem } from "../../../core/kinds/SystemProvider";
+import { useNav } from "../../../core/nav/nav";
 import { useNames } from "../../../form/RefField";
 import type { FieldSchema } from "../../../form/schema";
 import { asFields, refOf } from "../../../form/schema";
-import { useSystem } from "../../../core/kinds/SystemProvider";
 import { Confirm } from "../../../ui/Confirm";
+import { Labelled } from "../../../ui/Labelled";
+import { useSendMode } from "../sendMode";
 import { RecordWhen } from "./RecordWhen";
 import { addRow, dropRow, sourcesOf, type Row } from "./recording";
 import { StorageRow } from "./StorageRow";
@@ -26,7 +29,7 @@ export function Storages({ recording, rules, editing }: Props) {
   const main = rows.some((r) => r.main);
   const free = recording.choices(!main).filter((id) => !rows.some((r) => r.archiveId === id));
   return (
-    <>
+    <div className={editing ? undefined : "cs-ro"}>
       {rows.length > 0 ? (
         <>
           <div className="ca-wrap">
@@ -39,45 +42,45 @@ export function Storages({ recording, rules, editing }: Props) {
                   <th />
                 </tr>
               </thead>
-              {rows.map((row) => (
-                <tbody key={row.archiveId}>
-                  <StorageRow recording={recording} row={row} editing={editing} onDrop={() => setAsked(row)} />
-                  {!row.readOnly && (
-                    <RecordWhen recording={recording} rules={rules} mode={row.recordMode} editing={editing} />
-                  )}
-                </tbody>
-              ))}
+              <tbody>
+                {rows.map((row) => (
+                  <Fragment key={row.archiveId}>
+                    <StorageRow recording={recording} row={row} editing={editing} onDrop={() => setAsked(row)} />
+                    {!row.readOnly && (
+                      <RecordWhen recording={recording} rules={rules} mode={row.recordMode} editing={editing} />
+                    )}
+                  </Fragment>
+                ))}
+              </tbody>
             </table>
           </div>
           {recording.noLicense && rows.some((r) => !r.readOnly && sourcesOf(rows, r, context).length > 0) && (
-            <div className="bk-hint">{t("rec.noLicense")}</div>
+            <NoLicense />
           )}
           {rows.some((r) => !r.readOnly) && <div className="bk-hint">{t("rec.retentionHint")}</div>}
         </>
       ) : (
         <div className="nt">{t("rec.none")}</div>
       )}
-      {editing && (
-        <div className="ca-foot">
-          {free.length ? (
-            <select
-              className="ca-add"
-              aria-label={t("rec.add")}
-              value=""
-              onChange={(e) => recording.set(addRow(rows, e.target.value, context))}
-            >
-              <option value="">＋ {t("rec.add")}…</option>
-              {free.map((id) => (
-                <option key={id} value={id}>
-                  {label(id)}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <span className="sub">{t(rows.length ? "rec.noMore" : "rec.noStorages")}</span>
-          )}
-        </div>
-      )}
+      <div className="ca-foot">
+        {free.length ? (
+          <select
+            className={editing ? "ca-add" : "ca-add cs-hide"}
+            aria-label={t("rec.add")}
+            value=""
+            onChange={(e) => recording.set(addRow(rows, e.target.value, context))}
+          >
+            <option value="">＋ {t("rec.add")}…</option>
+            {free.map((id) => (
+              <option key={id} value={id}>
+                {label(id)}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span className="sub">{t(rows.length ? "rec.noMore" : "rec.noStorages")}</span>
+        )}
+      </div>
       <ServerNote server={props["serverId"]} />
       <div className="ca-set">
         <div className="ca-set-h">{t("rec.settings")}</div>
@@ -85,7 +88,23 @@ export function Storages({ recording, rules, editing }: Props) {
         <Notes recording={recording} />
       </div>
       {asked && <DropQuestion recording={recording} row={asked} onClose={() => setAsked(null)} />}
-    </>
+    </div>
+  );
+}
+
+function NoLicense() {
+  const t = useT();
+  const { apps } = useSystem();
+  const go = useNav((s) => s.go);
+  return (
+    <div className="bk-hint">
+      {t("rec.noLicense")}{" "}
+      {apps.some((a) => a.id === "sys") && (
+        <button type="button" className="lk lk-act" onClick={() => go({ app: "sys", option: "lic" }, { link: true })}>
+          {t("rec.openLicenses")}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -94,20 +113,19 @@ function ServerNote({ server }: { server: unknown }) {
   const uid = typeof server === "string" ? server : "";
   const name = useNames(uid ? [uid] : []).get(uid);
   return name ? (
-    <p className="sub" style={{ marginBlockStart: 12 }}>
-      {t("rec.serverNote", { name })}
+    <p className="sub">
+      {t("rec.onServer")} <b>{name}</b>
+      {t("rec.onServer.choose")}
     </p>
   ) : null;
 }
 
-/** Микрофон, который пишется в архив: один из своих. */
-function Microphone({
-  recording: { unit, props, children, setProp },
-  editing,
-}: {
+interface PartProps {
   recording: Recording;
   editing: boolean;
-}) {
+}
+/** Микрофон, который пишется в архив: один из своих. */
+function Microphone({ recording: { unit, props, children, setProp }, editing }: PartProps) {
   const t = useT();
   const { kinds } = useSystem();
   const field: FieldSchema = asFields(kinds.get(unit.kind)?.schema).properties?.["audioDeviceId"] ?? {};
@@ -117,44 +135,59 @@ function Microphone({
   const value = typeof audioDeviceId === "string" ? audioDeviceId : "";
   return (
     <div className="g">
-      <label>
-        {t("rec.mic")}
-        <select
-          value={value}
-          disabled={!editing}
-          onChange={(e) => setProp("audioDeviceId", e.target.value || undefined)}
-        >
-          <option value="">{t("rec.mic.first")}</option>
-          {mics.map((m) => (
-            <option key={m.uid} value={m.uid}>
-              {m.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <Labelled label={t("rec.mic")}>
+        {(id) => (
+          <select
+            id={id}
+            value={value}
+            disabled={!editing}
+            onChange={(e) => setProp("audioDeviceId", e.target.value || undefined)}
+          >
+            <option value="">{t("rec.mic.first")}</option>
+            {mics.map((m) => (
+              <option key={m.uid} value={m.uid}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </Labelled>
     </div>
   );
 }
 
 function Notes({ recording: { rows, edge, unit, props } }: { recording: Recording }) {
   const t = useT();
+  const go = useNav((s) => s.go);
+  const { recorder } = useSendMode(unit);
   const replicas = rows.filter((r) => r.recordMode === "replica");
-  const onRecorder = edge && edge.parentId !== unit.uid && replicas.some((r) => !r.replicaFrom);
-  const recorder = useNames(edge && onRecorder && edge.parentId ? [edge.parentId] : []);
-  const name = recorder.get(edge?.parentId ?? "");
+  const onRecorder = recorder && edge?.parentId === recorder.uid && replicas.some((r) => !r.replicaFrom);
   const recording = rows.some((r) => r.main && r.recordMode !== "none");
   return (
     <>
       {!edge && <p className="sub">{t("rec.noEdge")}</p>}
       {replicas.length > 0 && (
         <div className="nt">
-          {name && `${t("rec.onRecorder", { name })} `}
+          {onRecorder && `${t("rec.onRecorder", { name: recorder.name })} `}
           {t("rec.replicaNote")}
           {replicas.some((r) => r.replicaOnDemand) && ` ${t("rec.onDemandNote")}`}
         </div>
       )}
       {rows.some((r) => r.recordMode === "backup") && <div className="nt">{t("rec.backupNote")}</div>}
       <p className="sub">{t(recording ? "rec.mainNote" : props["serverId"] ? "rec.offNote" : "rec.offNoServer")}</p>
+      {recorder && (
+        <p className="sub">
+          {t("rec.inRecorder")}{" "}
+          <button
+            type="button"
+            className="lk"
+            onClick={() => go({ app: "hw", node: recorder.uid, tab: "rec" }, { link: true })}
+          >
+            {recorder.name}
+          </button>{" "}
+          {t("rec.inRecorder.all")}
+        </p>
+      )}
     </>
   );
 }
