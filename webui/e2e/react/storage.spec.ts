@@ -30,6 +30,7 @@ async function apply(page: Page, n: number) {
 test("хранилище: глубина уходит на сервер через план", async ({ page, openApp, stand }) => {
   await openApp(`#node=${ARCHIVE}&tab=arch`);
   await page.getByLabel("Глубина", { exact: false }).first().fill("45");
+  await page.getByLabel("Глубина", { exact: false }).first().press("Enter");
   await apply(page, 1);
   await expect.poll(async () => (await read(stand.url, ARCHIVE)).properties["retentionDays"]).toBe(45);
 });
@@ -167,4 +168,23 @@ test("камеры сервера: отбор по производителю и
   expect((await saved).suggestedFilename()).toContain("_devices.csv");
   await page.getByRole("button", { name: "Сбросить фильтр" }).click();
   await expect(rows).toHaveCount(10);
+});
+
+test("том: меньший объём — план, потом вопрос", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${VOLUME}`);
+  const before = (await read(stand.url, VOLUME)).properties["sizeBytes"] as number;
+  const size = page.locator("main").getByRole("spinbutton", { name: /Объём|Размер/ });
+  await size.fill("1");
+  await size.press("Enter");
+  await apply(page, 1);
+  await page.getByRole("dialog").getByRole("button", { name: "Уменьшить" }).click();
+  await expect.poll(async () => (await read(stand.url, VOLUME)).properties["sizeBytes"]).toBeLessThan(before);
+});
+test("встроенное хранилище: окно нового правила; отмена возвращает", async ({ page, openApp }) => {
+  await openApp(`#node=${EDGE}&tab=rep`);
+  await page.getByRole("button", { name: /Заполнять пропуски/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Новое правило" });
+  await expect(dialog.getByRole("radio", { name: /Связь вернулась/ })).toBeChecked();
+  await dialog.getByRole("button", { name: "Отмена" }).click();
+  await expect(page.getByRole("button", { name: /Заполнять пропуски/ })).toBeVisible();
 });

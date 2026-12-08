@@ -18,6 +18,8 @@ const ON_OFF: ReadonlySet<string> = new Set(["enabled", "ssl", "encrypted", "wri
 
 /** Схема поля, подписи — словами карточки. */
 function useSchemaAt() {
+  const t = useT();
+  const text = useText();
   const system = useSystem();
   const client = useQueryClient();
   // Параметры драйвера есть только в схеме объекта: карточка её уже прочитала
@@ -38,7 +40,7 @@ function useSchemaAt() {
   };
   return (unit: Unit, path: Path): FieldSchema => {
     const kind = system.kinds.get(unit.kind);
-    const words = cardFor(system, unit, CARDS)?.planText?.(path, kind);
+    const words = cardFor(system, unit, CARDS)?.planText?.(path, kind, t, text);
     return {
       ...schemaAt(kind, unit, path),
       ...(words?.label && { "x-label": words.label }),

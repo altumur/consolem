@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 import { useT } from "../../../core/i18n/I18n";
+import { seedTemplate } from "../../../core/nav/newRule";
+import { nav } from "../../../core/nav/nav";
 import { referenceQuery } from "../../../core/kinds/queries";
 import { Button } from "../../../ui/Button";
 import { Confirm } from "../../../ui/Confirm";
@@ -19,11 +21,12 @@ function useNewRule() {
   const starts = (["event", "schedule", "manual"] as const).filter((s) => reference?.ruleStarts.includes(s));
   const first = starts[0] ?? "event";
   const now: NewRule = { step: "start", start: first, template: "", q: "", seed: null, ...draft };
-  return {
-    starts,
-    now,
-    started: now.step !== "start" || now.template !== "" || now.start !== first || now.seed !== null,
-  };
+  const { seed } = now;
+  // Что подставила сама консоль, не в счёт
+  const began = seed
+    ? now.template !== seedTemplate(seed) || now.start !== seed.start
+    : now.step !== "start" || now.template !== "" || now.start !== first;
+  return { starts, now, started: began };
 }
 
 /** «Новое правило»: как запускается, потом — с нуля или по шаблону. Закрытое окно помнит выбранное. */
@@ -39,6 +42,10 @@ export function NewDialog() {
   const stop = () => {
     view.setState({ newRule: {} });
     openDialog(null);
+  };
+  const cancel = () => {
+    stop();
+    if (seed?.back) nav.getState().go(seed.back, { link: true });
   };
   const create = () => {
     openDialog(null);
@@ -62,10 +69,10 @@ export function NewDialog() {
         note=""
         className="wz-m wz-rule"
         closeLabel={t("rules.new.close")}
-        onClose={() => openDialog(null)}
+        onClose={started ? () => openDialog(null) : cancel}
         foot={
           <>
-            <Button onClick={started ? () => setDropping(true) : stop}>{t("common.cancel")}</Button>
+            <Button onClick={started ? () => setDropping(true) : cancel}>{t("common.cancel")}</Button>
             <span className="tfoot-gap" />
             <span className="dc-sum">
               {[t(`rules.start.${start}`), isLast && templateName].filter(Boolean).join(" · ")}
@@ -140,7 +147,7 @@ export function NewDialog() {
         <Confirm
           title={t("wizard.drop")}
           action={t("wizard.dropAction")}
-          onConfirm={stop}
+          onConfirm={cancel}
           onClose={() => setDropping(false)}
         >
           {t("rules.new.lost")}

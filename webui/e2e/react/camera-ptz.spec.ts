@@ -122,3 +122,23 @@ test("тур, вкладка и скорость: другая вкладка к
   await expect(page.getByRole("tab", { name: /Туры/ })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("slider", { name: /Скорость стрелок/ })).toHaveValue("8");
 });
+
+test("колесо при перетаскивании не обрывает поворот", async ({ page, openApp }) => {
+  await openApp(`#node=${CAMERA}&tab=ptz`);
+  const calls: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/ptz")) calls.push(r.method());
+  });
+  const box = await page.getByRole("application", { name: /Кадр камеры/ }).boundingBox();
+  if (!box) throw new Error("кадра нет");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.7, box.y + box.height / 2, { steps: 4 });
+  await expect.poll(() => calls.length).toBeGreaterThan(0);
+  await page.mouse.wheel(0, 100);
+  // Колесо остановило бы камеру через треть секунды
+  await page.waitForTimeout(800);
+  expect(calls).not.toContain("DELETE");
+  await page.mouse.up();
+  await expect.poll(() => calls.at(-1)).toBe("DELETE");
+});

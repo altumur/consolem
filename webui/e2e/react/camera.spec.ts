@@ -24,14 +24,22 @@ test("камера, «Подключение»: изменить, отменит
   expect(unit.properties["ip"]).toBe("192.168.2.99");
 });
 
-test("камера: папку убрать; раздел свернуть", async ({ page, openApp, stand }) => {
+test("камера: папку убрать — через план; раздел свернуть", async ({ page, openApp, stand }) => {
   await openApp(`#node=${CAMERA}&tab=gen`);
   const folders = page.getByRole("region", { name: "Расположение" });
   await expect(folders.getByRole("button", { name: "Убрать" })).toHaveCount(2);
   await folders.getByRole("link", { name: "Входные группы" }).getByRole("button", { name: "Убрать" }).click();
   await expect(folders.getByRole("button", { name: "Убрать" })).toHaveCount(1);
-  const unit = (await (await fetch(`${stand.url}/units/${CAMERA}`)).json()) as { folders: string[] };
-  expect(unit.folders).toHaveLength(1);
+  const saved = async () => {
+    const unit = (await (await fetch(`${stand.url}/units/${CAMERA}`)).json()) as { folders: string[] };
+    return unit.folders.length;
+  };
+  expect(await saved()).toBe(2);
+  await page.getByRole("button", { name: "Показать план (1)" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("cell", { name: "Папки", exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Применить (1)" }).click();
+  await expect.poll(saved).toBe(1);
   const toggle = page.getByRole("button", { name: "Свернуть или развернуть «Расположение»" });
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");

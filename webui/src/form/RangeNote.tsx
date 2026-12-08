@@ -9,7 +9,9 @@ export function RangeNote({ unit, schema, name }: { unit: Unit; schema: FieldSch
   const t = useT();
   const value = useDrafts((s) => shown(unit, s.drafts[unit.uid], ["properties", name]));
   const { minimum: min = 0, maximum: max = 100 } = schema.properties?.[name] ?? {};
-  if (typeof value !== "number" || (value >= min && value <= max)) return null;
+  // Отказ сервера поле уже показывает само
+  const refused = useDrafts((s) => s.errors[unit.uid])?.some((e) => e.field === `/properties/${name}`);
+  if (refused || typeof value !== "number" || (value >= min && value <= max)) return null;
   return (
     <p className="sub dev-addr-warn" role="alert">
       {t("ips.range.err.limits", { min, max })}

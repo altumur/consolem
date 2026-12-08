@@ -68,7 +68,14 @@ export function NeuralSection({ unit, schema, camera, settings }: Props) {
   const fields = schema.properties?.[name]?.properties;
   const server = serverOf(unit, camera);
   const own = fields?.["file"] !== undefined;
-  const value = (settings.values[name] ?? {}) as { file?: string | null; standard?: string; enabled?: boolean } & {
+  const edits = useDrafts((s) => s.drafts[unit.uid])?.edits ?? [];
+  // Поля правятся по одному, а значение раздела — объект целиком
+  const typed = edits.filter((e) => e.path[1] === name && e.path.length === 3).map((e) => [e.path[2], e.value]);
+  const value = { ...(settings.values[name] ?? {}), ...Object.fromEntries(typed) } as {
+    file?: string | null;
+    standard?: string;
+    enabled?: boolean;
+  } & {
     processor?: string;
   };
   const on = !filter || value.enabled === true;

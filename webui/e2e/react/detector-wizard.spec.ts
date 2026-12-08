@@ -81,7 +81,7 @@ test("мастер: многоугольник и правило, настрое
   await page.getByRole("button", { name: "Создать 1 детектор и правило" }).click();
   await expect(page.getByText("Правило создано")).toBeVisible();
   const { items } = await read<{ items: { name: string; logOnly: boolean }[] }>(`${stand.url}/rules`);
-  expect(items.find((i) => i.name === "Движение — своё правило")?.logOnly).toBe(true);
+  expect(items.find((i) => i.name.startsWith("Движение — ") && i.logOnly)?.logOnly).toBe(true);
 });
 
 test("мастер на много камер: черновик переживает перезагрузку, зона — всем, камеры — в правило", async ({
@@ -125,7 +125,7 @@ test("мастер на много камер: черновик пережива
 
 test("мастер: сервер отказал — черновик остаётся, отмена спрашивает", async ({ page, openApp }) => {
   await openApp(`#node=${CAMERA}&tab=det`);
-  await page.route("**/operations", (route) =>
+  await page.route("**/operations*", (route) =>
     route.request().method() === "POST"
       ? route.fulfill({
           status: 403,

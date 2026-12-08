@@ -93,3 +93,13 @@ test("счётчик посетителей: щелчок по области м
   const now = await propertiesOf(stand.url, VISITORS);
   expect((now["zone"] as { points: unknown }).points).toEqual((was["zoneTo"] as { points: unknown }).points);
 });
+
+test("нейросеть: путь вручную, сервер файла не нашёл", async ({ page, openApp }) => {
+  await openApp(`#node=${id("30000027-0002")}`);
+  const file = page.locator("main select").filter({ hasText: "Указать путь вручную…" });
+  await file.selectOption({ label: "Указать путь вручную…" });
+  await page.locator(".nn-path input").fill("/models/none.ann");
+  await expect(page.locator(".nn-path input")).toHaveValue("/models/none.ann");
+  await page.locator(".nn-path").getByRole("button").click();
+  await expect(page.locator("main .nn-err[role=alert]")).toContainText("не нашёл файл");
+});

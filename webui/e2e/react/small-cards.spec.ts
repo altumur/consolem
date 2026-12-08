@@ -173,6 +173,7 @@ test("касса: титры", async ({ page, openApp, stand }) => {
   const pos = id(30000082);
   await openApp(`#node=${pos}&tab=overlay`);
   await page.getByLabel("Высота текста, % кадра").fill("5");
+  await page.getByLabel("Высота текста, % кадра").press("Enter");
   await apply(page);
   await expect.poll(async () => (await read(stand.url, pos)).properties["overlayFontHeight"]).toBe(0.05);
 });
@@ -185,4 +186,42 @@ test("СКУД: подобъекты контроллера", async ({ page, ope
 test("над карточкой — плашка сбоя", async ({ page, openApp }) => {
   await openApp(`#node=${id(30000071)}&tab=gen`);
   await expect(page.getByText("Нет сигнала: Внутренняя ошибка драйвера.")).toBeVisible();
+});
+
+test("регистратор: «По движению» — с детекторами", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${RECORDER}&tab=rec`);
+  await edit(page, "Запись камер регистратора");
+  await page.getByLabel("Режим", { exact: true }).selectOption({ label: "По движению" });
+  await apply(page);
+  await expect
+    .poll(
+      async () => {
+        const cameras = (await kids(stand.url, RECORDER)).filter((u) => u.kind === "camera");
+        const inside = await Promise.all(cameras.map((c) => kids(stand.url, c.uid)));
+        return inside.filter((all) => all.some((u) => u.properties["detectorKind"] === "motion")).length;
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(10);
+});
+
+test("регистратор: новый вход с числом вне пределов остаётся", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${RECORDER}&tab=chan`);
+  const inputs = page.getByRole("region", { name: "Входы" });
+  await inputs.getByRole("button", { name: "Добавить вход" }).click();
+  await inputs.getByLabel("Сброс тревоги, с Вход 1").fill("999999");
+  await apply(page);
+  await expect
+    .poll(async () => (await kids(stand.url, RECORDER)).filter((u) => u.kind === "sensor"))
+    .toMatchObject([{ name: "Вход 1", properties: { alarmResetSec: 0 } }]);
+});
+
+test("реле: окно нового правила", async ({ page, openApp }) => {
+  await openApp(`#node=${id(30000031)}`);
+  await page.getByRole("button", { name: /Создать правило с этим реле/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Новое правило" });
+  await expect(dialog).toContainText("Консоль добавила в правило действие с этим объектом.");
+  await dialog.getByRole("button", { name: "Далее" }).click();
+  await dialog.getByRole("button", { name: "Создать правило" }).click();
+  await expect(page.locator("main").getByRole("textbox", { name: "Название" })).toBeVisible();
 });

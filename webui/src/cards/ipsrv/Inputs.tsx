@@ -36,7 +36,9 @@ export function Inputs({ unit, sensors }: { unit: Unit; sensors: readonly Unit[]
   const t = useT();
   const { can } = useSystem();
   const [query, setQuery] = useState("");
-  const [error, setError] = useState("");
+  // Ошибки — у строк, которые видно: строку убрали или создали, и ошибки её нет
+  const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
+  const setError = (key: string) => (text: string) => setErrors({ ...errors, [key]: text });
   const added = useOwnSteps(unit.uid, ADD).map(({ item }): NewInput => {
     const { name = "", properties = {} } = item.createUnit ?? {};
     return { name, norm: String(properties["norm"]), alarmResetSec: Number(properties["alarmResetSec"]) };
@@ -95,7 +97,7 @@ export function Inputs({ unit, sensors }: { unit: Unit; sensors: readonly Unit[]
           </thead>
           <tbody>
             {rows.map((c) => (
-              <InputRow key={c.uid} sensor={c} onError={setError} />
+              <InputRow key={c.uid} sensor={c} onError={setError(c.uid)} />
             ))}
             {added.map((x, i) => (
               <tr key={i}>
@@ -106,7 +108,7 @@ export function Inputs({ unit, sensors }: { unit: Unit; sensors: readonly Unit[]
                   norm={x.norm}
                   reset={x.alarmResetSec}
                   onNorm={(norm) => setAdded(added.with(i, { ...x, norm }))}
-                  onError={setError}
+                  onError={setError(x.name)}
                   onReset={(alarmResetSec) => setAdded(added.with(i, { ...x, alarmResetSec }))}
                 />
                 <td className="ips-sw">
@@ -133,7 +135,7 @@ export function Inputs({ unit, sensors }: { unit: Unit; sensors: readonly Unit[]
         </table>
       </div>
       <p className="sub ips-rg-err" aria-live="polite">
-        {error}
+        {[...rows.map((c) => c.uid), ...added.map((x) => x.name)].map((key) => errors[key]).find(Boolean)}
       </p>
       <div className="ips-foot">{t("ips.shownOf", { n: rows.length + added.length, total })}</div>
     </>

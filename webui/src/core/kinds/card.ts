@@ -4,6 +4,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { Draft, Path, PlanRow } from "../draft/draft";
 import type { DraftStep } from "../draft/drafts";
 import type { useT } from "../i18n/I18n";
+import type { useText } from "../i18n/useText";
 import type { MessageKey } from "../i18n/languages";
 import type { System } from "./system";
 
@@ -75,5 +76,10 @@ export interface ProfileCard {
   /** Под таблицей плана: чем грозят правки объекта */
   PlanNote?: ComponentType<{ unit: Unit; rows: readonly PlanRow[] }>;
   /** Слова плана о месте правки и его значениях, если схема их не даёт */
-  planText?: (path: Path, kind: UnitKind | undefined) => { label?: Text; values?: Record<string, Text> };
+  planText?: (
+    path: Path,
+    kind: UnitKind | undefined,
+    t: ReturnType<typeof useT>,
+    text: ReturnType<typeof useText>,
+  ) => { label?: Text; values?: Record<string, Text> };
 }

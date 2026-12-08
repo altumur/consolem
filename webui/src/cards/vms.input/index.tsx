@@ -72,8 +72,8 @@ export const inputCard: ProfileCard = {
     { id: "btn", label: "kbd.tab.btn" },
   ],
   Card: InputCard,
-  planText: ([, property, id], kind) => {
+  planText: ([, property, id], kind, t, text) => {
     const action = catalogOf(kind).find((a) => property === "bindings" && a.id === id);
-    return action ? { label: actionText(action) } : {};
+    return action ? { label: { text: t("kbd.plan.button", { name: text(actionText(action)) }) } } : {};
   },
 };

@@ -69,7 +69,10 @@ export function RefField({
   });
   const names = useNames(value);
   const chosen: Choice[] = value.map((uid) => ({ uid, name: names.get(uid) ?? uid }));
-  const list = (found.data?.items ?? []).filter((u) => u.uid !== self?.uid).map(({ uid, name }) => ({ uid, name }));
+  // Нераспределённый сервер ещё не в домене
+  const list = (found.data?.items ?? [])
+    .filter((u) => u.uid !== self?.uid && !(ref?.scope === "domain" && u.properties["allocated"] === false))
+    .map(({ uid, name }) => ({ uid, name }));
   const common = {
     items: list,
     filter: null,
