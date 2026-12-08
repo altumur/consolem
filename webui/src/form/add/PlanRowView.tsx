@@ -162,6 +162,23 @@ function Edit({ row, issues, busy }: { row: PlanRow; issues: readonly Issue[]; b
           ))}
         </select>
       </div>
+      {camera && !rtsp && device.config !== "template" && (
+        <div className="dev-field">
+          <label htmlFor={sendId + "config"}>{t("add.config")}</label>
+          <select
+            id={sendId + "config"}
+            className="dev-inline-select"
+            value={device.config}
+            onChange={(e) => put({ ...device, config: e.target.value === "default" ? "default" : "current" })}
+          >
+            {(["current", "default"] as const).map((c) => (
+              <option key={c} value={c}>
+                {t(`add.config.${c}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       {(camera || device.kind === HUB) && !rtsp && (
         <div className="plan-send">
           <Switch on={device.send} labelId={sendId} onChange={() => put({ ...device, send: !device.send })} />

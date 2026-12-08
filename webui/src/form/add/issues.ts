@@ -95,6 +95,13 @@ export const addressOf = (d: Device) => (d.ip.trim() ? `${d.ip.trim()}:${d.port 
 /** Ошибки и предупреждения строк плана. */
 export function planIssues(system: Kinds, rows: readonly Row[], facts: PlanFacts): ReadonlyMap<string, Issue[]> {
   const addresses = new Set<string>();
+  // Устройства GB/T одного сервера подключает только один SIP-сервер
+  const sips = new Map<string, Set<string>>();
+  for (const { device, serverId } of rows) {
+    const address = isGbt(system, device) ? parseGbt(device.ip) : null;
+    if (address && "sip" in address)
+      sips.set(serverId, new Set(sips.get(serverId)).add(`${address.sip}|${device.port}`));
+  }
   const ids = new Map<string, number>();
   for (const { device } of rows) {
     const own = device.identifier.trim();
@@ -117,7 +124,8 @@ export function planIssues(system: Kinds, rows: readonly Row[], facts: PlanFacts
       if (address && addresses.has(key)) out.push(err("add.err.addressTwice", "ip"));
       else if (address && facts.taken.has(address)) out.push(err("add.err.addressTaken", "ip"));
       addresses.add(key);
-      return [id, out.length ? out : warnings(system, d)];
+      const twoSips = (sips.get(serverId)?.size ?? 0) > 1 && isGbt(system, d);
+      return [id, out.length ? out : [...(twoSips ? [warn("add.warn.sip")] : []), ...warnings(system, d)]];
     }),
   );
 }

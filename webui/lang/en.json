@@ -1272,6 +1272,7 @@
   "add.warn.login": "No login — will be added as disabled",
   "add.warn.model": "The model is not in the list. Make sure that the driver supports this model",
   "add.warn.password": "No password — will be added as disabled",
+  "add.warn.sip": "Other GB/T devices of this server use a different SIP server or port. The driver will not start them",
   "add.where.all": "All domain servers",
   "add.where.category": "Category",
   "add.where.each": "The console searches in the network of all servers. Each device goes to the server that found it.",
