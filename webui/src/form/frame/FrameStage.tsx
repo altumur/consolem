@@ -1,16 +1,18 @@
-import type { KeyboardEvent, PointerEvent, ReactNode, MouseEvent, RefObject } from "react";
+import type { KeyboardEvent, ReactNode, MouseEvent, RefObject } from "react";
 import { clamp, HEIGHT, WIDTH, type Point } from "./geometry";
 
 interface Props {
   label: string;
   className: string;
+  /** Класс рисунка */
+  overlay?: string;
   ref?: RefObject<HTMLDivElement | null>;
   /** hit — data-hit фигуры под мышью */
   onDown?: ((at: Point, hit: string | null) => void) | undefined;
   onMove?: ((at: Point) => void) | undefined;
   onUp?: (() => void) | undefined;
   onDouble?: (() => void) | undefined;
-  onContext?: ((hit: string | null) => void) | undefined;
+  onContext?: ((hit: string | null, at: Point) => void) | undefined;
   /** true — клавиша своя: дереву и странице она не нужна */
   onKey?: ((key: string, shift: boolean) => boolean) | undefined;
   /** Рисунок поверх кадра, 160 × 90 */
@@ -19,7 +21,7 @@ interface Props {
   over?: ReactNode;
 }
 
-function pointOf(e: PointerEvent<HTMLElement>): Point {
+function pointOf(e: MouseEvent<HTMLElement>): Point {
   const box = e.currentTarget.getBoundingClientRect();
   return [clamp((e.clientX - box.left) / box.width), clamp((e.clientY - box.top) / box.height)];
 }
@@ -30,7 +32,20 @@ const hitOf = (e: MouseEvent) => (e.target instanceof Element ? e.target.getAttr
  * Снимка камеры в контракте нет: фон тёмный. Живое видео встанет сюда, под рисунок.
  */
 export function FrameStage(props: Props) {
-  const { label, className, ref, onDown, onMove, onUp, onDouble, onContext, onKey, children, over } = props;
+  const {
+    label,
+    className,
+    overlay = "pm-ov",
+    ref,
+    onDown,
+    onMove,
+    onUp,
+    onDouble,
+    onContext,
+    onKey,
+    children,
+    over,
+  } = props;
   return (
     <div
       ref={ref}
@@ -55,7 +70,7 @@ export function FrameStage(props: Props) {
       onContextMenu={(e) => {
         if (!onContext) return;
         e.preventDefault();
-        onContext(hitOf(e));
+        onContext(hitOf(e), pointOf(e));
       }}
       onKeyDown={(e: KeyboardEvent) => {
         if (e.target !== e.currentTarget || !onKey?.(e.key, e.shiftKey)) return;
@@ -63,7 +78,7 @@ export function FrameStage(props: Props) {
         e.stopPropagation();
       }}
     >
-      <svg className="pm-ov" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none">
+      <svg className={overlay} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none">
         {children}
       </svg>
       {over}

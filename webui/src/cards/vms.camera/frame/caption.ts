@@ -1,5 +1,5 @@
 import type { FieldSchema } from "../../../form/schema";
-import { clamp, HEIGHT, WIDTH, type Point } from "./geometry";
+import { clamp, HEIGHT, WIDTH, type Point } from "../../../form/frame/geometry";
 
 /** Надпись, как её хранит сервер (overlayTexts): чего нет — по умолчанию из схемы. */
 export type Caption = Readonly<Record<string, unknown>>;

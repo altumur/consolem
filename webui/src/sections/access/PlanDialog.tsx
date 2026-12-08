@@ -1,0 +1,119 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { applyAccess } from "../../core/api/gen/contract";
+import { ApiError } from "../../core/api/problem";
+import { useT } from "../../core/i18n/I18n";
+import { useProblemText } from "../../core/i18n/useProblemText";
+import { useSystem } from "../../core/kinds/SystemProvider";
+import { Button } from "../../ui/Button";
+import { Dialog } from "../../ui/Dialog";
+import { toast } from "../../ui/toasts";
+import { useAccess } from "./AccessProvider";
+import { cellHistoryOf, changesOf } from "./changes";
+import { ACCESS } from "./data";
+import { dropAccessDraft } from "./draftStore";
+import { impactOf, type Impact } from "./impact";
+import { historyOf } from "./plan";
+import { useTargets } from "./targets";
+import { usePlan } from "./usePlan";
+
+const SHOWN = 8;
+/** План изменений: что запишется и что станет с людьми. Черновик уходит одним запросом. */
+export function PlanDialog({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const problemText = useProblemText();
+  const client = useQueryClient();
+  const { feature, can } = useSystem();
+  const { server, state, version, world } = useAccess();
+  const lines = usePlan();
+  const targets = useTargets();
+  const impact = useMemo(() => targets && impactOf(world, server, state, targets), [world, server, state, targets]);
+  const refresh = () => client.invalidateQueries({ queryKey: ACCESS });
+  const apply = useMutation({
+    mutationFn: () =>
+      applyAccess({
+        version,
+        changes: changesOf(server, state, feature("accessUserRights")),
+        history: historyOf(lines, state),
+        cellHistory: cellHistoryOf(server, state),
+      }),
+    onSuccess: async ({ notApplied = [], clusters = 0 }) => {
+      await Promise.all([refresh(), client.invalidateQueries({ queryKey: ["accessKeys"] })]);
+      dropAccessDraft();
+      const failed = new Set(notApplied.map((x) => x.cluster)).size;
+      toast(failed ? t("access.appliedPartly", { failed, n: clusters }) : t("access.applied"));
+      onClose();
+    },
+    onError: (e) => {
+      // Права сменил другой: черновик ляжет на свежие, план покажет, что осталось
+      const stale = e instanceof ApiError && e.status === 412;
+      if (stale) void refresh();
+      toast(stale ? t("access.stale") : problemText(e));
+    },
+  });
+  return (
+    <Dialog
+      title={t("access.planTitle")}
+      onClose={onClose}
+      foot={
+        <>
+          <Button onClick={onClose}>{t("common.close")}</Button>
+          {can("applyAccess") && (
+            <Button primary busy={apply.isPending} disabled={!lines.length} onClick={() => apply.mutate()}>
+              {t("access.applyNow")}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <div className="acc-plan-h">{t("access.willWrite")}</div>
+      <ol className="acc-plan">
+        {lines.map(({ text }, i) => (
+          <li key={i}>{text}</li>
+        ))}
+      </ol>
+      {impact ? <Consequences list={impact} /> : <p className="sub">{t("common.loading")}</p>}
+    </Dialog>
+  );
+}
+
+function Consequences({ list }: { list: Impact[] }) {
+  const t = useT();
+  if (!list.length) return <p className="sub">{t("access.noImpact")}</p>;
+  const sees = (x: Impact) => x.lose > 0 || x.gain > 0;
+  const counts = [
+    ["access.impactIn", list.filter((x) => x.in).length],
+    ["access.impactOut", list.filter((x) => x.out).length],
+    ["access.impactSees", list.filter(sees).length],
+  ] as const;
+  const words = (x: Impact) =>
+    x.deleted
+      ? t("access.willDelete")
+      : [
+          x.out && t("access.cannotSignIn"),
+          x.in && t("access.canSignIn"),
+          x.lose > 0 && t("access.willLose", { n: x.lose }),
+          x.gain > 0 && t("access.willSee", { n: x.gain }),
+        ]
+          .filter(Boolean)
+          .join(", ");
+  return (
+    <>
+      <div className="acc-plan-h">{t("access.impact")}</div>
+      <p className="acc-impact-sum">
+        {counts
+          .filter(([, n]) => n > 0)
+          .map(([key, n]) => t(key, { n }))
+          .join(" · ")}
+      </p>
+      <ul className="acc-impact">
+        {list.slice(0, SHOWN).map((x) => (
+          <li key={x.user.id} className={x.deleted || x.out || x.lose > 0 ? "bad" : "good"}>
+            <b>{x.user.login}</b> {words(x)}
+          </li>
+        ))}
+        {list.length > SHOWN && <li className="sub">{t("access.more", { n: list.length - SHOWN })}</li>}
+      </ul>
+    </>
+  );
+}

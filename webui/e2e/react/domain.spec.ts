@@ -27,7 +27,8 @@ test("домен: удаление домена с переносом содер
   await ask.getByRole("combobox").selectOption(DOMAIN);
   await ask.getByRole("textbox").fill("1");
   await ask.getByRole("button", { name: "Удалить" }).click();
-  await page.clock.runFor(17_000);
+  await expect(ask).toBeHidden();
+  await page.clock.runFor(11_000);
   await expect(page.getByText("Домен удалён")).toBeVisible();
   expect(await units(stand.url, `domainId=${DOMAIN}&implements=vms.server/1`)).toHaveLength(before + servers);
 });

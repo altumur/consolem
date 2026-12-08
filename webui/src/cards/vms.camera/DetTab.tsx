@@ -6,7 +6,8 @@ import { useText } from "../../core/i18n/useText";
 import { canDelete } from "../../core/kinds/abilities";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
-import { AddDialog, kindsUnder } from "../../form/AddDialog";
+import { openDetectorWizard } from "../../form/detectors/wizard/draft";
+import { takesDetectors } from "../../form/detectors/wizard/usePlan";
 import { EditSections } from "../../form/EditSections";
 import { asFields, type FieldSchema } from "../../form/schema";
 import { useSchemaSections } from "../../form/schemaSections";
@@ -24,11 +25,8 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 export function DetTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
   const t = useT();
   const system = useSystem();
-  const go = useNav((s) => s.go);
-  const [adding, setAdding] = useState(false);
   const detectors = useCameraParts(unit.uid)?.detectors;
   const driver = useSchemaSections(unit, schema, "tab.camera.det");
-  const canAdd = kindsUnder(system, unit.kind).some((k) => system.kinds.get(k)?.implements?.includes("vms.detector/1"));
   if (!detectors) return null;
   return (
     <>
@@ -40,8 +38,8 @@ export function DetTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
           {
             id: "list",
             title: t("cam.det.list"),
-            actions: canAdd && (
-              <Button small onClick={() => setAdding(true)}>
+            actions: takesDetectors(system, unit.kind) && (
+              <Button small onClick={() => openDetectorWizard({ uid: unit.uid, name: unit.name })}>
                 <Icon name="plus" />
                 {t("cam.det.add")}
               </Button>
@@ -51,14 +49,6 @@ export function DetTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
           ...driver,
         ]}
       />
-      {adding && (
-        <AddDialog
-          parent={unit}
-          only="vms.detector/1"
-          onClose={() => setAdding(false)}
-          onCreated={({ uid }) => go({ app: "hw", node: uid, tab: "gen" }, { link: true })}
-        />
-      )}
     </>
   );
 }

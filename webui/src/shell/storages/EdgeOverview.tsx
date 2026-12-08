@@ -179,7 +179,9 @@ function Row({ line: { device, camera, rules, state, rep, server } }: { line: Ed
           title={t("eov.open")}
           onClick={() => go({ app: "hw", node: edge.uid, tab: "rep" }, { link: true })}
         >
-          <Icon name="cctv" />
+          <span style={{ display: "flex", flex: "none" }}>
+            <Icon name="cctv" />
+          </span>
           <span className="er-nm">
             <b>{camera.name}</b>
             <small>

@@ -10,24 +10,23 @@ import type { FieldSchema } from "../../../form/schema";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { toast } from "../../../ui/toasts";
-import { FrameStage } from "./FrameStage";
-import type { Point } from "./geometry";
-import { MaskShapes } from "./MaskShapes";
+import { FrameStage } from "../../../form/frame/FrameStage";
+import type { Point } from "../../../form/frame/geometry";
+import { MASK_COLOR, MaskShapes } from "./MaskShapes";
 import {
   clearAreas,
   closeArea,
   context,
   down,
   key,
-  MASK_COLOR,
   move,
-  openMask,
+  openAreas,
   pickArea,
   pickTool,
   removeArea,
   up,
-  type Mask,
-} from "./mask";
+  type Areas,
+} from "../../../form/frame/areas";
 
 const PATH = ["properties", "privacyMasks"];
 const REFUSAL = {
@@ -49,20 +48,20 @@ export function MaskEditor({ unit, schema }: { unit: Unit; schema: FieldSchema }
   const { can } = useSystem();
   const draft = useDrafts((s) => s.drafts[unit.uid]);
   const saved = maskAreas(shown(unit, draft, PATH));
-  const [edited, setEdited] = useState<Mask | null>(null);
+  const [edited, setEdited] = useState<Areas | null>(null);
   const [view, setView] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const field = schema.properties?.["privacyMasks"] as (FieldSchema & Sized) | undefined;
   const limits = { areas: field?.maxItems ?? 16, points: field?.items?.properties?.["points"]?.maxItems ?? 64 };
-  const mask = edited ?? openMask(saved);
+  const mask = edited ?? openAreas(saved);
   const dirty = !same(mask.areas, saved);
   const canEdit = can("patchUnit");
-  const set = (next: Mask) => {
+  const set = (next: Areas) => {
     if (next === mask) return;
     if (next.refusal) toast(t(REFUSAL[next.refusal], limits));
     setEdited({ ...next, refusal: null });
   };
-  const pick = (next: Mask) => {
+  const pick = (next: Areas) => {
     setView(false);
     set(next);
     stage.current?.focus({ preventScroll: true });
@@ -101,7 +100,7 @@ export function MaskEditor({ unit, schema }: { unit: Unit; schema: FieldSchema }
               title={t("cam.mask.viewHint")}
               onClick={() => {
                 setView(!view);
-                setEdited((m) => m && openMask(m.areas));
+                setEdited((m) => m && openAreas(m.areas));
               }}
             >
               <Icon name="eye" />
@@ -119,7 +118,7 @@ export function MaskEditor({ unit, schema }: { unit: Unit; schema: FieldSchema }
               onMove: (at) => set(move(mask, at)),
               onUp: () => mask.drag && set(up(mask, limits)),
               onDouble: () => set(closeArea(mask, limits)),
-              onContext: (hit) => set(context(mask, hit)),
+              onContext: (hit) => set(context(mask, hit, limits)),
               onKey: (name, shiftKey) => {
                 const next = key(mask, name, shiftKey, limits);
                 if (next) set(next);
@@ -193,9 +192,9 @@ interface Sized {
   items?: { properties?: Record<string, { maxItems?: number }> };
 }
 
-function hintOf({ tool, started, point, area, areas }: Mask, view: boolean): MessageKey {
+function hintOf({ tool, started, point, area, areas }: Areas, view: boolean): MessageKey {
   if (view) return "cam.mask.hint.view";
-  if (tool) return started.length ? `cam.mask.hint.${tool}More` : `cam.mask.hint.${tool}`;
+  if (tool === "poly" || tool === "rect") return started.length ? `cam.mask.hint.${tool}More` : `cam.mask.hint.${tool}`;
   if (point !== null) return "cam.mask.hint.point";
   if (area !== null) return "cam.mask.hint.area";
   return areas.length ? "cam.mask.hint.any" : "cam.mask.hint.none";

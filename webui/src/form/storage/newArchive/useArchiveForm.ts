@@ -54,8 +54,14 @@ export function useArchiveForm(place: Unit) {
   const provider = onBucket ? form.provider : null;
   const object = onBucket || form.storage === "object";
   const serverId = form.serverId || null;
-  const placeholder = onBucket ? words.provider(form.provider) : words.kind(kind);
-  const name = form.name.trim() || t("anew.name", { kind: words.kindFull(kind, provider) });
+  const placeholder = onBucket
+    ? t("anew.name.bucket", { provider: words.provider(form.provider) })
+    : kind === "archive.local"
+      ? t("anew.title")
+      : kind === "archive.network"
+        ? t("anew.name.network")
+        : words.kind(kind);
+  const name = form.name.trim() || placeholder;
   const volumePlace: VolumePlace = {
     address: spec.address,
     provider,

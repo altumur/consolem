@@ -1,0 +1,182 @@
+import { useState } from "react";
+import { useT } from "../../core/i18n/I18n";
+import { useSystem } from "../../core/kinds/SystemProvider";
+import { Button } from "../../ui/Button";
+import { useAccess } from "./AccessProvider";
+import { pairs } from "./changes";
+import { Filters } from "./Controls";
+import { ImportWizard } from "./ImportWizard";
+import { List } from "./List";
+import { groupsOf, roleOf, type User } from "./model";
+import { Card, ListPage } from "./Page";
+import { activeRoles, allRoleIds, isPast, isSoon, isStale, roleEnd } from "./people";
+import { useGo } from "./useGo";
+import { LdapChip, PickAll, PickOne, RoleChips, rowClass, UserState, useSelection } from "./UserParts";
+import { UsersBar } from "./UsersBar";
+import { UserWizard } from "./UserWizard";
+import { useAccessReference, useAgo } from "./useWords";
+
+const FILTERS = ["all", "noRoles", "off", "stale", "expired", "soon", "ldap", "many"] as const;
+type Filter = (typeof FILTERS)[number];
+
+export function UsersPage() {
+  const t = useT();
+  const { can, feature } = useSystem();
+  const { state, today, myId } = useAccess();
+  const { staleDays, expiringSoonDays } = useAccessReference();
+  const [filter, setFilter] = useState<Filter>("all");
+  const [roleId, setRoleId] = useState("");
+  const [source, setSource] = useState("");
+  const [groupId, setGroupId] = useState("");
+  const [open, setOpen] = useState<"add" | "import" | null>(null);
+  const close = () => setOpen(null);
+  const ends = (u: User) => [u.expiresDate, ...allRoleIds(state, u).map((id) => roleEnd(state, u, id))];
+  const tests: Record<Filter, (u: User) => boolean> = {
+    all: () => true,
+    noRoles: (u) => !activeRoles(state, u, today).length,
+    off: (u) => !u.enabled,
+    stale: (u) => isStale(u, today, staleDays),
+    expired: (u) => ends(u).some((d) => isPast(d, today)),
+    soon: (u) => ends(u).some((d) => isSoon(d, today, expiringSoonDays)),
+    ldap: (u) => !!u.catalogId,
+    many: (u) => activeRoles(state, u, today).length > 1,
+  };
+  const base = state.users.filter(
+    (u) =>
+      (!roleId || allRoleIds(state, u).includes(roleId)) &&
+      (!source || (source === "ldap") === !!u.catalogId) &&
+      (!groupId || groupsOf(state, u.id).some((g) => g.id === groupId)),
+  );
+  const selection = useSelection(state.users.filter((u) => u.id !== myId));
+  // Отбор сменили — выбранное сбрасывается: действие не заденет тех, кого уже не видно
+  const pick = (set: () => void) => {
+    set();
+    selection.clear();
+  };
+  return (
+    <ListPage
+      at="users"
+      actions={
+        can("applyAccess") && (
+          <>
+            <Button small onClick={() => setOpen("import")}>
+              {t("access.importCsv")}
+            </Button>
+            <Button small primary onClick={() => setOpen("add")}>
+              {t("access.newUser")}
+            </Button>
+          </>
+        )
+      }
+    >
+      <Filters
+        value={filter}
+        onChange={(v) => pick(() => setFilter(v))}
+        items={FILTERS.filter((f) => f !== "ldap" || feature("accessCatalogs")).map(
+          (f) => [f, t(`access.filter.${f}`, { days: staleDays }), base.filter(tests[f]).length] as const,
+        )}
+      >
+        <select
+          className="acc-fsel"
+          aria-label={t("access.role")}
+          value={roleId}
+          onChange={(e) => pick(() => setRoleId(e.target.value))}
+        >
+          <option value="">{t("access.roleAny")}</option>
+          {state.roles.map((r) => (
+            <option key={r.id} value={r.id}>
+              {t("access.roleIs", { name: r.name })}
+            </option>
+          ))}
+        </select>
+        {feature("accessCatalogs") && (
+          <select
+            className="acc-fsel"
+            aria-label={t("access.source")}
+            value={source}
+            onChange={(e) => pick(() => setSource(e.target.value))}
+          >
+            <option value="">{t("access.sourceAny")}</option>
+            <option value="local">{t("access.sourceLocal")}</option>
+            <option value="ldap">{t("access.sourceLdap")}</option>
+          </select>
+        )}
+        <select
+          className="acc-fsel"
+          aria-label={t("access.group")}
+          value={groupId}
+          onChange={(e) => pick(() => setGroupId(e.target.value))}
+        >
+          <option value="">{t("access.groupAny")}</option>
+          {state.groups.map((g) => (
+            <option key={g.id} value={g.id}>
+              {t("access.groupIs", { name: g.name })}
+            </option>
+          ))}
+        </select>
+      </Filters>
+      <UserTable users={base.filter(tests[filter])} selection={selection} />
+      {open === "add" && <UserWizard onClose={close} />}
+      {open === "import" && <ImportWizard onClose={close} />}
+    </ListPage>
+  );
+}
+
+function UserTable({ users, selection }: { users: readonly User[]; selection: ReturnType<typeof useSelection> }) {
+  const t = useT();
+  const go = useGo();
+  const ago = useAgo();
+  const { can } = useSystem();
+  const { state, server, today, myId } = useAccess();
+  const { staleDays } = useAccessReference();
+  const { added, changed } = pairs(server.users, state.users);
+  const edited = new Set([...added, ...changed.map((c) => c.to)].map((u) => u.id));
+  const write = can("applyAccess");
+  const others = (list: readonly User[]) => list.filter((u) => u.id !== myId);
+  return (
+    <Card title={t("access.users")}>
+      <List
+        items={users}
+        text={(u) => [
+          u.login,
+          u.name,
+          ...allRoleIds(state, u).map((id) => roleOf(state, id)?.name),
+          ...groupsOf(state, u.id).map((g) => g.name),
+        ]}
+        placeholder={t("access.findUserRole")}
+        empty={t(state.users.length ? "access.noSuchUsers" : "access.noUsers")}
+        bar={write ? (found) => <UsersBar found={others(found)} selection={selection} /> : undefined}
+        head={(page) => (
+          <tr>
+            {write && <PickAll page={others(page)} selection={selection} />}
+            <th>{t("access.login")}</th>
+            <th>{t("access.name")}</th>
+            <th>{t("access.roles")}</th>
+            <th>{t("access.lastLogin")}</th>
+            <th>{t("access.state")}</th>
+          </tr>
+        )}
+        row={(u) => (
+          <tr key={u.id} className={rowClass(u, today, selection, "click")} onClick={() => go(`user:${u.id}`)}>
+            {write && <PickOne user={u} selection={selection} disabled={u.id === myId} />}
+            <td>
+              <button type="button" className="lk">
+                {u.login}
+              </button>{" "}
+              {u.id === myId && <span className="sub">· {t("access.you")}</span>} <LdapChip user={u} />
+              {edited.has(u.id) && <span className="acc-mod"> ●</span>}
+            </td>
+            <td>{u.name}</td>
+            <td>
+              <RoleChips user={u} />
+            </td>
+            <td className={isStale(u, today, staleDays) ? "acc-warn" : "sub"}>{ago(u.lastLoginDate)}</td>
+            <td>
+              <UserState user={u} />
+            </td>
+          </tr>
+        )}
+      />
+    </Card>
+  );
+}

@@ -42,7 +42,8 @@ test("сервер, «Журнал»: очистка — после ввода �
   await expect(ask.getByRole("button", { name: "Очистить" })).toBeDisabled();
   await ask.getByRole("textbox").fill("11");
   await ask.getByRole("button", { name: "Очистить" }).click();
-  await page.clock.runFor(12_000);
+  await expect(ask).toBeHidden();
+  await page.clock.runFor(11_000);
   await expect(page.getByText("Сервер удалил 11 файлов журнала")).toBeVisible();
   expect((await read(stand.url, SERVER)).properties["logFiles"]).toBe(0);
 });

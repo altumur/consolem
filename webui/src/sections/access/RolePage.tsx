@@ -1,0 +1,157 @@
+import type { ReactNode } from "react";
+import { useT } from "../../core/i18n/I18n";
+import { useNav } from "../../core/nav/nav";
+import { Icon } from "../../ui/Icon";
+import { useAccess } from "./AccessProvider";
+import { History } from "./History";
+import { Matrix, useFolderRows } from "./Matrix";
+import { Members } from "./Members";
+import { equal, roleOf, type AccessRole } from "./model";
+import { Card, Page } from "./Page";
+import { activeHolders } from "./people";
+import { supervision } from "./plan";
+import { RoleDefaults } from "./RoleDefaults";
+import { RoleExceptions } from "./RoleExceptions";
+import { RoleFunctions } from "./RoleFunctions";
+import { RoleActions } from "./RolesPage";
+import { useGo } from "./useGo";
+import { useWords } from "./useWords";
+
+const RIGHTS = [
+  ["global", "access.functions"],
+  ["defs", "access.byDefault"],
+  ["groups", "access.folders"],
+  ["objects", "access.exceptions"],
+] as const;
+const PARTS: readonly string[] = ["members", "history"];
+
+export function RolePage({ role }: { role: AccessRole }) {
+  const t = useT();
+  const go = useGo();
+  const words = useWords();
+  const { state, server, today, admin, isMine } = useAccess();
+  const at = useNav((s) => s.place.tab) ?? "global";
+  const tab = PARTS.includes(at) ? at : "perm";
+  const part = RIGHTS.find(([id]) => id === at)?.[0] ?? "global";
+  const open = (id: string) => go(`role:${role.id}`, id, false);
+  const was = roleOf(server, role.id);
+  const own = isMine(role.id);
+  const { unr } = role.global;
+  const locked = own || unr;
+  const boss = role.supervision.roleId ? roleOf(state, role.supervision.roleId)?.name : undefined;
+  const edited = {
+    global: !equal(
+      [was?.global, was?.name, was?.comment, was?.supervision],
+      [role.global, role.name, role.comment, role.supervision],
+    ),
+    defs: !equal(was?.kindAccess, role.kindAccess),
+    groups: !equal(was?.folderAccess, role.folderAccess),
+    objects: !equal(was?.objectAccess, role.objectAccess),
+  };
+  const mark = <span className="acc-mod"> ●</span>;
+  return (
+    <Page
+      crumbs={[
+        ["", t("rail.access")],
+        ["roles", t("access.roles")],
+      ]}
+      icon={<Icon name={unr ? "shield-check" : "user"} size={22} />}
+      title={
+        <>
+          {t("access.roleTitle", { name: role.name })} {own && <span className="acc-own">{t("access.mineRole")}</span>}{" "}
+          {!was && <span className="acc-own">{t("access.inDraft")}</span>}
+        </>
+      }
+      sub={[
+        role.comment,
+        words.schedule && t("access.loginWhen", { when: words.schedule(role.loginSchedule).toLowerCase() }),
+        boss && supervision(role, boss, words),
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+      tab={tab}
+      onTab={(id) => open(id === "perm" ? "global" : id)}
+      tabs={[
+        {
+          id: "perm",
+          label: (
+            <>
+              {t("access.rights")}
+              {Object.values(edited).some(Boolean) && mark}
+            </>
+          ),
+        },
+        {
+          id: "members",
+          label: (
+            <>
+              {t("access.members")} <span className="acc-tabcnt">{activeHolders(state, role.id, today).length}</span>
+            </>
+          ),
+        },
+        { id: "history", label: t("access.history") },
+      ]}
+      actions={<RoleActions roleId={role.id} />}
+    >
+      {unr && <div className="nt">{t("access.builtInNote")}</div>}
+      {own && !unr && <div className="nt">{t("access.ownRoleNote")}</div>}
+      {tab === "perm" && (
+        <div className="acc-subnav" role="tablist" aria-label={t("access.roleRights")}>
+          {RIGHTS.map(([id, label], i) => (
+            <Step key={id} first={i === 1}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={id === part}
+                className={id === part ? "acc-pill on" : "acc-pill"}
+                onClick={() => open(id)}
+              >
+                {i > 0 && <span className="acc-pill-n">{i}</span>}
+                {t(label)}
+                {id === "objects" && <span className="acc-tabcnt"> {Object.keys(role.objectAccess).length}</span>}
+                {edited[id] && mark}
+              </button>
+              {i > 0 && i < RIGHTS.length - 1 && (
+                <span className="acc-subnav-ar" aria-hidden="true">
+                  →
+                </span>
+              )}
+            </Step>
+          ))}
+        </div>
+      )}
+      {tab === "members" && <Members role={role} locked={own || (unr && !admin)} />}
+      {tab === "history" && <History about={{ roleId: role.id }} />}
+      {tab === "perm" && part === "global" && <RoleFunctions role={role} locked={locked} />}
+      {tab === "perm" && part === "defs" && <RoleDefaults role={role} locked={locked} />}
+      {tab === "perm" && part === "groups" && <RoleFolders role={role} locked={locked} />}
+      {tab === "perm" && part === "objects" && <RoleExceptions role={role} locked={locked} />}
+    </Page>
+  );
+}
+
+function Step({ first, children }: { first: boolean; children: ReactNode }) {
+  const t = useT();
+  return (
+    <>
+      {first && (
+        <>
+          <span className="acc-subnav-sep" />
+          <span className="acc-subnav-lb">{t("access.deviceAccess")}</span>
+        </>
+      )}
+      {children}
+    </>
+  );
+}
+
+function RoleFolders({ role, locked }: { role: AccessRole; locked: boolean }) {
+  const t = useT();
+  const rows = useFolderRows(role, locked);
+  const set = rows.filter((r) => role.folderAccess[r.folder]).length;
+  return (
+    <Card title={t("access.roleFolders")} head={<span className="ch-cams-cnt">{t("access.setFor", { n: set })}</span>}>
+      <Matrix rows={rows} first={t("access.folder")} />
+    </Card>
+  );
+}

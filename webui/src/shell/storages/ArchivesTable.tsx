@@ -22,6 +22,8 @@ import { SearchBox } from "../../ui/SearchBox";
 import { usePages } from "../../ui/usePages";
 import { COLUMNS, FILTERS, fits, sortArchives, type ArchiveLine, type Column, type Filter } from "./archives";
 
+// Ширины столбцов в app.css — для таблицы без галочек
+const WIDTHS = [30, "auto", 150, 176, 84, 66, 118];
 const NUMBERS: readonly Column[] = ["days", "cams"];
 
 /** Хранилища домена или сервера одной таблицей. Отмечают те же объекты, что в дереве. */
@@ -102,6 +104,11 @@ export function ArchivesTable({ place }: { place: Unit }) {
               })}
             </div>
             <table className="as-tbl">
+              <colgroup>
+                {WIDTHS.map((width, i) => (
+                  <col key={i} style={{ width }} />
+                ))}
+              </colgroup>
               <thead>
                 <tr>
                   <th className="ts-td">
@@ -151,13 +158,13 @@ const STATE_CLASS = { error: "bad", maint: "off", closed: "off", ok: "ok" } as c
 function Row({ line, place, marked }: { line: ArchiveLine; place: Unit; marked: boolean }) {
   const t = useT();
   const sizeText = useSizeText();
-  const nav = useNav((s) => s.place);
+  const slice = useNav((s) => s.place.slice);
   const go = useNav((s) => s.go);
   const { archive, facts, owner, cameras } = line;
   const ownerId = archive.parentId ?? archive.domainId ?? "";
   const { used } = facts;
   const days = archive.properties["retentionDays"];
-  const open = () => go({ ...nav, app: "hw", node: archive.uid, tab: "gen" }, { link: true });
+  const open = () => go({ app: "hw", node: archive.uid, ...(slice && { slice }) }, { link: true });
   return (
     <tr
       tabIndex={0}
@@ -176,13 +183,15 @@ function Row({ line, place, marked }: { line: ArchiveLine; place: Unit; marked: 
           onChange={(e) => mark([archive.uid], e.target.checked)}
         />
       </td>
-      <td className="as-nm">
+      <td className="as-nm" title={archive.name}>
         <span className="as-name">
-          <Icon name="database" />
+          <span style={{ display: "flex", flex: "none" }}>
+            <Icon name="database" />
+          </span>
           <span>{archive.name}</span>
         </span>
       </td>
-      <td>{ownerId === place.uid ? owner : <UnitLink uid={ownerId}>{owner}</UnitLink>}</td>
+      <td title={owner}>{ownerId === place.uid ? owner : <UnitLink uid={ownerId}>{owner}</UnitLink>}</td>
       <td>
         {used === null ? (
           <span className="as-num">{sizeText(facts.sizeBytes)}</span>

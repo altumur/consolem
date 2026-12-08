@@ -64,6 +64,12 @@ export function dropEdits(uid: string) {
 export function addSteps(owner: string, steps: readonly DraftStep[]) {
   drafts.setState((s) => ({ steps: { ...s.steps, [owner]: [...(s.steps[owner] ?? []), ...steps] } }));
 }
+/** Изменить шаг, который ещё не применён. */
+export function replaceStep(was: DraftStep, now: DraftStep) {
+  drafts.setState((s) => ({
+    steps: { ...s.steps, [was.owner]: (s.steps[was.owner] ?? []).map((x) => (x === was ? now : x)) },
+  }));
+}
 export function dropSteps(done: readonly DraftStep[]) {
   drafts.setState((s) => ({
     steps: Object.fromEntries(
