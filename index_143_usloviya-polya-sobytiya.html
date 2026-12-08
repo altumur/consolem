@@ -18,6 +18,15 @@
 .rl-f.rl-ft{flex:0 0 auto;display:flex;align-items:center;gap:8px}
 .rl-f.rl-ft>.rl-lb{color:var(--mu);font-size:12px;white-space:nowrap}
 .rl-f.rl-ft>input{width:auto;field-sizing:content;min-width:120px;max-width:240px}
+/* Пробный запуск: поля события — отдельной строкой под видом события и устройством */
+.rl-row:has(>.rl-ckev){flex-wrap:wrap}
+.rl-ckev{flex:1 0 100%;display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.rl-ckf{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rl-ckf input[type=number]{width:90px}
+/* «Добавить событие…» — список с поиском вместо кнопки */
+.rl-foot>.rl-addev{flex:0 0 260px}
+/* Поиск в списке: пункт найден по значению поля */
+.cbx-why{color:var(--mu);font-size:12px;margin-left:6px}
 .rl-row>.rl-ent{flex-shrink:0}
 </style>
 <!-- ONE PSIM: мост по ONE.PSIM.PrototypeKit, подключён после стилей прототипа -->
@@ -290,6 +299,6 @@
 <script type="module" src="cards/core.folder.js"></script>
 <script type="module" src="proto-143/js/long-list.js"></script>
 <script type="module" src="js/start.js"></script>
-<script src="assets/tour-demos.js"></script>
+<script src="assets/tour-demos-143.js"></script>
 </body>
 </html>

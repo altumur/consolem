@@ -24,5 +24,13 @@ Object.assign(window.I18N_EN,{
 "подмена (фото, маска, экран)":"fake (photo, mask, screen)",
 "Диск":"Disk",
 "Границы входят в диапазон.":"The range includes both bounds.",
-"Граница входит в диапазон. Правило сработает, когда значение выйдет за границу.":"The range includes its bounds. The rule starts when the value goes past a bound."
+"Граница входит в диапазон. Правило сработает, когда значение выйдет за границу.":"The range includes its bounds. The rule starts when the value goes past a bound.",
+"есть значение":"has the value",
+"Добавить событие…":"Add an event…",
+"Все серверы домена":"All servers of the domain",
+"новые серверы":"new servers",
+"серверов":"servers",
+"Значения в событии. Консоль подставила значения, при которых правило сработает.":"Values in the event. The console set values that make the rule start.",
+"Лицо в списке — тревога":"Face in a list — alarm",
+"Камера узнала лицо из списка. Камера создаёт тревогу с высоким приоритетом":"The camera recognized a face from a list. The camera makes a high-priority alarm"
 });
