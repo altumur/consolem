@@ -12239,6 +12239,24 @@
       "text": "Запись: началась",
       "lang": "ru"
      },
+     "params": {
+      "type": "object",
+      "properties": {
+       "archiveId": {
+        "type": "string",
+        "x-ref": {
+         "implements": [
+          "vms.archive/1"
+         ]
+        },
+        "x-label": {
+         "key": "field.event.rec.archiveId",
+         "text": "Архив",
+         "lang": "ru"
+        }
+       }
+      }
+     },
      "right": {
       "level": "FULL"
      }
@@ -12249,6 +12267,24 @@
       "key": "event.rec.stopped",
       "text": "Запись: остановилась",
       "lang": "ru"
+     },
+     "params": {
+      "type": "object",
+      "properties": {
+       "archiveId": {
+        "type": "string",
+        "x-ref": {
+         "implements": [
+          "vms.archive/1"
+         ]
+        },
+        "x-label": {
+         "key": "field.event.rec.archiveId",
+         "text": "Архив",
+         "lang": "ru"
+        }
+       }
+      }
      },
      "right": {
       "level": "FULL"
@@ -12316,6 +12352,21 @@
       "text": "Поворотная камера: пришла в пресет",
       "lang": "ru"
      },
+     "params": {
+      "type": "object",
+      "properties": {
+       "preset": {
+        "type": "integer",
+        "minimum": 1,
+        "x-ui-widget": "number",
+        "x-label": {
+         "key": "field.event.ptz.preset",
+         "text": "Пресет",
+         "lang": "ru"
+        }
+       }
+      }
+     },
      "right": {
       "level": "FULL"
      }
@@ -12337,6 +12388,21 @@
       "key": "event.ptz.failed",
       "text": "Поворотная камера: не пришла в пресет",
       "lang": "ru"
+     },
+     "params": {
+      "type": "object",
+      "properties": {
+       "preset": {
+        "type": "integer",
+        "minimum": 1,
+        "x-ui-widget": "number",
+        "x-label": {
+         "key": "field.event.ptz.preset",
+         "text": "Пресет",
+         "lang": "ru"
+        }
+       }
+      }
      },
      "right": {
       "level": "FULL"
@@ -13125,6 +13191,17 @@
       "lang": "ru"
      },
      "ends": true,
+     "right": {
+      "level": "MANAGE"
+     }
+    },
+    {
+     "id": "output.off",
+     "label": {
+      "key": "event.output.off",
+      "text": "Выход: выключился",
+      "lang": "ru"
+     },
      "right": {
       "level": "MANAGE"
      }
@@ -15352,6 +15429,15 @@
       "properties": {
        "word": {
         "type": "string"
+       },
+       "line": {
+        "type": "string",
+        "x-label": {
+         "key": "field.event.text.line",
+         "text": "Текст",
+         "lang": "ru"
+        },
+        "description": "Строка текста от источника (чек): по ней сравнивает {contains}"
        }
       }
      },
@@ -26266,7 +26352,8 @@
    "condAny",
    "every",
    "matchRange",
-   "matchOutside"
+   "matchOutside",
+   "matchText"
   ],
   "access": {
    "features": [

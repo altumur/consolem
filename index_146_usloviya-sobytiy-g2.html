@@ -11,6 +11,7 @@
 <!-- Модули не выполнились — сообщение вместо пустой страницы -->
 <script src="assets/load-guard.js"></script>
 <script src="assets/i18n-en.js"></script>
+<script src="assets/i18n-en-146.js"></script>
 <!-- API: контракт, эталонный набор, встроенный сервер и клиент (api/README.md) -->
 <script src="api/openapi.js"></script>
 <script src="api/fixture.js"></script>
@@ -112,7 +113,7 @@
     </div>
   </div>
 </div>
-<div class="confirm" id="bmodal" data-on-click='[[".self"],["bmBackdrop"]]'>
+<div class="confirm" id="bmodal" data-on-click='[[".self"],["bmBackdropClick"]]'>
   <div class="cbox bbox" data-on-click='[[".stop"]]'>
     <div class="chead" id="bmTitle"></div>
     <div class="cbody" id="bmBody"></div>
@@ -137,84 +138,84 @@
 <div class="tctx" id="tctx" role="menu" data-on-mousedown='[["rcMenuDown",{"$on":"event"}]]'></div>
 <script type="importmap">
 {"imports": {
-"./proto-142/js/learn-guard.js": "./js/learn-guard.js",
-"./proto-142/js/boot.js": "./js/boot.js",
-"./js/data-kinds.js": "./proto-142/js/data-kinds.js",
-"./proto-142/js/schema-forms.js": "./js/schema-forms.js",
-"./proto-142/js/section-pages.js": "./js/section-pages.js",
-"./proto-142/js/subsystem-pages.js": "./js/subsystem-pages.js",
-"./proto-142/js/system-model.js": "./js/system-model.js",
-"./js/automation-server.js": "./proto-142/js/automation-server.js",
-"./proto-142/js/drafts.js": "./js/drafts.js",
-"./proto-142/js/net-poll.js": "./js/net-poll.js",
-"./proto-142/js/nav-toasts.js": "./js/nav-toasts.js",
-"./proto-142/js/tree.js": "./js/tree.js",
-"./proto-142/js/topology.js": "./js/topology.js",
-"./proto-142/js/tree-rows.js": "./js/tree-rows.js",
-"./proto-142/js/tree-nav.js": "./js/tree-nav.js",
-"./proto-142/js/tree-menu.js": "./js/tree-menu.js",
-"./proto-142/js/export-template.js": "./js/export-template.js",
-"./proto-142/js/tree-slices.js": "./js/tree-slices.js",
-"./proto-142/js/arch-table.js": "./js/arch-table.js",
-"./proto-142/js/learn.js": "./js/learn.js",
-"./proto-142/js/card-tabs.js": "./js/card-tabs.js",
-"./proto-142/js/pager.js": "./js/pager.js",
-"./proto-142/js/tables.js": "./js/tables.js",
-"./js/devices.js": "./proto-142/js/devices.js",
-"./proto-142/js/folders.js": "./js/folders.js",
-"./proto-142/js/detectors.js": "./js/detectors.js",
-"./proto-142/js/detector-wizard.js": "./js/detector-wizard.js",
-"./proto-142/js/video.js": "./js/video.js",
-"./proto-142/js/camera-frame.js": "./js/camera-frame.js",
-"./proto-142/js/server-props.js": "./js/server-props.js",
-"./proto-142/js/rules.js": "./js/rules.js",
-"./proto-142/js/schedules-modes.js": "./js/schedules-modes.js",
-"./proto-142/js/access-roles.js": "./js/access-roles.js",
-"./proto-142/js/access-groups.js": "./js/access-groups.js",
-"./js/system-pages.js": "./proto-142/js/system-pages.js",
-"./proto-142/js/journal.js": "./js/journal.js",
-"./proto-142/js/found-filter.js": "./js/found-filter.js",
-"./proto-142/js/storage.js": "./js/storage.js",
-"./proto-142/js/device-add.js": "./js/device-add.js",
-"./proto-142/js/combo.js": "./js/combo.js",
-"./proto-142/js/device-plan.js": "./js/device-plan.js",
-"./proto-142/js/add-wizard.js": "./js/add-wizard.js",
-"./js/server-add.js": "./proto-142/js/server-add.js",
-"./proto-142/js/paint.js": "./js/paint.js",
-"./proto-142/js/shell.js": "./js/shell.js",
-"./proto-142/js/bulk-ops.js": "./js/bulk-ops.js",
-"./proto-142/js/assistant.js": "./js/assistant.js",
-"./proto-142/js/queue.js": "./js/queue.js",
-"./cards/vms.camera.js": "./proto-142/cards/vms.camera.js",
-"./proto-142/cards/vms.server.js": "./cards/vms.server.js",
-"./proto-142/cards/vms.detector.js": "./cards/vms.detector.js",
-"./proto-142/cards/core.domain.js": "./cards/core.domain.js",
-"./cards/ipsrv.js": "./proto-142/cards/ipsrv.js",
-"./proto-142/cards/vms.archive.js": "./cards/vms.archive.js",
-"./proto-142/cards/channel.js": "./cards/channel.js",
-"./proto-142/cards/export.js": "./cards/export.js",
-"./proto-142/cards/email.js": "./cards/email.js",
-"./proto-142/cards/sms.js": "./cards/sms.js",
-"./proto-142/cards/vms.pos.js": "./cards/vms.pos.js",
-"./proto-142/cards/vms.input.js": "./cards/vms.input.js",
-"./proto-142/cards/vms.talk.js": "./cards/vms.talk.js",
-"./proto-142/cards/vms.volume.js": "./cards/vms.volume.js",
-"./proto-142/cards/vms.edge.js": "./cards/vms.edge.js",
-"./proto-142/cards/vms.acs.js": "./cards/vms.acs.js",
-"./proto-142/cards/periph.js": "./cards/periph.js",
-"./proto-142/cards/core.folder.js": "./cards/core.folder.js",
-"./proto-142/js/long-list.js": "./js/long-list.js",
-"./proto-142/js/start.js": "./js/start.js"
+"./proto-146/js/learn-guard.js": "./js/learn-guard.js",
+"./proto-146/js/boot.js": "./js/boot.js",
+"./proto-146/js/data-kinds.js": "./js/data-kinds.js",
+"./proto-146/js/schema-forms.js": "./js/schema-forms.js",
+"./proto-146/js/section-pages.js": "./js/section-pages.js",
+"./proto-146/js/subsystem-pages.js": "./js/subsystem-pages.js",
+"./proto-146/js/system-model.js": "./js/system-model.js",
+"./proto-146/js/automation-server.js": "./js/automation-server.js",
+"./proto-146/js/drafts.js": "./js/drafts.js",
+"./proto-146/js/net-poll.js": "./js/net-poll.js",
+"./proto-146/js/nav-toasts.js": "./js/nav-toasts.js",
+"./proto-146/js/tree.js": "./js/tree.js",
+"./proto-146/js/topology.js": "./js/topology.js",
+"./proto-146/js/tree-rows.js": "./js/tree-rows.js",
+"./proto-146/js/tree-nav.js": "./js/tree-nav.js",
+"./proto-146/js/tree-menu.js": "./js/tree-menu.js",
+"./proto-146/js/export-template.js": "./js/export-template.js",
+"./proto-146/js/tree-slices.js": "./js/tree-slices.js",
+"./proto-146/js/arch-table.js": "./js/arch-table.js",
+"./proto-146/js/learn.js": "./js/learn.js",
+"./proto-146/js/card-tabs.js": "./js/card-tabs.js",
+"./proto-146/js/pager.js": "./js/pager.js",
+"./proto-146/js/tables.js": "./js/tables.js",
+"./proto-146/js/devices.js": "./js/devices.js",
+"./proto-146/js/folders.js": "./js/folders.js",
+"./proto-146/js/detectors.js": "./js/detectors.js",
+"./proto-146/js/detector-wizard.js": "./js/detector-wizard.js",
+"./proto-146/js/video.js": "./js/video.js",
+"./proto-146/js/camera-frame.js": "./js/camera-frame.js",
+"./proto-146/js/server-props.js": "./js/server-props.js",
+"./js/rules.js": "./proto-146/js/rules.js",
+"./proto-146/js/schedules-modes.js": "./js/schedules-modes.js",
+"./proto-146/js/access-roles.js": "./js/access-roles.js",
+"./proto-146/js/access-groups.js": "./js/access-groups.js",
+"./proto-146/js/system-pages.js": "./js/system-pages.js",
+"./proto-146/js/journal.js": "./js/journal.js",
+"./proto-146/js/found-filter.js": "./js/found-filter.js",
+"./proto-146/js/storage.js": "./js/storage.js",
+"./proto-146/js/device-add.js": "./js/device-add.js",
+"./proto-146/js/combo.js": "./js/combo.js",
+"./proto-146/js/device-plan.js": "./js/device-plan.js",
+"./proto-146/js/add-wizard.js": "./js/add-wizard.js",
+"./proto-146/js/server-add.js": "./js/server-add.js",
+"./proto-146/js/paint.js": "./js/paint.js",
+"./proto-146/js/shell.js": "./js/shell.js",
+"./proto-146/js/bulk-ops.js": "./js/bulk-ops.js",
+"./proto-146/js/assistant.js": "./js/assistant.js",
+"./proto-146/js/queue.js": "./js/queue.js",
+"./proto-146/cards/vms.camera.js": "./cards/vms.camera.js",
+"./proto-146/cards/vms.server.js": "./cards/vms.server.js",
+"./proto-146/cards/vms.detector.js": "./cards/vms.detector.js",
+"./proto-146/cards/core.domain.js": "./cards/core.domain.js",
+"./proto-146/cards/ipsrv.js": "./cards/ipsrv.js",
+"./proto-146/cards/vms.archive.js": "./cards/vms.archive.js",
+"./proto-146/cards/channel.js": "./cards/channel.js",
+"./proto-146/cards/export.js": "./cards/export.js",
+"./proto-146/cards/email.js": "./cards/email.js",
+"./proto-146/cards/sms.js": "./cards/sms.js",
+"./proto-146/cards/vms.pos.js": "./cards/vms.pos.js",
+"./proto-146/cards/vms.input.js": "./cards/vms.input.js",
+"./proto-146/cards/vms.talk.js": "./cards/vms.talk.js",
+"./proto-146/cards/vms.volume.js": "./cards/vms.volume.js",
+"./proto-146/cards/vms.edge.js": "./cards/vms.edge.js",
+"./proto-146/cards/vms.acs.js": "./cards/vms.acs.js",
+"./proto-146/cards/periph.js": "./cards/periph.js",
+"./proto-146/cards/core.folder.js": "./cards/core.folder.js",
+"./proto-146/js/long-list.js": "./js/long-list.js",
+"./proto-146/js/start.js": "./js/start.js"
 }}
 </script>
 <script type="module" src="js/learn-guard.js"></script>
 <script type="module" src="js/boot.js"></script>
-<script type="module" src="proto-142/js/data-kinds.js"></script>
+<script type="module" src="js/data-kinds.js"></script>
 <script type="module" src="js/schema-forms.js"></script>
 <script type="module" src="js/section-pages.js"></script>
 <script type="module" src="js/subsystem-pages.js"></script>
 <script type="module" src="js/system-model.js"></script>
-<script type="module" src="proto-142/js/automation-server.js"></script>
+<script type="module" src="js/automation-server.js"></script>
 <script type="module" src="js/drafts.js"></script>
 <script type="module" src="js/net-poll.js"></script>
 <script type="module" src="js/nav-toasts.js"></script>
@@ -230,18 +231,18 @@
 <script type="module" src="js/card-tabs.js"></script>
 <script type="module" src="js/pager.js"></script>
 <script type="module" src="js/tables.js"></script>
-<script type="module" src="proto-142/js/devices.js"></script>
+<script type="module" src="js/devices.js"></script>
 <script type="module" src="js/folders.js"></script>
 <script type="module" src="js/detectors.js"></script>
 <script type="module" src="js/detector-wizard.js"></script>
 <script type="module" src="js/video.js"></script>
 <script type="module" src="js/camera-frame.js"></script>
 <script type="module" src="js/server-props.js"></script>
-<script type="module" src="js/rules.js"></script>
+<script type="module" src="proto-146/js/rules.js"></script>
 <script type="module" src="js/schedules-modes.js"></script>
 <script type="module" src="js/access-roles.js"></script>
 <script type="module" src="js/access-groups.js"></script>
-<script type="module" src="proto-142/js/system-pages.js"></script>
+<script type="module" src="js/system-pages.js"></script>
 <script type="module" src="js/journal.js"></script>
 <script type="module" src="js/found-filter.js"></script>
 <script type="module" src="js/storage.js"></script>
@@ -249,17 +250,17 @@
 <script type="module" src="js/combo.js"></script>
 <script type="module" src="js/device-plan.js"></script>
 <script type="module" src="js/add-wizard.js"></script>
-<script type="module" src="proto-142/js/server-add.js"></script>
+<script type="module" src="js/server-add.js"></script>
 <script type="module" src="js/paint.js"></script>
 <script type="module" src="js/shell.js"></script>
 <script type="module" src="js/bulk-ops.js"></script>
 <script type="module" src="js/assistant.js"></script>
 <script type="module" src="js/queue.js"></script>
-<script type="module" src="proto-142/cards/vms.camera.js"></script>
+<script type="module" src="cards/vms.camera.js"></script>
 <script type="module" src="cards/vms.server.js"></script>
 <script type="module" src="cards/vms.detector.js"></script>
 <script type="module" src="cards/core.domain.js"></script>
-<script type="module" src="proto-142/cards/ipsrv.js"></script>
+<script type="module" src="cards/ipsrv.js"></script>
 <script type="module" src="cards/vms.archive.js"></script>
 <script type="module" src="cards/channel.js"></script>
 <script type="module" src="cards/export.js"></script>

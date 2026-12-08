@@ -724,6 +724,8 @@
         if (Object.values(t.match || {}).some(isRange) && !(ref.ruleFeatures || []).includes("matchRange")) return bad(field, "rule.featureNotDeclared", { feature: "matchRange" });
         // «Вне диапазона» {min, max, outside: true} (с 0.71.0) — по признаку matchOutside
         if (Object.values(t.match || {}).some((v) => isRange(v) && "outside" in v) && !(ref.ruleFeatures || []).includes("matchOutside")) return bad(field, "rule.featureNotDeclared", { feature: "matchOutside" });
+        // «Содержит» {contains: "<фраза>"} (с 0.73.0) — по признаку matchText
+        if (Object.values(t.match || {}).some(isContains) && !(ref.ruleFeatures || []).includes("matchText")) return bad(field, "rule.featureNotDeclared", { feature: "matchText" });
         if (t.source !== "unit") return (ref.ruleTriggers || TRIGGERS).some((k) => k.source === t.source && k.kind === t.kind) ? targetBad(t.target, field) : bad(field, "trigger.notDeclared", { source: t.source });
         const named = t.kinds || [];
         const stray = named.find((k) => !evDesc(k, t.event));
@@ -853,7 +855,7 @@
       const any = r.whenLogic === "any" && r.triggers.length > 1;
       const fits = (tk, e) => e.source === tk.source && e.event === tk.event && covers(tk.target, e.deviceId, trigKinds(tk)) &&
         // Поля нет в событии — не совпало (RuleTrigger.match), как в запуске правил (server.js, fits)
-        Object.entries(tk.match || {}).every(([m, v]) => v === "" || v == null || (isRange(v) ? same(v, (e.match || {})[m]) : (e.match || {})[m] === v));
+        Object.entries(tk.match || {}).every(([m, v]) => v === "" || v == null || ((isRange(v) || isContains(v)) ? same(v, (e.match || {})[m]) : (e.match || {})[m] === v));
       // any: каждое событие примеряется ко всем событиям правила; подошло любое — проверка пройдена, прочие события не лишние
       if (any) {
         const done = [];
@@ -1026,11 +1028,11 @@
         if (via === "event" && r.whenLogic === "any" && r.triggers.length > 1) {
           // any: правило запустило одно событие — по номеру запуска
           const tk = r.triggers[i % r.triggers.length], n = eventDevices(tk, i)[0];
-          ev.push({ source: tk.source, event: tk.event, match: tk.match || {}, deviceId: n ? n.id : null, at: instant(d) });
+          ev.push({ source: tk.source, event: tk.event, match: sampleMatch(tk.match), deviceId: n ? n.id : null, at: instant(d) });
         } else if (via === "event")
           r.triggers.forEach((tk, j) => {
             const n = eventDevices(tk, i)[0];
-            ev.push({ source: tk.source, event: tk.event, match: tk.match || {}, deviceId: n ? n.id : null,
+            ev.push({ source: tk.source, event: tk.event, match: sampleMatch(tk.match), deviceId: n ? n.id : null,
               at: instant(new Date(d.getTime() - (r.triggers.length - 1 - j) * (6 + (i % 5)) * 1000)) });
           });
       }
@@ -1060,7 +1062,17 @@
     // граница включена, любая необязательна; диапазон сравнивают только с числом. С 0.71.0 ключ outside: true — число вне [min, max]
     // (граница — внутри, не «вне»); у диапазона без outside смысл прежний
     const isRange = (v) => !!v && typeof v === "object" && !Array.isArray(v) && ("min" in v || "max" in v || "outside" in v) && Object.keys(v).every((k) => k === "min" || k === "max" || k === "outside");
-    const same = (want, have) => (isRange(want) ? typeof have === "number" && ((want.min == null || have >= want.min) && (want.max == null || have <= want.max)) !== (want.outside === true) : JSON.stringify(have) === JSON.stringify(want));
+    // С 0.73.0 (пробел F266) у строкового поля — {contains: "<фраза>"}: слова — каждое {…} фразы (скобок нет — вся фраза без
+    // крайних пробелов); совпало, когда каждое слово — подстрока значения, заглавные и строчные не различаются; значение не строка — не совпало
+    const isContains = (v) => !!v && typeof v === "object" && !Array.isArray(v) && "contains" in v && Object.keys(v).length === 1;
+    const containsWords = (c) => {
+      const text = typeof c === "string" ? c : "", braces = [...text.matchAll(/\{\s*(.*?)\s*\}/g)];
+      return (braces.length ? braces.map((m) => m[1]) : [text]).map((w) => w.trim()).filter(Boolean);
+    };
+    const same = (want, have) => (isContains(want) ? typeof have === "string" && ((words) => words.length > 0 && words.every((w) => have.toLocaleLowerCase().includes(w.toLocaleLowerCase())))(containsWords(want.contains))
+      : isRange(want) ? typeof have === "number" && ((want.min == null || have >= want.min) && (want.max == null || have <= want.max)) !== (want.outside === true) : JSON.stringify(have) === JSON.stringify(want));
+    // Событие из триггера (пробный запуск без событий): {contains} — значение события, слова через пробел; остальное как есть
+    const sampleMatch = (m) => Object.fromEntries(Object.entries(m || {}).map(([k, v]) => [k, isContains(v) ? containsWords(v.contains).join(" ") : v]));
     // Событие подходит правилу: код события и объект
     const hears = (t, event, id) => t.source === "unit" && t.event === event && covers(t.target, id, trigKinds(t));
 
@@ -1105,7 +1117,7 @@
       return unchecked.length ? { state: "unchecked", reason: [...new Set(unchecked)].join("; ") } : { state: "watching", reason: "" };
     }
 
-    return { fire, retry, retryable, outcome, fillText, hears, isRange, same, issue, undeclared, status, forbidden, domainsOf, crossDomain, eventChecks, rightOf, roleAllows: (id, uid, right) => { const n = devById(uid); return !!n && roleAllows(id, n, right); }, schActive: (id, ms) => schActive(id, wall(ms)), modeNow, modeNext, modeById, modeOffs, stamp: (ms) => stamp(wall(ms)), clock: (ms) => clock(wall(ms)), wall, fromWall };
+    return { fire, retry, retryable, outcome, fillText, hears, isRange, isContains, containsWords, same, issue, undeclared, status, forbidden, domainsOf, crossDomain, eventChecks, rightOf, roleAllows: (id, uid, right) => { const n = devById(uid); return !!n && roleAllows(id, n, right); }, schActive: (id, ms) => schActive(id, wall(ms)), modeNow, modeNext, modeById, modeOffs, stamp: (ms) => stamp(wall(ms)), clock: (ms) => clock(wall(ms)), wall, fromWall };
   }
 
   // world поверх данных в виде набора (api/fixtures/demo.json): db() отдаёт их текущее состояние. Склад объектов

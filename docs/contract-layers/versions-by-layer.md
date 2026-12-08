@@ -82,6 +82,7 @@
 | 0.70.0 | Признаки флагов шага `move`: `moveCheckLicense`, `moveWaitLink`. Механизм: возможности системы | механизм | `Feature` |
 | 0.71.0 | «Вне диапазона»: `outside: true` в диапазоне `match` и признак `matchOutside` в `reference.ruleFeatures`. Только добавление | механизм | `RuleTrigger.match`, `Reference.ruleFeatures` |
 | 0.72.0 | Долгая команда вида: ответ `202 Operation` у `runKindAction`, шаг с `kind` и итогом `result`. Только добавление | механизм | `/kinds/{kind}/actions/{action}`, `OperationItem`, `ActionDescriptor` — описания |
+| 0.73.0 | «Содержит»: `{contains: "<фраза>"}` в `match` у строкового поля и признак `matchText` в `reference.ruleFeatures`. Только добавление | механизм | `RuleTrigger.match`, `Reference.ruleFeatures` |
 
 ## Как дополнять
 
