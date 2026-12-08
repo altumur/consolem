@@ -18,7 +18,7 @@ const check = (page: import("@playwright/test").Page, name: string) =>
   page.getByRole("checkbox", { name: `Отметить «${name}»` }).first();
 
 test("выборка: галочка папки, план с пропущенными, применение и отмена", async ({ page, stand }) => {
-  await check(page, FOLDER).click({ force: true });
+  await check(page, FOLDER).click();
   await expect(page.getByRole("heading", { name: "12 объектов" })).toBeVisible();
   await expect(page.locator("#selBar")).toContainText("Отмечено 12 из 500");
   await page.getByLabel("Имя пользователя").fill("guard");
@@ -59,7 +59,7 @@ test("выборка: открыть объект и вернуться; Ctrl и
 });
 
 test("выборка: «Применить к», видео только одной модели, архив", async ({ page }) => {
-  await check(page, FOLDER).click({ force: true });
+  await check(page, FOLDER).click();
   await page.getByRole("button", { name: "Видео", exact: true }).click();
   await page.getByRole("button", { name: /Править только Dahua IPC-HFW5831/ }).click();
   await expect(page.getByText(/Изменения получат 3 из 12/)).toBeVisible();
@@ -72,7 +72,7 @@ test("выборка: «Применить к», видео только одн�
 });
 
 test("выборка: имена по шаблону, CSV, удаление с числом", async ({ page }) => {
-  await check(page, FOLDER).click({ force: true });
+  await check(page, FOLDER).click();
   const more = page.locator("main").getByRole("button", { name: "Ещё" });
   await more.click();
   await page.getByRole("menuitem", { name: /Переименовать по шаблону/ }).click();
@@ -104,7 +104,7 @@ test("над объектом идёт операция: плана его ка�
   await conn.getByRole("button", { name: "Изменить" }).click();
   await conn.getByLabel("IP-адрес", { exact: true }).fill("10.9.9.9");
   await conn.getByRole("button", { name: "Добавить в план" }).click();
-  await check(page, FOLDER).click({ force: true });
+  await check(page, FOLDER).click();
   await page.getByLabel("Имя пользователя").fill("guard");
   await page.getByRole("button", { name: "Показать план (1)" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Применить (6)" }).click();

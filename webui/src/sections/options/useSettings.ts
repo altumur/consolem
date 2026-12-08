@@ -76,6 +76,9 @@ export function useSave(id?: string) {
   });
   const domainsNow = () => client.getQueryData<Unit[]>(DOMAINS) ?? [];
   return (change: Required<Change>) => {
+    // Второй щелчок приходит раньше, чем переключатель станет занят
+    const busy = client.isMutating({ mutationKey: ["options", id] }) > 0;
+    if (busy && change.setting.control.type === "bool") return;
     const policy = client.getQueryData<AccessPolicy>(POLICY);
     const before = change.values.map(([unit]) => [unit, valueOf(change.setting, unit, policy) ?? null] as const);
     save.mutate(change, {

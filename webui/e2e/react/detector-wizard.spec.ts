@@ -177,7 +177,8 @@ test("мастер на большой системе: камеры читает
   const far = items.at(-1)?.name ?? "";
   await expect(page.getByText(far)).toHaveCount(0);
   await page.getByPlaceholder("Имя, IP, модель, сервер…").fill(far);
-  await page.getByRole("checkbox", { name: far }).first().check();
+  // Стенд просматривает всю систему частями, запрос за запросом: на медленной машине это долго
+  await page.getByRole("checkbox", { name: far }).first().check({ timeout: 45_000 });
   await page.getByPlaceholder("Имя, IP, модель, сервер…").fill("");
   await next(page);
   await expect(page.getByText("1 детектор").first()).toBeVisible();

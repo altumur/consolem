@@ -34,7 +34,8 @@ async function walk(page: Page, url: string, lang: string) {
   let at = "";
   page.on("pageerror", (e) => problems.add(`${at}: ${e.message}`));
   // Firefox кладёт сюда и свои советы, и обрыв шрифта при уходе со страницы
-  const own = /^\[JavaScript (Warning|Error: "downloadable font)/;
+  // Safari так говорит о файле, который страница загрузила заранее и ещё не взяла
+  const own = /^\[JavaScript (Warning|Error: "downloadable font)|was preloaded using link preload but not used/;
   page.on("console", (m) => {
     if (/error|warning/.test(m.type()) && !own.test(m.text())) problems.add(`${at}: ${m.text()}`);
   });

@@ -44,7 +44,7 @@ test("перенос папки: вырезать и вставить", async ({
   await page.getByRole("menuitem", { name: /Вырезать/ }).click();
   await row(page, "Инвентаризация").click({ button: "right" });
   await page.getByRole("menuitem", { name: /Вставить сюда/ }).click();
-  await expect(page.getByText("Перенесено объектов: 1")).toBeVisible();
+  await expect(page.getByText("Папка перемещена в «Инвентаризация»: «Ночной обход»")).toBeVisible();
 });
 
 test("микрофон переносят к другой камере через план", async ({ page, openApp, stand }) => {
