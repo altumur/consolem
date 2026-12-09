@@ -482,3 +482,50 @@ test("событие «содержит»: слова читаемы, правк
   const saved = (await ruleOf(stand.url, "Сирена по двери")) as unknown as { triggers: { match: object }[] };
   expect(saved.triggers[0]?.match).toEqual(match);
 });
+
+test("действие: сменить вид — устройства остаются, у нового их выбирают", async ({ page, openApp, stand }) => {
+  await openApp();
+  await openRules(page);
+  await row(page, "Охрана входа ночью").click();
+  const was = (await ruleOf(stand.url, "Охрана входа ночью"))?.steps[0]?.target?.include;
+  await page.getByLabel("Действие 1: что сделать").selectOption("Поставить на охрану");
+  await page
+    .getByRole("button", { name: /^Добавить…/ })
+    .last()
+    .click();
+  await page.getByLabel("Действие 4: что сделать").selectOption("Ждать");
+  await page.getByLabel("Действие 4: что сделать").selectOption("Снять с охраны");
+  await expect(
+    page.getByRole("group", { name: "Действие 4", exact: true }).getByRole("button", { name: /^Выбрать камеру/ }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Убрать пункт 4" }).click();
+  // Число вне предела остаётся на экране, причина сказана
+  await page.getByLabel("Действие 2: что сделать").selectOption("Ждать");
+  const seconds = page.getByRole("group", { name: "Действие 2", exact: true }).getByRole("spinbutton");
+  await seconds.fill("9999");
+  await expect(page.getByText("«Ждать»: от 1 до 3600 секунд").first()).toBeVisible();
+  await seconds.fill("5");
+  await page.getByRole("button", { name: /^Показать план/ }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Применить/ })
+    .click();
+  await expect(page.getByText("Правило применено")).toBeVisible();
+  expect((await ruleOf(stand.url, "Охрана входа ночью"))?.steps[0]?.target?.include).toEqual(was);
+});
+
+test("«Выключить» не стирает «Только журнал», «Отменить» убирает версию", async ({ page, openApp, stand }) => {
+  const name = "Проверка сирены по понедельникам";
+  await openApp();
+  await openRules(page);
+  const rule = () => ruleOf(stand.url, name);
+  const id = (await rule())?.id ?? "";
+  const versions = async () => (await read<{ items: unknown[] }>(`${stand.url}/rules/${id}/versions`)).items.length;
+  const before = await versions();
+  await row(page, name).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Выключить", exact: true }).click();
+  await expect.poll(rule).toMatchObject({ enabled: false, logOnly: true });
+  await page.getByRole("button", { name: "Отменить" }).last().click();
+  await expect.poll(rule).toMatchObject({ enabled: true, logOnly: true });
+  expect(await versions()).toBe(before);
+});

@@ -88,10 +88,8 @@ export function useScheduleText() {
     return [...byTime].map(([time, n]) => `${daysText(n)} ${time}`).join("; ") || t("rules.sch.noDay");
   };
   const daysText = (n: number[]) => {
-    const [first, last] = [n[0] ?? 1, n.at(-1) ?? 1];
     if (n.length === 7) return t("rules.everyDay");
-    const row = last - first === n.length - 1 && n.length > 2;
-    return row ? `${dow(first)}–${dow(last)}` : n.map(dow).join(", ");
+    return n.join() === "1,2,3,4,5" ? `${dow(1)}–${dow(5)}` : n.map(dow).join(", ");
   };
   const shift = (min: number) =>
     min ? ` ${t("rules.sch.shift", { by: `${min > 0 ? "+" : "−"}${String(Math.abs(min))}` })}` : "";

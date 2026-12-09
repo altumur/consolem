@@ -27,6 +27,11 @@ export function TriggersCard({ content: c, rule, words, error, onChange }: Props
     const both = c.triggers.length === 1 && !c.windowSec && features.includes("whenAny");
     onChange(withTriggers({ ...c, ...(both && { whenLogic: "any" }) }, [...c.triggers, newTrigger(o)]));
   };
+  const remove = (i: number) => {
+    const left = c.triggers.toSpliced(i, 1);
+    // У одного события связки нет
+    onChange(withTriggers(left.length < 2 ? { ...c, whenLogic: "all" } : c, left));
+  };
   return (
     <Card title={t("rules.when")} error={error}>
       {c.triggers.map((x, i) => (
@@ -38,11 +43,7 @@ export function TriggersCard({ content: c, rule, words, error, onChange }: Props
             words={words}
             onChange={(next) => onChange(withTriggers(c, c.triggers.with(i, next)))}
           />
-          <IconButton
-            icon="x"
-            label={t("rules.remove")}
-            onClick={() => onChange(withTriggers(c, c.triggers.toSpliced(i, 1)))}
-          />
+          <IconButton icon="x" label={t("rules.remove")} onClick={() => remove(i)} />
         </div>
       ))}
       <div className="rl-foot">
@@ -70,6 +71,7 @@ export function TriggersCard({ content: c, rule, words, error, onChange }: Props
               label={t("rules.f.window")}
               min={1}
               max={3600}
+              free
               value={c.windowSec}
               onChange={(windowSec) => onChange({ ...c, windowSec })}
             />{" "}

@@ -66,18 +66,35 @@ export function useRoles(): RoleRow[] {
   );
 }
 
-/** Запись на сервер: перечитать задетое, отказ — уведомлением. Вернёт null при отказе. */
+/** Запись на сервер: перечитать задетое, отказ — уведомлением. Вернёт null при отказе. say — свои слова отказа. */
 export function useAct() {
   const client = useQueryClient();
   const problemText = useProblemText();
-  return async <T>(keys: readonly string[], run: () => Promise<T>): Promise<{ value: T } | null> => {
+  return async <T>(
+    keys: readonly string[],
+    run: () => Promise<T>,
+    say?: (e: unknown) => string | undefined,
+  ): Promise<{ value: T } | null> => {
     try {
       return { value: await run() };
     } catch (e) {
-      toast(problemText(e));
+      toast(say?.(e) ?? problemText(e));
       return null;
     } finally {
       await Promise.all(keys.map((key) => client.invalidateQueries({ queryKey: [key] })));
     }
   };
+}
+
+/**
+ * Записи по очереди: следующая читает уже перечитанное. Поле пишется по уходу из него, и щелчок по соседней кнопке
+ * начал бы вторую запись той же версии.
+ */
+export function useInTurn() {
+  const client = useQueryClient();
+  return <T>(run: () => Promise<T>): Promise<T> =>
+    client
+      .getMutationCache()
+      .build(client, { scope: { id: "rules" }, networkMode: "always", mutationFn: run })
+      .execute(undefined);
 }

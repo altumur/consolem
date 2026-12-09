@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
@@ -6,11 +5,13 @@ import { matches } from "../../ui/pages";
 import { newDevice } from "./device";
 import { FileTable, STATES, type Line, type State } from "./FileTable";
 import { FindBox } from "./FindBox";
-import { useAdd } from "./store";
+import { useAdd, useAddKept } from "./store";
 import type { Facts } from "./useFacts";
 import { useOutside } from "./useOutside";
 import { usePush } from "./usePush";
 
+const NONE: ReadonlySet<number> = new Set();
+const ALL: readonly State[] = [];
 const DOT = { ok: "ok", fix: "manual", bad: "bad" } as const;
 
 /** Строки файла: поиск, отбор, «В план». */
@@ -18,10 +19,11 @@ export function FileLines({ lines, facts }: { lines: readonly Line[]; facts: Fac
   const t = useT();
   const push = usePush();
   const server = useAdd((s) => s.server);
-  const [marked, setMarked] = useState<ReadonlySet<number>>(new Set());
-  const [query, setQuery] = useState("");
-  const [only, setOnly] = useState(false);
-  const [hidden, setHidden] = useState<readonly State[]>([]);
+  const file = useAdd((s) => s.file?.n ?? 0);
+  const [marked, setMarked] = useAddKept<ReadonlySet<number>>(`file${file}.marked`, NONE);
+  const [query, setQuery] = useAddKept(`file${file}.q`, "");
+  const [only, setOnly] = useAddKept(`file${file}.only`, false);
+  const [hidden, setHidden] = useAddKept<readonly State[]>(`file${file}.hidden`, ALL);
   const { box, open, setOpen } = useOutside();
   const can = (l: Line) => l.state !== "bad" && !l.planned && !l.added;
   const picked = lines.filter((l) => can(l) && marked.has(l.n));

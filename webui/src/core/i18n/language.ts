@@ -12,15 +12,20 @@ function saved(): string | null {
   }
 }
 /** Язык: ?lang= страницы, затем выбор прошлого раза, затем русский. */
-const language = createStore<{ code: string }>(() => {
+/** news — язык сменили, уведомление о нём ещё не показано */
+const language = createStore<{ code: string; news: boolean }>(() => {
   const { code } = findLanguage(new URLSearchParams(location.search).get("lang") ?? saved());
   apiStatus.setState({ lang: code });
-  return { code };
+  return { code, news: false };
 });
 export const useLanguage = () => useStore(language, (s) => s.code);
+export const useLanguageNews = () => useStore(language, (s) => s.news);
+export const languageNewsShown = () => {
+  language.setState({ news: false });
+};
 
 export function setLanguage(code: string) {
-  language.setState({ code });
+  language.setState({ code, news: true });
   apiStatus.setState({ lang: code });
   try {
     localStorage.setItem(KEY, code);

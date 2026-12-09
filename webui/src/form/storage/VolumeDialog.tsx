@@ -41,6 +41,8 @@ export function VolumeDialog({ archive, onClose }: { archive: Unit; onClose: () 
         step: Math.max(0, ...steps.map((s) => s.step)) + 1,
         op: "createUnits",
         item: { uid: archive.uid, createUnit: { kind, parentId: archive.uid, name, properties: { ...properties } } },
+        // План построен по этой версии хранилища: чужая правка за это время — 412, как в старой
+        version: archive.version,
         label: t("stor.new.row", { name }),
         result: [words.about(place, properties), properties["attachExisting"] && t("arc.volumes.withRecords")]
           .filter(Boolean)

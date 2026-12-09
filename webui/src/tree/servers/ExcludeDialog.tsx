@@ -9,7 +9,7 @@ import { toast } from "../../ui/toasts";
 import { clearSelection } from "../selection";
 import { lossOf } from "./loss";
 import { showSessionClosed } from "./session";
-import { placeAfterExclude, useServerMove } from "./useServerMove";
+import { useServerMove } from "./useServerMove";
 
 /** Исключить серверы из домена: что пропадёт и что останется. */
 export function ExcludeDialog({ servers, onClose }: { servers: readonly Unit[]; onClose: () => void }) {
@@ -35,8 +35,8 @@ export function ExcludeDialog({ servers, onClose }: { servers: readonly Unit[]; 
       return;
     }
     const { place, go } = nav.getState();
-    const node = first && place.node === first.uid ? placeAfterExclude(first) : undefined;
-    if (node) go({ ...place, node, tab: "gen" });
+    // Карточка остаётся на сервере: он теперь нераспределённый
+    if (first && place.node === first.uid) go({ ...place, tab: "gen" });
   };
   return (
     <Confirm

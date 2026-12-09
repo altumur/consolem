@@ -3,6 +3,7 @@ import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { useDeviceWords, type Devices } from "../deviceMap";
 import { useReference } from "../queries";
+import { folderPath } from "../targetWords";
 import type { RuleWords } from "../words";
 import type { PickRowData } from "./PickRow";
 import type { Pick } from "./usePick";
@@ -31,6 +32,7 @@ export function usePickRows({ map, pick, kinds, words, single, isOpen }: Args) {
   const { kind } = useDeviceWords(map);
   const allowed = useReference()?.ruleTargets.areas ?? [];
   const fits = new Set(kinds);
+  const folders = new Map(map.folders.map((f) => [f.uid, f]));
 
   const area = (
     code: "domain" | "server" | "folder",
@@ -101,7 +103,7 @@ export function usePickRows({ map, pick, kinds, words, single, isOpen }: Args) {
       const head = domainRow(d);
       if (!head.open) return [head];
       const servers = `srvs:${d.uid}`;
-      const folders = `fols:${d.uid}`;
+      const all = `fols:${d.uid}`;
       return [
         head,
         { key: servers, level: 2, label: t("rules.target.servers"), open: isOpen(servers) },
@@ -110,8 +112,8 @@ export function usePickRows({ map, pick, kinds, words, single, isOpen }: Args) {
               isServer ? serverRow(s, 3) : area("server", s, { key: `server:${s.uid}`, level: 3 }, shortServer(s.name)),
             )
           : []),
-        { key: folders, level: 2, label: t("rules.target.folders"), open: isOpen(folders) },
-        ...(isOpen(folders) ? folderRows(rootFolders(d), 3) : []),
+        { key: all, level: 2, label: t("rules.target.folders"), open: isOpen(all) },
+        ...(isOpen(all) ? folderRows(rootFolders(d), 3) : []),
       ];
     });
 
@@ -192,9 +194,16 @@ export function usePickRows({ map, pick, kinds, words, single, isOpen }: Args) {
               ),
             ),
           ...map.folders
-            .filter((f) => f.domainId === d.uid && hit(f.name, t("rules.target.word.folder")))
+            .filter(
+              (f) => f.domainId === d.uid && hit(f.name, folderPath(f.uid, folders), t("rules.target.word.folder")),
+            )
             .map((f) =>
-              area("folder", f, { key: `fol:${f.uid}`, level: 1 }, t("rules.target.folder", { name: f.name })),
+              area(
+                "folder",
+                f,
+                { key: `fol:${f.uid}`, level: 1 },
+                t("rules.target.folder", { name: folderPath(f.uid, folders) }),
+              ),
             ),
         ]);
   return { areas, devices, foundAreas };

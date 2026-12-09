@@ -4,7 +4,6 @@ import { toggleFavorite, useFavorites } from "../core/favorites";
 import { useT } from "../core/i18n/I18n";
 import { inFolders, isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
-import { groupPlace } from "../core/units/group";
 import { useNames } from "../form/RefField";
 import type { MenuEntry } from "../ui/Menu";
 import { toast } from "../ui/toasts";
@@ -12,9 +11,9 @@ import { bulk } from "./bulk/draft";
 import { menuGroups, menuItem } from "./menuItems";
 import type { NodeRow } from "./rows";
 import { clearSelection, showSelection, useSelection } from "./selection";
-import { canAddServers, openAddServers } from "./servers/openAddServers";
 import { isAllocated } from "./servers/useServerMove";
-import { useLinkItems, useUnitMenu } from "./useUnitMenu";
+import { useGroupMenu } from "./useGroupMenu";
+import { useUnitMenu } from "./useUnitMenu";
 import { openTask } from "./unitTasks";
 import { useTreeView } from "./useTree";
 
@@ -25,20 +24,12 @@ export function useRowMenu() {
   const marked = useSelection((s) => s.ids);
   const client = useQueryClient();
   const unitMenu = useUnitMenu();
-  const links = useLinkItems();
+  const groupMenu = useGroupMenu();
   const star = useStarMarked();
 
   return ({ node, unit: whole }: Pick<NodeRow, "node"> & { unit?: Unit }): MenuEntry[] => {
     const { id, name, kind, unit, parentId } = node;
-    if (node.group) {
-      const place = groupPlace(id);
-      if (!place) return [];
-      const add = place.group === "unalloc" && canAddServers(system);
-      return menuGroups(
-        links(id),
-        add ? [menuItem("servers", t("addto.serversMenu"), () => openAddServers(place.ownerId), { icon: "plus" })] : [],
-      );
-    }
+    if (node.group) return groupMenu(id);
     if (marked.size > 1 && marked.has(id)) {
       const ids = [...marked];
       const n = ids.length;

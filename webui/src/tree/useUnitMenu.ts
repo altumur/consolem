@@ -36,7 +36,7 @@ import type { MenuEntry } from "../ui/Menu";
 import { toast } from "../ui/toasts";
 import { unitsQuery } from "../core/units/lists";
 import { canAddFolder } from "./contents/NewFolderRow";
-import { isHand } from "./handKinds";
+import { isAcsUnit, isDevicePart, isHand } from "./handKinds";
 import { menuGroups, menuItem } from "./menuItems";
 import { movesToCamera } from "./moveToCamera";
 import { useCutPaste } from "./cutPaste";
@@ -78,6 +78,21 @@ export function useLinkItems() {
   ];
 }
 
+/** «Свернуть всё внутри»: есть у строки, которую можно раскрыть. */
+export function useCollapseItem() {
+  const t = useT();
+  return (id: string): MenuEntry[] => {
+    const { rows, fold } = tasks.getState();
+    const row = rows.find((r) => r.type === "node" && r.node.id === id && r.expandable);
+    if (!row) return [];
+    return [
+      menuItem("collapse", t("tree.menu.collapse"), () => {
+        for (const r of [row, ...rowsInside(rows, row)]) if (r.type === "node" && r.open) fold(r, false);
+      }),
+    ];
+  };
+}
+
 /** Меню объекта: правый щелчок, «⋮» строки и «Ещё» карточки. */
 export function useUnitMenu() {
   const t = useT();
@@ -89,6 +104,7 @@ export function useUnitMenu() {
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
   const linkItems = useLinkItems();
+  const collapseItem = useCollapseItem();
   const opened = useOpened();
   const { slice } = useTreeView();
   const clip = useCutPaste();
@@ -230,16 +246,6 @@ export function useUnitMenu() {
       ]);
     }
 
-    const { rows, fold } = tasks.getState();
-    const row = rows.find((r) => r.type === "node" && r.node.id === id && r.expandable);
-    const collapse = row
-      ? [
-          menuItem("collapse", t("tree.menu.collapse"), () => {
-            for (const r of [row, ...rowsInside(rows, row)]) if (r.type === "node" && r.open) fold(r, false);
-          }),
-        ]
-      : [];
-
     const devices = free ? null : archive && domainId ? { domainId } : placeFor(system, { uid: id, kind, domainId });
     const services = serviceKinds(system).length > 0;
     const acsKinds = system.can("createUnits") && hasAbility(system, "acfa", "create");
@@ -318,7 +324,7 @@ export function useUnitMenu() {
       ...(camera && takesDetectors(system, kind) ? [addDetectors] : []),
     ];
 
-    const above = rows.find((r) => r.type === "node" && r.node.id === target.parentId);
+    const above = tasks.getState().rows.find((r) => r.type === "node" && r.node.id === target.parentId);
     const parentKind =
       target.parentId === null
         ? undefined
@@ -409,7 +415,7 @@ export function useUnitMenu() {
           ]
         : []),
       ...(canDeleteDomain(system, kind) ? [remove(t("domain.delete"))] : []),
-      ...(canDelete(system, kind)
+      ...(canDelete(system, kind) && !(isDevicePart(kind) && !isAcsUnit(parentKind ?? ""))
         ? [
             remove(
               t(
@@ -425,6 +431,6 @@ export function useUnitMenu() {
           ]
         : []),
     ];
-    return menuGroups(links, collapse, add, edit, del);
+    return menuGroups(links, collapseItem(id), add, edit, del);
   };
 }

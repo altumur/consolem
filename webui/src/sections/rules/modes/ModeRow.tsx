@@ -56,7 +56,10 @@ export function ModeRow({ mode: m, now, fresh }: Props) {
             aria-label={t("rules.mode.name")}
             defaultValue={m.name}
             disabled={!can("putModes") || pending}
-            onBlur={(e) => rename(e.target.value)}
+            onBlur={(e) => {
+              if (!e.target.value.trim()) e.target.value = m.name;
+              else rename(e.target.value);
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter") e.currentTarget.blur();
             }}

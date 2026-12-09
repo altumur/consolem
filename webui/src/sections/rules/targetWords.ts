@@ -10,6 +10,7 @@ export type TargetUse = "when" | "then";
 interface Brief {
   name: string;
   kind: string;
+  parentId: string | null;
 }
 const AREAS = ["domain", "server", "folder"] as const;
 type AreaCode = (typeof AREAS)[number];
@@ -20,6 +21,13 @@ const shortServer = (name: string) => name.replace(/^(Сервер|Server)\s*[�
 /** Несколько целей: области, набор или исключения. */
 export const isGroup = (x: RuleTarget) =>
   x.exclude.length > 0 || x.include.length + x.gone.length > 1 || x.include.some((i) => i.area !== undefined);
+
+/** «Офис / Входная группа» */
+export function folderPath(uid: string, units: ReadonlyMap<string, Pick<Brief, "name" | "parentId">>): string {
+  const unit = units.get(uid);
+  if (!unit) return uid;
+  return unit.parentId && units.has(unit.parentId) ? `${folderPath(unit.parentId, units)} / ${unit.name}` : unit.name;
+}
 
 /** Цели словами: «2 камеры: Вход, Склад», «папка «Склад» (6 камер)». */
 export function useTargetWords(units: ReadonlyMap<string, Brief>, slots: readonly Slot[]) {
@@ -40,8 +48,9 @@ export function useTargetWords(units: ReadonlyMap<string, Brief>, slots: readonl
 
   /** Имя области; области больше нет — null */
   const areaName = (uid: string, area: string) => {
-    const name = units.get(uid)?.name;
-    return name === undefined ? null : area === "server" ? shortServer(name) : name;
+    const unit = units.get(uid);
+    if (!unit) return null;
+    return area === "server" ? shortServer(unit.name) : area === "folder" ? folderPath(uid, units) : unit.name;
   };
   const area = (code: string, uid: string) => {
     const name = areaName(uid, code);

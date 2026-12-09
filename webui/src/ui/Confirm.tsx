@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useT } from "../core/i18n/I18n";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
@@ -20,6 +20,8 @@ interface Props {
   countText?: string;
   /** Красным под текстом: чем это грозит */
   warn?: string | undefined;
+  /** Куда встаёт фокус, если не на кнопку действия */
+  focus?: RefObject<HTMLElement | null>;
   onConfirm: () => void;
   onClose: () => void;
   children: ReactNode;
@@ -47,7 +49,7 @@ export function Confirm(props: Props) {
           {title}
         </>
       }
-      focus={asker !== undefined ? cancel : count !== undefined ? input : ok}
+      focus={props.focus ?? (asker !== undefined ? cancel : count !== undefined ? input : ok)}
       {...(asker === undefined && { onEnter: go })}
       onClose={onClose}
       foot={

@@ -16,7 +16,7 @@ import { PopoverFoot } from "./PopoverFoot";
 import { useSettled, type Ordering } from "./useOrder";
 
 /** Камеры заказа. У живого кадра камера одна — та, из которой открыли экспорт. */
-export function Cameras({ ordering, onLeave }: { ordering: Ordering; onLeave?: (() => void) | undefined }) {
+export function Cameras({ ordering }: { ordering: Ordering }) {
   const t = useT();
   const go = useNav((s) => s.go);
   const { order, set, units, detectors, grant, errorsAt, reference } = ordering;
@@ -59,7 +59,6 @@ export function Cameras({ ordering, onLeave }: { ordering: Ordering; onLeave?: (
                 type="button"
                 className="lk exp-cam-name"
                 onClick={() => {
-                  onLeave?.();
                   go({ app: "hw", node: uid, tab: "gen" }, { link: true });
                 }}
               >

@@ -78,9 +78,12 @@ export function useRecording(unit: Unit) {
     archive: (id: string) => byId.get(id),
     archiveName: (id: string) => byId.get(id)?.name ?? lost.get(id) ?? id,
     spec: specOf,
-    /** Куда ещё можно писать; main — только то, что бывает основным */
+    /** Куда ещё можно писать (закрытые для записи не в счёт); main — только то, что бывает основным */
     choices: (main: boolean) =>
-      reach.filter((a) => context.modes(a.uid).some((m) => !main || m !== "backup")).map((a) => a.uid),
+      reach
+        .filter((a) => a.properties["admits"] !== false)
+        .filter((a) => context.modes(a.uid).some((m) => !main || m !== "backup"))
+        .map((a) => a.uid),
     schedules: schedules.data?.filter((s) => !s.owner) ?? [],
     /** Лицензии на репликацию заняты: новой не включить */
     noLicense:

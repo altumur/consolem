@@ -89,6 +89,8 @@ export function actionOptions(kinds: Kinds): ActionOption[] {
     if (!known) continue;
     o.labels = [{ key: `rules.step.${o.id}`, text: o.id }];
     o.group = { key: `rules.stepg.${known.group}`, text: known.group };
+    // «Выключить камеру» у датчика и детектора — другая команда
+    if (known.group === "camera") o.kinds = o.kinds.filter((k) => kinds.get(k)?.implements?.includes("vms.camera/1"));
   }
   return [...found.values()];
 }
@@ -135,12 +137,23 @@ export const newTrigger = (o: EventOption): RuleTrigger => ({
   target: null,
   match: {},
 });
-/** Команда нового шага: у правила по событию — над устройством события, если команда ему подходит. */
+/** Команда нового шага. Запись в правиле по событию — сразу над устройством события, остальным устройство выбирают. */
 export function newUnitStep(o: ActionOption, triggers: readonly RuleTrigger[], kinds: Kinds): UnitStep {
+  const start = { type: "unitAction", action: o.id } as const;
+  if (o.id !== FIRST.action)
+    return { ...start, target: null, params: { ...(STEPS[o.id]?.start ?? defaults(kinds, o.id)) } };
   const fits = triggers.some((t) => t.kinds?.some((k) => o.kinds.includes(k)));
-  const params = o.id === FIRST.action ? recordParams(triggers, kinds) : { ...STEPS[o.id]?.start };
-  return { type: "unitAction", action: o.id, target: fits ? FROM_EVENT : null, params };
+  return { ...start, target: fits ? FROM_EVENT : null, params: recordParams(triggers, kinds) };
 }
+/** Значения, с которыми команду объявила система. */
+const defaults = (kinds: Kinds, id: string) =>
+  Object.fromEntries(
+    actionFields(kinds, id, undefined, {}).fields.flatMap(([name, p]) => {
+      // Видеостена — сразу первый монитор: его и показывает список
+      const value = name === "monitorId" ? p.enum?.[0] : p.default;
+      return value === undefined || p.readOnly || (STEPS[id] && name !== "monitorId") ? [] : [[name, value]];
+    }),
+  );
 /** Пока идёт событие; событие без конца — десять минут. */
 function recordParams(triggers: readonly RuleTrigger[], kinds: Kinds): Record<string, unknown> {
   const events = eventOptions(kinds);

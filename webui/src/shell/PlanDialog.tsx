@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useState } from "react";
 import type { Operation, Unit } from "../core/api/gen/contract.schemas";
+import { ApiError } from "../core/api/problem";
 import { checkPlan, createApply, makePlan, shrinkTo, type Plan, type UnitPlan } from "../core/draft/apply";
 import { cardUids, drafts, type DraftStep } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
@@ -10,7 +11,7 @@ import { isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
 import { nodePlace } from "../core/nav/usualTab";
-import { busyOf, queue, type JobRow } from "../core/ops/queue";
+import { busyOf, queue, showRefused, type JobRow } from "../core/ops/queue";
 import { unitKey, unitQuery } from "../core/units/queries";
 import { useSizeText } from "../form/storage/size";
 import { closeApplied } from "../form/openEdits";
@@ -79,9 +80,7 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
   const steps = plan?.steps ?? [];
   const clash = units.some((u) => u.rows.some((r) => r.theirs));
   // Строка, которую изменили не здесь, ждёт решения в черновике
-  const sent = units
-    .map(({ unit, rows }) => ({ unit, rows: rows.filter((r) => !r.theirs) }))
-    .filter((u) => u.rows.length);
+  const sent = ownRows(units);
   const less = sent.filter((u) => shrinkTo(u) !== null);
   // С чужими правками выбирают по свойствам: считаем их, а не строки карточки
   const split = new Set(units.filter((u) => !u.rows.some((r) => r.theirs)).map((u) => u.unit.uid));
@@ -93,31 +92,32 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
   const name = unit?.name ?? "";
   const objects = new Set([...units.map((u) => u.unit.uid), ...steps.map((s) => s.owner)]).size;
 
-  const submit = async () => {
-    if (isBusy(sent.map((u) => u.unit.uid))) {
-      toast(t("note.busy"));
-      return;
-    }
-    setBusy(true);
+  const jobTitle = uid === undefined ? t("plan.objects", { n: objects }) : t("plan.named", { name });
+  const rowsOf = (items: UnitPlan[], more: DraftStep[]): JobRow[] => {
+    const stepOf = (of: string, n: number) =>
+      uid === undefined ? t("plan.step", { name: of, n }) : t("plan.step", { name, n: ready });
+    return [
+      ...items.flatMap((u, item) =>
+        Array.from({ length: size(u) }, () => ({
+          uid: u.unit.uid,
+          name: u.unit.name,
+          step: stepOf(u.unit.name, size(u)),
+          item,
+        })),
+      ),
+      ...more.map((s, i) => ({ uid: s.item.uid, name: s.label, step: stepOf(s.label, 1), item: items.length + i })),
+    ];
+  };
+  /** Отправить; again — заголовок повтора. Отказ всей операции — отчёт с «Повторить»; false — план устарел. */
+  const send = async (what: Left, again?: string): Promise<boolean> => {
+    const refused: Left[] = [];
     const show = (op: Operation, items: UnitPlan[], more: DraftStep[]) => {
-      const stepOf = (of: string, n: number) =>
-        uid === undefined ? t("plan.step", { name: of, n }) : t("plan.step", { name, n: ready });
-      const rows: JobRow[] = [
-        ...items.flatMap((u, item) =>
-          Array.from({ length: size(u) }, () => ({
-            uid: u.unit.uid,
-            name: u.unit.name,
-            step: stepOf(u.unit.name, size(u)),
-            item,
-          })),
-        ),
-        ...more.map((s, i) => ({ uid: s.item.uid, name: s.label, step: stepOf(s.label, 1), item: items.length + i })),
-      ];
       onClose();
-      return job.run(uid === undefined ? t("plan.objects", { n: objects }) : t("plan.named", { name }), op, rows);
+      return job.run(again ?? jobTitle, op, rowsOf(items, more));
     };
     try {
-      const out = await applyWithPage(() => createApply(client, system, show)({ units: sent, steps }));
+      const apply = createApply(client, system, show, (left) => refused.push(left));
+      const out = await applyWithPage(() => apply(what));
       const n = count(out.ok) - steps.length + out.steps.filter((s) => s.state === "ok").length;
       const [first] = out.failed;
       if (uid !== undefined && !first) closeApplied(uid);
@@ -131,15 +131,42 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
             .filter(Boolean)
             .join(". "),
         );
-      onClose();
-    } catch (e) {
-      toast(problemText(e));
-      setBusy(false);
-      // Объект изменился, пока смотрели план: показать план заново
-      void prepared.refetch();
+    } catch (error) {
+      const [left] = refused;
+      const stale = error instanceof ApiError && error.problem?.code === "VERSION_MISMATCH";
+      if (!left || (stale && again === undefined)) {
+        toast(problemText(error));
+        return false;
+      }
+      showRefused(jobTitle, rowsOf(left.units, left.steps), {
+        error,
+        again: async (named) => {
+          const uids = new Set(left.units.map((u) => u.unit.uid));
+          const own = Object.values(drafts.getState().drafts).filter((d) => uids.has(d.base.uid));
+          const fresh = await makePlan(client, own, left.steps);
+          return send({ units: ownRows(fresh.units), steps: left.steps }, named);
+        },
+      });
     }
+    onClose();
+    return true;
+  };
+  const submit = async () => {
+    if (isBusy(sent.map((u) => u.unit.uid))) {
+      toast(t("note.busy"));
+      return;
+    }
+    setBusy(true);
+    if (await send({ units: sent, steps })) return;
+    // Объект изменился, пока смотрели план: показать план заново
+    setBusy(false);
+    void prepared.refetch();
   };
 
+  const settle = async () => {
+    const { data } = await prepared.refetch();
+    if (data?.refused === null && !data.plan.units.length && !data.plan.steps.length) onClose();
+  };
   const byStepsOnly = [...new Set(steps.map((s) => s.owner))]
     .filter((id) => !units.some((u) => u.unit.uid === id))
     .flatMap((id) => client.getQueryData<Unit>(unitKey(id)) ?? [])
@@ -182,7 +209,7 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
               onClose();
               go(nodePlace(place, id), { link: true });
             }}
-            onSettle={() => void prepared.refetch()}
+            onSettle={() => void settle()}
           />
           {unit && <ServerOff unit={unit} />}
           <p className="sub" style={{ marginBlock: "10px 0" }}>
@@ -191,7 +218,7 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
                 ? "plan.noUndo"
                 : uid === undefined
                   ? "plan.noteAll"
-                  : "plan.note",
+                  : ((unit && cardFor(system, unit, CARDS)?.planFoot) ?? "plan.note"),
             )}
           </p>
           {[...(prepared.data?.notes ?? [])].map((note) => (
@@ -225,6 +252,10 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
   );
 }
 
+type Left = Pick<Plan, "units" | "steps">;
+/** Правки без строк, которые ждут решения. */
+const ownRows = (units: readonly UnitPlan[]): UnitPlan[] =>
+  units.map(({ unit, rows }) => ({ unit, rows: rows.filter((r) => !r.theirs) })).filter((u) => u.rows.length);
 const NO_PLAN: Plan = { units: [], gone: [], steps: [] };
 /** Правки карточки: её объекта и того, что внутри него. */
 function draftsOf(uid: string | undefined) {

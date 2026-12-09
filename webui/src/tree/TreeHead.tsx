@@ -8,6 +8,7 @@ import { Icon } from "../ui/Icon";
 import { StatusChoice } from "./StatusChoice";
 import { collapseAll, setFolders } from "./treeState";
 import { useSliceCounts } from "./useSliceCounts";
+import { useSliceGo } from "./useSliceGo";
 import type { useTreeView } from "./useTree";
 
 const SLICE_LABEL: Record<KnownSlice, MessageKey> = {
@@ -33,6 +34,7 @@ export function TreeHead({ tree: { slice, group, groups, folders, view }, onColl
   const count = useSliceCounts(slice, group);
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
+  const goSlice = useSliceGo();
   const label = (id: SliceId) =>
     isKnown(id) ? t(SLICE_LABEL[id]) : text(layouts.find((l) => `lay:${l.id}` === id)?.label);
   const button = (id: SliceId) => {
@@ -45,10 +47,7 @@ export function TreeHead({ tree: { slice, group, groups, folders, view }, onColl
         aria-pressed={id === slice}
         title={hint || undefined}
         onClick={() => {
-          const { app, node, tab } = place;
-          // Вкладку, которую задаёт срез, в другой срез не переносим
-          const keep = tab && id !== "arch" && slice !== "arch" && !(slice === "det" && tab === "det");
-          go({ app, slice: id, ...(node && { node }), ...(keep && { tab }) });
+          if (id !== slice) void goSlice(id);
         }}
       >
         <span>{label(id)}</span>

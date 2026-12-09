@@ -36,7 +36,7 @@ export function ScenarioForm({ domainId, fresh, row, name, kinds, onChange, onSa
   const number = (label: string, value: number, max: number, set: (n: number) => void) => (
     <div>
       <label>{label}</label>
-      <NumberInput label={label} value={value} min={1} max={max} onChange={set} />
+      <NumberInput label={label} value={value} min={1} max={max} free onChange={set} />
     </div>
   );
   return (

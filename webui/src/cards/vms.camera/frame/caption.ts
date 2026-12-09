@@ -3,6 +3,8 @@ import { clamp, HEIGHT, WIDTH, type Point } from "../../../form/frame/geometry";
 
 /** Надпись, как её хранит сервер (overlayTexts): чего нет — по умолчанию из схемы. */
 export type Caption = Readonly<Record<string, unknown>>;
+const isCaption = (v: unknown): v is Caption => typeof v === "object" && v !== null;
+export const captionsOf = (value: unknown): Caption[] => (Array.isArray(value) ? value.filter(isCaption) : []);
 /** Надпись, какой её видно. */
 export interface Look {
   text: string;

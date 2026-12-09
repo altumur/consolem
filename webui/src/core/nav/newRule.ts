@@ -16,7 +16,7 @@ export interface RuleSeed {
 }
 const NOTES: Record<string, MessageKey> = {
   motion: "rules.seed.trigger",
-  "io.input": "rules.seed.trigger",
+  "io.input": "rules.seed.input",
   output: "rules.seed.action",
 };
 export const newRule = createStore<{ seed: RuleSeed | null }>(() => ({ seed: null }));

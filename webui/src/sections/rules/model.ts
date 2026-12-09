@@ -38,7 +38,9 @@ export const isEmptyTarget = (t: RuleTarget | null | undefined) =>
 export type RuleMode = "off" | "watch" | "work";
 export const modeOf = (r: Pick<Rule, "enabled" | "logOnly">): RuleMode =>
   !r.enabled ? "off" : r.logOnly ? "watch" : "work";
-export const modeSet = (mode: RuleMode) => ({ enabled: mode !== "off", logOnly: mode === "watch" });
+/** «Выключить» не трогает «Только журнал»: после включения правило прежнее. */
+export const modeSet = (mode: RuleMode): { enabled: boolean; logOnly?: boolean } =>
+  mode === "off" ? { enabled: false } : { enabled: true, logOnly: mode === "watch" };
 
 /** Окно сбора событий нужно, только когда ждут все события, а их больше одного. */
 export function withTriggers(c: RuleContent, triggers: RuleTrigger[]): RuleContent {

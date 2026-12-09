@@ -16,7 +16,7 @@ test("камера, «Просмотр»: область кадра — в за�
   await page.mouse.move(box.x + 300, box.y + 200, { steps: 4 });
   await page.mouse.up();
   await go.click();
-  const order = page.getByRole("dialog");
+  const order = page.getByRole("main");
   await expect(order).toContainText("живое видео · область кадра «Главный вход»");
   await expect(order).toContainText("Область кадра выделена");
 });

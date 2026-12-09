@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { inFolders } from "../../core/kinds/abilities";
@@ -12,8 +12,11 @@ import { GeoFields } from "../../form/map/GeoFields";
 import type { Entry } from "../../form/schema";
 import { useSchemaSections } from "../../form/schemaSections";
 import { useDrafts } from "../../core/draft/drafts";
+import { foldersOf } from "../../tree/movedUnits";
 import { FoldersSection } from "../../tree/FoldersSection";
+import type { FolderName } from "../../tree/useAllFolders";
 import { Connection } from "./Connection";
+import { FolderAsk } from "./FolderAsk";
 import { keepReplacement } from "./replacement";
 import { ModeLine } from "./ModeLine";
 import type { Parts, TabProps } from "./parts";
@@ -95,7 +98,7 @@ export function GenTab({ unit, schema, parts }: TabProps) {
     items.push({
       id: "folders",
       title: t("cam.folders"),
-      body: <FoldersSection unit={unit} note={cameras.length > 0 && <CameraFolders unit={unit} cameras={cameras} />} />,
+      body: cameras.length ? <RecorderFolders unit={unit} cameras={cameras} /> : <FoldersSection unit={unit} />,
     });
   return (
     <>
@@ -105,11 +108,27 @@ export function GenTab({ unit, schema, parts }: TabProps) {
   );
 }
 
+interface CamerasProps {
+  unit: Unit;
+  cameras: readonly Unit[];
+}
+/** Папки регистратора с камерами: консоль спросит, какие камеры стоят там же. */
+function RecorderFolders({ unit, cameras }: CamerasProps) {
+  const [folder, setFolder] = useState<FolderName | null>(null);
+  return (
+    <>
+      <FoldersSection unit={unit} note={<CameraFolders unit={unit} cameras={cameras} />} onAdd={setFolder} />
+      {folder && <FolderAsk unit={unit} cameras={cameras} folder={folder} onClose={() => setFolder(null)} />}
+    </>
+  );
+}
+
 /** Камеры не берут папку регистратора. */
-function CameraFolders({ unit, cameras }: { unit: Unit; cameras: readonly Unit[] }) {
+function CameraFolders({ unit, cameras }: CamerasProps) {
   const t = useT();
   const go = useNav((s) => s.go);
-  const none = cameras.filter((c) => !c.folders?.length).length;
+  const drafts = useDrafts((s) => s.drafts);
+  const none = cameras.filter((c) => !foldersOf(c, drafts[c.uid]).length).length;
   return (
     <p className="sub">
       {t("ips.folders.note")} {none > 0 && t("ips.folders.none", { n: none, total: cameras.length })}{" "}

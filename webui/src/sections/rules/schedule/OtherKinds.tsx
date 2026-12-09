@@ -42,6 +42,7 @@ export function CycleEditor({ schedule, now, onChange }: EditorProps) {
               label={t("rules.sch.cycleLength")}
               min={1}
               max={CYCLE_MAX}
+              clamp
               value={cycle.length}
               onChange={(n) => set(resizeCycle(cycle, n))}
             />

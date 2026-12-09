@@ -41,6 +41,7 @@ export function EscalateFields({ step, onChange }: { step: RuleEscalate; onChang
                 label={t("rules.esc.waitMin")}
                 min={1}
                 max={120}
+                free
                 value={level.waitMin}
                 onChange={(waitMin) => set(levels.with(i, { ...level, waitMin }))}
               />{" "}

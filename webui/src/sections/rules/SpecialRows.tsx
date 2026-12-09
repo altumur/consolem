@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import type { Schedule, ScheduleWrite } from "../../core/api/gen/contract.schemas";
-import { usePending } from "../../core/deletion/deletion";
+import { useDeletions, usePending } from "../../core/deletion/deletion";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { wallDate } from "../../core/zone";
@@ -113,6 +113,7 @@ export function useSpecial(q: string) {
 export function SpecialRows({ found, q }: { found: ReturnType<typeof useSpecial>; q: string }) {
   const t = useT();
   const { schedules, groups, modes } = useLists();
+  const deletions = useDeletions();
   const last = useView((s) => s.schedule);
   const first = schedules.find((s) => s.id === last) ?? schedules[0];
   const label = (text: string) => <Marked text={text} q={q} />;
@@ -131,7 +132,7 @@ export function SpecialRows({ found, q }: { found: ReturnType<typeof useSpecial>
           page={{ type: "modes" }}
           icon={<Icon name="clock" size={18} />}
           label={label(t("rules.modes"))}
-          count={modes.length}
+          count={modes.filter((m) => !deletions.some((d) => d.ids.includes(m.id))).length}
         />
       )}
       {found.branch && (

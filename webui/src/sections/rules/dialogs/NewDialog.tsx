@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 import { useT } from "../../../core/i18n/I18n";
 import { referenceQuery } from "../../../core/kinds/queries";
+import { unitQuery } from "../../../core/units/queries";
 import { nav, useNav } from "../../../core/nav/nav";
 import { Button } from "../../../ui/Button";
 import { Confirm } from "../../../ui/Confirm";
@@ -43,16 +44,29 @@ function NewDialog({ onCancel }: { onCancel: () => void }) {
   const all = useTemplates().filter((x) => x.start === start);
   const has = (x: { name: string; sub: string }) => `${x.name} ${x.sub}`.toLowerCase().includes(q.trim().toLowerCase());
   const shown = all.filter(has);
+  const { data: object } = useQuery({
+    ...unitQuery(seed?.unit ?? ""),
+    enabled: !!seed?.unit && !seed.unit.includes(","),
+  });
+  // Событие — только правилу по событию; действие с реле — любому
+  const fits = seed !== null && (start === seed.start || seed.from === "output");
   const create = () => {
     hide();
     askDraft(() => {
       stop();
       view.setState((s) => ({ newRun: s.newRun + 1 }));
-      // Событие объекта годится только правилу с тем же запуском
-      const unit = seed && (template || start === seed.start) ? seed.unit : undefined;
+      const unit = seed && (template || fits) ? seed.unit : undefined;
       open({ type: "new", start, from: template || (unit ? seed?.from : "") || "", ...(unit && { unit }) });
     });
   };
+  // Действие реле называет и выход, как строка действия в правиле
+  const channel = object?.properties["channel"];
+  const seedName = [
+    object?.name ?? "",
+    seed?.from === "output" && typeof channel === "number" && t("rules.rest.output", { n: channel }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const templateName = all.find((x) => x.id === template)?.name ?? t("rules.new.blank");
   const isLast = step === "template";
   return (
@@ -81,7 +95,9 @@ function NewDialog({ onCancel }: { onCancel: () => void }) {
     >
       <section className="cp-col">
         <div className="cp-scroll wz-scroll">
-          {seed?.note && <div className="nt">{t(seed.note)}</div>}
+          {seed?.note && (
+            <div className="nt">{t(fits || template ? seed.note : "rules.seed.noEvent", { name: seedName })}</div>
+          )}
           {isLast ? (
             <>
               {all.length >= FIND_FROM && (

@@ -22,8 +22,14 @@ const LEGEND = [
   ["tl-m", "view.legend.mark"],
 ] as const;
 
+interface Props {
+  unit: Unit;
+  player: Player;
+  timeline: Timeline;
+  onHelp: () => void;
+}
 /** Шкала времени с управлением над ней. */
-export function TimelinePanel({ unit, player, timeline }: { unit: Unit; player: Player; timeline: Timeline }) {
+export function TimelinePanel({ unit, player, timeline, onHelp }: Props) {
   const t = useT();
   const problemText = useProblemText();
   const { can } = useSystem();
@@ -68,7 +74,7 @@ export function TimelinePanel({ unit, player, timeline }: { unit: Unit; player: 
           ))}
         </span>
       </div>
-      <TimelineBar player={player} timeline={timeline} />
+      <TimelineBar player={player} timeline={timeline} onHelp={onHelp} />
       {read.hasNextPage && (
         <button type="button" className="lk" onClick={() => void read.fetchNextPage()}>
           {t("view.more")}

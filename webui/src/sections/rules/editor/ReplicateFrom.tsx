@@ -20,6 +20,7 @@ interface Props {
   onAdd: (step: RuleStep) => void;
 }
 const DEPTH = 600;
+const DAY = 86_400_000;
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
 
@@ -117,7 +118,11 @@ export function ReplicateFrom({ step, words, onChange, onAdd }: Props) {
           on={held}
           labelId={`${id}held`}
           onChange={() =>
-            set(held ? { heldOnly: undefined, depthSec: undefined } : { heldOnly: true, depthSec: DEPTH })
+            set(
+              held
+                ? { heldOnly: undefined, depthSec: undefined }
+                : { heldOnly: true, ...(!p["from"] && !p["to"] && { depthSec: DEPTH }) },
+            )
           }
         />
       </div>
@@ -128,7 +133,9 @@ export function ReplicateFrom({ step, words, onChange, onAdd }: Props) {
             {radio("w", !byPeriod, t("rules.hc.oldest"), () =>
               set({ from: undefined, to: undefined, depthSec: DEPTH }),
             )}
-            {radio("w", byPeriod, t("rules.hc.period"), () => set({ depthSec: undefined }))}
+            {radio("w", byPeriod, t("rules.hc.period"), () =>
+              set({ depthSec: undefined, from: new Date(Date.now() - DAY).toISOString() }),
+            )}
           </div>
         </div>
       ) : (

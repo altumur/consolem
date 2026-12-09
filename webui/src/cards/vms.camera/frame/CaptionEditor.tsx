@@ -9,7 +9,7 @@ import type { FieldSchema } from "../../../form/schema";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { CopyButton } from "../copy/CopyDialog";
-import { fits, inFrame, look, sizeOf, type Caption, type Look } from "./caption";
+import { captionsOf, fits, inFrame, look, sizeOf, type Caption, type Look } from "./caption";
 import { CaptionForm } from "./CaptionForm";
 import { CaptionInput } from "./CaptionInput";
 import { CaptionShapes } from "./CaptionShapes";
@@ -21,8 +21,6 @@ import { arrowStep, type Point } from "../../../form/frame/geometry";
 const PATH = ["properties", "overlayTexts"];
 const COPIED = ["overlay"] as const;
 const NEW_COLOR = "#000000";
-const isCaption = (v: unknown): v is Caption => typeof v === "object" && v !== null;
-export const captionsOf = (value: unknown): Caption[] => (Array.isArray(value) ? value.filter(isCaption) : []);
 
 type Busy = { what: "add" } | { what: "type" } | { what: "drag"; from: Point; was: Point } | null;
 
