@@ -46,6 +46,8 @@ export interface ProfileCard {
   /** Единственную вкладку тоже показать */
   oneTab?: true;
   Card: ComponentType<{ unit: Unit; tab: string }>;
+  /** «Все параметры», если не обычная форма по схеме */
+  AllCard?: ComponentType<{ unit: Unit; tab: string; onBack: () => void }>;
   /** Кнопки в шапке объекта */
   HeadActions?: ComponentType<{ unit: Unit }>;
   /** Свои пункты меню объекта */

@@ -97,3 +97,65 @@ test("камера, «Видео»: «Поток в просмотре» — и�
     .click();
   await expect(main(page).getByRole("radiogroup", { name: "Поток в просмотре" })).toContainText("Проверка 1");
 });
+
+test("камера, «Обмен с камерой»: в правке пустое поле драйвера показывает умолчание «10»", async ({
+  page,
+  openApp,
+}) => {
+  await openApp(`#node=${CAMERA}&tab=gen`);
+  const block = main(page).getByRole("region", { name: "Обмен с камерой" });
+  await block.getByRole("button", { name: "Изменить", exact: true }).click();
+  const timeout = block.getByRole("spinbutton", { name: /^Тайм-аут/ }).first();
+  await expect(timeout).toHaveValue("10");
+  // Стёртое поле не заполняется снова, пока его правят
+  await timeout.fill("");
+  await expect(timeout).toHaveValue("");
+  await timeout.fill("12");
+  await block.getByRole("button", { name: "Добавить в план" }).click();
+  await expect(page.locator("#cardFoot")).toContainText("Обмен с камерой: Тайм-аут");
+});
+
+test("детектор, «Все параметры»: свойства этого детектора, имя и вид только для просмотра", async ({
+  page,
+  openApp,
+}) => {
+  await openApp(`#node=${DETECTOR}`);
+  await main(page).getByRole("button", { name: "Все параметры", exact: true }).first().click();
+  await expect(main(page)).toContainText("Здесь свойства этого детектора по его схеме.");
+  await expect(main(page)).toContainText(/Свойства детектора «Движение»: \d+ из \d+\./);
+  await expect(main(page)).toContainText("Имя меняют в настройке");
+  await expect(main(page)).toContainText("Вид детектора меняют в настройке");
+  await expect(main(page).getByRole("textbox", { name: "Имя" }).first()).toBeDisabled();
+  await main(page).getByRole("button", { name: "Вернуться к настройке" }).click();
+  await more(page, "Все параметры");
+  await expect(main(page)).toContainText(/Свойства детектора «Движение»/);
+  await main(page).getByRole("button", { name: "Вернуться к настройке" }).click();
+});
+
+test("детектор: правка имени не меняет «Детектор работает с этими настройками»", async ({ page, openApp }) => {
+  await openApp(`#node=${DETECTOR}`);
+  await main(page).getByRole("textbox", { name: "Имя", exact: true }).last().fill("Проверка 1");
+  await expect(page.locator("#cardFoot")).toContainText("Не применено: 1 изменение — Имя");
+  await expect(main(page).getByText("Детектор работает с этими настройками")).toBeVisible();
+});
+
+test("камера, надпись: цвет, который уже выбран, правки не даёт", async ({ page, openApp }) => {
+  await openApp(`#node=${CAMERA}&tab=vid`);
+  const block = main(page).getByRole("region", { name: "Наложение текста" });
+  await block.locator(".ot-name").first().click();
+  await block.getByRole("radio", { name: "Белый" }).click();
+  await expect(page.getByText(/^Не применено/)).toHaveCount(0);
+  await block.getByRole("radio", { name: "Жёлтый" }).click();
+  await expect(page.locator("#cardFoot")).toContainText("Надписи на кадре");
+});
+
+test("камера, «Архив»: другое хранилище — состояние записи и порядок списка прежние", async ({ page, openApp }) => {
+  await openApp(`#node=${CAMERA}&tab=rec`);
+  const block = main(page).getByRole("region", { name: "Хранилища и запись" });
+  await block.getByRole("button", { name: "Изменить", exact: true }).click();
+  const storage = block.getByRole("combobox", { name: "Хранилище" }).first();
+  const before = await storage.locator("option").allTextContents();
+  await storage.selectOption({ label: "Сетевое хранилище — Склад ЗИП · сетевое" });
+  await expect(storage.locator("option")).toHaveText(before);
+  await expect(block).toContainText("запись: ждёт · На сервере нет места");
+});

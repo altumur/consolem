@@ -35,7 +35,10 @@ export function UnitField({
   hint,
   unitAfter,
   keepRange,
+  defaults,
 }: {
+  /** Пустое поле показывает значение по умолчанию из схемы, как параметры драйвера в старой */
+  defaults?: boolean | undefined;
   /** Число вне пределов схемы в черновик не идёт: ошибка под полем, прежнее значение остаётся */
   keepRange?: boolean;
   /** Подсказка под полем */
@@ -73,7 +76,7 @@ export function UnitField({
   const bound = schema["x-bound-to"];
   const value = shown(unit, draft, path);
   // Число и текст без значения остаются пустыми: умолчание вернулось бы в поле, которое стирают
-  const byDefault = path.length > 2 || typeof schema.default === "boolean" || schema.enum !== undefined;
+  const byDefault = defaults || path.length > 2 || typeof schema.default === "boolean" || schema.enum !== undefined;
   return (
     <Field
       name={name}

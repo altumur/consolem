@@ -76,15 +76,13 @@ export function rowsOf(props: Props, unit: Pick<Unit, "properties" | "status">):
       ...pickSettings(props, OWN),
       main: true,
       readOnly: false,
-      now:
-        props["archiveId"] === unit.properties["archiveId"]
-          ? ({
-              state: observed["recordState"],
-              reason: observed["recordReason"],
-              replicaLagSec: observed["replicaLagSec"],
-              depthDays: observed["depthDays"] ?? unit.properties["depthDays"],
-            } as RecordState)
-          : {},
+      // Состояние записи камеры — до «Применить» то же, что сейчас, и при другом хранилище, как в старой
+      now: {
+        state: observed["recordState"],
+        reason: observed["recordReason"],
+        replicaLagSec: observed["replicaLagSec"],
+        depthDays: observed["depthDays"] ?? unit.properties["depthDays"],
+      } as RecordState,
     });
   for (const x of [...writable(props), ...server.filter((s) => s["readOnly"] === true)])
     rows.push({

@@ -30,6 +30,7 @@ export const detectorCard: ProfileCard = {
     return field === "file" ? { label: { text: t("det.nn.filterFile") } } : {};
   },
   Card: lazyPart(async () => (await import("./DetectorCard")).DetectorCard),
+  AllCard: lazyPart(async () => (await import("./DetectorAll")).DetectorAllCard),
 };
 
 type Lines = NonNullable<ProfileCard["planLines"]>;
