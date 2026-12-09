@@ -56,8 +56,8 @@ test("форма по схеме: расписание выбирают по и�
   const { items } = (await (await fetch(`${stand.url}/units?kind=test.unknown`)).json()) as { items: Unit[] };
   const uid = items[0]?.uid ?? "";
   await openApp(`#node=${uid}&form=all`);
-  const extra = page.getByRole("button", { name: "Дополнительно" });
-  if (await extra.count()) await extra.click();
+  // Поле — на вкладке «Дополнительно»
+  await page.getByRole("button", { name: "Дополнительно" }).click();
   await page.getByLabel("Расписание").selectOption("Ночь");
   await page.getByRole("button", { name: "Показать план (1)" }).click();
   const plan = page.getByRole("dialog");
