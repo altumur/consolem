@@ -99,7 +99,9 @@ export function useRunAction(unit: Unit, words?: { done: string; failed: (reason
       if ("result" in answer) {
         const schema = asFields(action.result);
         // «done: да» без слов в схеме — то же, что «выполнено»
-        const said = Object.entries(answer.result).filter(([key, v]) => v !== true || schema.properties?.[key]);
+        const said = Object.entries(answer.result).filter(
+          ([key, v]) => v !== true || schema.properties?.[key]?.["x-label"],
+        );
         const parts = said.map(([key, v]) => {
           const field = schema.properties?.[key] ?? {};
           return `${fieldText.label(key, field)}: ${valueText(field, v)}`;

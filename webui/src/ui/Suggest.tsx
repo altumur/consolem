@@ -13,7 +13,12 @@ export function Suggest({ id, className, value, options, onChange }: Props) {
   return (
     <Autocomplete.Root items={options} value={value} onValueChange={onChange} openOnInputClick limit={200}>
       <div className="combo">
-        <Autocomplete.Input id={id} className={className} autoComplete="off" />
+        <Autocomplete.Input
+          id={id}
+          className={className}
+          autoComplete="off"
+          onFocus={(e) => e.currentTarget.select()}
+        />
         <span className="combo-chev">
           <ButtonChevron />
         </span>

@@ -59,14 +59,14 @@ export function RolePage({ role }: { role: AccessRole }) {
       [was?.global, was?.name, was?.comment, was?.supervision],
       [role.global, role.name, role.comment, role.supervision],
     ),
-    defs: !equal(was?.kindAccess, role.kindAccess),
-    groups: !equal(was?.folderAccess, role.folderAccess),
-    objects: !equal(was?.objectAccess, role.objectAccess),
+    defs: !was || !equal(was.kindAccess, role.kindAccess),
+    groups: !equal(was?.folderAccess ?? {}, role.folderAccess),
+    objects: !equal(was?.objectAccess ?? {}, role.objectAccess),
   };
   const given = (s: typeof state) => Object.fromEntries(holders(s, role.id).map((u) => [u.id, roleEnd(s, u, role.id)]));
   const membersEdited = !equal(given(server), given(state));
   const exceptions = (useExceptions() ?? []).filter(
-    (x) => role.objectAccess[x.id] && (!domain || !x.domain || x.domain === domain),
+    (x) => !unr && role.objectAccess[x.id] && (!domain || !x.domain || x.domain === domain),
   ).length;
   const mark = (
     <span className="acc-mod" title={t("access.draftMark")}>
@@ -134,7 +134,7 @@ export function RolePage({ role }: { role: AccessRole }) {
               >
                 {i > 0 && <span className="acc-pill-n">{i}</span>}
                 {t(label)}
-                {id === "objects" && exceptions > 0 && (
+                {id === "objects" && (
                   <>
                     {" "}
                     <span className="acc-tabcnt">{exceptions}</span>
