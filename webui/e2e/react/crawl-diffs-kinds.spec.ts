@@ -138,3 +138,14 @@ test("ACFA: путь над карточкой — «Без папки», ког
   await expect(path).toContainText("Периметр — все площадки");
   await expect(path).not.toContainText("Без папки");
 });
+
+test("пульт по ссылке: «Папки» и группа «Службы» со службами серверов, как в старой", async ({ page, openApp }) => {
+  await openApp(`#node=${KEYPAD}&tab=gen`);
+  const tree = page.getByRole("tree");
+  await expect(tree.getByRole("treeitem", { name: /Пульт — пост охраны 1/ })).toBeVisible();
+  await expect(tree.getByRole("treeitem", { name: /Шлюз вызывных панелей — проходная/ })).toBeVisible();
+  await expect(tree.getByRole("treeitem", { name: /^Службы/ }).first()).toHaveAttribute("aria-expanded", "true");
+  const path = page.getByRole("navigation", { name: "Путь к объекту" });
+  await path.getByText("Домен 1", { exact: true }).click();
+  await expect(page.getByRole("main").locator(".tabs .tab.on")).toHaveText("Папки");
+});

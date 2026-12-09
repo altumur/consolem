@@ -13,6 +13,8 @@ type OwnGroup = "nofolder" | "unalloc" | "svcs" | "norec" | "asnet" | "asbare";
 export type GroupNames = Record<OwnGroup | "unlinked", string>;
 export const groupId = (group: string, domainId: string) => `${group}:${domainId}`;
 export const UNLINKED = "unlinked:";
+// Объекты сервера, которые показывает срез «Детекторы», а не группа «Службы»
+const SERVER_DETECTORS = new Set(["recognizer.ext", "tracker.global"]);
 
 // Что срез показывает: x-ui-category.view видов; срез без строки показывает всё
 const VIEWS = new Map<SliceId, readonly string[]>([
@@ -84,9 +86,10 @@ export function treeShape(
     return own.some((c) => views.includes(c.view));
   }
 
-  function ownGroup(id: OwnGroup, domain: TreeNode, units: ListUnitsParams): Section {
+  function ownGroup(id: OwnGroup, domain: TreeNode, units: ListUnitsParams, underServers?: string): Section {
     const node = groupNode(groupId(id, domain.id), id, names[id], domain.id);
-    return { group: node, ref: { layout, id: node.id, units: { domainId: domain.id, ...units } } };
+    const ref = { layout, id: node.id, units: { domainId: domain.id, ...units } };
+    return { group: node, ref: underServers ? { ...ref, underServers } : ref };
   }
 
   /** Срез «Хранилища»: сетевые — одной строкой сверху, серверы без хранилищ — одной строкой снизу. */
@@ -174,10 +177,21 @@ export function treeShape(
         // Срез «Детекторы»: камеры без папки — прямо под доменом
         if (detectors) return [main, { ref: free.ref }];
         const services = kindsOfView("sys").filter((kind) => kinds.get(kind)?.parents.includes(null));
+        // Службы на серверах (пульты, шлюзы, динамик сервера) — в той же группе, как в старой; распознаватели — у детекторов
+        const onServers = [...kinds.values()]
+          .filter(
+            (k) =>
+              k.parents.includes("server") &&
+              !SERVER_DETECTORS.has(k.kind) &&
+              !["vms.archive/1", "vms.server/1", "vms.volume/1"].some((p) => k.implements?.includes(p)),
+          )
+          .map((k) => k.kind);
         return [
           main,
           ...(fill && !fill.inside.has(groupId("nofolder", node.id)) ? [] : [free]),
-          ...(slice === "all" && services.length ? [ownGroup("svcs", node, { kind: services.join(",") })] : []),
+          ...(slice === "all" && services.length
+            ? [ownGroup("svcs", node, { kind: services.join(",") }, onServers.join(",") || undefined)]
+            : []),
         ];
       }
       if (isDomain(node) && from === "archives") return archiveSections(node);

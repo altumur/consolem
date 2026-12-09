@@ -38,17 +38,64 @@ export interface BranchRef {
   id: string | null;
   /** Группа, которой на сервере нет: её объекты — отбором GET /units */
   units?: ListUnitsParams;
+  /** После отбора units — ещё объекты этих видов прямо под каждым сервером домена units.domainId («Службы», как в старой) */
+  underServers?: string;
 }
 export const branchKey = (layout: string, id: string | null) => ["tree", layout, id] as const;
 const BRANCH_PAGE = 200;
 
 /** Страница ветки. */
-export async function readBranch({ layout, id, units }: BranchRef, cursor: string | null): Promise<GetTreeChildren200> {
+export async function readBranch(
+  { layout, id, units, underServers }: BranchRef,
+  cursor: string | null,
+): Promise<GetTreeChildren200> {
+  if (underServers && units) return readWithServers(units, underServers, cursor);
   const page = { limit: BRANCH_PAGE, ...(cursor !== null && { cursor }) };
   if (!units) return getTreeChildren({ layout, ...page, ...(id !== null && { parentId: id }) });
   const { items, nextCursor, unavailable } = await listUnits({ ...units, ...page });
   return { items: items.map(unitNode), ...(nextCursor && { nextCursor }), ...(unavailable && { unavailable }) };
 }
+
+/** Отбор units страницами, потом — объекты видов kind под каждым сервером домена. Курсор {at, c}: at < 0 — ещё отбор. */
+async function readWithServers(
+  units: ListUnitsParams,
+  kind: string,
+  cursor: string | null,
+): Promise<GetTreeChildren200> {
+  const at = cursor === null ? { at: -1, c: null } : (JSON.parse(cursor) as { at: number; c: string | null });
+  if (at.at < 0) {
+    const { items, nextCursor, unavailable } = await listUnits({
+      ...units,
+      limit: BRANCH_PAGE,
+      ...(at.c !== null && { cursor: at.c }),
+    });
+    if (nextCursor || items.length >= BRANCH_PAGE)
+      return {
+        items: items.map(unitNode),
+        nextCursor: JSON.stringify(nextCursor ? { at: -1, c: nextCursor } : { at: 0, c: null }),
+        ...(unavailable && { unavailable }),
+      };
+    // Отбор кончился, место на странице есть: сразу службы серверов
+    const rest = await readWithServers(units, kind, JSON.stringify({ at: 0, c: null }));
+    return { ...rest, items: [...items.map(unitNode), ...rest.items], ...(unavailable && { unavailable }) };
+  }
+  const servers = await allPages((page) =>
+    listUnits({ implements: "vms.server/1", ...(units.domainId && { domainId: units.domainId }), ...page }),
+  );
+  // Серверы пачками, пока страница не наберётся, как в старой
+  const items: TreeNode[] = [];
+  let end = at.at;
+  while (end < servers.length && items.length < BRANCH_PAGE) {
+    const part = servers.slice(end, end + SERVERS_PER_PAGE);
+    const lists = await Promise.all(
+      part.map(({ uid }) => allPages((page) => listUnits({ parentId: uid, kind, limit: BRANCH_PAGE, ...page }))),
+    );
+    items.push(...lists.flat().map(unitNode));
+    end += part.length;
+  }
+  return { items, ...(end < servers.length && { nextCursor: JSON.stringify({ at: end, c: null }) }) };
+}
+const SERVERS_PER_PAGE = 20;
 
 /** Ветка страницами. Пустая страница с живым nextCursor законна: читаем дальше. */
 export const branchQuery = (ref: BranchRef) =>

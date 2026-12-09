@@ -55,15 +55,17 @@ export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
           .catch(() => null);
         const shape = treeShape(system, at.slice, at.group, NO_NAMES);
         // Объект лежит в нескольких папках: раскрыты все
-        const chains = (path?.items[0]?.chains ?? []).filter(
-          (chain) =>
-            chain.length > 0 &&
-            isLaidOut(system, chain, layout) &&
-            chain.every((step, i) => {
-              const parent = chain[i - 1];
-              return shape.shows(stepNode(step, true), parent ? stepNode(parent, true) : null);
-            }),
-        );
+        const chains = (path?.items[0]?.chains ?? [])
+          .map((c) => asService(system, c, at.slice, layout))
+          .filter(
+            (chain) =>
+              chain.length > 0 &&
+              isLaidOut(system, chain, layout) &&
+              chain.every((step, i) => {
+                const parent = chain[i - 1];
+                return shape.shows(stepNode(step, true), parent ? stepNode(parent, true) : null);
+              }),
+          );
         if (!chains.length) continue;
         const { open, pins } = waysTo(system, chains, layout);
         setOpen(`${at.slice}|${at.group}`, [...open, ...(server !== null ? [server] : [])], true);
@@ -147,12 +149,29 @@ function waysTo(system: System, chains: readonly TreePathStep[][], layout: strin
   return { open, pins };
 }
 
+/** Служба на сервере (пульт, шлюз, динамик сервера): в «Папках» среза «Оборудование» она в группе «Службы» домена. */
+function asService(system: System, chain: TreePathStep[], slice: SliceId, layout: string): TreePathStep[] {
+  const [domain, server, unit] = chain;
+  if (slice !== "all" || layout !== "folders" || chain.length !== 3 || !domain || !server || !unit) return chain;
+  return isOf(system, server.kind, "vms.server/1") && isServerService(system, unit.kind) ? [domain, unit] : chain;
+}
+const isServerService = ({ kinds }: System, kind: string) => {
+  const k = kinds.get(kind);
+  return (
+    k?.parents.includes("server") === true &&
+    !["recognizer.ext", "tracker.global"].includes(kind) &&
+    !["vms.archive/1", "vms.server/1", "vms.volume/1"].some((p) => k.implements?.includes(p))
+  );
+};
+
 /** Группа консоли, в которой стоит объект прямо под доменом. */
-export function ownGroupOf({ kinds }: System, step: TreePathStep, layout: string) {
-  const kind = kinds.get(step.kind);
+export function ownGroupOf(system: System, step: TreePathStep, layout: string) {
+  const kind = system.kinds.get(step.kind);
   const has = (profile: string) => kind?.implements?.includes(profile) === true;
   if (layout === "folders" && !has("core.folder/1"))
-    return kind?.["x-ui-category"]?.some((c) => c.view === "sys") ? "svcs" : "nofolder";
+    return kind?.["x-ui-category"]?.some((c) => c.view === "sys") || isServerService(system, step.kind)
+      ? "svcs"
+      : "nofolder";
   if (layout === "servers" && !has("vms.server/1") && !has("vms.archive/1")) return "norec";
   return null;
 }
