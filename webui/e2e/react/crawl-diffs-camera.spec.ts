@@ -243,7 +243,10 @@ test("встроенное хранилище: подсказки «Постоя
   await main(page).getByLabel("Какие кадры забирать").selectOption({ label: "1 кадр в 240 с" });
   await expect(page.getByText("Прореживание кадров: 1 кадр в 240 с", { exact: true })).toBeVisible();
   await expect(main(page)).toContainText("Сервер забирает 1 опорный кадр в 4 минуты.");
-  await expect(main(page).locator(".er-gaps td").first()).toHaveText(/^\d\d\.\d\d, \d\d:\d\d–\d\d:\d\d$/);
+  // Пропуск через полночь — с датой и в конце, как в старой: «09.12, 23:39–10.12, 00:07»
+  await expect(main(page).locator(".er-gaps td").first()).toHaveText(
+    /^\d\d\.\d\d, \d\d:\d\d–(\d\d\.\d\d, )?\d\d:\d\d$/,
+  );
   await expect(main(page).locator(".er-st").first()).toHaveText(/^(работает|выключено)$/);
 });
 
