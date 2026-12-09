@@ -54,6 +54,8 @@ export interface ProfileCard {
   planNames?: Readonly<Record<string, MessageKey>>;
   /** Все «да» и «нет» в плане — «вкл» и «выкл» */
   planOnOff?: true;
+  /** Карточка — форма по схеме с дополнениями: в плане «да» и «нет», как у формы */
+  planYesNo?: true;
   /** То же, когда хватает текста */
   planWords?: Readonly<Record<string, (value: unknown, t: ReturnType<typeof useT>) => string>>;
   /** Свойство → его строки плана: несколько, одна или ни одной. Свойства нет в ответе — обычная строка */

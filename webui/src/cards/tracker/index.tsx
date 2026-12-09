@@ -133,4 +133,5 @@ export const trackerCard: ProfileCard = {
   for: "kind:tracker.global",
   tabs: () => [{ id: "gen", label: "card.main" }],
   Card: TrackerCard,
+  planYesNo: true,
 };

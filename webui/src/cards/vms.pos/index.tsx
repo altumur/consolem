@@ -4,7 +4,7 @@ import type { ProfileCard } from "../../core/kinds/card";
 import { useNames } from "../../form/RefField";
 import { useUnitSchema } from "../../form/useUnitSchema";
 import { asOverlays } from "./area";
-import { fieldText, withLabels } from "./labels";
+import { planText, withLabels } from "./labels";
 import { asWords } from "./receiptText";
 import { lazyPart } from "../../ui/lazyPart";
 
@@ -59,6 +59,7 @@ export const posCard: ProfileCard = {
   planValues: { overlays: PlanOverlays, words: PlanWords },
   planWords: { overlayFontHeight: (v) => (typeof v === "number" ? `${Math.round(v * 100)} %` : "—") },
   planNames: {
+    ip: "pos.address",
     overlays: "pos.plan.overlays",
     overlayFont: "pos.plan.font",
     overlayFontSize: "pos.plan.fontSize",
@@ -68,5 +69,5 @@ export const posCard: ProfileCard = {
     overlayBg: "pos.plan.bg",
     overlayBgTransparency: "pos.plan.bgClear",
   },
-  planText: ([, name = ""]) => fieldText(name),
+  planText: ([, name = ""], kind) => planText(name, kind?.schema),
 };

@@ -134,7 +134,11 @@ export function Field(props: FieldProps) {
                 type="checkbox"
                 checked={on.includes(x)}
                 onChange={() => {
-                  onChange(on.includes(x) ? on.filter((v) => v !== x) : [...on, x]);
+                  // Отмеченные — в порядке схемы, как в старой
+                  const all = items.enum ?? [];
+                  const rank = (v: unknown) => (all.includes(v as never) ? all.indexOf(v as never) : all.length);
+                  const next = on.includes(x) ? on.filter((v) => v !== x) : [...on, x];
+                  onChange(next.toSorted((a, b) => rank(a) - rank(b)));
                 }}
               />{" "}
               {fieldText.value(items, x)}

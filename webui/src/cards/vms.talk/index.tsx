@@ -6,7 +6,6 @@ import type { PlanValueProps, ProfileCard } from "../../core/kinds/card";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { unitQuery } from "../../core/units/queries";
 import { MoveField } from "../../form/MoveField";
-import { RangeNote } from "../../form/RangeNote";
 import { UnitCard } from "../../form/UnitCard";
 import { useUnitSchema } from "../../form/useUnitSchema";
 import { AudioFiles } from "./AudioFiles";
@@ -32,7 +31,9 @@ function SpeakerCard({ unit }: { unit: Unit }) {
         title={t("spk.title")}
         fields={fields}
         labels={{ channel: t("periph.number") }}
-        hints={{ volume: <RangeNote unit={unit} schema={schema} name="volume" /> }}
+        filled={["volume"]}
+        // Профиль: нет поля — громкость 100
+        absent={{ volume: 100 }}
       >
         <MoveField unit={unit} />
         <SpeakerTest unit={unit} />
