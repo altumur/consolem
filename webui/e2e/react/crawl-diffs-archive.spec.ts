@@ -88,3 +88,13 @@ test("сетевое хранилище: ссылка на домен откры
   await note.getByRole("button").click();
   await expect(page.getByRole("main").locator(".tab.on").first()).toHaveText(/Общие/);
 });
+
+test("камеры хранилища: отметки строк — общая выборка дерева, как в старой", async ({ page, openApp }) => {
+  await openApp(`#node=${LOCAL}&tab=cams`);
+  const boxes = page.getByRole("main").locator("table tbody input[type=checkbox]");
+  await boxes.nth(0).check();
+  await boxes.nth(1).check();
+  await expect(page.locator(".cr-sel")).toHaveText("Выборка (2)");
+  await page.locator(".cr-sel").click();
+  await expect(boxes.nth(0)).toBeHidden();
+});

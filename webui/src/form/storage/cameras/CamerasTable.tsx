@@ -6,6 +6,7 @@ import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
 import { useNav } from "../../../core/nav/nav";
 import { Facets } from "../../../tree/contents/Facets";
+import { useMark, useSelection } from "../../../tree/selection";
 import { filterItems, type Filter as Facet } from "../../../tree/contents/items";
 import { Button } from "../../../ui/Button";
 import { matches } from "../../../ui/pages";
@@ -50,7 +51,10 @@ export function CamerasTable({ place, targets, found, bar }: Props) {
   const [q, setQ] = useKept("lan.q", "", owner);
   const table = useCameraTable(place, targets, q);
   const [sort, setSort] = useKept<{ by: Sort; desc: boolean }>("lan.sort", { by: "name", desc: false }, owner);
-  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
+  // Камеры системы отмечаются в общей выборке, как в дереве; найденного в сети в дереве нет — его отметки свои
+  const mark = useMark();
+  const marked = useSelection((s) => s.ids);
+  const [netChecked, setNetChecked] = useState<ReadonlySet<string>>(new Set());
   const onServer = targets.length > 1 || targets[0] !== place.uid;
   const days = (id: string) => Number(table.archive(id)?.properties["retentionDays"] ?? 0);
   const foundLines = table.lines.filter((line) => {
@@ -77,9 +81,15 @@ export function CamerasTable({ place, targets, found, bar }: Props) {
   const rules = useRulesOf(pages.rows.flatMap((r) => ("line" in r ? r.line.unit : [])));
   const free = (r: Row) => "line" in r || !!found?.canPut(r.candidate);
   const ids = (list: readonly Row[]) => list.filter(free).map((r) => r.id);
+  const inNet = new Set(found?.list.map((c) => c.id));
+  const checked = { has: (id: string) => (inNet.has(id) ? netChecked.has(id) : marked.has(id)) };
   const check = (uids: readonly string[], on: boolean) => {
-    const rest = [...checked].filter((id) => !uids.includes(id));
-    setChecked(new Set(on ? [...rest, ...uids] : rest));
+    const nets = uids.filter((id) => inNet.has(id));
+    const units = uids.filter((id) => !inNet.has(id));
+    if (units.length) mark(units, on);
+    if (!nets.length) return;
+    const rest = [...netChecked].filter((id) => !nets.includes(id));
+    setNetChecked(new Set(on ? [...rest, ...nets] : rest));
   };
   const checkOf = (uids: readonly string[]) => ({
     checked: uids.length > 0 && uids.every((id) => checked.has(id)),
@@ -87,15 +97,17 @@ export function CamerasTable({ place, targets, found, bar }: Props) {
   });
   const pick = (value: Filter) => {
     setFilter(value);
+    setNetChecked(new Set());
     pages.setPage(1);
   };
   const search = (text: string) => {
     setQ(text);
+    setNetChecked(new Set());
     pages.setPage(1);
   };
   const narrow = (value: Facet) => {
     setFacet(value);
-    setChecked(new Set());
+    setNetChecked(new Set());
     pages.setPage(1);
   };
   const count = (value: Filter) => {
@@ -144,7 +156,7 @@ export function CamerasTable({ place, targets, found, bar }: Props) {
           <Button
             small
             onClick={() => {
-              setChecked(new Set());
+              setNetChecked(new Set());
               found.again();
             }}
           >
