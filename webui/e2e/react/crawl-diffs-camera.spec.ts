@@ -304,3 +304,18 @@ test("камера, «Архив»: другое хранилище — сост
   await expect(storage.locator("option")).toHaveText(before);
   await expect(block).toContainText("запись: ждёт · На сервере нет места");
 });
+
+test("«Периферия», «Отметить в дереве» с одной строкой: вкладка камеры, у хранилища её нет — первая, «Репликация», как в старой", async ({
+  page,
+  openApp,
+}) => {
+  await openApp(`#node=${CAMERA}&tab=io`);
+  await main(page).getByRole("button", { name: "Изменить", exact: true }).first().click();
+  await main(page)
+    .getByRole("checkbox", { name: /Встроенное хранилище/ })
+    .first()
+    .check();
+  await main(page).getByRole("button", { name: "Отметить в дереве" }).click();
+  await expect(main(page).locator(".tabs .tab")).toHaveText(["Репликация", "Хранилище"]);
+  await expect(main(page).locator(".tabs .tab.on")).toHaveText("Репликация");
+});
