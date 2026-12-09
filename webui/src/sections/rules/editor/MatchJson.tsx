@@ -23,7 +23,7 @@ export function MatchJson({ label, match, hidden, onChange }: Props) {
       <summary>{label}</summary>
       <input
         type="text"
-        aria-label={label}
+        aria-label={t("rules.matchJsonAria")}
         className={typed !== null ? "bad" : undefined}
         title={typed !== null ? t("field.json") : undefined}
         placeholder={EXAMPLE}

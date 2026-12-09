@@ -8,7 +8,7 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { actionFields, eventOf, systemKey, type EventOption } from "./catalog";
 import { isUnitStep, type SystemStep, type UnitStep } from "./model";
 import { useReference } from "./queries";
-import { isUntil, STEPS } from "./stepTable";
+import { isUntil, relayState, STEPS } from "./stepTable";
 
 type Values = Readonly<Record<string, unknown>>;
 export type Action = UnitStep | SystemStep;
@@ -134,7 +134,10 @@ export function useStepWords({ events, unit, role, rule }: Names) {
       case "output":
         return [
           ...(p["port"] ? [t("rules.rest.output", { n: num(p["port"]) })] : []),
-          ...(p["pulseMs"] ? [t("rules.rest.pulse", { n: num(p["pulseMs"]) })] : []),
+          // Включить и выключить — без импульса: иначе две разные команды читаются одинаково
+          relayState(p) === "pulse"
+            ? t("rules.rest.pulse", { n: num(p["pulseMs"]) })
+            : t(`rules.value.state.${relayState(p)}`),
         ];
       case "preset":
         return p["preset"] ? [t("rules.rest.preset", { n: num(p["preset"]) })] : [];

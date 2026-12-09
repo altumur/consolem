@@ -79,7 +79,7 @@ function StepInput({ field, step, values, onChange, ...ctx }: Props & { field: S
         false,
       );
     case "archive":
-      return <ArchiveSelect step={key} value={str(value)} label={name} onChange={set} />;
+      return <ArchiveSelect step={key} value={str(value)} label={label} onChange={set} />;
     case "preset":
     case "operation": {
       const target = isUnitStep(step) ? step.target : null;

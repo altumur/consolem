@@ -369,7 +369,7 @@ test.describe("форма правила", () => {
       .last()
       .click();
     const step = page.getByRole("group", { name: /^Действие \d+$/ }).last();
-    await step.getByRole("combobox", { name: /что сделать/ }).selectOption({ label: "Проверить архив" });
+    await step.getByRole("combobox", { name: /^Вид пункта/ }).selectOption({ label: "Проверить архив" });
     await step.getByLabel("Вид детектора").selectOption({ index: 1 });
     await expect(step.getByLabel(/^Архив/)).toBeVisible();
     await step.getByRole("button", { name: /^Выбрать/ }).click();

@@ -5,6 +5,7 @@ import { useSettled } from "../../../form/export/useOrder";
 import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
 import { Icon } from "../../../ui/Icon";
+import { matches } from "../../../ui/pages";
 import { useDevices, type Devices } from "../deviceMap";
 import { isEmptyTarget } from "../model";
 import { useReference } from "../queries";
@@ -14,7 +15,7 @@ import { FoundDevices, FoundServers, PickChips } from "./PickDevices";
 import { PickRow, type PickRowData } from "./PickRow";
 import { usePickRows } from "./pickRows";
 import { PickSummary, PickTail } from "./PickSummary";
-import { usePick } from "./usePick";
+import { tokOf, usePick } from "./usePick";
 
 interface Props {
   target: RuleTarget | null;
@@ -76,7 +77,8 @@ function PickDialog({
   const q = useSettled(typed.trim().toLowerCase());
   const search = useRef<HTMLInputElement>(null);
   const rows = usePickRows({ map, pick, kinds, words, single, isOpen: (key) => opened.has(key) });
-  const hit = (...texts: string[]) => texts.some((x) => x.toLowerCase().includes(q));
+  // Как поиск остальных списков: каждое слово — в любом из полей (имя, вид, сервер, путь), раскладка прощается
+  const hit = (...texts: string[]) => matches(q, ...texts);
   const fold = (key: string) =>
     setOpened((was) => new Set(was.has(key) ? [...was].filter((x) => x !== key) : [...was, key]));
   const { value } = pick;
@@ -149,7 +151,7 @@ function PickDialog({
             primary
             disabled={empty}
             onClick={() => {
-              onChange(value);
+              onChange(ordered(target, value));
               onClose();
             }}
           >
@@ -219,4 +221,18 @@ function PickDialog({
       </div>
     </Dialog>
   );
+}
+
+/** Состав по порядку записи, как в старой консоли; тот же состав в другом порядке — прежняя запись. */
+function ordered(was: RuleTarget | null, next: RuleTarget): RuleTarget {
+  const key = (items: RuleTarget["include"]) => items.map(tokOf).toSorted().join();
+  if (
+    was &&
+    key(was.include) === key(next.include) &&
+    [...was.exclude].sort().join() === [...next.exclude].sort().join()
+  )
+    return { ...next, include: was.include, exclude: was.exclude };
+  const byTok = (a: RuleTarget["include"][number], b: RuleTarget["include"][number]) =>
+    tokOf(a) < tokOf(b) ? -1 : tokOf(a) > tokOf(b) ? 1 : 0;
+  return { ...next, include: next.include.toSorted(byTok), exclude: next.exclude.toSorted() };
 }

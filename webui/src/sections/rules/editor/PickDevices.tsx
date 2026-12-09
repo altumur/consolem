@@ -33,16 +33,20 @@ export function FoundDevices({ map, pick, hit, cameras }: FoundProps) {
   const t = useT();
   const { kind, server } = useDeviceWords(map);
   const domainAt = (u: Unit) => map.domains.findIndex((d) => d.uid === u.domainId);
-  const inOrder = map.devices.toSorted((a, b) => domainAt(a) - domainAt(b));
-  const found = inOrder.flatMap((u) => {
-    // Имена повторяются («Датчик 0» у каждого контроллера): различает путь
-    const path = map
+  // Имена повторяются («Датчик 0» у каждого контроллера): различает путь
+  const pathOf = (u: Unit) =>
+    map
       .path(u)
       .slice(0, -1)
       .map((x) => x.name)
       .join(" › ");
-    return hit(u.name, kind(u), server(u), path) || cameras?.has(u.uid) ? [{ u, path }] : [];
-  });
+  // Как в старой консоли: устройства одного прибора — подряд
+  const found = map.devices
+    .map((u) => ({ u, path: pathOf(u) }))
+    .filter(({ u, path }) => hit(u.name, kind(u), server(u), path) || cameras?.has(u.uid))
+    .toSorted(
+      (a, b) => domainAt(a.u) - domainAt(b.u) || server(a.u).localeCompare(server(b.u)) || a.path.localeCompare(b.path),
+    );
   if (!found.length) return <p className="sub">{t("common.nothing")}</p>;
   return (
     <>

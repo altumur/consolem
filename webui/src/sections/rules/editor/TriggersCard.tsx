@@ -29,8 +29,10 @@ export function TriggersCard({ content: c, rule, words, error, onChange }: Props
   };
   const remove = (i: number) => {
     const left = c.triggers.toSpliced(i, 1);
-    // У одного события связки нет
-    onChange(withTriggers(left.length < 2 ? { ...c, whenLogic: "all" } : c, left));
+    // У одного события связки нет: поле уходит из правила, как в старой консоли (по умолчанию — all)
+    const alone = { ...c };
+    if (left.length < 2) Reflect.deleteProperty(alone, "whenLogic");
+    onChange(withTriggers(alone, left));
   };
   return (
     <Card title={t("rules.when")} error={error}>
@@ -38,7 +40,7 @@ export function TriggersCard({ content: c, rule, words, error, onChange }: Props
         <div className="rl-row" key={i}>
           <div className="rl-n">{t(i === 0 ? "rules.if" : any ? "rules.sum.or" : "rules.sum.and")}</div>
           <TriggerFields
-            label={t("rules.eventN", { n: i + 1 })}
+            label={t("rules.aria.triggerKind", { n: i + 1 })}
             trigger={x}
             words={words}
             onChange={(next) => onChange(withTriggers(c, c.triggers.with(i, next)))}

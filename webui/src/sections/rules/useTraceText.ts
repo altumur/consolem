@@ -11,6 +11,9 @@ import type {
   RuleTrigger,
 } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
+import { wallDate } from "../../core/zone";
+
+type Dow = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 import { useTimeCondition } from "./useTimeCondition";
 import { useIssueText, type RuleWords } from "./words";
 
@@ -114,11 +117,24 @@ export function useTraceText(words: RuleWords, unitName: (uid: string) => string
   const message = (m: RuleMessage | null): string => {
     if (!m) return "";
     if (m.code === "chain.invalid") return issueText(m.code);
+    // «сейчас ср 08:28 — вне расписания»: день и время в поясе системы, как в старой консоли
+    if (m.code === "cond.time" && typeof m.params["at"] === "string") {
+      const at = wallDate(Date.parse(m.params["at"]));
+      const hm = `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
+      return t("rules.trace.cond.time", { at: `${t(`rules.dow.${(at.getDay() || 7) as Dow}`)} ${hm}` });
+    }
     return phrase(m.code, m.params);
   };
   const check = (c: RuleFireChecksItem): string => {
     if (isModeCheck(c)) return t("rules.trace.modeOff");
     const condition = asCondition(c.params["condition"]);
+    // Пришедшее событие — без своего устройства: устройство названо после точки
+    const trigger = asTrigger(c.params["trigger"]);
+    if (c.code === "event.came" && trigger)
+      return t("rules.trace.check.event.came", {
+        trigger: words.event(trigger),
+        deviceId: typeof c.params["deviceId"] === "string" ? unitName(c.params["deviceId"]) : t("rules.trace.noDevice"),
+      });
     if (c.code === "cond" && condition?.kind === "time")
       return t("rules.trace.check.time", { x: time(condition.scheduleId) });
     return phrase(`check.${c.code}`, c.params);
