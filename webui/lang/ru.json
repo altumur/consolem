@@ -7731,7 +7731,7 @@
   "rules.trace.clock": "{at}",
   "rules.trace.cond.devices": "условие не выполнено: {items}{more, plural, =0 {} other {; и ещё #}}",
   "rules.trace.cond.mode": "Скрытое условие режима не выполнено",
-  "rules.trace.cond.time": "условие не выполнено: {at} — вне расписания",
+  "rules.trace.cond.time": "условие не выполнено: сейчас {at} — вне расписания",
   "rules.trace.ctl.abort": "Прервать выполнение",
   "rules.trace.ctl.after": "Дождаться конца предыдущего шага, не дольше {sec} с",
   "rules.trace.ctl.ask": "Спросить оператора «{text}» · {roleId}",

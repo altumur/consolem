@@ -7731,7 +7731,7 @@
   "rules.trace.clock": "{at}",
   "rules.trace.cond.devices": "condition not met: {items}{more, plural, =0 {} other {; and # more}}",
   "rules.trace.cond.mode": "A hidden mode condition is not met",
-  "rules.trace.cond.time": "condition not met: {at} is outside the schedule",
+  "rules.trace.cond.time": "condition not met: now {at} is outside the schedule",
   "rules.trace.ctl.abort": "Stop the run",
   "rules.trace.ctl.after": "Wait for the previous step to end, up to {sec} s",
   "rules.trace.ctl.ask": "Ask the operator “{text}” · {roleId}",
