@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { useKept } from "../../../core/kept";
 import { useT } from "../../../core/i18n/I18n";
+import { useText } from "../../../core/i18n/useText";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
@@ -36,6 +37,10 @@ function DomainTemplate({ domain, domains, onDomain }: Props) {
   const [zoom, setZoom] = useState(false);
   const close = useRef<HTMLButtonElement>(null);
   const offline = isOffline(domain);
+  const text = useText();
+  const orientation =
+    text(editing.schema?.properties?.orientation?.["x-enum-labels"]?.[editing.now.orientation]) ||
+    editing.now.orientation;
   const readOnly = offline || editing.apply.isPending || !can("patchUnit");
   const edited = (d: Unit) => {
     const draft = drafts[d.uid];
@@ -105,23 +110,36 @@ function DomainTemplate({ domain, domains, onDomain }: Props) {
         <Dialog
           wide="full"
           focus={close}
-          title={`${t("opt.page.export")} · ${domain.name}`}
+          title={
+            <>
+              <b>{t("opt.page.export")}</b>{" "}
+              <span className="sub">
+                {domain.name} · {orientation}
+              </span>
+            </>
+          }
           onClose={() => {
             setZoom(false);
           }}
           foot={
-            <>
-              {editing.changed.length > 0 && <Foot editing={editing} />}
-              <Button
-                small
-                ref={close}
-                onClick={() => {
-                  setZoom(false);
-                }}
-              >
-                {t("common.close")}
-              </Button>
-            </>
+            // Как в старой: есть правки — «Сбросить» и «Применить», нет — «Изменений нет.» и «Закрыть»
+            !offline && (editing.changed.length > 0 || editing.error) ? (
+              <Foot editing={editing} />
+            ) : (
+              <>
+                <span className="sub">{t(offline ? "tpl.zoom.offline" : "tpl.zoom.none")}</span>
+                <span className="tfoot-gap" />
+                <Button
+                  small
+                  ref={close}
+                  onClick={() => {
+                    setZoom(false);
+                  }}
+                >
+                  {t("common.close")}
+                </Button>
+              </>
+            )
           }
         >
           <div className="xp-zb" style={{ height: "min(900px - 120px, 100vh - 152px)", padding: "16px 0 0" }}>

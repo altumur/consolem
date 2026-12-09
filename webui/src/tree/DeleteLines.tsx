@@ -6,7 +6,43 @@ import { isOf } from "../core/kinds/abilities";
 import { hasProfile } from "../core/kinds/system";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { rulesQuery } from "../core/rules";
-import { unitsQuery } from "../core/units/lists";
+import { findUnits, unitsQuery } from "../core/units/lists";
+
+/** Регистратор: его камеры при удалении остаются, без родителя */
+const RECORDER = "ipsrv";
+/** Глубже и шире не читаем: на большой системе это тысячи запросов */
+const DEPTH = 4;
+const WIDTH = 100;
+/** Вид оповещателя: через него уходят письма правил */
+const NOTIFIER = "email";
+
+/** В правиле есть письмо без своего оповещателя: идёт через первый объект вида email. */
+function mailsWithout(rule: unknown): boolean {
+  if (Array.isArray(rule)) return rule.some(mailsWithout);
+  if (typeof rule !== "object" || rule === null) return false;
+  const step = rule as Record<string, unknown>;
+  if (step["source"] === "ntf" && step["action"] === "email" && !step["notifier"]) return true;
+  return Object.values(step).some(mailsWithout);
+}
+
+/** Что уходит вместе с объектами: их потомки, кроме камер регистратора. Камер регистратора — сколько остаётся. */
+async function goneWith(units: readonly Unit[], isCamera: (kind: string) => boolean, signal: AbortSignal) {
+  const gone: Unit[] = [];
+  let orphans = 0;
+  let level = units;
+  for (let depth = 0; depth < DEPTH && level.length; depth++) {
+    const next: Unit[] = [];
+    for (const parent of level.slice(0, WIDTH)) {
+      const kids = await findUnits({ parentId: parent.uid }, 1000, signal);
+      const stay = parent.kind === RECORDER ? kids.filter((k) => isCamera(k.kind)) : [];
+      orphans += stay.length;
+      next.push(...kids.filter((k) => !stay.includes(k)));
+    }
+    gone.push(...next);
+    level = next;
+  }
+  return { gone, orphans };
+}
 
 interface Props {
   units: readonly Unit[];
@@ -25,9 +61,21 @@ export function DeleteLines({ units, lost, skipped }: Props) {
     enabled: hasProfile(system.kinds, "vms.detector/1"),
   });
   const { data: rules = [] } = useQuery({ ...rulesQuery, enabled: system.can("listRules") });
+  // Письмо без notifier уходит через первый оповещатель: правило ломается, только когда уходят все (контракт, RuleAction.notifier)
+  const mailing = units.some((u) => u.kind === NOTIFIER);
+  const { data: notifiers = [] } = useQuery({ ...unitsQuery({ kind: NOTIFIER }), enabled: mailing });
+  const lastMail = mailing && notifiers.length > 0 && notifiers.every((n) => units.some((u) => u.uid === n.uid));
   const of = (profile: string) => units.filter((u) => isOf(system, u.kind, profile));
   const cameras = of("vms.camera/1");
   const uids = new Set(units.map((u) => u.uid));
+  // Правило ломает и ссылка на то, что уходит вместе с объектом: реле замка, канал регистратора
+  const { data: withKids } = useQuery({
+    queryKey: ["units", "delete", "kids", [...uids].sort()],
+    staleTime: 0,
+    gcTime: 0,
+    queryFn: ({ signal }) => goneWith(units, (kind) => isOf(system, kind, "vms.camera/1"), signal),
+  });
+  const kids = withKids?.gone.map((u) => u.uid) ?? [];
   const inside = all.filter((d) => uids.has(d.parentId ?? "")).map((d) => d.uid);
   const [first] = units;
   const one = units.length === 1 ? first : undefined;
@@ -35,7 +83,8 @@ export function DeleteLines({ units, lost, skipped }: Props) {
   const broken = rules
     .filter((r) => {
       const said = JSON.stringify(r);
-      return [...uids, ...inside].some((uid) => said.includes(uid));
+      if (lastMail && mailsWithout(r)) return true;
+      return [...uids, ...inside, ...kids].some((uid) => said.includes(uid));
     })
     .map((r) => `«${r.name}»`);
   const folders = new Set(units.flatMap((u) => u.folders ?? [])).size;
@@ -49,7 +98,10 @@ export function DeleteLines({ units, lost, skipped }: Props) {
   const rec = cameras.filter(({ properties: p }) => p["archiveId"] && (p["recordMode"] ?? "none") !== "none").length;
   const lines = [
     one
-      ? t("delete.one", { kind: text(system.kinds.get(one.kind)?.label) || one.kind, name: one.name })
+      ? t(one.kind === RECORDER && withKids?.orphans ? "delete.oneOrphans" : "delete.one", {
+          kind: text(system.kinds.get(one.kind)?.label) || one.kind,
+          name: one.name,
+        })
       : t("delete.count", { n: units.length }),
     cameras.length > 0 && t("delete.cameras", { n: cameras.length, rec }),
     count.detectors > 0 && t("delete.detectors", { n: count.detectors }),

@@ -19,7 +19,9 @@ import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { toast } from "../ui/toasts";
 import { ParamsForm } from "./ParamsForm";
+import { useFieldError } from "./errorText";
 import { asFields, defaults } from "./schema";
+import { useFieldText } from "./useFieldText";
 
 export type Offer = CreatableItemsItem;
 interface Props {
@@ -36,6 +38,8 @@ export function AddForm({ title, parent, offer, plugin, onClose, onCreated }: Pr
   const t = useT();
   const text = useText();
   const problemText = useProblemText();
+  const fieldText = useFieldText();
+  const errorText = useFieldError();
   const client = useQueryClient();
   const system = useSystem();
   const kindId = useId();
@@ -74,8 +78,16 @@ export function AddForm({ title, parent, offer, plugin, onClose, onCreated }: Pr
       });
       const refused = failed[0];
       if (refused) {
-        setErrors(refused.errors ?? [refused]);
-        toast(problemText(refused));
+        const list = refused.errors ?? [refused];
+        setErrors(list);
+        // Отказ поля — словами поля, как под ним: «Заголовок: обязательно»
+        const field = list.find((e) => /^\/(items\/0\/)?properties\//.test(e.field ?? ""));
+        const prop = field?.field?.split("/").at(-1) ?? "";
+        toast(
+          field
+            ? t("field.error", { label: fieldText.label(prop, schema.properties?.[prop]), why: errorText(field) })
+            : problemText(refused),
+        );
         return;
       }
       const unit = done[0]?.units[0];

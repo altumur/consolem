@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { chooseDomain, useDomainChoice, useDomains } from "../core/domain/domain";
+import { askDomain, chooseDomain, useDomainAsked, useDomainChoice, useDomains } from "../core/domain/domain";
 import { useT } from "../core/i18n/I18n";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { ChoiceCount } from "../tree/ChoiceCount";
@@ -16,6 +16,7 @@ export function DomainSwitch() {
   const system = useSystem();
   const { slice } = useTreeView();
   const id = useDomainChoice();
+  const open = useDomainAsked();
   const domains = useDomains().data ?? [];
   if (domains.length < 2) return null;
   const label = domains.find((d) => d.uid === id)?.name ?? t("rail.allDomains");
@@ -27,6 +28,8 @@ export function DomainSwitch() {
     <Menu
       side="inline-end"
       choice="domainPop"
+      open={open}
+      onOpenChange={askDomain}
       button={
         <button
           type="button"

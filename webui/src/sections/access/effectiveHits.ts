@@ -1,3 +1,4 @@
+import { compareText } from "../../core/i18n/compare";
 import type { EffRow } from "./effRows";
 
 /** Признак объекта, по которому сужают итог. */
@@ -21,5 +22,5 @@ export function valuesOf(dims: readonly Dim[], dim: Dim, rows: readonly EffRow[]
     if (hits(dims, row, filter, dim.id)) for (const v of dim.of(row)) if (v) found.set(v, (found.get(v) ?? 0) + 1);
   return [...found]
     .map(([value, n]) => ({ value, n, text: dim.text(value) }))
-    .sort((a, b) => b.n - a.n || a.text.localeCompare(b.text, undefined, { numeric: true }));
+    .sort((a, b) => b.n - a.n || compareText(a.text, b.text, true));
 }

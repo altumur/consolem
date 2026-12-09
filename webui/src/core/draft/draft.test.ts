@@ -58,3 +58,14 @@ test("тело правки: вложенные поля вместе, снят�
 test("указатель ошибки", () => {
   expect(pointerPath("/properties/a~1b")).toEqual(["properties", "a/b"]);
 });
+
+test("строки плана как в старой: имя и поля подключения — после правок объекта, ключи словаря — в его порядке", () => {
+  const u = unit({ enabled: true, port: 80, keys: { a: "K1", b: "K2" } });
+  let d = must(edit(undefined, u, ["name"], "Новое"));
+  d = must(edit(d, u, port, 81));
+  d = must(edit(d, u, ["properties", "enabled"], false));
+  d = must(edit(d, u, ["properties", "keys", "c"], "K3"));
+  d = must(edit(d, u, ["properties", "keys", "b"], undefined));
+  const order = plan(d, u).map((r) => r.path.join("/"));
+  expect(order).toEqual(["properties/enabled", "properties/keys/b", "properties/keys/c", "name", "properties/port"]);
+});

@@ -1,3 +1,4 @@
+import { compareText } from "../core/i18n/compare";
 import type { TreeNode, TreePathStep } from "../core/api/gen/contract.schemas";
 import type { NodeRow } from "./rows";
 
@@ -46,9 +47,7 @@ export function foundRows(
     rows.push({ type: "node", key, level, node, parentKey, expandable, open, count: undefined });
     if (open) for (const child of sorted(place)) add(child, key, level + 1);
   };
-  const top = [...root.inside.values()].sort((a, b) =>
-    a.node.name.localeCompare(b.node.name, undefined, { numeric: true }),
-  );
+  const top = [...root.inside.values()].sort((a, b) => compareText(a.node.name, b.node.name, true));
   for (const place of top) add(place, null, 0);
   return rows;
 }

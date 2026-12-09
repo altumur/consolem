@@ -60,6 +60,7 @@ export function GeoFields({ unit, schema, fields, editing }: Props) {
             schema={p}
             locked={false}
             label={name === "azimuth" ? t("cam.geo.azimuth") : undefined}
+            {...(name !== "azimuth" && { fixed: 6 })}
           />
         ))}
       </div>

@@ -155,6 +155,21 @@ export const forUnit = (c: RuleContent, uid: string | undefined): RuleContent =>
         }),
       }
     : c;
+/** Шаблоны, которые забирают записи хранилища: из его карточки они приходят с источником. */
+export const COPIES: readonly string[] = GROUPS.copies;
+/** Шаг шаблона-источника в другом правиле: в свой шаг того же действия, а нет такого — последним, как в старой. */
+export function withSource(c: RuleContent, source: Partial<RuleContent> | undefined, uid: string): RuleContent {
+  const step = source?.steps?.find((s) => isUnitStep(s) && s.action === "replicateFrom");
+  if (!step || !isUnitStep(step)) return c;
+  const params = { ...step.params, sourceId: uid };
+  const own = (s: RuleStep) => isUnitStep(s) && s.action === "replicateFrom";
+  return {
+    ...c,
+    steps: c.steps.some(own)
+      ? c.steps.map((s) => (isUnitStep(s) && own(s) ? { ...s, params: { ...s.params, ...params } } : s))
+      : [...c.steps, { ...step, params }],
+  };
+}
 const onlyUnit = (uids: string) => ({ ...NO_TARGET, include: uids.split(",").map((uid) => ({ uid })) });
 
 /** Событие или действие объекта из его карточки: запись камеры, её движение или событие детектора, сигнал входа, включение выхода. */

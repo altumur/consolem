@@ -3,16 +3,19 @@ import { useEffect, useEffectEvent, useState } from "react";
 import type { Operation, Unit } from "../core/api/gen/contract.schemas";
 import { ApiError } from "../core/api/problem";
 import { checkPlan, createApply, makePlan, shrinkTo, type Plan, type UnitPlan } from "../core/draft/apply";
+import { pointerPath } from "../core/draft/draft";
 import { cardUids, drafts, type DraftStep } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
 import type { MessageKey } from "../core/i18n/languages";
 import { useProblemText } from "../core/i18n/useProblemText";
+import { useText } from "../core/i18n/useText";
 import { isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
 import { nodePlace } from "../core/nav/usualTab";
 import { busyOf, queue, showRefused, type JobRow } from "../core/ops/queue";
 import { unitKey, unitQuery } from "../core/units/queries";
+import { useFieldError } from "../form/errorText";
 import { useSizeText } from "../form/storage/size";
 import { closeApplied } from "../form/openEdits";
 import { useJob } from "../form/useJob";
@@ -25,7 +28,7 @@ import { toast } from "../ui/toasts";
 import { cardFor, planCardFor } from "./cardFor";
 import { CARDS } from "./cards";
 import { PlanTable } from "./PlanTable";
-import { usePlanLines } from "./useRowText";
+import { useFieldName, usePlanLines } from "./useRowText";
 
 /** План карточки uid: что изменится; без uid — план всех правок вкладки. Применяет и даёт отменить. */
 export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void }) {
@@ -37,6 +40,9 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
   const go = useNav((s) => s.go);
   const job = useJob();
   const linesOf = usePlanLines();
+  const fieldName = useFieldName();
+  const errorText = useFieldError();
+  const text = useText();
   const [busy, setBusy] = useState(false);
   const [shrinking, setShrinking] = useState(false);
   const sizeText = useSizeText();
@@ -67,7 +73,22 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
     if (prepared.error) toast(problemText(prepared.error));
     else if (!prepared.data?.refused) return;
     else {
-      if (prepared.data.refused === "plan.invalid") tellPageErrors();
+      if (prepared.data.refused === "plan.invalid") {
+        tellPageErrors();
+        // Первый отказ словами, как в старой: поле может быть не на экране
+        const { errors } = drafts.getState();
+        const first = prepared.data.plan.units
+          .map(({ unit }) => ({ unit, error: errors[unit.uid]?.find((e) => e.field) }))
+          .find((x) => x.error);
+        if (first?.error) {
+          const { unit: at, error } = first;
+          const own = cardFor(system, at, CARDS)?.planError?.(at, error, { t, text, system });
+          const field = own?.field ?? fieldName(at, pointerPath(error.field ?? ""));
+          toast(t("plan.invalidAt", { field, why: own?.why ?? errorText(error) }));
+          onClose();
+          return;
+        }
+      }
       toast(t(prepared.data.refused));
     }
     onClose();

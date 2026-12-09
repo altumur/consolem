@@ -83,7 +83,8 @@ export function useDisks(place: VolumePlace, self?: Unit): Disk[] {
       .map((v) => ({ ...v, properties: v.properties, planned: true }));
     return disks.map((d): Disk => {
       const on = [...saved, ...planned].filter((v) => v.properties["disk"] === d.disk);
-      const part = on.find((v) => v.properties["mode"] === "part" && v.archiveId !== archiveId);
+      // Раздел занимает диск целиком — даже у этого хранилища он важнее, чем «уже том», как в старой
+      const part = on.find((v) => v.properties["mode"] === "part");
       const mine = on.some((v) => v.archiveId === archiveId);
       const bytes = (v: { properties: VolumeProps }) => Number(v.properties["sizeBytes"] ?? 0);
       // Сервер вычел свои тома; место этого тома доступно ему же, а тома из плана ещё не созданы
@@ -94,7 +95,7 @@ export function useDisks(place: VolumePlace, self?: Unit): Disk[] {
         sizeBytes: d.sizeBytes,
         system: d.system === true,
         free: d.freeBytes === undefined ? null : Math.max(0, d.freeBytes + own - waits),
-        taken: mine ? { by: null } : part ? { by: here.get(part.archiveId)?.name ?? "" } : null,
+        taken: part ? { by: here.get(part.archiveId)?.name ?? "" } : mine ? { by: null } : null,
         others: on.length,
       };
     });

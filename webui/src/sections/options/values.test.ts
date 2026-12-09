@@ -32,7 +32,7 @@ const domain = (properties: Unit["properties"]): Unit => ({
 });
 
 test("пределы и умолчание — из схемы; нет поля — нет опции", () => {
-  expect(declared(days, schema, undefined)).toMatchObject({ min: 1, max: 1000, initial: 30 });
+  expect(declared(days, schema, undefined)).toMatchObject({ min: 0, max: 1000, initial: 30 });
   expect(declared(suspicious, schema, undefined)).toMatchObject({ initial: true });
   expect(declared(days, {}, undefined)).toBeNull();
 });

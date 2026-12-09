@@ -102,7 +102,10 @@ function StorageSelect({ recording, row, edit, onChange }: PartProps) {
   const t = useT();
   const label = useArchiveLabel(recording);
   const busy = recording.rows.map((r) => r.archiveId);
-  const free = recording.choices(row.main).filter((id) => !busy.includes(id));
+  // Порядок списка не меняется от выбора, как в старой
+  const choices = recording.choices(row.main);
+  const free = choices.filter((id) => id === row.archiveId || !busy.includes(id));
+  const options = free.includes(row.archiveId) ? free : [row.archiveId, ...free];
   return (
     <select
       aria-label={t("rec.col.storage")}
@@ -110,7 +113,7 @@ function StorageSelect({ recording, row, edit, onChange }: PartProps) {
       value={row.archiveId}
       onChange={(e) => onChange({ archiveId: e.target.value })}
     >
-      {[row.archiveId, ...free].map((id) => (
+      {options.map((id) => (
         <option key={id} value={id}>
           {label(id)}
         </option>

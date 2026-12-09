@@ -1,4 +1,6 @@
 import { useId, useState } from "react";
+import { useStore } from "zustand";
+import { endNewSubdetector, newSubdetector } from "../../core/nav/newSubdetector";
 import { useT } from "../../core/i18n/I18n";
 import type { MessageKey } from "../../core/i18n/languages";
 import { useText } from "../../core/i18n/useText";
@@ -37,7 +39,10 @@ interface Props {
 /** Вкладка «Поддетекторы»: список, открытый занимает её целиком. */
 export function SubTab({ settings, frame, list, sub, onTab, onOpen }: Props) {
   const t = useT();
-  const [adding, setAdding] = useState(false);
+  const [own, setAdding] = useState(false);
+  // «Создать поддетектор…» из меню открывает выбор типа сразу
+  const asked = useStore(newSubdetector, (s) => s.uid !== null);
+  const adding = own || asked;
   const typeOf = useSubType(list);
   const row = (s: Sub) => (
     <SubRow
@@ -77,9 +82,13 @@ export function SubTab({ settings, frame, list, sub, onTab, onOpen }: Props) {
         (adding ? (
           <NewSub
             list={list}
-            onClose={() => setAdding(false)}
+            onClose={() => {
+              setAdding(false);
+              endNewSubdetector();
+            }}
             onCreated={(id) => {
               setAdding(false);
+              endNewSubdetector();
               onOpen(id);
             }}
           />

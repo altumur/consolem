@@ -57,6 +57,10 @@ export const recorderCard: ProfileCard = {
   },
   Card: RecorderCard,
   PlanNote,
-  planNames: { channelRanges: "ips.ranges" },
-  planWords: { channelRanges: rangesText },
+  // Режим настроек — словами переключателя, как в старой: «Отправлять настройки устройству», выключено → включено
+  planNames: { channelRanges: "ips.ranges", streamsMode: "cam.send" },
+  planWords: {
+    channelRanges: rangesText,
+    streamsMode: (v, t) => t(v === "console" ? "common.on" : "common.off"),
+  },
 };

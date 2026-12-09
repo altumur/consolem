@@ -1,3 +1,4 @@
+import { compareText } from "../../core/i18n/compare";
 import { useState } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { Icon } from "../../ui/Icon";
@@ -85,7 +86,7 @@ export function Facet<V extends string>(props: Props<V>) {
 const found = <V extends string>(values: FacetValue<V>[], q: string) =>
   values
     .filter((v) => v.label.toLowerCase().includes(q.trim().toLowerCase()))
-    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+    .sort((a, b) => b.count - a.count || compareText(a.label, b.label));
 
 function FacetRow<V extends string>(props: Props<V> & { value: FacetValue<V>; q: string }) {
   const { value, q, picked, hidden = [], onToggle, onOnly, onHide } = props;

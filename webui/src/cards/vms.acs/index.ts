@@ -17,5 +17,7 @@ export const acsCards: ProfileCard[] = [
     for: profile,
     tabs: ({ properties }) => (isElement(properties) ? [{ id: "gen", label: "card.main" }] : []),
     Card: lazyPart(async () => (await import("./ElementCard")).ElementCard),
+    // В плане — подпись поля карточки, как в старой
+    planNames: { path: "acs.address" },
   })),
 ];

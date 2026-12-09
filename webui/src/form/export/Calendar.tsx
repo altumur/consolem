@@ -8,6 +8,9 @@ import { wallDate, wallMs } from "../../core/zone";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 
+// «Пн», как в старой
+const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+
 const MONDAY = new Date(2024, 0, 1);
 const dateKey = (d: Date) =>
   [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
@@ -69,7 +72,7 @@ export function Calendar({ camera, value, end, onPick }: Props) {
         <div className="exp-cal-grid">
           {Array.from({ length: 7 }, (_, i) => (
             <span key={`w${String(i)}`} className="exp-cal-dow">
-              {intl.formatDate(wallMs(new Date(2024, 0, MONDAY.getDate() + i)), { weekday: "short" })}
+              {capital(intl.formatDate(wallMs(new Date(2024, 0, MONDAY.getDate() + i)), { weekday: "short" }))}
             </span>
           ))}
           {Array.from({ length: (month.getDay() + 6) % 7 }, (_, i) => (

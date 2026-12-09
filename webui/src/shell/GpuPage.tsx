@@ -1,3 +1,4 @@
+import { compareText } from "../core/i18n/compare";
 import { useQuery } from "@tanstack/react-query";
 import { FormattedMessage } from "react-intl";
 import type { ReactNode } from "react";
@@ -82,5 +83,5 @@ function byCamera(rows: readonly DetectorRow[]) {
     if (at) at[1].push(row);
     else out.set(row.owner.uid, [row.owner, [row]]);
   }
-  return [...out.values()].sort(([a], [b]) => a.name.localeCompare(b.name));
+  return [...out.values()].sort(([a], [b]) => compareText(a.name, b.name));
 }

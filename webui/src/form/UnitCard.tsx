@@ -27,6 +27,10 @@ interface FieldsProps {
   own?: Readonly<Record<string, ReactNode>>;
   /** Числа, которые вне пределов схемы в черновик не идут */
   ranged?: readonly string[];
+  /** Из них — числа, которые нельзя стереть: пустое в черновик не идёт */
+  filled?: readonly string[];
+  /** Что действует, когда значения нет на сервере: поле показывает его */
+  absent?: Readonly<Record<string, unknown>>;
   /** После полей, в той же сетке */
   more?: ReactNode;
   /** До полей, в той же сетке */
@@ -63,6 +67,8 @@ export function UnitFields({
   hints = {},
   own = {},
   ranged = [],
+  filled = [],
+  absent = {},
   more,
   lead,
   grid = "g",
@@ -94,7 +100,8 @@ export function UnitFields({
             locked={locked || isName}
             label={isName ? t("card.name") : labels[name]}
             hint={hints[name]}
-            keepRange={ranged.includes(name)}
+            keepRange={filled.includes(name) ? "filled" : ranged.includes(name)}
+            absent={absent[name]}
             unitAfter
           />
         ));

@@ -8,7 +8,9 @@ export function PadPicture({ pad, model }: { pad: PadState; model: string }) {
   const t = useT();
   const { actionName } = useWords();
   const { pressed, picking } = pad;
-  const names = (button: string) => pad.catalog.filter((a) => pad.now[a.id] === button).map(actionName);
+  // Действия кнопки — в кавычках, как в старой
+  const names = (button: string) =>
+    pad.catalog.filter((a) => pad.now[a.id] === button).map((a) => t("plan.named", { name: actionName(a) }));
   const line = picking
     ? t("kbd.press")
     : pressed

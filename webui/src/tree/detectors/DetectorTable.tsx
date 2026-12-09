@@ -1,3 +1,4 @@
+import { compareText } from "../../core/i18n/compare";
 import { useKept } from "../../core/kept";
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
@@ -57,7 +58,7 @@ export function DetectorTable({ rows, byKind }: { rows: readonly TableRow[]; byK
     zone: zoneText,
     state: stateText,
   };
-  const compare = (a: string, b: string) => a.localeCompare(b, "ru", { numeric: true });
+  const compare = (a: string, b: string) => compareText(a, b, true);
   const of = value[sort.by];
   const sorted = rows.toSorted(
     (a, b) => compare(of(a), of(b)) * (sort.back ? -1 : 1) || compare(a.unit.name, b.unit.name),

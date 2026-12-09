@@ -1,3 +1,4 @@
+import { compareText } from "../../core/i18n/compare";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { isOf } from "../../core/kinds/abilities";
@@ -19,9 +20,7 @@ export function ZonesButton({ units }: { units: readonly Unit[] }) {
   if (!all) return null;
   const lineless = (u: Unit) => Number(u.properties["detectorKind"] === "linecross" && !u.properties["zone"]);
   const camera = (u: Unit) => cameras.get(u.parentId ?? "") ?? "";
-  const [first] = units.toSorted(
-    (a, b) => lineless(b) - lineless(a) || camera(a).localeCompare(camera(b), undefined, { numeric: true }),
-  );
+  const [first] = units.toSorted((a, b) => lineless(b) - lineless(a) || compareText(camera(a), camera(b), true));
   return (
     <Button small onClick={() => first && go({ ...place, app: "hw", node: first.uid, tab: "gen" }, { link: true })}>
       {t("bulk.drawZones")}

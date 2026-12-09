@@ -85,7 +85,9 @@ function UnitView({ unit }: { unit: Unit }) {
   const tabs = paged
     ? [{ id: "gen", label: t("page.tab") }, ...(card ? ownTabs : []).filter((x) => MECHANISM_TABS.has(x.id))]
     : ownTabs;
-  const shownTabs = NO_TABS.some((profile) => isOf(system, unit.kind, profile)) ? [] : tabs;
+  // «Все параметры» детектора — со вкладками схемы, как в старой
+  const tabless = NO_TABS.some((profile) => isOf(system, unit.kind, profile));
+  const shownTabs = tabless && !(all.on && isOf(system, unit.kind, "vms.detector/1")) ? [] : tabs;
   useShowTabs(unit, shownTabs);
   const unfinished = useUnfinished(unit.uid);
   useEffect(() => () => closeEdits(unit.uid), [unit.uid]);
@@ -104,6 +106,7 @@ function UnitView({ unit }: { unit: Unit }) {
   const host = isOf(system, unit.kind, "vms.subdetector/1") && unit.parentId ? unit.parentId : unit.uid;
   const onPage = paged && tab === "gen";
   const Card = card?.Card;
+  const AllCard = all.on ? ownCard?.AllCard : undefined;
   const HeadActions = card?.HeadActions;
   return (
     <>
@@ -166,10 +169,16 @@ function UnitView({ unit }: { unit: Unit }) {
         {page.open && (
           <PageTab key={page.key} unit={unit} hidden={!onPage} onFail={page.fail} onAll={() => all.set(true)} />
         )}
-        {all.on && <AllParams unit={unit} onBack={() => all.set(false)} />}
+        {all.on && !AllCard && <AllParams unit={unit} onBack={() => all.set(false)} />}
         {!onPage && (
           <CardError key={`${unit.uid}|${tab}`}>
-            {Card ? <Card unit={unit} tab={tab} /> : schema && <SchemaCard unit={unit} schema={schema} tab={tab} />}
+            {AllCard ? (
+              <AllCard unit={unit} tab={tab} onBack={() => all.set(false)} />
+            ) : Card ? (
+              <Card unit={unit} tab={tab} />
+            ) : (
+              schema && <SchemaCard unit={unit} schema={schema} tab={tab} />
+            )}
           </CardError>
         )}
       </div>

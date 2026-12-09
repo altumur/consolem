@@ -1,3 +1,4 @@
+import { compareText } from "../../../core/i18n/compare";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useKept } from "../../../core/kept";
@@ -231,7 +232,6 @@ function sortRows(rows: readonly DeviceRow[], by: Column, down: boolean): Device
   const key = (r: DeviceRow) => (by === "where" ? r.place : r[by]);
   return rows.toSorted(
     (a, b) =>
-      Number(a.found !== null) - Number(b.found !== null) ||
-      key(a).localeCompare(key(b), undefined, { numeric: true }) * (down ? -1 : 1),
+      Number(a.found !== null) - Number(b.found !== null) || compareText(key(a), key(b), true) * (down ? -1 : 1),
   );
 }

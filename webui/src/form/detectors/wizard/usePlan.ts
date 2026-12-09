@@ -1,3 +1,4 @@
+import { compareText } from "../../../core/i18n/compare";
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Rule, Unit, UnitKind } from "../../../core/api/gen/contract.schemas";
@@ -107,9 +108,7 @@ export function usePlan(draft: WizardDraft, kind: UnitKind): WizardPlan {
   const schema = asFields(kind.schema);
   const label = (field: string, code: string) => text(schema.properties?.[field]?.["x-enum-labels"]?.[code]) || code;
   const suited = (list: readonly Unit[]) =>
-    list
-      .filter((c) => kind.createParents?.includes(c.kind))
-      .toSorted((a, b) => a.name.localeCompare(b.name, "ru", { numeric: true }));
+    list.filter((c) => kind.createParents?.includes(c.kind)).toSorted((a, b) => compareText(a.name, b.name, true));
   const cameras = suited(only ? picked : (listed.list ?? NONE));
   const field: (FieldSchema & { "x-conflicts"?: World["conflicts"] }) | undefined =
     schema.properties?.["analyticsKind"];

@@ -75,7 +75,7 @@ export function CameraRow({ line, table, onServer, rules, days, checked, onCheck
                 if (isRecordMode(value)) table.setMode(line, value);
               }}
             >
-              <option value="none">{t(line.binding === "other" ? "acam.offHere" : "acam.off")}</option>
+              <option value="none">{t(table.bindingNow(line) === "other" ? "acam.offHere" : "acam.off")}</option>
               {table.modes(line).map((m) => (
                 <option key={m} value={m}>
                   {t(`rec.mode.${m}`)}
