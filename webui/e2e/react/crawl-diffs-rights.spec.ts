@@ -70,6 +70,24 @@ test("расписание в окне: «Расписание «Ночь» не
   await expect(dialog).toContainText("Расписание «Ночь» не сохранено");
 });
 
+test("режим «Включить…» на 8 часов: срок без запаса на расхождение часов, как запишет консоль", async ({
+  page,
+  openApp,
+}) => {
+  // Начало часа и 10 с: 8 часов без 30 с — :59, а не :00
+  const hour = 3_600_000;
+  await page.clock.install({ time: Math.floor(Date.now() / hour) * hour + 10_000 });
+  await openApp();
+  await page.getByRole("tab", { name: "Автоматизация", exact: true }).click();
+  await page.getByRole("treeitem").filter({ hasText: "Режимы" }).first().click();
+  await main(page).getByRole("button", { name: "Включить…", exact: true }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio", { name: "8 часов" }).check();
+  await expect(dialog).toContainText(/До \d\d:59 (завтра )?действует/);
+  await dialog.getByRole("radio", { name: "2 часа" }).check();
+  await expect(dialog).toContainText(/До \d\d:00 (завтра )?действует/);
+});
+
 const rule = async (page: Page, name: string) => {
   await page.getByRole("tab", { name: "Автоматизация", exact: true }).click();
   await page.getByRole("treeitem").filter({ hasText: name }).first().click();

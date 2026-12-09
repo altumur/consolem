@@ -7,7 +7,7 @@ import { useLists } from "../queries";
 import { inputMs, localInput } from "../../../core/zone";
 import { useNow } from "../../../core/now";
 import { useScheduleText } from "../schedule/useScheduleText";
-import { MANUAL_MAX, useModes } from "./useModes";
+import { MANUAL_MAX, SPARE, useModes } from "./useModes";
 
 const TERMS = [30, 60, 120, 240, 480] as const;
 const FIRST = 60;
@@ -28,7 +28,8 @@ export function TurnOnDialog({ id, onClose }: { id: string | null; onClose: () =
   const { when } = useScheduleText();
   const mode = modes.find((m) => m.id === id);
   const list = offRules(mode);
-  const until = term ? new Date(now + term * 60_000) : at(time, now);
+  // Срок показан таким, каким его запишет turnOn: «8 часов» — без запаса на расхождение часов, как в старой
+  const until = term ? new Date(Math.min(now + term * 60_000, now + MANUAL_MAX - SPARE)) : at(time, now);
   const late = until.getTime() - now > MANUAL_MAX;
   const bad = !term && (!time || late);
   return (
