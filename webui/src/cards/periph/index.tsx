@@ -1,4 +1,6 @@
 import type { Unit } from "../../core/api/gen/contract.schemas";
+import { samePath } from "../../core/draft/draft";
+import { ENABLED } from "../../form/enabled";
 import { useT } from "../../core/i18n/I18n";
 import type { ProfileCard } from "../../core/kinds/card";
 import { useSystem } from "../../core/kinds/SystemProvider";
@@ -57,4 +59,6 @@ export const periphCards: ProfileCard[] = ["mic", "sensor", "relay"].map((kind) 
   for: `kind:${kind}`,
   tabs: () => [{ id: "gen", label: "card.main" }],
   Card: PeriphCard,
+  planInner: ({ kind: inner }, path) =>
+    inner === "channel" && samePath(path, ENABLED) && kind !== "mic" ? "periph.followsIo" : null,
 }));

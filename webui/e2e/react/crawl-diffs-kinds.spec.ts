@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "../stand.ts";
 
 // Виды устройств (динамик, шлюз, IP-сервер, контроллер): расхождения со старой консолью, которые нашёл обходчик двух консолей
@@ -7,6 +8,79 @@ const SPEAKER = id(30000028);
 const GATEWAY = id(30000339);
 const NVR = id(30000046);
 const CONTROLLER = id(30000294);
+const SENSOR = id(30000015);
+const STORE_DOOR = id(30000323);
+const POS = id(30000082);
+const KEYPAD = id(30000328);
+const TRACKER = id(30000335);
+const planRows = async (page: Page) => {
+  await page.getByRole("button", { name: /^Показать план/ }).click();
+  return page.getByRole("dialog").getByRole("row");
+};
+
+test("план: имя — после правок объекта, как в старой", async ({ page, openApp }) => {
+  await openApp(`#node=${SENSOR}&tab=gen`);
+  const main = page.locator("main");
+  await main.getByLabel("Имя", { exact: true }).fill("Икс");
+  await main.getByRole("switch").first().click();
+  const rows = await planRows(page);
+  await expect(rows.nth(1)).toContainText("Включено");
+  await expect(rows.nth(2)).toContainText("Имя");
+});
+
+test("вход канала: канал выключается вслед за последним входом — строка в плане входа", async ({ page, openApp }) => {
+  await openApp(`#node=${STORE_DOOR}&tab=gen`);
+  await page.locator("main").getByRole("switch").first().click();
+  await expect(page.getByText(/Канал «Склад» останется без включённых входов и выходов/)).toBeVisible();
+  const rows = await planRows(page);
+  await expect(rows.nth(2)).toContainText("«Склад»: Включено");
+  await expect(rows.nth(2)).toContainText("Вслед за входом или выходом");
+});
+
+test("касса: протокол RS-232 — одна строка «Приём данных»", async ({ page, openApp }) => {
+  await openApp(`#node=${POS}&tab=gen`);
+  await page.locator("main").getByLabel("Протокол").selectOption({ label: "RS-232" });
+  const rows = await planRows(page);
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(1)).toContainText("RS-232, COM1, 9600");
+});
+
+test("пульт: кнопка уже занята — отказ словами действия", async ({ page, openApp }) => {
+  await openApp(`#node=${KEYPAD}&tab=btn`);
+  const main = page.locator("main");
+  await main.getByRole("button", { name: "Изменить", exact: true }).first().click();
+  await main.getByRole("button", { name: "K1", exact: true }).first().click();
+  await page.getByRole("button", { name: /^Показать план/ }).click();
+  await expect(
+    page.getByText("Сервер не примет правку — «Предыдущая раскладка»: Кнопка K1 уже у действия «Выбрать камеру по номеру»."),
+  ).toBeVisible();
+});
+
+test("трекер: убранный источник — в конце списка, выбор прежний", async ({ page, openApp }) => {
+  await openApp(`#node=${TRACKER}&tab=gen`);
+  const main = page.locator("main");
+  const pick = main.getByRole("combobox", { name: "Детектор" });
+  await expect(pick).toHaveValue(/./);
+  const before = await pick.inputValue();
+  await main.getByRole("button", { name: "Убрать" }).first().click();
+  await expect(pick).toHaveValue(before);
+  await expect(pick.locator("option").last()).toHaveText("Запасной вход — Трекер объектов");
+});
+
+test("IP-сервер: режим настроек в плане — «Отправлять настройки устройству», широта с шестью знаками", async ({
+  page,
+  openApp,
+}) => {
+  await openApp(`#node=${NVR}&tab=gen`);
+  const main = page.locator("main");
+  await main.getByRole("button", { name: "Изменить" }).nth(2).click();
+  await expect(main.getByLabel("Широта")).toHaveValue("55.751800");
+  await main.getByRole("switch", { name: "Отправлять настройки устройству" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Включить", exact: true }).click();
+  const rows = await planRows(page);
+  await expect(rows.nth(1)).toContainText("Отправлять настройки устройству");
+  await expect(rows.nth(1)).toContainText("включено");
+});
 
 test("динамик: громкость вне пределов и пустая в черновик не идут", async ({ page, openApp }) => {
   await openApp(`#node=${SPEAKER}&tab=gen`);

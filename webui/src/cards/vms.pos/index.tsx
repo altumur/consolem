@@ -1,6 +1,7 @@
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import type { ProfileCard } from "../../core/kinds/card";
+import type { MessageKey } from "../../core/i18n/languages";
 import { useNames } from "../../form/RefField";
 import { useUnitSchema } from "../../form/useUnitSchema";
 import { asOverlays } from "./area";
@@ -49,6 +50,32 @@ function PlanWords({ value }: { value: unknown }) {
   );
 }
 
+// Протокол и его поля сервер принимает одной правкой: в плане — одна строка «Приём данных», как в старой
+const RECEIVE = ["protocol", "comPort", "baudRate", "parity", "udpMaxPacket"];
+const receiveLines: NonNullable<ProfileCard["planLines"]> = (unit, rows, t) => {
+  const own = rows.filter(
+    (r) => r.path[0] === "properties" && r.path.length === 2 && RECEIVE.includes(r.path[1] ?? ""),
+  );
+  if (own.length < 2) return new Map();
+  const at = (side: "from" | "to"): Record<string, unknown> => ({
+    ...unit.properties,
+    ...Object.fromEntries(own.map((r) => [r.path[1] ?? "", r[side]])),
+  });
+  const words = (o: Record<string, unknown>) => {
+    const protocol = typeof o["protocol"] === "string" ? o["protocol"] : "tcp";
+    const more = { rs232: [o["comPort"], o["baudRate"]], udp: [o["udpMaxPacket"]] }[protocol] ?? [];
+    return [
+      t(`pos.v.protocol.${protocol}` as MessageKey),
+      ...more.filter((v) => v !== undefined && v !== null && v !== ""),
+    ]
+      .map(String)
+      .join(", ");
+  };
+  const line = { label: t("pos.receive"), from: words(at("from")), to: words(at("to")) };
+  const first = own.find((r) => r.path[1] === "protocol") ?? own[0];
+  return new Map(own.map((r) => [r.path[1] ?? "", r === first ? [line] : []]));
+};
+
 export const posCard: ProfileCard = {
   for: "vms.pos/1",
   tabs: () => [
@@ -70,4 +97,5 @@ export const posCard: ProfileCard = {
     overlayBgTransparency: "pos.plan.bgClear",
   },
   planText: ([, name = ""], kind) => planText(name, kind?.schema),
+  planLines: receiveLines,
 };

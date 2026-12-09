@@ -104,7 +104,8 @@ export function useRowValues(unit: Unit, row: PlanRow) {
   );
   const named = (v: unknown): unknown =>
     Array.isArray(v) ? v.map(named) : typeof v === "string" ? (names.get(v) ?? v) : v;
-  const show = (raw: unknown): ReactNode => {
+  const show = (got: unknown): ReactNode => {
+    const raw = got ?? (row.path.length === 2 ? card?.planAbsent?.[name] : undefined);
     // Параметр драйвера или поле внутри свойства не заданы — действует умолчание
     const usual = row.path.length > 2 || (schema["x-ui-group"] && schema["x-ui-tab"]);
     // Выбор карточки без значения показывает первый вариант — и план тоже

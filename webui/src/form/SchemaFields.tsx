@@ -36,7 +36,10 @@ export function UnitField({
   unitAfter,
   keepRange,
   absent,
+  fixed,
 }: {
+  /** Сколько знаков после точки показать у числа с сервера (пока его не правят), как в старой: 55.751800 */
+  fixed?: number;
   /** Число вне пределов схемы в черновик не идёт: ошибка под полем, прежнее значение остаётся. «filled» — и пустое */
   keepRange?: boolean | "filled";
   /** Что действует, когда значения нет на сервере (по описанию профиля): его и показать */
@@ -75,7 +78,11 @@ export function UnitField({
   const error = errors.find((e) => covers(e, path));
   const origin = unit.inherited?.[top];
   const bound = schema["x-bound-to"];
-  const value = shown(unit, draft, path);
+  const now = shown(unit, draft, path);
+  const value =
+    fixed !== undefined && typeof now === "number" && same(now, valueAt(unit, path)) && !held
+      ? now.toFixed(fixed)
+      : now;
   // Число и текст без значения остаются пустыми: умолчание вернулось бы в поле, которое стирают
   const byDefault = path.length > 2 || typeof schema.default === "boolean" || schema.enum !== undefined;
   return (

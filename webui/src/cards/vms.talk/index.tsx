@@ -12,6 +12,9 @@ import { AudioFiles } from "./AudioFiles";
 import { asFiles, fileName, type AudioFile } from "./files";
 import { SpeakerTest } from "./SpeakerTest";
 
+// Профиль: нет поля — громкость 100
+const ABSENT = { volume: 100 };
+
 /** Динамик устройства или сервера. */
 function SpeakerCard({ unit }: { unit: Unit }) {
   const t = useT();
@@ -32,8 +35,7 @@ function SpeakerCard({ unit }: { unit: Unit }) {
         fields={fields}
         labels={{ channel: t("periph.number") }}
         filled={["volume"]}
-        // Профиль: нет поля — громкость 100
-        absent={{ volume: 100 }}
+        absent={ABSENT}
       >
         <MoveField unit={unit} />
         <SpeakerTest unit={unit} />
@@ -66,4 +68,5 @@ export const speakerCard: ProfileCard = {
   tabs: () => [{ id: "gen", label: "card.main" }],
   Card: SpeakerCard,
   planValues: { audioFiles: PlanFiles },
+  planAbsent: ABSENT,
 };

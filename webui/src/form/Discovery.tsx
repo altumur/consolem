@@ -209,7 +209,6 @@ export function Discovery({ unit, kind, action }: { unit: Unit; kind: UnitKind; 
                 </tbody>
               </table>
             )}
-            <Pager {...pages} noun={t("kids.noun", { n: rows.length })} />
             <div className="disc-add">
               <Button
                 small
@@ -222,6 +221,8 @@ export function Discovery({ unit, kind, action }: { unit: Unit; kind: UnitKind; 
                 {t("disc.add", { n: chosen.length })}
               </Button>
             </div>
+            {/* Под кнопкой и без слова «объектов», как в старой */}
+            <Pager {...pages} />
           </>
         )}
       </div>
