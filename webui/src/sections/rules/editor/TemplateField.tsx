@@ -25,6 +25,12 @@ export function TemplateField({ label, value, example, checks = [], onChange }: 
     const at = input.current?.selectionStart ?? value.length;
     const to = input.current?.selectionEnd ?? at;
     onChange(`${value.slice(0, at)}{${name}}${value.slice(to)}`);
+    // Курсор — за вставленной переменной: следующую вставят следом
+    const pos = at + name.length + 2;
+    requestAnimationFrame(() => {
+      input.current?.focus();
+      input.current?.setSelectionRange(pos, pos);
+    });
   };
   return (
     <div className="rl-f rl-tplf">

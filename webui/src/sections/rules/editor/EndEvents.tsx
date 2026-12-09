@@ -69,7 +69,12 @@ export function EndEvents({ value, words, until, onChange }: Props) {
               onClick={() => set(list.with(i, { event: e.event }))}
             />
           )}
-          <IconButton icon="x" label={t("rules.end.remove")} onClick={() => set(list.toSpliced(i, 1))} />
+          <IconButton
+            icon="x"
+            label={t("rules.end.removeN", { n: i + 1 })}
+            tip={t("rules.end.remove")}
+            onClick={() => set(list.toSpliced(i, 1))}
+          />
         </div>
       ))}
       <div className="rl-end-foot">

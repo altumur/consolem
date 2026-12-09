@@ -71,7 +71,7 @@ function MainCard({ content: c, rule, onChange }: Omit<EditProps, "error">) {
           <div className="rl-rate">
             {t("rules.rate.before")}{" "}
             <NumberInput
-              label={t("rules.f.rate")}
+              label={t("rules.c.rate")}
               min={1}
               max={600}
               free
@@ -101,7 +101,7 @@ function MainCard({ content: c, rule, onChange }: Omit<EditProps, "error">) {
           <label>{t("rules.f.valid")}</label>
           <div className="rl-rate">
             <NumberInput
-              label={t("rules.f.valid")}
+              label={t("rules.c.valid")}
               min={10}
               max={600}
               free
