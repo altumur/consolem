@@ -46,7 +46,7 @@
       {
         "ru": "Событие добавлено. Вид события можно сменить в этом списке.",
         "en": "The event is added. You can change the event type in this list.",
-        "at": "css:#main > select Событие 1"
+        "at": "css:#main > select Вид события 1"
       },
       {
         "ru": "Осталось сказать, на какой камере ждать движение.",
@@ -82,7 +82,7 @@
       {
         "ru": "Что сделать, выбирают в списке. Выбираем «Записывать».",
         "en": "Choose what to do in the list. Choose “Record”.",
-        "at": "css:#main > select Действие 1: что сделать",
+        "at": "css:#main > select Вид пункта 1",
         "do": "choose",
         "text": "Записывать"
       },
@@ -109,19 +109,19 @@
       {
         "ru": "Вид условия задаёт, что проверить: время, охрану, запись или связь с устройством. Оставляем время.",
         "en": "The condition type sets what to check: time, arming, recording or device connection. Keep the time.",
-        "at": "css:#main > select Условие 1"
+        "at": "css:#main > select Вид условия 1"
       },
       {
         "ru": "Расписание берётся из библиотеки. Выбираем «Ночь».",
         "en": "The schedule comes from the library. Choose “Night”.",
-        "at": "css:#main > select Время",
+        "at": "css:#main > select Расписание условия 1",
         "do": "choose",
         "text": "Ночь"
       },
       {
         "ru": "Условие проверяется в момент запуска. Если оно не выполнено, правило ничего не делает, а в журнале остаётся запись о пропуске.",
         "en": "The condition is checked when the rule starts. If it is not met, the rule does nothing, and the log records the skip.",
-        "at": "css:#main > select Условие 1 ^ css:.rl-row"
+        "at": "css:#main > select Вид условия 1 ^ css:.rl-row"
       }
     ]
   },
@@ -136,7 +136,7 @@
       {
         "ru": "В этом списке есть и действия, и шаги хода выполнения. Выбираем «Спросить оператора».",
         "en": "This list has both actions and flow steps. Choose “Ask the operator”.",
-        "at": "css:#main > select Действие 2: что сделать",
+        "at": "css:#main > select Вид пункта 2",
         "do": "choose",
         "text": "Спросить оператора"
       },
@@ -168,7 +168,7 @@
       {
         "ru": "При «да» правило поднимет тревогу.",
         "en": "With “yes”, the rule raises an alarm.",
-        "at": "css:#main > select Действие 2А.1: что сделать",
+        "at": "css:#main > select Вид пункта 2А.1",
         "do": "choose",
         "text": "Поднять тревогу"
       },
@@ -186,7 +186,7 @@
       {
         "ru": "При «нет» правило отправит письмо старшему смены.",
         "en": "With “no”, the rule sends an email to the shift supervisor.",
-        "at": "css:#main > select Действие 2Б.1: что сделать",
+        "at": "css:#main > select Вид пункта 2Б.1",
         "do": "choose",
         "text": "Отправить письмо"
       },
@@ -282,7 +282,7 @@
       {
         "ru": "Шаблон заполнил блоки «Если» и «То». Устройства он оставил пустыми: их выбираете вы.",
         "en": "The template filled in the “If” and “Then” blocks. It left the devices empty: you choose them.",
-        "at": "css:#main > select Событие 1"
+        "at": "css:#main > select Вид события 1"
       }
     ]
   },
@@ -363,7 +363,7 @@
       {
         "ru": "Вторая строка подписана «или»: правило запускает любое из событий.",
         "en": "The second row says “or”: any of the events starts the rule.",
-        "at": "css:#main > select Событие 2 ^ css:.rl-row"
+        "at": "css:#main > select Вид события 2 ^ css:.rl-row"
       },
       {
         "ru": "Выбираем «все события».",
@@ -403,7 +403,7 @@
       {
         "ru": "Вторая строка условий подписана «или»: достаточно одного выполненного условия.",
         "en": "The second condition row says “or”: one true condition is enough.",
-        "at": "css:#main > select Условие 2 ^ css:.rl-row"
+        "at": "css:#main > select Вид условия 2 ^ css:.rl-row"
       },
       {
         "ru": "Переключатель действует на весь блок. Выражение «A и (B или C)» с ним собрать нельзя.",
@@ -420,15 +420,15 @@
       {
         "ru": "События выбирают в первой строке блока «Если».",
         "en": "Choose an event in the first row of the “If” block.",
-        "at": "css:#main > select Событие 1"
+        "at": "css:#main > select Вид события 1"
       },
       {
         "ru": "Связь с камерой пропала. Поле порога отсекает короткие обрывы. Рядом есть события «связь восстановлена», «ошибка авторизации» и «включена в настройках».",
         "en": "The camera connection is lost. The threshold field ignores short breaks. Next to it are the events “connection restored”, “authorization error” and “enabled in settings”.",
-        "at": "css:#main > select Событие 1 ^ css:.rl-row",
+        "at": "css:#main > select Вид события 1 ^ css:.rl-row",
         "before": [
           {
-            "at": "css:#main > select Событие 1",
+            "at": "css:#main > select Вид события 1",
             "do": "choose",
             "text": "Камера: нет связи"
           }
@@ -437,10 +437,10 @@
       {
         "ru": "Камеру закрыли или сдвинули. Рядом есть детекторы огня и дыма.",
         "en": "The camera was covered or moved. The fire and smoke detectors are next to it.",
-        "at": "css:#main > select Событие 1 ^ css:.rl-row",
+        "at": "css:#main > select Вид события 1 ^ css:.rl-row",
         "before": [
           {
-            "at": "css:#main > select Событие 1",
+            "at": "css:#main > select Вид события 1",
             "do": "choose",
             "text": "Детектор: закрыли или сдвинули камеру"
           }
@@ -449,10 +449,10 @@
       {
         "ru": "Лицо есть в списке или нет в списке. Уточнение выбирают в той же строке.",
         "en": "The face is in the list or not in the list. Choose the detail in the same row.",
-        "at": "css:#main > select Событие 1 ^ css:.rl-row",
+        "at": "css:#main > select Вид события 1 ^ css:.rl-row",
         "before": [
           {
-            "at": "css:#main > select Событие 1",
+            "at": "css:#main > select Вид события 1",
             "do": "choose",
             "text": "Лицо: совпадение со списком"
           }
@@ -461,10 +461,10 @@
       {
         "ru": "То же для номера. На этом событии построен шаблон шлагбаума.",
         "en": "The same for a plate number. The gate template uses this event.",
-        "at": "css:#main > select Событие 1 ^ css:.rl-row",
+        "at": "css:#main > select Вид события 1 ^ css:.rl-row",
         "before": [
           {
-            "at": "css:#main > select Событие 1",
+            "at": "css:#main > select Вид события 1",
             "do": "choose",
             "text": "Номер: совпадение со списком"
           }
@@ -473,10 +473,10 @@
       {
         "ru": "У тревоги несколько событий: начата, взята в работу, обработана, подтверждена, подозрительная, ложная, пропущена. На каждое можно построить свою реакцию.",
         "en": "An alarm has several events: started, taken in work, processed, confirmed, suspicious, false, missed. You can build a reaction to each one.",
-        "at": "css:#main > select Событие 1 ^ css:.rl-row",
+        "at": "css:#main > select Вид события 1 ^ css:.rl-row",
         "before": [
           {
-            "at": "css:#main > select Событие 1",
+            "at": "css:#main > select Вид события 1",
             "do": "choose",
             "text": "Тревога: обработана"
           }
@@ -485,10 +485,10 @@
       {
         "ru": "Запись: началась, остановилась, нет записи в архив, запись в архив восстановлена.",
         "en": "Recording: started, stopped, no recording to the archive, recording to the archive restored.",
-        "at": "css:#main > select Событие 1 ^ css:.rl-row",
+        "at": "css:#main > select Вид события 1 ^ css:.rl-row",
         "before": [
           {
-            "at": "css:#main > select Событие 1",
+            "at": "css:#main > select Вид события 1",
             "do": "choose",
             "text": "Запись: нет записи в архив"
           }
@@ -497,10 +497,10 @@
       {
         "ru": "Охрана: камера поставлена, поставлена в приватном режиме, снята.",
         "en": "Arming: the camera is armed, armed in private mode, disarmed.",
-        "at": "css:#main > select Событие 1 ^ css:.rl-row",
+        "at": "css:#main > select Вид события 1 ^ css:.rl-row",
         "before": [
           {
-            "at": "css:#main > select Событие 1",
+            "at": "css:#main > select Вид события 1",
             "do": "choose",
             "text": "Охрана: камера снята"
           }
@@ -509,10 +509,10 @@
       {
         "ru": "Поворотная камера: пришла в пресет, сдвинули вручную, не пришла в пресет.",
         "en": "PTZ camera: reached the preset, moved by hand, did not reach the preset.",
-        "at": "css:#main > select Событие 1 ^ css:.rl-row",
+        "at": "css:#main > select Вид события 1 ^ css:.rl-row",
         "before": [
           {
-            "at": "css:#main > select Событие 1",
+            "at": "css:#main > select Вид события 1",
             "do": "choose",
             "text": "Поворотная камера: не пришла в пресет"
           }
@@ -521,10 +521,10 @@
       {
         "ru": "Выход устройства включился. У события есть окончание, поэтому действие может идти, пока выход включён.",
         "en": "A device output turned on. The event has an end, so an action can run while the output is on.",
-        "at": "css:#main > select Событие 1 ^ css:.rl-row",
+        "at": "css:#main > select Вид события 1 ^ css:.rl-row",
         "before": [
           {
-            "at": "css:#main > select Событие 1",
+            "at": "css:#main > select Вид события 1",
             "do": "choose",
             "text": "Выход: включился"
           }
@@ -533,10 +533,10 @@
       {
         "ru": "Сервер: нет связи, связь восстановлена. Рядом есть событие «нет связи с сервером лицензий».",
         "en": "Server: no connection, connection restored. Next to it is the event “no connection to the license server”.",
-        "at": "css:#main > select Событие 1 ^ css:.rl-row",
+        "at": "css:#main > select Вид события 1 ^ css:.rl-row",
         "before": [
           {
-            "at": "css:#main > select Событие 1",
+            "at": "css:#main > select Вид события 1",
             "do": "choose",
             "text": "Сервер: нет связи"
           }
@@ -545,10 +545,10 @@
       {
         "ru": "Нагрузка сервера выше порога. Уточнения: что считать, какой процент и как меняется нагрузка.",
         "en": "The server load is above the threshold. Details: what to count, the percentage and how the load changes.",
-        "at": "css:#main > select Событие 1 ^ css:.rl-row",
+        "at": "css:#main > select Вид события 1 ^ css:.rl-row",
         "before": [
           {
-            "at": "css:#main > select Событие 1",
+            "at": "css:#main > select Вид события 1",
             "do": "choose",
             "text": "Сервер: порог нагрузки"
           }
@@ -557,10 +557,10 @@
       {
         "ru": "Начало или конец расписания тоже событие.",
         "en": "The start or the end of a schedule is an event too.",
-        "at": "css:#main > select Событие 1 ^ css:.rl-row",
+        "at": "css:#main > select Вид события 1 ^ css:.rl-row",
         "before": [
           {
-            "at": "css:#main > select Событие 1",
+            "at": "css:#main > select Вид события 1",
             "do": "choose",
             "text": "Расписание: начало или конец"
           }
@@ -569,10 +569,10 @@
       {
         "ru": "Ошибка тома архива. Событие относится к тому хранилища.",
         "en": "An archive volume error. The event belongs to a storage volume.",
-        "at": "css:#main > select Событие 1 ^ css:.rl-row",
+        "at": "css:#main > select Вид события 1 ^ css:.rl-row",
         "before": [
           {
-            "at": "css:#main > select Событие 1",
+            "at": "css:#main > select Вид события 1",
             "do": "choose",
             "text": "Архив: ошибка тома"
           }
@@ -598,7 +598,7 @@
       {
         "ru": "Шаг «Проверить и разветвить» читает состояние системы на момент шага и идёт по одной из двух веток.",
         "en": "The step “Check and branch” reads the system state at that moment and follows one of two branches.",
-        "at": "css:#main > select Действие 1: что сделать"
+        "at": "css:#main > select Вид пункта 1"
       },
       {
         "ru": "Здесь проверка записи в архиве за последний час.",
@@ -629,7 +629,7 @@
       {
         "ru": "В группе «Ход выполнения» выбираем «Дождаться конца предыдущего шага».",
         "en": "In the “Flow” group, choose “Wait for the previous step to end”.",
-        "at": "css:#main > select Действие 1Б.2: что сделать",
+        "at": "css:#main > select Вид пункта 1Б.2",
         "do": "choose",
         "text": "Дождаться конца предыдущего шага"
       },
@@ -647,7 +647,7 @@
       {
         "ru": "Выбираем шаг с собственными ветками: «Ждать событие».",
         "en": "Choose a step with its own branches: “Wait for an event”.",
-        "at": "css:#main > select Действие 1Б.3: что сделать",
+        "at": "css:#main > select Вид пункта 1Б.3",
         "do": "choose",
         "text": "Ждать событие"
       },
@@ -671,7 +671,7 @@
       {
         "ru": "Список действий общий для действий и шагов хода выполнения. Посмотрим действия по очереди.",
         "en": "One list has both the actions and the flow steps. Let us look at the actions one by one.",
-        "at": "css:#main > select Действие 1: что сделать"
+        "at": "css:#main > select Вид пункта 1"
       },
       {
         "ru": "У записи есть секунды до начала и число кадров в секунду.",
@@ -679,7 +679,7 @@
         "at": "css:#main > group Действие 1",
         "before": [
           {
-            "at": "css:#main > select Действие 1: что сделать",
+            "at": "css:#main > select Вид пункта 1",
             "do": "choose",
             "text": "Записывать"
           }
@@ -691,7 +691,7 @@
         "at": "css:#main > group Действие 1",
         "before": [
           {
-            "at": "css:#main > select Действие 1: что сделать",
+            "at": "css:#main > select Вид пункта 1",
             "do": "choose",
             "text": "Экспортировать кадр или видео"
           }
@@ -703,7 +703,7 @@
         "at": "css:#main > group Действие 1",
         "before": [
           {
-            "at": "css:#main > select Действие 1: что сделать",
+            "at": "css:#main > select Вид пункта 1",
             "do": "choose",
             "text": "Начать репликацию"
           }
@@ -715,7 +715,7 @@
         "at": "css:#main > group Действие 1",
         "before": [
           {
-            "at": "css:#main > select Действие 1: что сделать",
+            "at": "css:#main > select Вид пункта 1",
             "do": "choose",
             "text": "Обход поворотной камеры"
           }
@@ -727,7 +727,7 @@
         "at": "css:#main > group Действие 1",
         "before": [
           {
-            "at": "css:#main > select Действие 1: что сделать",
+            "at": "css:#main > select Вид пункта 1",
             "do": "choose",
             "text": "Отправить письмо"
           }
@@ -739,7 +739,7 @@
         "at": "css:#main > group Действие 1",
         "before": [
           {
-            "at": "css:#main > select Действие 1: что сделать",
+            "at": "css:#main > select Вид пункта 1",
             "do": "choose",
             "text": "Push-уведомление"
           }
@@ -751,7 +751,7 @@
         "at": "css:#main > group Действие 1",
         "before": [
           {
-            "at": "css:#main > select Действие 1: что сделать",
+            "at": "css:#main > select Вид пункта 1",
             "do": "choose",
             "text": "Воспроизвести звук у оператора"
           }
@@ -763,7 +763,7 @@
         "at": "css:#main > group Действие 1",
         "before": [
           {
-            "at": "css:#main > select Действие 1: что сделать",
+            "at": "css:#main > select Вид пункта 1",
             "do": "choose",
             "text": "Голосовое сообщение от оператора"
           }
@@ -775,7 +775,7 @@
         "at": "css:#main > group Действие 1",
         "before": [
           {
-            "at": "css:#main > select Действие 1: что сделать",
+            "at": "css:#main > select Вид пункта 1",
             "do": "choose",
             "text": "Команда экрану оператора"
           }
@@ -787,7 +787,7 @@
         "at": "css:#main > group Действие 1",
         "before": [
           {
-            "at": "css:#main > select Действие 1: что сделать",
+            "at": "css:#main > select Вид пункта 1",
             "do": "choose",
             "text": "Запустить программу у оператора"
           }
@@ -799,7 +799,7 @@
         "at": "css:#main > group Действие 1",
         "before": [
           {
-            "at": "css:#main > select Действие 1: что сделать",
+            "at": "css:#main > select Вид пункта 1",
             "do": "choose",
             "text": "Запустить программу на сервере"
           }
@@ -811,7 +811,7 @@
         "at": "css:#main > group Действие 1",
         "before": [
           {
-            "at": "css:#main > select Действие 1: что сделать",
+            "at": "css:#main > select Вид пункта 1",
             "do": "choose",
             "text": "Включить или выключить службу"
           }
@@ -823,7 +823,7 @@
         "at": "css:#main > group Действие 1",
         "before": [
           {
-            "at": "css:#main > select Действие 1: что сделать",
+            "at": "css:#main > select Вид пункта 1",
             "do": "choose",
             "text": "Воспроизвести звук на устройстве"
           }
@@ -835,7 +835,7 @@
         "at": "css:#main > group Действие 1",
         "before": [
           {
-            "at": "css:#main > select Действие 1: что сделать",
+            "at": "css:#main > select Вид пункта 1",
             "do": "choose",
             "text": "Управлять реле"
           }
@@ -847,7 +847,7 @@
         "at": "css:#main > group Действие 1",
         "before": [
           {
-            "at": "css:#main > select Действие 1: что сделать",
+            "at": "css:#main > select Вид пункта 1",
             "do": "choose",
             "text": "Встать в пресет"
           }
@@ -859,7 +859,7 @@
         "at": "css:#main > group Действие 1",
         "before": [
           {
-            "at": "css:#main > select Действие 1: что сделать",
+            "at": "css:#main > select Вид пункта 1",
             "do": "choose",
             "text": "Поднять тревогу"
           }
@@ -871,7 +871,7 @@
         "at": "css:#main > group Действие 1",
         "before": [
           {
-            "at": "css:#main > select Действие 1: что сделать",
+            "at": "css:#main > select Вид пункта 1",
             "do": "choose",
             "text": "Закрыть тревогу"
           }
@@ -883,7 +883,7 @@
         "at": "css:#main > group Действие 1",
         "before": [
           {
-            "at": "css:#main > select Действие 1: что сделать",
+            "at": "css:#main > select Вид пункта 1",
             "do": "choose",
             "text": "Веб-запрос"
           }

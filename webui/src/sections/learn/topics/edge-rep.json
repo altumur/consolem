@@ -213,7 +213,7 @@
       {
         "ru": "Правило выполняет действие «Начать репликацию». Поле «Что забрать» говорит: пропуски, пока не было связи. Камеру действие берёт из события.",
         "en": "The rule does the action “Start replication”. The field “What to pull” says: gaps while there was no link. The action takes the camera from the event.",
-        "at": "css:#main > select Действие 1"
+        "at": "css:#main > select Вид пункта 1"
       },
       {
         "ru": "Чтобы сохранить правило, покажем план изменений.",
