@@ -10,6 +10,7 @@ const TYPES: Record<FileField, string[]> = {
   backgroundFileId: ["image/png"],
   watermarkFileId: ["image/png", "image/jpeg", "image/bmp"],
 };
+const EXT: Record<FileField, string> = { backgroundFileId: "PNG", watermarkFileId: "PNG, JPEG, BMP" };
 const MAX_SIZE = 1024 * 1024;
 
 export function FileRow({ editing, readOnly, field }: Omit<FieldProps, "label"> & { field: FileField }) {
@@ -23,7 +24,7 @@ export function FileRow({ editing, readOnly, field }: Omit<FieldProps, "label"> 
   const off = readOnly || !can("uploadFile");
   const pick = (file: File | undefined) => {
     if (!file) return;
-    if (!TYPES[field].includes(file.type)) setError(t("tpl.wrongType", { x: file.name }));
+    if (!TYPES[field].includes(file.type)) setError(t("tpl.wrongType", { x: file.name, types: EXT[field] }));
     else if (file.size > MAX_SIZE) setError(t("tpl.tooLarge", { x: file.name }));
     else {
       setError("");

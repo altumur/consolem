@@ -126,7 +126,7 @@ test("Г-02: объект занят чужой операцией — отка�
   await expect(page.getByLabel("Заголовок")).toHaveValue("Занято");
 });
 
-test("сервер не принял операцию: отказ остаётся в плане, правка на месте", async ({ page, openApp }) => {
+test("сервер не принял операцию: отчёт с «Повторить», правка на месте", async ({ page, openApp }) => {
   await openApp("#node=30000013-0000-4000-8000-000000000000&tab=gen");
   await page.route(/\/operations(\?|$)/, (route) =>
     route.fulfill({
@@ -138,10 +138,18 @@ test("сервер не принял операцию: отказ остаётс
   await page.getByRole("button", { name: "Изменить" }).first().click();
   await page.getByRole("main").getByLabel("Имя", { exact: true }).fill("Новое имя");
   await page.getByRole("button", { name: /^Показать план/ }).click();
-  const plan = page.getByRole("dialog");
-  await plan.getByRole("button", { name: /^Применить/ }).click();
-  await expect(plan.getByRole("alert")).toBeVisible();
-  await expect(plan.getByText("Новое имя")).toBeVisible();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Применить/ })
+    .click();
+  const report = page.getByRole("dialog", { name: /^Отчёт/ });
+  await expect(report.getByRole("button", { name: "Повторить неудачные (1)" })).toBeVisible();
+  await report.getByRole("button", { name: "Закрыть" }).click();
+  await expect(page.getByRole("main").getByLabel("Имя", { exact: true })).toHaveValue("Новое имя");
+  await page.unroute(/\/operations(\?|$)/);
+  await page.getByRole("main").getByRole("button", { name: "Повторить" }).click();
+  await expect(page.getByRole("dialog", { name: /^Отчёт · «Главный вход» · повтор: применено 1/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Показать план/ })).toHaveCount(0);
 });
 
 test("О-06: чего система не умеет, того нет на экране", async ({ page, openApp }) => {

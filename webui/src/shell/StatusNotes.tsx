@@ -28,14 +28,14 @@ function NotApplied({ uid }: { uid: string }) {
   const failed = job.rows.filter((r) => r.uid === uid && rowState(job, r) === "fail");
   const why = failed.map((r) => {
     const { code, params } = itemOf(job, r) ?? {};
-    return problemText({ code: code ?? "", ...(params && { params }) }).replace(/[.\s]+$/, "");
+    return problemText(job.refused?.error ?? { code: code ?? "", ...(params && { params }) }).replace(/[.\s]+$/, "");
   });
   if (!why.length) return null;
   return (
     <div className="nt bk-warn card-op-fail">
       <Icon name="triangle-alert" />
       <span className="card-op-fail-t">{t("note.notApplied", { text: [...new Set(why)].join("; ") })}</span>
-      {can("retryFailedOperation") && (
+      {(job.refused ?? can("retryFailedOperation")) && (
         <Button small onClick={() => void retry(job)}>
           {t("common.retry")}
         </Button>

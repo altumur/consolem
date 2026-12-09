@@ -20,7 +20,8 @@ test("камера: «Применить к другим…» — выбор, п
   await dialog.getByRole("checkbox", { name: /Ворота №1/ }).check();
 
   await dialog.getByRole("button", { name: "Показать план (1)" }).click();
-  await expect(dialog.getByRole("row", { name: /Ворота №1 Надписи на кадре видео/ })).toBeVisible();
+  await expect(dialog.getByRole("row", { name: /^1 Надписи на кадре: 1 1 / })).toBeVisible();
+  await expect(dialog.getByText("План пропустит 1 объект: видео (Ворота №1)")).toBeVisible();
   await dialog.getByRole("button", { name: "Применить (1)" }).click();
   await expect(page.getByText(/^Применено: .* · 1/)).toBeVisible();
   const read = async () =>
@@ -44,7 +45,7 @@ test("камера: «Применить к другим…» — детекто
   await rows.nth(0).click();
   await rows.nth(1).click({ modifiers: ["Shift"] });
   await dialog.getByRole("button", { name: "Показать план (2)" }).click();
-  await expect(dialog.getByText(/детектор «/).first()).toBeVisible();
+  await expect(dialog.getByText(/^Детектор «/).first()).toBeVisible();
   await dialog.getByRole("button", { name: /Применить/ }).click();
   await expect(page.getByText(/^Применено: .* · 2/)).toBeVisible();
 });

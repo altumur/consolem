@@ -10,6 +10,9 @@ const ACS = new Set(["acfa", "acfa_lock", "acfa_sensor", "acfa_fence"]);
 
 export const isHand = (system: System, kind: string) =>
   KINDS.has(kind) || ACS.has(kind) || [...PROFILES, ...MORE].some((p) => isOf(system, kind, p));
+const PARTS = new Set(["channel", "mic", "sensor", "relay", "spk", "eventsrc", "storage"]);
+/** Начинка устройства: из меню не удаляют. */
+export const isDevicePart = (kind: string) => PARTS.has(kind);
 export const isAcsUnit = (kind: string) => ACS.has(kind);
 /** Без окна «Применить к другим»: места, хранилища, детектор. */
 export const canCopySettings = (system: System, kind: string) =>

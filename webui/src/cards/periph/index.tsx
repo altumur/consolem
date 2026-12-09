@@ -1,4 +1,5 @@
 import type { Unit } from "../../core/api/gen/contract.schemas";
+import { RangeNote } from "../../form/RangeNote";
 import { useT } from "../../core/i18n/I18n";
 import type { ProfileCard } from "../../core/kinds/card";
 import { useSystem } from "../../core/kinds/SystemProvider";
@@ -41,7 +42,16 @@ function PeriphCard({ unit }: { unit: Unit }) {
             unit={unit}
             schema={schema}
             fields={["norm", "alarmResetSec"]}
-            hints={{ alarmResetSec: <p className="sub">{t("periph.reset")}</p> }}
+            hints={{
+              alarmResetSec: (
+                <RangeNote
+                  unit={unit}
+                  schema={schema}
+                  name="alarmResetSec"
+                  hint={<p className="sub">{t("periph.reset")}</p>}
+                />
+              ),
+            }}
           />
         )}
         <MoveField unit={unit} note={mic && <p className="sub">{t("periph.micMove")}</p>} />

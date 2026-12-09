@@ -1,12 +1,13 @@
 import { useMemo } from "react";
 import { createAction } from "../../core/api/action";
+import { ApiError } from "../../core/api/problem";
 import { createOperation, validateUnits } from "../../core/api/gen/contract";
 import type { Operation, OperationRequest } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
 import type { System } from "../../core/kinds/system";
 import { useSystem } from "../../core/kinds/SystemProvider";
-import type { JobRow } from "../../core/ops/queue";
+import { showRefused, type JobRow } from "../../core/ops/queue";
 import { useFieldError } from "../../form/errorText";
 import { useJob } from "../../form/useJob";
 import { toast } from "../../ui/toasts";
@@ -49,14 +50,28 @@ export function useBulkRun() {
     return createAction<OperationRequest, Operation>((body) => createOperation(body, params));
   }, [system]);
   /** Ждёт, только пока сервер примет операцию: дальше её ход — в шапке. */
-  return async ({ targets }: BulkPlan, n: number, rows: readonly JobRow[]) => {
-    const op = await start({
-      items: targets.map((x) => x.item),
-      expectedVersions: Object.fromEntries(targets.map(({ unit }) => [unit.uid, unit.version])),
-    });
-    run(t("delete.count", { n }), op, rows).catch((e: unknown) => {
-      toast(problemText(e));
-    });
+  return async ({ targets }: BulkPlan, n: number, rows: readonly JobRow[]): Promise<"sent" | "stale" | "refused"> => {
+    const title = t("delete.count", { n });
+    const send = async (named: string) => {
+      const op = await start({
+        items: targets.map((x) => x.item),
+        expectedVersions: Object.fromEntries(targets.map(({ unit }) => [unit.uid, unit.version])),
+      });
+      run(named, op, rows).catch((e: unknown) => {
+        toast(problemText(e));
+      });
+    };
+    const refuse = (error: unknown) => {
+      showRefused(title, rows, { error, again: (named) => send(named).catch(refuse) });
+    };
+    try {
+      await send(title);
+      return "sent";
+    } catch (e) {
+      if (e instanceof ApiError && e.problem?.code === "VERSION_MISMATCH") return "stale";
+      refuse(e);
+      return "refused";
+    }
   };
 }
 

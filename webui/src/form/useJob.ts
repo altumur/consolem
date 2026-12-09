@@ -59,6 +59,12 @@ export function useJob() {
 
   const retry = async (job: Job) => {
     try {
+      if (job.refused) {
+        // Как у неудачных шагов: ход повтора — в окне очереди
+        queue.setState({ job: null, open: true });
+        await job.refused.again(t("queue.retryTitle", { title: job.title }));
+        return;
+      }
       const op = await retryFailedOperation(job.operation.id);
       queue.setState({ open: true });
       await run(t("queue.retryTitle", { title: job.title }), op, retried(job, op));

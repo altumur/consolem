@@ -34,7 +34,7 @@ import type { MenuEntry } from "../ui/Menu";
 import { toast } from "../ui/toasts";
 import { unitsQuery } from "../core/units/lists";
 import { canAddFolder } from "./contents/NewFolderRow";
-import { canCopySettings, isHand } from "./handKinds";
+import { isAcsUnit, isDevicePart, isHand } from "./handKinds";
 import { menuGroups, menuItem } from "./menuItems";
 import { movesToCamera } from "./moveToCamera";
 import { useCutPaste } from "./cutPaste";
@@ -390,7 +390,7 @@ export function useUnitMenu() {
             ),
           ]
         : []),
-      ...(canCopySettings(system, kind) && system.can("createOperation")
+      ...(camera && system.can("createOperation")
         ? [menuItem("copy", t("tree.menu.copySettings"), () => ask("copy"), { icon: "square-check" })]
         : []),
       ...params,
@@ -419,7 +419,7 @@ export function useUnitMenu() {
           ]
         : []),
       ...(canDeleteDomain(system, kind) ? [remove(t("domain.delete"))] : []),
-      ...(canDelete(system, kind)
+      ...(canDelete(system, kind) && !(isDevicePart(kind) && !isAcsUnit(parentKind ?? ""))
         ? [
             remove(
               t(
