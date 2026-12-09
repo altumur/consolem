@@ -56,6 +56,18 @@ export function nextChapter(id: ChapterId): ChapterId | null {
   return next && topicOf(next) === topicOf(id) ? next : null;
 }
 
+export function prevChapter(id: ChapterId): ChapterId | null {
+  const prev = CHAPTERS[CHAPTERS.indexOf(id) - 1];
+  return prev && topicOf(prev) === topicOf(id) ? prev : null;
+}
+/** Вся тема подряд — шаги считаются по теме, как в старой: «Шаг 8 из 30». */
+export function topicCount(chapter: ChapterId): { before: number; total: number } {
+  const own = CHAPTERS.filter((id) => topicOf(id) === topicOf(chapter));
+  const len = (id: ChapterId) => TOPICS[id].steps.length;
+  const before = own.slice(0, own.indexOf(chapter)).reduce((n, id) => n + len(id), 0);
+  return { before, total: own.reduce((n, id) => n + len(id), 0) };
+}
+
 /** Показ с другого места — перезагрузка: данные снова чистые. */
 export function showFrom(chapter: ChapterId, step: number, play: boolean) {
   const all = showAddress()?.all ?? false;
