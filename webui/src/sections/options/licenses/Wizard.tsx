@@ -6,7 +6,7 @@ import { useT } from "../../../core/i18n/I18n";
 import { Button } from "../../../ui/Button";
 import { WizardWindow } from "../../../ui/WizardWindow";
 import { DetachConfirm } from "./Confirms";
-import { dropWizard, editWizard, type KeyDraft } from "./draft";
+import { dropWizard, editWizard, landOn, type KeyDraft } from "./draft";
 import { cardOf, patchOf } from "./model";
 import { activate, isReady, type Source } from "./source";
 import { StepDomains } from "./StepDomains";
@@ -72,6 +72,7 @@ export function Wizard({ draft, keys, domains, words, onCancel, onClose }: Props
         onSuccess: () => {
           if (choice !== null && !chosen.includes(choice)) chooseDomain(null);
           dropWizard();
+          landOn(key.id);
         },
       },
     );

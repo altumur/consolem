@@ -8,7 +8,16 @@ import { Button } from "../../../ui/Button";
 import { Confirm } from "../../../ui/Confirm";
 import { Icon } from "../../../ui/Icon";
 import { useShownDomains } from "../useSettings";
-import { beginWizard, hasWork, isStale, resumeWizard, useKeyWizard, type Target } from "./draft";
+import {
+  beginWizard,
+  forgetLanded,
+  hasWork,
+  isStale,
+  landOn,
+  resumeWizard,
+  useKeyWizard,
+  type Target,
+} from "./draft";
 import { KeyCardView } from "./KeyCardView";
 import { cardsOf, issuesOf } from "./model";
 import { useLicenses } from "./useLicenses";
@@ -40,17 +49,17 @@ export function Licenses() {
   const issues = issuesOf(cards);
   const linked = useNav((s) => s.place.licenseKey);
   const flash = useNav((s) => s.flash);
-  const [landed, setLanded] = useState({ id: "", n: 0 });
-  const show = (id: string) => {
-    places.current.get(id)?.scrollIntoView({ behavior: "smooth" });
-    setLanded(({ n }) => ({ id, n: n + 1 }));
-  };
+  // К ключу ведут строка «Требует внимания» и сохранённый мастер: прокрутить и мигнуть, как в старой
+  const { draft, landed } = useKeyWizard();
+  useEffect(() => {
+    if (landed.id) places.current.get(landed.id)?.scrollIntoView({ behavior: "smooth" });
+  }, [landed]);
+  useEffect(() => forgetLanded, []);
   // Пришли по ссылке на ключ: прокрутить к нему, когда он прочитан
   const ready = cards.length > 0;
   useEffect(() => {
     if (linked !== undefined && ready) places.current.get(linked)?.scrollIntoView({ behavior: "smooth" });
   }, [linked, flash, ready]);
-  const { draft } = useKeyWizard();
   const begin = (target: Target) => beginWizard(target, all ?? [], can("uploadFile") ? "file" : "serial");
   // Есть незавершённое: то же место — продолжаем, другое — спрашиваем
   const start = (target: Target) => {
@@ -114,7 +123,7 @@ export function Licenses() {
                     const text = words.issue(issue);
                     return (
                       <li key={text} className={`lic-l${String(issue.level)}`}>
-                        <button type="button" className="lk" onClick={() => show(issue.card.id)}>
+                        <button type="button" className="lk" onClick={() => landOn(issue.card.id)}>
                           {text}
                         </button>
                       </li>
