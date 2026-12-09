@@ -1698,6 +1698,7 @@
   "add.where.server": "Server",
   "addsrv.about": "IP, range or subnet, a list is possible. Specify the port after a colon. The default port is 20111.",
   "addsrv.added": "Added",
+  "addsrv.address": "Address",
   "addsrv.addresses": "Server addresses",
   "addsrv.apply": "{n, plural, one {Add # server} other {Add # servers}}",
   "addsrv.bad": "Not recognized: {list}",

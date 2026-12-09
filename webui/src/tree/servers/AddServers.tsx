@@ -240,7 +240,7 @@ function Check({ rows, domain, failed }: CheckProps) {
           <tr>
             <th>#</th>
             <th>{t("add.f.server")}</th>
-            <th>{t("add.file.address")}</th>
+            <th>{t("addsrv.address")}</th>
             <th>{t("addsrv.from")}</th>
             <th>{t("addsrv.result")}</th>
           </tr>
