@@ -46,6 +46,7 @@ export function PlanEdit({ row, issues, busy }: { row: PlanRow; issues: readonly
       serverId={row.serverId}
       folder={row.folderId ?? ""}
       issues={marked}
+      idNote={false}
       disabled={busy}
       onChange={put}
     />

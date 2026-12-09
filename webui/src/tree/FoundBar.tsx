@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useT } from "../core/i18n/I18n";
 import { useProblemText } from "../core/i18n/useProblemText";
 import { Icon } from "../ui/Icon";
@@ -11,23 +11,27 @@ import type { useFound } from "./useFound";
 type Found = NonNullable<ReturnType<typeof useFound>>;
 interface Props {
   found: Found;
-  current: string | null;
+  slice: string;
   onStep: (row: NodeRow) => void;
   onShow: (row: NodeRow) => void;
 }
 /** Сколько найдено и шаг по найденному: F3, Shift+F3. */
-export function FoundBar({ found: { rows, hits, found }, current, onStep, onShow }: Props) {
+export function FoundBar({ found: { rows, hits, found }, slice, onStep, onShow }: Props) {
   const t = useT();
   const list = rows.filter((r, i) => hits.has(r.node.id) && rows.findIndex((x) => x.node.id === r.node.id) === i);
-  const at = list.findIndex((r) => r.node.id === current);
+  // Счёт идёт с первого шага по этому отбору, а не с открытого объекта
+  const key = useTreeFilter((s) => JSON.stringify([s.q, s.status, slice]));
+  const [stepped, setStepped] = useState({ key: "", id: "" });
+  const at = stepped.key === key ? list.findIndex((r) => r.node.id === stepped.id) : -1;
   const step = useCallback(
     (by: 1 | -1) => {
       const next = list[at < 0 ? (by > 0 ? 0 : list.length - 1) : (at + by + list.length) % list.length];
       if (!next) return;
+      setStepped({ key, id: next.node.id });
       onStep(next);
       onShow(next);
     },
-    [list, at, onStep, onShow],
+    [list, at, key, onStep, onShow],
   );
   useFreeKeys((e) => {
     if (e.key !== "F3" || e.ctrlKey || e.metaKey || e.altKey) return;

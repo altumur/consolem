@@ -1,5 +1,9 @@
 import { useKept, useKeptQuery } from "../../core/kept";
+import { useQuery } from "@tanstack/react-query";
 import { modelOf } from "../../core/units/modelOf";
+import { unitQuery } from "../../core/units/queries";
+import { serverDetectors } from "../../form/service/kinds";
+import { openToServer } from "../../form/service/wizard";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
@@ -16,7 +20,22 @@ import { DetectorTable, type TableRow } from "./DetectorTable";
 import { stateOf, zoneOf, type DetectorRow, type DetectorState, type Scope, type ZoneWord } from "./rows";
 import { chooseKind, useKindChoice } from "./kindChoice";
 import { useDetectorKind, useDetectors } from "./useDetectors";
+import { usePeek } from "../usePeek";
 import { useNoLicense } from "./useNoLicense";
+
+/** Внешний распознаватель и мультикамерный трекер создают у сервера. */
+function AddToServer({ uid }: { uid: string }) {
+  const t = useT();
+  const server = useQuery(unitQuery(uid)).data;
+  return (
+    server && (
+      <Button onClick={() => openToServer(server)}>
+        <Icon name="plus" />
+        {t("svc.toServer")}
+      </Button>
+    )
+  );
+}
 
 /** Срез «Детекторы»: детекторы открытого домена, сервера или папки. */
 export function DetectorsPage({ scope }: { scope: Scope }) {
@@ -28,6 +47,7 @@ export function DetectorsPage({ scope }: { scope: Scope }) {
   const noLicense = useNoLicense(rows?.map((r) => r.unit) ?? []);
   const started = useWizard((s) => s.draft !== null && hasWork(s.draft));
   const kind = useKindChoice();
+  const peek = usePeek();
   const [q, setQ] = useKeptQuery("dets");
   const [rest, setRest] = useKept<Filter>("dets.filter", {});
   const filter: Filter = kind === null ? rest : { ...rest, kind };
@@ -74,15 +94,21 @@ export function DetectorsPage({ scope }: { scope: Scope }) {
     }));
   const canAdd =
     system.can("createOperation") && [...system.kinds.values()].some((k) => isOf(system, k.kind, "vms.detector/1"));
-  const add = canAdd && (
-    <Button primary onClick={() => openDetectorWizard(null)}>
-      <Icon name="plus" />
-      {t(started ? "det.list.continue" : "det.list.add")}
-    </Button>
+  const add = (
+    <>
+      {scope.of === "server" && serverDetectors(system).length > 0 && <AddToServer uid={scope.uid} />}
+      {canAdd && (
+        <Button primary onClick={() => openDetectorWizard(null)}>
+          <Icon name="plus" />
+          {t(started ? "det.list.continue" : "det.list.add")}
+        </Button>
+      )}
+    </>
   );
   return (
     <>
       <div className="hd">
+        {peek && <div className="cr">{peek}</div>}
         <div className="hd-act">
           <h1 className="hd-ti">
             {t("tree.slice.det")}

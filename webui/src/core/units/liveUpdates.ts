@@ -102,7 +102,8 @@ export function createLiveUpdates({ client, readUnits, idsMax, delay = 100 }: Op
     void client.invalidateQueries({
       queryKey: ["units"],
       predicate: ({ queryKey: [, what], state: { data } }) =>
-        (moved && (what === "storages" || what === "fill")) ||
+        // Новый детектор приходит в дерево: таблица среза «Детекторы» читает его заново
+        (moved && (what === "storages" || what === "fill" || what === "detectors")) ||
         (Array.isArray(data) &&
           (data as Partial<Unit>[]).some(({ uid = "", version }) => {
             const now = changed.get(uid)?.version;

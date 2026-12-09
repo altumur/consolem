@@ -5,8 +5,8 @@ import { isRecord } from "../../core/draft/draft";
 import { readStored, writeStored } from "../../core/stored";
 
 interface From {
-  /** Что создают: служба сервера или единица СКУД */
-  what: "service" | "acs";
+  /** Что создают: служба сервера, детектор сервера или единица СКУД */
+  what: "service" | "toServer" | "acs";
   /** Объект, от которого начали */
   from: string;
   domainId: string;
@@ -70,5 +70,8 @@ export function openAddService({ uid, domainId, parentId, properties }: Unit, is
   const server = isServer ? uid : (parentId ?? properties["serverId"]);
   open({ what: "service", from: uid, domainId: domainId ?? "", at: typeof server === "string" ? server : "" });
 }
+/** «Добавить на сервер» в срезе «Детекторы»: детектор сервера. */
+export const openToServer = ({ uid, domainId }: Unit) =>
+  open({ what: "toServer", from: uid, domainId: domainId ?? "", at: uid });
 /** «Добавить единицу СКУД»: родитель по умолчанию — сам объект. */
 export const openAddAcs = (uid: string, domainId: string) => open({ what: "acs", from: uid, domainId, at: uid });

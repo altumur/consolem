@@ -276,7 +276,7 @@ export function Tree({ note }: { note?: ReactNode }) {
         }
       />
       {note}
-      {found && <FoundBar found={found} current={current?.node.id ?? null} onStep={pick} onShow={show} />}
+      {found && <FoundBar found={found} slice={tree.slice} onStep={pick} onShow={show} />}
       <ContextMenu
         items={menuRow ? menu(menuRow) : empty}
         area={

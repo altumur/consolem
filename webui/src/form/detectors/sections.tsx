@@ -62,7 +62,7 @@ export function SizeSection({ settings, shown = false, onShow }: SizeProps) {
 }
 
 /** Архив и показ: что сервер записывает и что видит оператор. */
-export function ArchiveSection({ settings: { family, values, has, set, locked, label, domainId } }: Props) {
+export function ArchiveSection({ settings: { family, values, has, set, locked, label, domainId, fresh } }: Props) {
   const t = useT();
   const go = useNav((s) => s.go);
   const { apps, kinds } = useSystem();
@@ -107,7 +107,7 @@ export function ArchiveSection({ settings: { family, values, has, set, locked, l
           {t("det.arc.noTracks")}
         </div>
       )}
-      {apps.some((a) => a.id === "sys") && (
+      {!fresh && apps.some((a) => a.id === "sys") && (
         <p className="sub dw-arc-keep">
           <FormattedMessage
             id="det.arc.keep"

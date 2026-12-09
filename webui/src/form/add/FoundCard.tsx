@@ -10,6 +10,7 @@ import { support } from "./FoundFilter";
 import { typoIssues } from "./issues";
 import { closeAdd, removeRow, useAdd } from "./store";
 import type { Facts } from "./useFacts";
+import { useTakenId } from "./usePlanIssues";
 import type { View } from "./ViewMenu";
 
 interface Props {
@@ -44,7 +45,13 @@ export function FoundCard({
   const added = useAdd((s) => s.done[candidate.id]);
   const status = support(candidate.support);
   const locked = planned !== undefined || added !== undefined || status === "bad";
-  const issues = typoIssues(system, device);
+  const edits = useAdd((s) => s.edits);
+  const done = useAdd((s) => s.done);
+  const others = Object.entries(edits).flatMap(([id, d]) =>
+    id === candidate.id || done[id] !== undefined ? [] : [(d.identifier ?? "").trim()],
+  );
+  const takenId = useTakenId(locked ? "" : device.identifier, facts.domainId, others);
+  const issues = [...typoIssues(system, device), ...takenId];
   const schedule = device.archive && device.record === "sched";
   const field = (name: FieldName, at: string, label?: string) =>
     status === "bad" && (name === "vendor" || name === "model") ? (

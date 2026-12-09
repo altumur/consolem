@@ -6,6 +6,7 @@ import { useSystem } from "../../../core/kinds/SystemProvider";
 import { unitQuery } from "../../../core/units/queries";
 import type { RuleTarget } from "../../../core/api/gen/contract.schemas";
 import { asFields } from "../../../form/schema";
+import { takesRecords } from "../../../form/storage/archive";
 import { actionFields, eventOf, systemKey } from "../catalog";
 import { isUnitStep, without } from "../model";
 import { useLists, useReference } from "../queries";
@@ -164,7 +165,10 @@ function Choice({ label, value, options, onChange }: ChoiceProps) {
 /** Архив: у записи — свой архив камеры, у проверки — основная запись. */
 function ArchiveSelect({ step, ...props }: Omit<ChoiceProps, "options"> & { step: string }) {
   const t = useT();
-  const { units } = useUnitsOf({ implements: ["vms.archive/1"] });
+  const system = useSystem();
+  const units = useUnitsOf({ implements: ["vms.archive/1"] }).units.filter(
+    (a) => takesRecords(system, a) || a.uid === props.value,
+  );
   const own = t(step === "scan" ? "rules.arch.main" : step === "replicate" ? "rules.arch.replica" : "rules.arch.own");
   const unknown: Option[] =
     props.value && !units.some((u) => u.uid === props.value) ? [[props.value, props.value]] : [];

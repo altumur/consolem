@@ -205,7 +205,15 @@ function Row({ line, place, marked }: { line: ArchiveLine; place: Unit; marked: 
           <span>{archive.name}</span>
         </span>
       </td>
-      <td title={owner}>{ownerId === place.uid ? owner : <UnitLink uid={ownerId}>{owner}</UnitLink>}</td>
+      <td title={owner}>
+        {ownerId === place.uid ? (
+          owner
+        ) : (
+          <UnitLink uid={ownerId} sameSlice>
+            {owner}
+          </UnitLink>
+        )}
+      </td>
       <td>
         {used === null ? (
           <span className="as-num">{sizeText(facts.sizeBytes)}</span>

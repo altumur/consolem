@@ -20,9 +20,9 @@ export function ObjectWizard() {
   const alive = useNames(draft ? [draft.from] : []).has(draft?.from ?? "");
   if (!draft) return null;
   const { kind, step, what } = draft;
-  const label = (what === "service" ? service : acs).label(kind);
+  const label = (what === "acs" ? acs : service).label(kind);
   const cancel = () => (kind ? setDropping(true) : dropObject());
-  const Window = what === "service" ? AddService : AddAcs;
+  const Window = what === "acs" ? AddAcs : AddService;
   const where = t("det.wz.dockStep", { n: step === "what" ? 1 : 2, total: 2, step: t(`svc.step.${step}`) });
   return (
     <>

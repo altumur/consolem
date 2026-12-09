@@ -33,12 +33,15 @@ export function CamerasStep({ draft, plan }: { draft: WizardDraft; plan: WizardP
     {
       id: "folder",
       label: t("det.wz.dim.folder"),
-      of: (c) => (c.folders ?? []).map((uid) => names.folders.get(uid) ?? ""),
+      // Одноимённые папки разных доменов — разные чипы
+      of: (c) => (c.folders ?? []).filter((uid) => names.folders.has(uid)),
+      name: (uid) => names.folders.get(uid) ?? uid,
     },
     {
       id: "domain",
       label: t("det.wz.dim.domain"),
-      of: (c) => domains.flatMap((d) => (d.uid === c.domainId ? d.name : [])),
+      of: (c) => (c.domainId ? [c.domainId] : []),
+      name: (uid) => domains.find((d) => d.uid === uid)?.name ?? uid,
     },
   ];
   const words = query.trim().toLocaleLowerCase();
@@ -156,7 +159,7 @@ function Facet({ dim, values, on, onPick }: FacetProps) {
           aria-pressed={value === on}
           onClick={() => onPick(value)}
         >
-          <span className="stchip-lab">{value}</span>
+          <span className="stchip-lab">{dim.name?.(value) ?? value}</span>
           <span className="stchip-cnt">{n}</span>
         </button>
       ))}

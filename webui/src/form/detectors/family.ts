@@ -47,6 +47,8 @@ export interface Settings {
   /** Что камера умеет сама; null — детектор на сервере */
   option: DetectorOption | null;
   domainId: string | null;
+  /** Детектора ещё нет */
+  fresh?: boolean;
   /** Потоки камеры: код и имя */
   streams: readonly { id: string; name: string }[];
   locked: boolean;

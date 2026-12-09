@@ -10,6 +10,7 @@ import { findUnits, unitsByIds, unitsQuery } from "../core/units/lists";
 import { unitNode } from "../core/units/queries";
 import { searchKinds, setPicked, setStatus, statusKinds, useTreeFilter } from "../tree/filter";
 import { hasStatus } from "../tree/nodeStatus";
+import { useFoundPlaces } from "../tree/useFound";
 import { useTreeView } from "../tree/useTree";
 import { kindIcon } from "../ui/kindIcon";
 import { matches } from "../ui/pages";
@@ -53,7 +54,7 @@ export function useObjectTargets(q: string, open: boolean): { recent: Target[]; 
   );
   // Отбор по состоянию прячет строки дерева: их найдёт только этот список
   const seen = status ? statusKinds(kinds, slice).filter((k) => inTree.includes(k)) : inTree;
-  const elsewhere = searchKinds(kinds, "all").filter((k) => status !== null || !seen.includes(k));
+  const elsewhere = searchKinds(kinds, "any").filter((k) => status !== null || !seen.includes(k));
   const inSight = (u: Unit) =>
     status !== null &&
     seen.includes(u.kind) &&
@@ -78,7 +79,14 @@ export function useObjectTargets(q: string, open: boolean): { recent: Target[]; 
     queryFn: () => unitsByIds(ids, limits.idsMax),
   }).data;
 
-  const units = (q ? found && [...found.filter((u) => !inSight(u)), ...byPath(q, folders ?? [], found)] : recent) ?? [];
+  const inRows = useFoundPlaces(slice);
+  const units =
+    (q
+      ? found &&
+        [...found.filter((u) => !inSight(u)), ...byPath(q, folders ?? [], found)].filter(
+          (u) => !hardware || !inRows.includes(u.uid),
+        )
+      : recent) ?? [];
   const placeOf = usePlaceOf(units);
   const markOf = (u: Unit) =>
     isOf(system, u.kind, "vms.archive/1")

@@ -121,7 +121,11 @@ function Change({ plan: { unit }, row, own, number, inner, note, clash, decide, 
     <tr className={theirs && "bk-conf"}>
       <td className="bk-num">{number}</td>
       <td>
-        {inner ? t("plan.inner", { name: unit.name, field: name }) : name}
+        {!inner
+          ? name
+          : row.path[0] === "folders"
+            ? t("plan.innerFolders", { name: unit.name })
+            : t("plan.inner", { name: unit.name, field: name })}
         {note && <div className="sub">{t(note)}</div>}
       </td>
       <td className="bk-note">{own ? own.from : show(row.from)}</td>

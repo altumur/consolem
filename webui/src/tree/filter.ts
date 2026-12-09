@@ -41,7 +41,7 @@ export function setPicked(picked: Picked | null) {
 
 const PLACES = ["core.domain/1", "core.folder/1", "vms.server/1", "vms.archive/1", "vms.volume/1", "vms.stream/1"];
 
-/** Виды, которые срез ищет. Документы и части детекторов строками дерева не бывают. */
+/** Виды, которые срез ищет; "any" — все. «Оборудование» ищет устройства, а не места. Документы и части детекторов строками дерева не бывают. */
 export function searchKinds(kinds: KindsOf, slice: string): string[] {
   const all = [...kinds.values()].filter(
     (k) => k.shape !== "document" && k.implements?.includes("vms.subdetector/1") !== true,
@@ -61,7 +61,9 @@ export function searchKinds(kinds: KindsOf, slice: string): string[] {
             ? withProfile("vms.archive/1", "vms.volume/1", "vms.edge/1")
             : slice === "det"
               ? withProfile("vms.detector/1")
-              : all;
+              : slice === "all"
+                ? all.filter((k) => !withProfile(...PLACES).includes(k))
+                : all;
   return [...new Set(found.map((k) => k.kind))];
 }
 const devices = (kinds: UnitKind[]) =>

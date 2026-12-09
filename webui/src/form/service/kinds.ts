@@ -7,12 +7,24 @@ import { otherGroups } from "../add/entries";
 import { asFields, defaults, type FieldSchema } from "../schema";
 
 const LABELS = ["email", "export", "spk", "input.keyboard"] as const;
-const ABOUT = ["email", "sms", "export", "spk", "input.keyboard"] as const;
+const ABOUT = ["email", "sms", "export", "spk", "input.keyboard", "recognizer.ext", "tracker.global"] as const;
+const SERVER_DETECTORS = "detsrv";
 const isIn = <T extends string>(list: readonly T[], kind: string): kind is T => list.some((k) => k === kind);
 
 /** Не больше одной на сервере: признака в описании вида нет */
 export const onePerServer = (kind: string) => kind === "spk";
 export const isKeyboard = (kind: string) => kind === "input.keyboard";
+
+const groupIn = (kinds: System["kinds"], kind: string) =>
+  kinds.get(kind)?.["x-ui-category"]?.find((c) => (c.view as string | undefined) === "sys")?.group ?? "svc";
+
+/** Детекторы, которые создают у сервера: внешний распознаватель, мультикамерный трекер. */
+export const serverDetectors = ({ kinds, can }: System): string[] =>
+  can("createUnits")
+    ? [...kinds.values()]
+        .filter((k) => k.capabilities?.includes("create") && groupIn(kinds, k.kind) === SERVER_DETECTORS)
+        .map((k) => k.kind)
+    : [];
 
 /** Что спросить при создании; у незнакомой службы — обязательное. */
 const ASK: Partial<Record<string, readonly string[]>> = {
@@ -35,9 +47,6 @@ export function useServiceKinds() {
   const text = useText();
   const system = useSystem();
   const { kinds } = system;
-  const list = serviceKinds(system);
-  const groupOf = (kind: string) =>
-    kinds.get(kind)?.["x-ui-category"]?.find((c) => (c.view as string | undefined) === "sys")?.group ?? "svc";
   const schemaOf = (kind: string): FieldSchema => {
     const full = asFields(kinds.get(kind)?.schema);
     const names = ASK[kind] ?? (full.required ?? []).filter((n) => n !== "serverId");
@@ -70,15 +79,20 @@ export function useServiceKinds() {
     label: (kind: string) => (isIn(LABELS, kind) ? t(`svc.kind.${kind}`) : text(kinds.get(kind)?.label) || kind),
     about: (kind: string) => (isIn(ABOUT, kind) ? t(`svc.about.${kind}`) : ""),
     /** Группы мастера: службы и то, чью группу объявил сам сервер */
-    groups: [...new Set(list.map(groupOf))]
-      .filter((id) => id !== "detsrv")
-      .toSorted((a, b) => Number(b === "svc") - Number(a === "svc"))
-      .map((id) => {
-        const own = list.filter((k) => groupOf(k) === id);
-        const order = (k: string) => (isIn(ABOUT, k) ? ABOUT.indexOf(k) : ABOUT.length);
-        const first = kinds.get(own[0] ?? "");
-        const label = id === "svc" ? t("tree.group.svcs") : text(first?.labelPlural) || text(first?.label) || id;
-        return { id, label, kinds: own.toSorted((a, b) => order(a) - order(b)) };
-      }),
+    groups: (list: readonly string[]) => {
+      const groupOf = (kind: string) => groupIn(kinds, kind);
+      const ids = [...new Set(list.map(groupOf))];
+      return ids
+        .filter((id) => id !== SERVER_DETECTORS || ids.length === 1)
+        .toSorted((a, b) => Number(b === "svc") - Number(a === "svc"))
+        .map((id) => {
+          const own = list.filter((k) => groupOf(k) === id);
+          const order = (k: string) => (isIn(ABOUT, k) ? ABOUT.indexOf(k) : ABOUT.length);
+          const first = kinds.get(own[0] ?? "");
+          const known = id === "svc" ? t("tree.group.svcs") : id === SERVER_DETECTORS ? t("svc.detsrv") : "";
+          const label = known || text(first?.labelPlural) || text(first?.label) || id;
+          return { id, label, kinds: own.toSorted((a, b) => order(a) - order(b)) };
+        });
+    },
   };
 }

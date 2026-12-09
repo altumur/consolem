@@ -7,7 +7,7 @@ import { useNav } from "../../core/nav/nav";
 import { unitsQuery } from "../../core/units/lists";
 import { toast } from "../../ui/toasts";
 import { ParamsForm } from "../ParamsForm";
-import { isKeyboard, onePerServer, useServiceKinds } from "./kinds";
+import { isKeyboard, onePerServer, serverDetectors, serviceKinds, useServiceKinds } from "./kinds";
 import { ObjectWindow, TextLine } from "./ObjectWindow";
 import { useCreate } from "./useCreate";
 import { dropObject, editObject, type ObjectDraft } from "./wizard";
@@ -18,8 +18,10 @@ export function AddService({ draft, onCancel }: { draft: ObjectDraft; onCancel: 
   const client = useQueryClient();
   const system = useSystem();
   const go = useNav((s) => s.go);
+  const place = useNav((s) => s.place);
   const { groups, label, about, valuesOf, schemaOf } = useServiceKinds();
   const { kind, step, values, domainId } = draft;
+  const toServer = draft.what === "toServer";
   const schema = schemaOf(kind);
   const of = useQuery({ ...unitsQuery({ kind }), enabled: kind !== "" }).data ?? [];
   const taken = new Set(onePerServer(kind) ? of.map((u) => u.parentId) : []);
@@ -45,7 +47,11 @@ export function AddService({ draft, onCancel }: { draft: ObjectDraft; onCancel: 
     onCreated: (unit) => {
       if (unit) {
         toast(t(keyboard ? "svc.keyboardAdded" : "svc.added", { name: unit.name }));
-        go({ app: "hw", node: unit.uid, tab: keyboard ? "btn" : "gen" }, { link: true });
+        // Детектор сервера открывают, не уходя из среза «Детекторы», как в старой
+        const keep = toServer
+          ? { ...(place.slice && { slice: place.slice }), ...(place.group && { group: place.group }) }
+          : {};
+        go({ app: "hw", ...keep, node: unit.uid, tab: keyboard ? "btn" : "gen" }, { link: true });
       }
       dropObject();
     },
@@ -64,9 +70,9 @@ export function AddService({ draft, onCancel }: { draft: ObjectDraft; onCancel: 
   const full = step === "where" && !!servers?.length && !free.length;
   return (
     <ObjectWindow
-      title={t("server.addService")}
+      title={t(toServer ? "svc.toServer" : "server.addService")}
       draft={draft}
-      groups={groups.map((g) => ({
+      groups={groups(toServer ? serverDetectors(system) : serviceKinds(system)).map((g) => ({
         ...g,
         kinds: g.kinds.map((k) => ({ kind: k, label: label(k), about: about(k) })),
       }))}

@@ -8,7 +8,10 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { nav } from "../../core/nav/nav";
 import { track } from "../../core/ops/queue";
 
-const start = createAction<OperationRequest, Operation>((body) => createOperation(body));
+// Найденная камера после приёма — камера системы: сервер ведёт и её правило записи по движению
+const start = createAction<OperationRequest & { rules: boolean }, Operation>(({ rules, ...body }) =>
+  createOperation(body, rules ? { autoRules: true } : undefined),
+);
 
 export const fingerprintOf = ({ status }: Unit): string => {
   const print = status?.observed?.["fingerprint"];
@@ -51,6 +54,7 @@ export function useServerMove() {
         items,
         expectedVersions: Object.fromEntries(servers.map((s) => [s.uid, s.version])),
         wait: true,
+        rules: feature("autoRules"),
       });
       // Дальше ждёт сервер системы: следить за операцией незачем
       const waiting = started.items.filter((i) => i.state === "wait" && i.waitsFor === "link").length;

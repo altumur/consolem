@@ -1,4 +1,4 @@
-import type { UnitKindXArchive } from "../../core/api/gen/contract.schemas";
+import type { Unit, UnitKindXArchive } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import type { MessageKey } from "../../core/i18n/languages";
 import { useText } from "../../core/i18n/useText";
@@ -21,6 +21,10 @@ const UNKNOWN: ArchiveSpec = {
 /** Что умеет вид хранилища. */
 export const archiveSpec = ({ kinds }: Pick<System, "kinds">, kind: string): ArchiveSpec =>
   kinds.get(kind)?.["x-archive"] ?? UNKNOWN;
+
+/** Сюда можно направить запись. */
+export const takesRecords = (system: Pick<System, "kinds">, { kind, properties }: Unit) =>
+  properties["admits"] !== false && archiveSpec(system, kind).recordModes.length > 0;
 
 /** Камеры сюда не пишут: хранилище копий. */
 export const noCameras = (spec: ArchiveSpec) => !spec.recordModes.length && !spec.serverWide;
