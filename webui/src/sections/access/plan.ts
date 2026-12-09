@@ -18,7 +18,7 @@ function rolePlan(from: AccessState, to: AccessState, w: Words): PlanLine[] {
   const { t } = w;
   const { added, changed, removed } = pairs(from.roles, to.roles);
   const cells = (was: AccessRole["folderAccess"], now: AccessRole["folderAccess"], none: string) => {
-    const list = cellsOf(was, now).map((c) =>
+    const list = cellsOf(was, now, true).map((c) =>
       t("access.plan.cell", {
         place: w.place(c.key),
         cls: w.cls(c.cls).toLowerCase(),
