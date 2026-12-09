@@ -51,3 +51,15 @@ test("email, «Применить к другим»: «без SMTP-сервер�
   await copy.getByRole("searchbox").or(copy.getByRole("textbox")).first().fill("нет такого");
   await expect(copy).toContainText("Показано 0 из 2");
 });
+
+test("домен, «Устройства»: состояние по связи — сервер без связи «нет сигнала», лицензия превышена — «работает»", async ({
+  page,
+  openApp,
+}) => {
+  await openApp(`#node=${DOMAIN}&tab=cams`);
+  const main = page.getByRole("main");
+  await main.getByText("нет сигнала", { exact: true }).first().click();
+  await main.locator("select").filter({ hasText: "200" }).first().selectOption("200");
+  await expect(main.getByText("Склады/Сервер — КПП").first()).toBeVisible();
+  await expect(main.getByText("Переговорная", { exact: true })).toHaveCount(0);
+});
