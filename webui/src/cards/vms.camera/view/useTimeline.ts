@@ -169,14 +169,12 @@ export function useTimeline(uid: string, player: Player) {
         })
         .catch(() => undefined);
     },
-    /** Сутки: запись с первого отрезка. */
+    /** Сутки: запись с первого отрезка, масштаб прежний. */
     goDay: (at: number, onEmpty: () => void) => {
       const from = dayStart(at);
       const to = Math.min(dayStart(at, 1), Date.now());
+      // Масштаб остаётся прежним, как в старой: шкала встанет у первой записи суток
       setDay(from);
-      setWindow("day");
-      setZoom(DAY);
-      setAim(Math.min(from + DAY / 2, to));
       void load({ from, to }, (found) => {
         const first = found.find((s) => !s.fenced) ?? found[0];
         if (first) player.seek(Math.max(first.from, from));

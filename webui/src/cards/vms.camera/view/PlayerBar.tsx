@@ -28,7 +28,7 @@ export function PlayerBar(props: Props) {
   const { unit, player, streams, speaker, network, onNetwork, helpOpen, onHelp, onMark, onExport } = props;
   const t = useT();
   const { can } = useSystem();
-  const words = useLiveWords(unit, player);
+  const words = useLiveWords(unit, player, false);
   const playing = useStore(player.store, isPlaying);
   const [stream, setStream] = useState("");
   const set = (streamId: string, net: "local" | "outside") => {
