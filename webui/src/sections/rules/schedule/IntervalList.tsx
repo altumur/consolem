@@ -104,6 +104,7 @@ function Row({ group: { interval, days }, n, onTime, onDays }: RowProps) {
             type="button"
             className={days.includes(i) ? "sch-chip on" : "sch-chip"}
             aria-pressed={days.includes(i)}
+            aria-label={t(`rules.dowFull.${d}`)}
             disabled={!onTime}
             onClick={() => onDays(days.includes(i) ? days.filter((x) => x !== i) : [...days, i])}
           >
@@ -124,7 +125,7 @@ function Row({ group: { interval, days }, n, onTime, onDays }: RowProps) {
         <button
           type="button"
           className="lk sch-x"
-          aria-label={t("rules.sch.dropInterval")}
+          aria-label={t("rules.sch.dropIntervalN", { n })}
           title={t("rules.sch.dropInterval")}
           onClick={() => onDays([])}
         >

@@ -150,13 +150,13 @@ function BaseRow({ now }: { now: ReactNode }) {
         <div className="sub">{t("rules.mode.default")}</div>
       </td>
       <td>
-        <select disabled aria-label={t("rules.mode.when", { name: t("rules.mode.usual") })}>
+        <select disabled aria-label={t("rules.mode.usualWhen")}>
           <option>{t("rules.mode.rest")}</option>
         </select>
         <div className="sub">{t("rules.mode.restHint")}</div>
       </td>
       <td>
-        <select disabled aria-label={t("rules.mode.offOf", { name: t("rules.mode.usual") })}>
+        <select disabled aria-label={t("rules.mode.usualOff")}>
           <option>{t("rules.mode.nothing")}</option>
         </select>
         <div className="sub">{t("rules.mode.nothingHint")}</div>
