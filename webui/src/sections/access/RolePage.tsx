@@ -63,8 +63,9 @@ export function RolePage({ role }: { role: AccessRole }) {
     groups: !equal(was?.folderAccess ?? {}, role.folderAccess),
     objects: !equal(was?.objectAccess ?? {}, role.objectAccess),
   };
-  const given = (s: typeof state) => Object.fromEntries(holders(s, role.id).map((u) => [u.id, roleEnd(s, u, role.id)]));
-  const membersEdited = !equal(given(server), given(state));
+  // Пары «кто — до какого дня»: `equal` выбросил бы пустой срок, а с ним и снятую роль
+  const given = (s: typeof state) => JSON.stringify(holders(s, role.id).map((u) => [u.id, roleEnd(s, u, role.id)]));
+  const membersEdited = given(server) !== given(state);
   const exceptions = (useExceptions() ?? []).filter(
     (x) => !unr && role.objectAccess[x.id] && (!domain || !x.domain || x.domain === domain),
   ).length;

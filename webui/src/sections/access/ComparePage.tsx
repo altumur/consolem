@@ -10,7 +10,7 @@ import { activeHolders } from "./people";
 import { supervision } from "./plan";
 import { useDomainTargets } from "./targets";
 import { COMPARED } from "./useGo";
-import { useAccessReference, useLabel, useWords } from "./useWords";
+import { useAccessReference, useLabel, useOneClass, useWords } from "./useWords";
 
 interface Line {
   part: string;
@@ -136,9 +136,17 @@ function useLines(a: AccessRole, b: AccessRole): Line[] {
     values: [value(a), value(b)],
   });
   const yes = (on: boolean | undefined) => (on ? t("common.yes") : "—");
-  const cells = (levels: Levels = {}) =>
+  // Класс одного объекта: «Видеостена», «POS и события» — как в старой
+  const one = useOneClass();
+  // У папки классы — в порядке колонок матрицы, у объекта — как отдал сервер
+  const order = (cls: string) => {
+    const at = rules.folderClasses.indexOf(cls);
+    return at < 0 ? rules.folderClasses.length : at;
+  };
+  const cells = (levels: Levels = {}, folder = false) =>
     Object.entries(levels)
-      .map(([cls, level]) => `${words.cls(cls)}: ${words.level(cls, level)}`)
+      .sort(([x], [y]) => (folder ? order(x) - order(y) : 0))
+      .map(([cls, level]) => `${one(cls)}: ${words.level(cls, level)}`)
       .join(" · ") || "—";
   const common = t("access.cmp.common");
   const level = (r: AccessRole, key: string) => (r.global as unknown as Record<string, string>)[key] ?? "";
@@ -171,7 +179,7 @@ function useLines(a: AccessRole, b: AccessRole): Line[] {
       .map((f) => {
         const part = t("access.cmp.folders", { domain: folders.get(f.domain)?.name ?? "" });
         const name = "\u00a0".repeat(f.parent === null ? 0 : f.depth * 4) + words.place(f.id);
-        return line(part, name, (r) => cells(r.folderAccess[f.id]));
+        return line(part, name, (r) => cells(r.folderAccess[f.id], true));
       }),
     ...(targets ?? [])
       .filter((x) => used((r) => r.objectAccess, x.id))
