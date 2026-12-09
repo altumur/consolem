@@ -211,7 +211,9 @@ function Window({ domainId, onCancel }: { domainId: string; onCancel: () => void
             failed={failed}
             busy={read.isFetching}
             onMark={(next) => editServersDraft({ marked: next })}
-            onRefresh={() => void read.refetch()}
+            onRefresh={() =>
+              void read.refetch().then((r) => toast(r.isError ? problemText(r.error) : t("addsrv.refreshed")))
+            }
           />
         )}
       </WizWindow>

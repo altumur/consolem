@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
+import { useProblemText } from "../../core/i18n/useProblemText";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
 import { unitsQuery } from "../../core/units/lists";
@@ -11,6 +12,7 @@ import { Icon } from "../../ui/Icon";
 import { Pager } from "../../ui/Pager";
 import { matches } from "../../ui/pages";
 import { SearchBox } from "../../ui/SearchBox";
+import { toast } from "../../ui/toasts";
 import { usePages } from "../../ui/usePages";
 import { useAccept } from "./AcceptDialog";
 import { canAddServers, openAddServers, probeKind } from "./openAddServers";
@@ -20,6 +22,7 @@ import { useSeats } from "./useSeats";
 /** Серверы, которые нашли в сети, но не приняли в домен. */
 export function Unallocated({ domainId }: { domainId: string }) {
   const t = useT();
+  const problemText = useProblemText();
   const system = useSystem();
   const read = useQuery(unitsQuery({ implements: "vms.server/1", domainId }));
   const name = `unalloc:${domainId}`;
@@ -63,7 +66,7 @@ export function Unallocated({ domainId }: { domainId: string }) {
             disabled={read.isFetching}
             onClick={() => {
               setAdded(new Set());
-              void read.refetch();
+              void read.refetch().then((r) => toast(r.isError ? problemText(r.error) : t("addsrv.refreshed")));
             }}
           >
             <Icon name="refresh-cw" />

@@ -1735,6 +1735,7 @@
   "addsrv.probed.found": "найден: {n}",
   "addsrv.probed.in-domain": "уже в домене: {n}",
   "addsrv.refreshList": "Обновить список",
+  "addsrv.refreshed": "Список серверов обновлён",
   "addsrv.result": "Что будет",
   "addsrv.seats.few": "В лицензии осталось мест: {n}. Отметить не больше {n}.",
   "addsrv.seats.none": "В лицензии нет места для нового сервера: {used} из {total}. Сначала добавить сервер в лицензию.",

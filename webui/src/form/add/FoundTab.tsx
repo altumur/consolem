@@ -36,8 +36,9 @@ export function FoundTab({ facts }: { facts: Facts }) {
   const [only, setOnly] = useAddKept("net.only", false);
   const [view, setView] = useView();
 
+  // Название — то, что ввёл человек, как в старой; имя, которое назвало устройство, поиск не смотрит
   const fits = (words: string, c: DiscoveryCandidate) =>
-    hasWords(words, c.ip, c.vendor, c.model, c.name, c.mac, c.mac.replace(/[^a-f0-9]/gi, ""));
+    hasWords(words, c.ip, c.vendor, c.model, deviceOf(c).name, c.mac, c.mac.replace(/[^a-f0-9]/gi, ""));
   const worded = rows.filter((c) => fits(query, c));
   const onlyOn = only && marked.size > 0;
   const listed = worded.filter((c) => passes(filter, c));

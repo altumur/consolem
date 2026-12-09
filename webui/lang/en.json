@@ -1735,6 +1735,7 @@
   "addsrv.probed.found": "found: {n}",
   "addsrv.probed.in-domain": "already in the domain: {n}",
   "addsrv.refreshList": "Refresh list",
+  "addsrv.refreshed": "Server list refreshed",
   "addsrv.result": "Result",
   "addsrv.seats.few": "The license has {n} places left. Mark no more than {n}.",
   "addsrv.seats.none": "The license has no room for a new server: {used} of {total}. Add the server to the license first.",
