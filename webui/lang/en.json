@@ -5983,6 +5983,7 @@
   "rail.hardware": "Equipment",
   "rail.journal": "Log",
   "rail.language": "Language",
+  "rail.languageSet": "Language: {name}",
   "rail.options": "Options",
   "rail.sections": "Sections",
   "rail.user": "User {login}",
