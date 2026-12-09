@@ -120,7 +120,9 @@ function Window({ domainId, onCancel }: { domainId: string; onCancel: () => void
       } else dropAddServers();
     },
   });
-  const rows = serverRows(read.data?.filter((s) => !isAllocated(s)) ?? [], probed);
+  // Сервер уже в домене или в другом — назван по имени, как в старой
+  const names = useNames(probed.flatMap((p) => p.serverId ?? []));
+  const rows = serverRows(read.data?.filter((s) => !isAllocated(s)) ?? [], probed, names);
   const picked = rows.filter((r) => marked.has(r.key) && isNew(r));
   const onCheck = step === "check" && picked.length > 0;
   const why = seats(picked.map((r) => r.unit));

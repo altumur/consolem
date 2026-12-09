@@ -31,13 +31,19 @@ export function readProbed(result: Record<string, unknown>): Probed[] {
 }
 
 /** Опрошенные адреса, затем найденные в сети — без тех, что уже есть среди опрошенных. */
-export function serverRows(unallocated: readonly Unit[], probed: readonly Probed[]): ServerRow[] {
+export function serverRows(
+  unallocated: readonly Unit[],
+  probed: readonly Probed[],
+  /** Имена уже заведённых серверов: опрос нашёл сервер, который уже в домене */
+  names: ReadonlyMap<string, string> = new Map(),
+): ServerRow[] {
   const byId = new Map(unallocated.map((u) => [u.uid, u]));
   const seen = new Set(probed.map((p) => p.serverId));
   return [
     ...probed.map((p) => {
       const unit = byId.get(p.serverId ?? "");
-      return { ...p, key: p.serverId ?? `${p.ip}:${p.port}`, name: unit?.name ?? "", unit };
+      const name = unit?.name ?? names.get(p.serverId ?? "") ?? "";
+      return { ...p, key: p.serverId ?? `${p.ip}:${p.port}`, name, unit };
     }),
     ...unallocated
       .filter((u) => !seen.has(u.uid))
