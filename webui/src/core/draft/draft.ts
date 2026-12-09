@@ -79,6 +79,8 @@ const LAST = new Set([
   "to",
   "gateway",
 ]);
+/** Код вида тома хранилища */
+const VOLUME = "volume";
 const last = ({ path }: Edit) =>
   path.length === 1 ? path[0] === "name" : path.length === 2 && path[0] === "properties" && LAST.has(path[1] ?? "");
 /**
@@ -101,7 +103,9 @@ function ordered({ base, edits }: Draft): Edit[] {
     const kin = e.path.length > 2 ? edits.filter((x) => x.path.length > 2 && parent(x) === parent(e)) : [e];
     sorted.push(...kin.toSorted((a, b) => rank(a) - rank(b) || edits.indexOf(a) - edits.indexOf(b)));
   }
-  return [...sorted.filter((e) => !last(e)), ...sorted.filter(last)];
+  // Имя тома — его место, не поле подключения: в старой оно среди правок объекта, по времени — «Имя, Объём»
+  const late = (e: Edit) => last(e) && !(base.kind === VOLUME && e.path[0] === "name");
+  return [...sorted.filter((e) => !late(e)), ...sorted.filter(late)];
 }
 
 /** Правки черновика строками плана. */
