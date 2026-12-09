@@ -13,7 +13,7 @@ import { useSystem } from "../../../core/kinds/SystemProvider";
 import type { RuleSeed } from "../../../core/nav/newRule";
 import { seedOf } from "../../../core/nav/rulesPage";
 import { emptyRule, isUnitStep } from "../model";
-import { COPIES, seedInto, startWith, useTemplates, withSource } from "../templates";
+import { COPIES, edgeSeed, seedInto, startWith, useTemplates, withSource, type SeedNote } from "../templates";
 import { useRuleWords } from "../words";
 import { askDraft, editNewRule, lastPlace, openDialog, usePage, useView, view, type NewRule } from "../view";
 import { Option } from "./Options";
@@ -45,7 +45,13 @@ function cancel() {
 const ACTS = ["output", "record"];
 
 /** Что консоль сделает с событием или действием объекта: ««Дверь» подставлено в событие 1», «… добавлено как 2-е». */
-function useSeedNotes(seed: RuleSeed | null, start: RuleContent["start"], template: Partial<RuleContent> | undefined) {
+function useSeedNotes(
+  seed: RuleSeed | null,
+  start: RuleContent["start"],
+  template: Partial<RuleContent> | undefined,
+  /** Шаблон репликации, с которым пришли со встроенного хранилища */
+  edge: Partial<RuleContent> | undefined,
+) {
   const t = useT();
   const { kinds } = useSystem();
   const { data: object } = useQuery({
@@ -53,23 +59,31 @@ function useSeedNotes(seed: RuleSeed | null, start: RuleContent["start"], templa
     enabled: !!seed?.unit && !seed.unit.includes(","),
   });
   const base = { ...emptyRule(start, ""), ...template, start };
-  const { content, notes } =
-    seed?.from && seed.unit
-      ? seedInto(base, startWith(seed.from, kinds, seed.unit, start, seed.match), kinds)
-      : { content: base, notes: [] };
+  const seeded = seed?.unit
+    ? seed.from
+      ? startWith(seed.from, kinds, seed.unit, start, seed.match)
+      : edge && edgeSeed(edge, seed.unit)
+    : undefined;
+  const { content, notes } = seeded ? seedInto(base, seeded, kinds) : { content: base, notes: [] };
   const words = useRuleWords([content]);
-  if (!seed?.from) return "";
+  if (!seed?.from && !(seeded && edge)) return "";
   // Действие реле называет и выход из записи реле, как в старой; в правило номер не идёт
   const channel = object?.properties["channel"];
   const withPort = (s: RuleStep): RuleStep =>
     isUnitStep(s) && s.action === "output" && typeof channel === "number"
       ? { ...s, params: { ...s.params, port: channel } }
       : s;
-  const event = !ACTS.includes(seed.from);
+  const event = seed?.from ? !ACTS.includes(seed.from) : !!seeded?.triggers?.length;
+  // Камеры хранилища называет цель пункта, объект карточки — его имя
+  const nameOf = (x: SeedNote) => {
+    if (seed?.from) return object?.name ?? "";
+    const target = x.what === "event" ? x.item.target : isUnitStep(x.item) ? x.item.target : null;
+    return words.target(target, null);
+  };
   return [
     ...notes.map((x) =>
       x.put
-        ? t(`rules.seed.put.${x.what}`, { name: object?.name ?? "", n: x.n })
+        ? t(`rules.seed.put.${x.what}`, { name: nameOf(x), n: x.n })
         : t(`rules.seed.added.${x.what}`, {
             n: x.n,
             label: x.what === "event" ? words.trigger(x.item) : words.step(withPort(x.item)),
@@ -93,7 +107,9 @@ function NewDialog({ onCancel }: { onCancel: () => void }) {
   const own = seed?.from ? seedOf(seed) : "";
   const fits = seed !== null && (start === seed.start || ACTS.includes(seed.from ?? ""));
   // Хранилище-источник: пришли с шаблоном копий
-  const copy = seed?.unit && seed.template && COPIES.includes(seed.template) ? seed.template : "";
+  // Хранилище-источник или встроенное хранилище: пришли с шаблоном
+  const edge = seed?.note === "rules.seed.edge" && seed.template ? seed.template : "";
+  const copy = seed?.unit && seed.template && (COPIES.includes(seed.template) || edge) ? seed.template : "";
   const { data: object } = useQuery({ ...unitQuery(copy ? (seed?.unit ?? "") : ""), enabled: !!copy });
   const create = () => {
     hide();
@@ -113,11 +129,16 @@ function NewDialog({ onCancel }: { onCancel: () => void }) {
   const named = seed?.note === "rules.seed.source" && COPIES.includes(template);
   const source = copy ? templates.find((x) => x.id === copy) : undefined;
   const base = { ...emptyRule(start, ""), ...all.find((x) => x.id === template)?.content };
-  const preview = source && seed?.unit && !named ? withSource(base, source.content, seed.unit) : null;
+  const preview = source && seed?.unit && !named && !edge ? withSource(base, source.content, seed.unit) : null;
   const words = useRuleWords(preview ? [preview] : []);
   const added = preview?.steps.length === base.steps.length + 1 ? preview.steps.at(-1) : undefined;
   const templateName = all.find((x) => x.id === template)?.name ?? t("rules.new.blank");
-  const notes = useSeedNotes(seed, start, all.find((x) => x.id === template)?.content);
+  const notes = useSeedNotes(
+    seed,
+    start,
+    all.find((x) => x.id === template)?.content,
+    source && edge ? source.content : undefined,
+  );
   // Объект без своего события правилу с другим запуском не подходит: консоль его не берёт
   const note =
     seed?.note &&
