@@ -88,13 +88,25 @@ export function keepMine(uid: string, path: Path, server: unknown) {
     return was ? { drafts: { ...s.drafts, [uid]: { ...was, base: withValue(was.base, path, server) } } } : s;
   });
 }
+/** Куда объект привязан до правки и с ней: родитель, хранилище записи (и дополнительные), сервер. */
+function placesOf({ base, edits }: Draft): unknown[] {
+  const now = edits.reduce<Unit>((u, e) => withValue(u, e.path, e.value), base);
+  return [base, now].flatMap(({ parentId, properties: { archiveId, serverId, extraArchives } }) => [
+    parentId,
+    archiveId,
+    serverId,
+    ...(Array.isArray(extraArchives) ? extraArchives.map((x: unknown) => isPlace(x) && x.archiveId) : []),
+  ]);
+}
+const isPlace = (x: unknown): x is { archiveId: unknown } => typeof x === "object" && x !== null && "archiveId" in x;
 /** Правки карточки: её объекта и того, что внутри него; у хранилища и сервера — и их камер; правки вслед за ней. */
 export function cardUids(all: Drafts["drafts"], uid: string): string[] {
   const own = new Set(uid in all ? [uid] : []);
   const add = (of: string) => {
-    for (const { base } of Object.values(all)) {
-      const { archiveId, serverId } = base.properties;
-      if (own.has(base.uid) || ![base.parentId, archiveId, serverId].includes(of)) continue;
+    for (const draft of Object.values(all)) {
+      const { base } = draft;
+      // Камера, которую правка ставит писать сюда или уводит отсюда, — тоже правка этой карточки, как в старой
+      if (own.has(base.uid) || !placesOf(draft).includes(of)) continue;
       own.add(base.uid);
       add(base.uid);
     }

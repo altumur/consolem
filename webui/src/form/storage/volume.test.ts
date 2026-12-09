@@ -73,6 +73,10 @@ test("смена диска переносит папку, раздел берё
     dir: "E:\\A",
   });
   expect(changeVolume(place, { disk: "D:", mode: "part" }, { disk: "E:" }, disks)["sizeBytes"]).toBe(2 * TB);
+  // Новый том из раздела в файл — 500 ГБ, как в старой; у созданного размер остаётся
+  const part = { disk: "E:", mode: "part", sizeBytes: 2 * TB };
+  expect(changeVolume(place, part, { mode: "file" }, disks, true)["sizeBytes"]).toBe(500 * GB);
+  expect(changeVolume(place, part, { mode: "file" }, disks)["sizeBytes"]).toBeUndefined();
 });
 
 test("что не даёт взять том", () => {

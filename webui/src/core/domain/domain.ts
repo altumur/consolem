@@ -1,3 +1,4 @@
+import { compareText } from "../i18n/compare";
 import { useQuery } from "@tanstack/react-query";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
@@ -28,7 +29,7 @@ export function useDomains() {
     enabled: hasProfile(kinds, "core.domain/1"),
     queryFn: async () => {
       const { items } = await listUnits({ implements: "core.domain/1" });
-      return items.toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      return items.toSorted((a, b) => compareText(a.name, b.name, true));
     },
   });
 }

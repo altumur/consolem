@@ -1,3 +1,4 @@
+import { compareText } from "../../core/i18n/compare";
 import { useId, useState, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
 import type { MessageKey } from "../../core/i18n/languages";
@@ -163,7 +164,7 @@ export function PlanBulk({ rows, facts, start, onDone, onClose }: Props) {
               onChange={(password) => put({ password })}
             />,
           )}
-          {field("vendor", combo("vendor", plain(vendorsOf(system, kind).sort((a, b) => a.localeCompare(b)))))}
+          {field("vendor", combo("vendor", plain(vendorsOf(system, kind).sort((a, b) => compareText(a, b)))))}
           {field(
             "model",
             bulk.vendor ? (

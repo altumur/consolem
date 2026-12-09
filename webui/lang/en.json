@@ -7506,6 +7506,8 @@
   "rules.seed.input": "event “Sensor · {name}” added as no. 1",
   "rules.seed.noEvent": "the event fits only an event rule. The console did not add it",
   "rules.seed.source": "The console added the source storage. Select the storage for the copies in the rule step.",
+  "rules.seed.sourceAdded": "The console added the source storage. Select the storage for the copies in the rule step. action “{step}” added as no. {n}",
+  "rules.seed.sourceNamed": "The console added the source storage. Select the storage for the copies in the rule step. Source storage: “{name}”.",
   "rules.seed.trigger": "event “Detector: motion · {name}” added as no. 1",
   "rules.server": "Server: {state}{has, select, yes { — {reason}.} other {}}",
   "rules.server.refused": "refused",

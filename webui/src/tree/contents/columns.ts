@@ -1,3 +1,4 @@
+import { compareText } from "../../core/i18n/compare";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { matches } from "../../ui/pages";
 import type { Item } from "./items";
@@ -105,7 +106,7 @@ export function sortDevices(
     const [x, y] = [cell(a, column), cell(b, column)];
     // Пустые — в конце, в какую сторону ни сортируй
     if (!x || !y) return Number(!x) - Number(!y);
-    return x.localeCompare(y, undefined, { numeric: true }) * (back && column === by ? -1 : 1);
+    return compareText(x, y, true) * (back && column === by ? -1 : 1);
   };
   return items.toSorted((a, b) => (group && order(a, b, group)) || order(a, b, by));
 }

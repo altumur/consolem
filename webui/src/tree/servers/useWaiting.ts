@@ -1,3 +1,4 @@
+import { compareText } from "../../core/i18n/compare";
 import { useQuery } from "@tanstack/react-query";
 import { listOperations } from "../../core/api/gen/contract";
 import type { Operation } from "../../core/api/gen/contract.schemas";
@@ -35,5 +36,5 @@ export function useWaiting(domainId: string) {
       const unit = servers?.find((s) => s.uid === uid);
       return unit ? [{ operation, unit }] : [];
     })
-    .toSorted((a, b) => a.operation.createdAt.localeCompare(b.operation.createdAt));
+    .toSorted((a, b) => compareText(a.operation.createdAt, b.operation.createdAt));
 }

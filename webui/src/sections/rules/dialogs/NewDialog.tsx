@@ -8,7 +8,9 @@ import { Button } from "../../../ui/Button";
 import { Confirm } from "../../../ui/Confirm";
 import { Dock } from "../../../ui/Dock";
 import { WizardWindow } from "../../../ui/WizardWindow";
-import { useTemplates } from "../templates";
+import { emptyRule } from "../model";
+import { COPIES, useTemplates, withSource } from "../templates";
+import { useRuleWords } from "../words";
 import { askDraft, editNewRule, lastPlace, openDialog, usePage, useView, view, type NewRule } from "../view";
 import { Option } from "./Options";
 
@@ -41,7 +43,8 @@ function NewDialog({ onCancel }: { onCancel: () => void }) {
   const { open } = usePage();
   const { starts, now, started } = useNewRule();
   const { step, start, template, q, seed } = now;
-  const all = useTemplates().filter((x) => x.start === start);
+  const templates = useTemplates();
+  const all = templates.filter((x) => x.start === start);
   const has = (x: { name: string; sub: string }) => `${x.name} ${x.sub}`.toLowerCase().includes(q.trim().toLowerCase());
   const shown = all.filter(has);
   const { data: object } = useQuery({
@@ -56,7 +59,10 @@ function NewDialog({ onCancel }: { onCancel: () => void }) {
       stop();
       view.setState((s) => ({ newRun: s.newRun + 1 }));
       const unit = seed && (template || fits) ? seed.unit : undefined;
-      open({ type: "new", start, from: template || (unit ? seed?.from : "") || "", ...(unit && { unit }) });
+      // С хранилища пришли с одним шаблоном, а выбран другой: источник уходит в правило отдельно
+      const pull = unit && seed && COPIES.includes(seed.from) && template !== seed.from ? seed.from : "";
+      const from = pull ? `${template}+${pull}` : template || (unit ? seed?.from : "") || "";
+      open({ type: "new", start, from, ...(unit && { unit }) });
     });
   };
   // Действие реле называет и выход, как строка действия в правиле
@@ -67,6 +73,14 @@ function NewDialog({ onCancel }: { onCancel: () => void }) {
   ]
     .filter(Boolean)
     .join(" · ");
+  // Шаблон с тем же шагом, что у пришедшего из хранилища: консоль называет источник.
+  // Другой шаблон или «С нуля» — шаг источника встаёт в правило, консоль говорит, каким по счёту
+  const named = seed?.note === "rules.seed.source" && COPIES.includes(template);
+  const source = seed?.unit && COPIES.includes(seed.from) ? templates.find((x) => x.id === seed.from) : undefined;
+  const base = { ...emptyRule(start, ""), ...all.find((x) => x.id === template)?.content };
+  const preview = source && seed?.unit && !named ? withSource(base, source.content, seed.unit) : null;
+  const words = useRuleWords(preview ? [preview] : []);
+  const added = preview?.steps.length === base.steps.length + 1 ? preview.steps.at(-1) : undefined;
   const templateName = all.find((x) => x.id === template)?.name ?? t("rules.new.blank");
   const isLast = step === "template";
   return (
@@ -86,7 +100,10 @@ function NewDialog({ onCancel }: { onCancel: () => void }) {
           <span className="dc-sum">
             {[t(`rules.start.${start}`), isLast && templateName].filter(Boolean).join(" · ")}
           </span>
-          {isLast && <Button onClick={() => editNewRule({ step: "start" })}>{t("common.back")}</Button>}
+          {isLast && (
+            // Пришли из карточки за шаблоном: «Назад» возвращает туда, как «Отмена»
+            <Button onClick={seed?.back ? onCancel : () => editNewRule({ step: "start" })}>{t("common.back")}</Button>
+          )}
           <Button primary onClick={isLast ? create : () => editNewRule({ step: "template" })}>
             {t(isLast ? "rules.new.create" : "rules.new.next")}
           </Button>
@@ -96,7 +113,16 @@ function NewDialog({ onCancel }: { onCancel: () => void }) {
       <section className="cp-col">
         <div className="cp-scroll wz-scroll">
           {seed?.note && (
-            <div className="nt">{t(fits || template ? seed.note : "rules.seed.noEvent", { name: seedName })}</div>
+            <div className="nt">
+              {preview && added && (fits || template)
+                ? t("rules.seed.sourceAdded", {
+                    step: words.stepBare(added, undefined, preview),
+                    n: preview.steps.length,
+                  })
+                : t(fits || template ? (named ? "rules.seed.sourceNamed" : seed.note) : "rules.seed.noEvent", {
+                    name: seedName,
+                  })}
+            </div>
           )}
           {isLast ? (
             <>

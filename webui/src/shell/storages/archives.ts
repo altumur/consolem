@@ -1,3 +1,4 @@
+import { compareText } from "../../core/i18n/compare";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import type { ArchiveFacts } from "../../form/storage/archiveFacts";
 
@@ -37,11 +38,11 @@ function valueOf({ archive, facts, owner, cameras }: ArchiveLine, by: Column): s
       return STATES.indexOf(facts.state);
   }
 }
-export function sortArchives(lines: readonly ArchiveLine[], by: Column, desc: boolean, lang: string): ArchiveLine[] {
+export function sortArchives(lines: readonly ArchiveLine[], by: Column, desc: boolean): ArchiveLine[] {
   const sign = desc ? -1 : 1;
   return lines.toSorted((x, y) => {
     const a = valueOf(x, by);
     const b = valueOf(y, by);
-    return sign * (typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), lang));
+    return sign * (typeof a === "number" && typeof b === "number" ? a - b : compareText(String(a), String(b)));
   });
 }

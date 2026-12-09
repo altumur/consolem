@@ -1,3 +1,4 @@
+import { compareText } from "../../core/i18n/compare";
 import { Fragment } from "react";
 import type { Rule } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
@@ -29,7 +30,7 @@ export function Overview() {
   });
   const often = stats
     .filter((s) => s.runs > 0)
-    .toSorted((a, b) => b.runs - a.runs || a.rule.name.localeCompare(b.rule.name))
+    .toSorted((a, b) => b.runs - a.runs || compareText(a.rule.name, b.rule.name))
     .slice(0, TOP);
   const failed = stats.filter((s) => s.bad > 0).toSorted((a, b) => b.bad - a.bad);
   const showFailed = (id: string) => {

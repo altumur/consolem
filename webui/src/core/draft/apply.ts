@@ -1,3 +1,4 @@
+import { compareText } from "../i18n/compare";
 import type { QueryClient } from "@tanstack/react-query";
 import {
   createOperation,
@@ -85,7 +86,7 @@ export function parentsFirst(units: readonly UnitPlan[]): UnitPlan[] {
     const parent = byUid.get(parentId ?? "");
     return parent ? 1 + depth(parent) : 0;
   };
-  return units.toSorted((a, b) => depth(a.unit) - depth(b.unit) || a.unit.name.localeCompare(b.unit.name));
+  return units.toSorted((a, b) => depth(a.unit) - depth(b.unit) || compareText(a.unit.name, b.unit.name));
 }
 
 /** Меньший объём тома или карты: сервер сотрёт старые записи. */
