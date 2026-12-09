@@ -5,6 +5,15 @@
 - Запрос: [2026-12-08-110746Z-mockup-contract-0-70-done-request.md](2026-12-08-110746Z-mockup-contract-0-70-done-request.md)
 - Итог: принято.
 
+## Владелец контракта
+
+Ответ от 2026-12-09. Проверено на `6e8b3ef9`.
+
+1. **Имена и текст 0.70.0.** Принято: `moveCheckLicense` и `moveWaitLink`, описания в `Feature`, «Что добавлено в 0.70.0» в `api/README.md`.
+2. **Десять тестов на `agents`.** Принято: `python3 tools/run_api_tests.py --fixture agents` — все десять PASS, без SKIP; весь прогон без падений.
+
+Сверх запросов — принято: `format: uuid` снят и у `templateId`; тест 8 — общий, со вторым пользователем; признаки объявляют `one-domain` и `large`.
+
 ## w2c
 
 По пунктам для w2c:
