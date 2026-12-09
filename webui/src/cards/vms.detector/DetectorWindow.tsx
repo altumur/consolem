@@ -135,7 +135,7 @@ export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Pro
               toast(t("det.visit.swapped"));
             }}
           />
-          <p className="sub dw-hint">{t(hintOf(settings, frame, marks.selected))}</p>
+          <p className="sub dw-hint">{t(hintOf(settings, frame, marks.selected, onSub && open !== undefined))}</p>
           {camera && camera.status?.link !== "offline" && <PlayLine frozen={frozen} />}
         </div>
         <ColumnGrip
@@ -194,7 +194,13 @@ export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Pro
   );
 }
 
-function hintOf({ family }: Settings, { draw, areas, selected }: Frame, mark: string | null): MessageKey {
+/** Подсказка над кадром. inSub — открыт поддетектор: как в старой, его зоны правят так же, как выбранную. */
+function hintOf(
+  { family }: Settings,
+  { draw, areas, selected }: Frame,
+  mark: string | null,
+  inSub: boolean,
+): MessageKey {
   if (draw?.tool === "quad") return "det.hint.quad";
   const clicking = areas.started.length > 0 && !areas.drag;
   if (draw?.tool === "polyline") return clicking ? "det.hint.polyline" : "det.hint.line";
@@ -206,7 +212,7 @@ function hintOf({ family }: Settings, { draw, areas, selected }: Frame, mark: st
   if (mark === "human" || mark === "people") return `det.hint.${mark}`;
   if (mark) return "det.hint.water";
   if (family === "visitors") return "det.hint.visitors";
-  if (selected) return "det.hint.selected";
+  if ((selected || inSub) && family !== "other") return "det.hint.selected";
   if (family === "other") return "det.hint.other";
   return family === "meta" ? "det.hint.meta" : "det.hint.any";
 }
