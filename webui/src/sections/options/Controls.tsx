@@ -8,7 +8,7 @@ import { toast } from "../../ui/toasts";
 import { DeviceSelect } from "./DeviceSelect";
 import { Input } from "./Input";
 import type { Setting } from "./settings";
-import { parseList, parsePoint, unitOf, UNITS } from "./values";
+import { parsePoint, parseRanges, rangeText, unitOf, UNITS } from "./values";
 import { useSettingText, ZONES } from "./useSettingText";
 
 interface Props {
@@ -114,9 +114,12 @@ export function Control({ setting, value, readOnly, browse, onChange }: Props) {
         <Input
           {...common}
           className="op-in op-txt"
-          value={textOf(setting, value, "")}
+          value={Array.isArray(value) ? value.map(rangeText).join(", ") : ""}
           onDone={(v) => {
-            onChange(parseList(v));
+            const ranges = parseRanges(v);
+            if (ranges) onChange(ranges);
+            // Набранное остаётся в поле, как у чисел: его можно поправить
+            else toast(t("opt.ipAllow.help"));
           }}
         />
       );
@@ -126,13 +129,11 @@ export function Control({ setting, value, readOnly, browse, onChange }: Props) {
           {...common}
           className="op-in op-txt"
           value={textOf(setting, value, "")}
-          onDone={(v, back) => {
+          onDone={(v) => {
             const point = v.trim() ? parsePoint(v) : null;
             if (point || !v.trim()) onChange(point);
-            else {
-              toast(t("opt.center.help"));
-              back();
-            }
+            // Набранное остаётся в поле, как у чисел: его можно поправить
+            else toast(t("opt.center.help"));
           }}
         />
       );

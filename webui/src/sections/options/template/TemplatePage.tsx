@@ -142,7 +142,7 @@ function DomainTemplate({ domain, domains, onDomain }: Props) {
             )
           }
         >
-          <div className="xp-zb" style={{ height: "min(900px - 120px, 100vh - 152px)", padding: "16px 0 0" }}>
+          <div className="xp-zb">
             <div className="xp-stage xp-zstage">{sheet}</div>
             <div className="xp-zside">
               {position && (
