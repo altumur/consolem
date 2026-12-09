@@ -1,0 +1,53 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "../stand.ts";
+
+// Домен, сервер и службы: расхождения со старой консолью, которые нашёл обходчик двух консолей
+test.use({ ui: "new" });
+const id = (n: number) => `${n}-0000-4000-8000-000000000000`;
+const DOMAIN = id(10000001);
+const SERVER = id(20000001);
+const EMAIL = id(30000009);
+const showPlan = async (page: Page) => {
+  await page.getByRole("button", { name: /^Показать план/ }).click();
+  return page.getByRole("dialog");
+};
+
+test("домен: «Папок» открывает вкладку «Папки»", async ({ page, openApp }) => {
+  await openApp(`#node=${DOMAIN}&tab=gen`);
+  await page
+    .locator("main")
+    .getByRole("button", { name: /^Папок/ })
+    .first()
+    .click();
+  await expect(page.locator("main").getByText(/^\d+ папок$/)).toBeVisible();
+});
+
+test("сервер, «Веб»: в плане — «Веб-сервер: Порт HTTP»", async ({ page, openApp }) => {
+  await openApp(`#node=${SERVER}&tab=web`);
+  await page.getByLabel("Порт HTTP", { exact: true }).fill("8080");
+  const plan = await showPlan(page);
+  await expect(plan.getByText("Веб-сервер: Порт HTTP")).toBeVisible();
+});
+
+test("сервер: уровень журнала — было и станет в плане, «Отменить» после применения нет", async ({ page, openApp }) => {
+  await openApp(`#node=${SERVER}&tab=gen`);
+  await page.getByLabel("Уровень журнала").selectOption("ERROR");
+  const plan = await showPlan(page);
+  const row = plan.getByRole("row").filter({ hasText: "Уровень журнала до перезапуска" });
+  await expect(row).toContainText("INFO");
+  await expect(row).toContainText("ERROR");
+  await expect(plan.getByText("«Отменить» после применения нет")).toBeVisible();
+});
+
+test("email, «Применить к другим»: «без SMTP-сервера», счёт до поиска", async ({ page, openApp }) => {
+  await openApp(`#node=${EMAIL}&tab=gen`);
+  await page
+    .locator("main")
+    .getByRole("button", { name: /^Применить к другим/ })
+    .first()
+    .click();
+  const copy = page.getByRole("dialog");
+  await expect(copy).toContainText("без SMTP-сервера");
+  await copy.getByRole("searchbox").or(copy.getByRole("textbox")).first().fill("нет такого");
+  await expect(copy).toContainText("Показано 0 из 2");
+});
