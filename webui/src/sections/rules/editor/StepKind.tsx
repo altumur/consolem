@@ -65,7 +65,8 @@ export function useStepOptions(content: RuleContent, depth: number): StepOption[
     });
     const units = actionOptions(kinds).map((o): StepOption => ({
       id: `u:${o.id}`,
-      label: o.labels.map(text).join(" / "),
+      // Как в старой консоли: подпись первого вида («Включить»), а не все через «/»
+      label: text(o.labels[0]),
       group: text(o.group),
       make: () => newUnitStep(o, triggers, kinds),
       kinds: o.kinds,
