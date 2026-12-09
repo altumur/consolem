@@ -12016,7 +12016,7 @@
           },
           "targetId": {
             "type": "string",
-            "description": "uid объекта шага. У шага команды вида (с 0.72.0, есть поле kind) объекта нет: здесь код вида"
+            "description": "uid объекта шага. У шага команды вида (с 0.72.0, есть поле kind) объекта нет: здесь код вида, тот же, что в kind. Он записан по правилу кода вида (UnitKind.kind: непустая строка, может быть с точкой и «/»: archive.local, security_controller/CONTROLLER), а не по правилу uid объекта (буквы, цифры, - и _, с 0.69.0): сервер и клиент не проверяют его как uid. Шаг команды вида узнают по полю kind, а не по виду targetId"
           },
           "state": {
             "type": "string",
@@ -12083,7 +12083,7 @@
           "kind": {
             "type": "string",
             "minLength": 1,
-            "description": "С 0.72.0, необязательно. Шаг — команда вида без объекта (POST /kinds/{kind}/actions/{action} с execution longRunning): код вида, тот же, что в targetId. Нет поля — шаг по uid объекта"
+            "description": "С 0.72.0, необязательно. Шаг — команда вида без объекта (POST /kinds/{kind}/actions/{action} с execution longRunning): код вида, тот же, что в targetId; правило uid объекта к нему не относится. Нет поля — шаг по uid объекта"
           },
           "result": {
             "type": "object",
