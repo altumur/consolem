@@ -41,6 +41,7 @@ export function Report({ job, onClose }: { job: Job; onClose: () => void }) {
     const { code, params } = itemOf(job, row) ?? {};
     if (row.left) return row.left.reason;
     if (rowState(job, row) === "cancel") return t("queue.why.cancel");
+    if (job.refused) return problemText(job.refused.error);
     return code ? problemText({ code, ...(params && { params }) }) : "";
   };
   const left = skip + excl;
@@ -78,7 +79,7 @@ export function Report({ job, onClose }: { job: Job; onClose: () => void }) {
       onClose={onClose}
       foot={
         <>
-          {fail > 0 && can("retryFailedOperation") && (
+          {fail > 0 && (job.refused ?? can("retryFailedOperation")) && (
             <Button onClick={() => void retry(job)}>{t("queue.retry", { n: fail })}</Button>
           )}
           <Button onClick={showInTree}>{t("queue.inTree")}</Button>

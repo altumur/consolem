@@ -20,6 +20,7 @@ import { useChildList } from "../useChildren";
 import { changeOf, getsAny, missedBy, type Choice, type Group } from "./copy";
 import { CopyDetectors } from "./CopyDetectors";
 import { useCopyGroups } from "./useCopyGroups";
+import { useCopySteps } from "./useCopySteps";
 
 const NONE: readonly Group[] = [];
 /** Кнопка в шапке камеры. groups — что отмечено сразу. */
@@ -74,10 +75,12 @@ function CopyDialog({ source, first, onClose }: DialogProps) {
   const choice: Choice = { source, archive, groups, detectors };
   const server = (u: Unit) => owners.serverOf(u)?.name ?? t("copy.noServer");
   const what = useCopyGroups(source, archive, server(source));
+  const stepsOf = useCopySteps(source);
   const canGet = (u: Unit) => getsAny(choice, u);
   const targets = [...picked.values()].filter(canGet);
   const title = t("copy.title", { name: source.name });
-  if (plan) return <CopyPlan title={title} rows={plan} onBack={() => setPlan(null)} onClose={onClose} />;
+  if (plan)
+    return <CopyPlan title={title} rows={plan} server={server} onBack={() => setPlan(null)} onClose={onClose} />;
 
   const facets: Facet[] = [
     { id: "model", label: t("copy.facet.model"), of: modelOf, text: (v) => v },
@@ -95,16 +98,15 @@ function CopyDialog({ source, first, onClose }: DialogProps) {
     try {
       const has = detectors.length ? await detectorsOf(targets) : [];
       const rows = targets.map((to): CopyRow => {
-        const { items, missed, ...change } = changeOf(
+        const { items, missed } = changeOf(
           choice,
           to,
           has.filter((d) => d.parentId === to.uid),
         );
-        const names = change.detectors.map((d) => t("copy.detector", { name: d.name }));
         return {
           to,
           items,
-          gets: [...change.groups.map((g) => t(`copy.group.${g}`)), ...names],
+          gets: stepsOf(items, to.folders ?? []),
           misses: missed.map((m) => t(`copy.missed.${m}`)),
         };
       });

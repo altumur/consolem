@@ -59,6 +59,14 @@ function NewDialog({ onCancel }: { onCancel: () => void }) {
       open({ type: "new", start, from: template || (unit ? seed?.from : "") || "", ...(unit && { unit }) });
     });
   };
+  // Действие реле называет и выход, как строка действия в правиле
+  const channel = object?.properties["channel"];
+  const seedName = [
+    object?.name ?? "",
+    seed?.from === "output" && typeof channel === "number" && t("rules.rest.output", { n: channel }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const templateName = all.find((x) => x.id === template)?.name ?? t("rules.new.blank");
   const isLast = step === "template";
   return (
@@ -88,9 +96,7 @@ function NewDialog({ onCancel }: { onCancel: () => void }) {
       <section className="cp-col">
         <div className="cp-scroll wz-scroll">
           {seed?.note && (
-            <div className="nt">
-              {t(fits || template ? seed.note : "rules.seed.noEvent", { name: object?.name ?? "" })}
-            </div>
+            <div className="nt">{t(fits || template ? seed.note : "rules.seed.noEvent", { name: seedName })}</div>
           )}
           {isLast ? (
             <>

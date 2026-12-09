@@ -113,7 +113,12 @@ export async function checkPlan(can: Can, units: UnitPlan[]): Promise<boolean> {
 type Show = (operation: Operation, units: UnitPlan[], steps: DraftStep[]) => Promise<Operation>;
 
 /** Применить: одной операцией, чтобы откатить её одним «Отменить». Нет операций у системы — правкой каждого объекта. */
-export function createApply(client: QueryClient, { can, feature }: Pick<System, "can" | "feature">, show: Show) {
+export function createApply(
+  client: QueryClient,
+  { can, feature }: Pick<System, "can" | "feature">,
+  show: Show,
+  onRefused?: (left: Pick<Plan, "units" | "steps">) => void,
+) {
   // Камера стала писать по движению — правило записи заводит сервер
   const params = feature("autoRules") ? { autoRules: true } : undefined;
   const run = createAction<OperationRequest, Operation>((body) => createOperation(body, params));
@@ -175,6 +180,7 @@ export function createApply(client: QueryClient, { can, feature }: Pick<System, 
         const at = units[Number(m?.[1])];
         if (at) setErrors(at.unit.uid, [{ ...err, field: m?.[2] ?? "" }]);
       }
+      if (!out.shown) onRefused?.({ units, steps });
       throw e;
     }
     const settled: Promise<void>[] = [];

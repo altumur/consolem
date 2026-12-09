@@ -114,9 +114,9 @@ export function SelectionPage({ fullScreen }: { fullScreen: ReactNode }) {
           change={shownPlan}
           world={world}
           onClose={closePlan}
-          onDone={() => {
+          onDone={(sent) => {
             closePlan();
-            if (shownPlan === change) changeSent();
+            if (sent && shownPlan === change) changeSent();
           }}
         />
       )}

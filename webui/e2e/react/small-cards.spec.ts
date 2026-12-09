@@ -224,7 +224,7 @@ test("реле: окно нового правила", async ({ page, openApp })
   await openApp(`#node=${id(30000031)}`);
   await page.getByRole("button", { name: /Создать правило с этим реле/ }).click();
   const dialog = page.getByRole("dialog", { name: "Новое правило" });
-  await expect(dialog).toContainText("Консоль добавила в правило действие с этим объектом.");
+  await expect(dialog).toContainText("действие «Реле · Реле замка · выход 1 · импульс 1000 мс» добавлено как 1-е");
   await dialog.getByRole("button", { name: "Далее" }).click();
   await dialog.getByRole("button", { name: "Создать правило" }).click();
   await expect(page.locator("main").getByRole("textbox", { name: "Название" })).toBeVisible();
