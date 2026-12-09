@@ -24,9 +24,10 @@ export function MuteDialog({ ids, onClose }: { ids: readonly string[]; onClose: 
   const [until, setUntil] = useState("");
   const [reason, setReason] = useState("");
   const end = (): Date => {
-    if (when === "hour") return new Date(Date.now() + 3_600_000);
+    // До минуты, как в старой консоли: «до 14:07», а не «до 14:07:31.473»
+    if (when === "hour") return new Date(Math.floor((Date.now() + 3_600_000) / 60_000) * 60_000);
     if (when === "until") return new Date(inputMs(until));
-    return new Date(inputMs(`${todayIso()}T23:59:59`));
+    return new Date(inputMs(`${todayIso()}T23:59`));
   };
   const past = when === "until" && until !== "" && inputMs(until) <= now;
   const ready = when !== "until" || (until !== "" && !past);
@@ -34,7 +35,13 @@ export function MuteDialog({ ids, onClose }: { ids: readonly string[]; onClose: 
     if (!ready) return;
     onClose();
     clearMarks();
-    void mute(ids, end().toISOString(), reason.trim());
+    void mute(
+      ids,
+      end()
+        .toISOString()
+        .replace(/\.\d{3}Z$/, "Z"),
+      reason.trim(),
+    );
   };
   return (
     <Dialog
