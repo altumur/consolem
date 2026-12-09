@@ -68,6 +68,9 @@ export class Player {
   #timer: ReturnType<typeof setTimeout> | undefined;
   // Что играет сейчас: ответ на прежний запрос приходит с прежним знаком и не нужен
   #run = Symbol();
+  /** Отдали элемент — живое ждёт до конца задачи: кадр той же камеры на другой вкладке подхватит его, как в старой */
+  linger = false;
+  #leaving: ReturnType<typeof setTimeout> | undefined;
 
   /** sound — где помнить выключенный звук */
   constructor(uid: string, sound?: StoreApi<Sound>) {
@@ -78,7 +81,14 @@ export class Player {
 
   /** ref элемента video. */
   attach = (video: HTMLVideoElement) => {
+    clearTimeout(this.#leaving);
     this.#video = video;
+    // Живое уже идёт: новый элемент показывает тот же поток, без нового подключения
+    const { stream, archive } = this.#now;
+    if (stream && !archive && video.srcObject !== stream) {
+      video.srcObject = stream;
+      this.#play();
+    }
     video.onended = () => {
       const { piece } = this.#now;
       if (piece) this.#continue(piece.to);
@@ -91,8 +101,15 @@ export class Player {
     window.addEventListener("pagehide", leave);
     return () => {
       window.removeEventListener("pagehide", leave);
-      this.stop();
-      this.#video = null;
+      if (!this.linger) {
+        this.stop();
+        this.#video = null;
+        return;
+      }
+      if (this.#video === video) this.#video = null;
+      this.#leaving = setTimeout(() => {
+        if (!this.#video) this.stop();
+      });
     };
   };
   setSpans(spans: readonly Span[], readAt: number) {
@@ -125,10 +142,12 @@ export class Player {
         onDoor: (gateway, stub) => this.#set({ gateway, stub }),
         onRetry: (attempt) => this.#set({ state: "retry", attempt }),
         onStream: (stream) => {
-          if (video.srcObject === stream) return;
-          video.srcObject = stream;
+          // Элемент мог смениться: вкладку переключили, живое осталось
+          const shown = this.#video;
           this.#set({ stream });
-          video.playbackRate = 1;
+          if (!shown || shown.srcObject === stream) return;
+          shown.srcObject = stream;
+          shown.playbackRate = 1;
           this.#play();
         },
         onConnected: () => {

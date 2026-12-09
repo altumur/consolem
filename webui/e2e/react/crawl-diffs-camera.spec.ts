@@ -6,6 +6,7 @@ test.use({ ui: "new" });
 const id = (n: number) => `${n}-0000-4000-8000-000000000000`;
 const CAMERA = id(30000013);
 const DETECTOR = id(30000016);
+const EDGE = id(30000029);
 const main = (page: Page) => page.locator("main");
 const more = async (page: Page, item: string) => {
   await main(page).getByRole("button", { name: "Ещё", exact: true }).first().click();
@@ -148,6 +149,150 @@ test("камера, надпись: цвет, который уже выбран
   await block.getByRole("radio", { name: "Жёлтый" }).click();
   await expect(page.locator("#cardFoot")).toContainText("Надписи на кадре");
 });
+
+test("камера: с «Видео» на «PTZ» живое видео идёт дальше, второго запроса нет", async ({ page, openApp }) => {
+  const live: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST" && /\/units\/[^/]+\/live$/.test(new URL(r.url()).pathname)) live.push(r.url());
+  });
+  await openApp(`#node=${CAMERA}&tab=vid`);
+  await expect.poll(() => live.length).toBe(1);
+  await main(page).getByRole("button", { name: "PTZ", exact: true }).click();
+  await expect(main(page).locator(".live-note").first()).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(live).toHaveLength(1);
+});
+
+test("камера, «Все параметры»: имя только для чтения, свойства сверх профиля отмечены", async ({ page, openApp }) => {
+  await openApp(`#node=${CAMERA}&tab=gen`);
+  await more(page, "Все параметры");
+  await expect(main(page)).toContainText("Режим для опытных.");
+  await expect(main(page)).toContainText("Имя меняют в настройке");
+  await expect(main(page).getByRole("textbox", { name: "Имя" }).first()).toBeDisabled();
+  await expect(main(page).getByText("сверх профиля").first()).toBeVisible();
+});
+
+test("камера: «Сбросить» закрывает открытый блок", async ({ page, openApp }) => {
+  await openApp(`#node=${CAMERA}&tab=gen`);
+  const block = main(page).getByRole("region", { name: "Обмен с камерой" });
+  await block.getByRole("button", { name: "Изменить", exact: true }).click();
+  await block
+    .getByRole("spinbutton", { name: /^Тайм-аут/ })
+    .first()
+    .fill("12");
+  await block.getByRole("button", { name: "Добавить в план" }).click();
+  await block.getByRole("button", { name: "Изменить", exact: true }).click();
+  await expect(block.getByRole("button", { name: "Добавить в план" })).toBeVisible();
+  await page.locator("#cardFoot").getByRole("button", { name: "Сбросить", exact: true }).click();
+  await expect(block.getByRole("button", { name: "Добавить в план" })).toHaveCount(0);
+  await expect(block.getByRole("button", { name: "Изменить", exact: true })).toBeVisible();
+});
+
+test("камера, «Просмотр»: «Предыдущие сутки» не меняют масштаб; строка состояния — без «Тестовый фрагмент»", async ({
+  page,
+  openApp,
+}) => {
+  await openApp(`#node=${CAMERA}&tab=view`);
+  const hour = main(page).getByRole("button", { name: "Час", exact: true });
+  await expect(hour).toHaveAttribute("aria-pressed", "true");
+  await main(page).getByRole("button", { name: "Предыдущие сутки" }).first().click();
+  await expect(hour).toHaveAttribute("aria-pressed", "true");
+  await expect(main(page).locator(".live-note").first()).toContainText("Тестовый фрагмент");
+  await expect(main(page).locator(".rl-sr").first()).toContainText(/^Запись/);
+  await expect(main(page).locator(".rl-sr").first()).not.toContainText("Тестовый фрагмент");
+});
+
+test("детектор: план — «Тип», «Было» по умолчанию профиля; подпись «…в секундах»", async ({ page, openApp }) => {
+  await openApp(`#node=${DETECTOR}`);
+  await expect(main(page).getByRole("switch", { name: "Показывать время жизни трека в секундах" })).toBeVisible();
+  await main(page).getByRole("switch", { name: "Записывать маску движения" }).click();
+  await main(page).getByRole("combobox", { name: "Тип", exact: true }).selectOption({ label: "Номер" });
+  await page.getByRole("button", { name: /^Показать план/ }).click();
+  const plan = page.getByRole("dialog");
+  await expect(plan.getByRole("row").filter({ hasText: "Записывать маску движения" })).toContainText("вклвыкл");
+  await expect(plan.getByRole("row").filter({ hasText: "Тип" })).toContainText("ДвижениеНомер");
+});
+
+test("окно детектора: открыт поддетектор — подсказка о точках; сброс — «Консоль сбросила изменения»", async ({
+  page,
+  openApp,
+}) => {
+  await openApp(`#node=${DETECTOR}`);
+  await main(page)
+    .getByRole("tab", { name: /^Поддетекторы/ })
+    .click();
+  const hint = main(page).locator(".dw-hint");
+  await expect(hint).toHaveText("Чтобы изменить зону или линию, тянуть её или её точки мышью.");
+  await main(page).locator(".dw-sub-t").filter({ hasText: "Вход у двери" }).click();
+  await expect(hint).toContainText("Чтобы добавить точку, тянуть «+» на стороне зоны");
+  await main(page).getByRole("button", { name: "Все поддетекторы" }).click();
+  await main(page).getByRole("switch").last().click();
+  await page.locator("#cardFoot").getByRole("button", { name: "Сбросить", exact: true }).click();
+  await expect(page.getByText("Консоль сбросила изменения")).toBeVisible();
+});
+
+test("встроенное хранилище: подсказки «Постоянная репликация: …», «1 опорный кадр в 4 минуты», даты как в старой", async ({
+  page,
+  openApp,
+}) => {
+  await openApp(`#node=${EDGE}&tab=rep`);
+  await main(page)
+    .getByRole("radio", { name: /^Забирать всё/ })
+    .click();
+  await expect(page.getByText("Постоянная репликация: забирать всё")).toBeVisible();
+  await main(page).getByLabel("Какие кадры забирать").selectOption({ label: "1 кадр в 240 с" });
+  await expect(page.getByText("Прореживание кадров: 1 кадр в 240 с", { exact: true })).toBeVisible();
+  await expect(main(page)).toContainText("Сервер забирает 1 опорный кадр в 4 минуты.");
+  await expect(main(page).locator(".er-gaps td").first()).toHaveText(/^\d\d\.\d\d, \d\d:\d\d–\d\d:\d\d$/);
+  await expect(main(page).locator(".er-st").first()).toHaveText(/^(работает|выключено)$/);
+});
+
+test("встроенное хранилище: правило по шаблону — что консоль подставила; другой шаблон — пункт добавлен", async ({
+  page,
+  openApp,
+}) => {
+  await openApp(`#node=${EDGE}&tab=rep`);
+  await main(page)
+    .getByRole("button", { name: /^По расписанию/ })
+    .click();
+  const wizard = page.getByRole("dialog");
+  await expect(wizard).toContainText(/Консоль подставила камеры встроенного хранилища\. «.+» подставлено в действие 1/);
+  await wizard.getByText(/^Копировать удержанные/).click();
+  await expect(wizard).toContainText(/действие «Репликация · .+» добавлено как 2-е/);
+  await wizard.getByRole("button", { name: "Создать правило" }).click();
+  await expect(main(page)).toContainText(/Забрать записи из другого хранилища.+, Репликация · /);
+});
+
+test("«Добавить устройства»: в производителях камер нет источников событий, «Показаны первые 100 из …»", async ({
+  page,
+  openApp,
+}) => {
+  await openApp(`#node=${EDGE}&tab=rep`);
+  await page.getByRole("button", { name: "Добавить устройства" }).first().click();
+  await page.getByRole("dialog").getByRole("combobox", { name: "Производитель" }).first().click();
+  await expect(page.getByText(/^Показаны первые 100 из \d+: уточните запрос$/)).toBeVisible();
+  const list = page.getByRole("listbox");
+  await expect(list.getByRole("option", { name: "Commax", exact: true })).toHaveCount(0);
+});
+
+test("мастер детектора: шаг, которого у вида нет, — «Не поддерживается»", async ({ page, openApp }) => {
+  await openApp(`#node=${CAMERA}&tab=det`);
+  await main(page).getByRole("button", { name: "Детектор", exact: true }).first().click();
+  const wizard = page.getByRole("dialog");
+  await wizard.getByRole("radio", { name: /^Контроль оператора/ }).check();
+  await expect(wizard.getByRole("button", { name: /Правило\s*Не поддерживается/ })).toBeVisible();
+});
+
+for (const [uid, name] of [
+  [id(30000334), "FaceCube+ — пост охраны"],
+  [id(30000335), "Трекер здания"],
+] as const)
+  test(`ссылка на «${name}»: дерево — «Детекторы» по видам, строка выбрана`, async ({ page, openApp }) => {
+    await openApp(`#node=${uid}&tab=gen`);
+    const tree = page.getByRole("tree");
+    await expect(tree.getByRole("treeitem", { name: /Все детекторы$/ })).toBeVisible();
+    await expect(tree.getByRole("treeitem", { selected: true })).toContainText(name);
+  });
 
 test("камера, «Архив»: другое хранилище — состояние записи и порядок списка прежние", async ({ page, openApp }) => {
   await openApp(`#node=${CAMERA}&tab=rec`);

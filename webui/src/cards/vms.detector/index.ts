@@ -12,6 +12,8 @@ export const detectorCard: ProfileCard = {
   // Как в старой: названия строк плана — без группы, свои у условий срабатывания
   planGroups: false,
   planNames: {
+    detectorKind: "det.type",
+    showTrackLifespan: "det.arc.lifespanLabel",
     minDurationSec: "det.plan.minDuration",
     confidence: "det.confidence",
     crowdMin: "det.crowdMin",
@@ -19,6 +21,8 @@ export const detectorCard: ProfileCard = {
     stillSec: "det.plan.still",
   },
   planDropped: "det.dropped",
+  // Как в старой: «Было» у свойства, которого нет, — значение по описанию профиля
+  planAbsent: { recordMask: true, recordTracks: true, showMask: true, showTracks: false, showTrackLifespan: false },
   planWords,
   planLines,
   planFoot: "det.plan.foot",
@@ -56,5 +60,6 @@ export const subdetectorCard: ProfileCard = {
   for: "vms.subdetector/1",
   tabs,
   planLines: subdetectorLines,
+  planDropped: "det.dropped",
   Card: lazyPart(async () => (await import("./DetectorCard")).SubdetectorCard),
 };

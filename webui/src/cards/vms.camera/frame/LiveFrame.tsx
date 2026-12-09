@@ -5,13 +5,32 @@ import { Player } from "../../../core/video/player";
 import { useLiveWords } from "../../../form/frame/useLiveWords";
 import { useCameraParts } from "../useChildren";
 
-/** Проигрыватель вкладки: без звука, он есть на «Просмотре». */
+// Проигрыватели вкладок по камерам: «Видео» и «PTZ» одной камеры смотрят одно подключение, как в старой
+const shared = new Map<string, { player: Player; users: number }>();
+
+/** Проигрыватель вкладки: без звука, он есть на «Просмотре». Другая вкладка той же камеры берёт тот же. */
 export function useTabPlayer(uid: string): Player {
   const [player] = useState(() => {
+    const was = shared.get(uid);
+    if (was) return was.player;
     const made = new Player(uid);
     made.toggleMute();
+    made.linger = true;
+    shared.set(uid, { player: made, users: 0 });
     return made;
   });
+  useEffect(() => {
+    const entry = shared.get(uid) ?? { player, users: 0 };
+    entry.users++;
+    shared.set(uid, entry);
+    return () => {
+      entry.users--;
+      // Вкладку сменили: новая возьмёт проигрыватель до конца задачи
+      setTimeout(() => {
+        if (!entry.users && shared.get(uid) === entry) shared.delete(uid);
+      });
+    };
+  }, [uid, player]);
   return player;
 }
 
@@ -37,7 +56,8 @@ export function LiveFrame({ unit, player, children }: Props) {
   useEffect(() => {
     if (!allowed || offline || !ready) return;
     if (streamId) player.preferStream(streamId, codec ? [codec] : []);
-    player.watch();
+    // Живое уже идёт с другой вкладки — не подключаться заново
+    player.goLive();
   }, [player, allowed, offline, ready, streamId, codec]);
   return (
     <div className="vid live-frame">

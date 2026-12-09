@@ -87,7 +87,7 @@ export function PullRules({ device, frameSkip, rules }: Props) {
                   </td>
                   <td>
                     <span className={rule.enabled ? "er-st ok" : "er-st off"}>
-                      {t(rule.enabled ? "rec.rules.on" : "rec.rules.off")}
+                      {t(rule.enabled ? "edge.rules.on" : "edge.rules.off")}
                     </span>
                   </td>
                   <td>

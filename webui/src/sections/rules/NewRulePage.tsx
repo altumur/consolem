@@ -27,7 +27,7 @@ import { schedulesQuery } from "../../core/schedules";
 import { SCHEDULE_KEYS, useAct } from "./queries";
 import { writeOf } from "./schedule/math";
 import { Summary } from "./RulePage";
-import { forUnit, seedInto, startWith, useTemplates, withSource } from "./templates";
+import { COPIES, edgeSeed, forUnit, seedInto, startWith, useTemplates, withSource } from "./templates";
 import { pageOption, pagePlace, parseSeed } from "../../core/nav/rulesPage";
 import { useRuleActions } from "./useRuleActions";
 import { dropDraft, view } from "./view";
@@ -75,7 +75,11 @@ export function NewRulePage({ start, template, copy, unit, seed }: Props) {
     // Хранилище-источник из его карточки, а выбран другой шаблон или «С нуля»: шаг источника встаёт в правило
     if (pull && unit) {
       const source = templates.find((x) => x.id === pull)?.content;
-      return withSource(tpl ? { ...first, name: tpl.name, ...tpl.content } : first, source, unit);
+      const made = tpl ? { ...first, name: tpl.name, ...tpl.content } : first;
+      // С шаблоном репликации со встроенного хранилища: его пункт с камерами — в свой пункт или последним, как в старой
+      return COPIES.includes(pull)
+        ? withSource(made, source, unit)
+        : seedInto(made, edgeSeed(source, unit), kinds).content;
     }
     if (tpl) {
       const made = { ...first, name: tpl.name, ...tpl.content };

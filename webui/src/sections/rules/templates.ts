@@ -155,6 +155,14 @@ export const forUnit = (c: RuleContent, uid: string | undefined): RuleContent =>
         }),
       }
     : c;
+/** Пункт шаблона репликации со встроенного хранилища и камеры этого хранилища: событие у шаблона по событию, иначе шаг. Как в старой. */
+export function edgeSeed(source: Partial<RuleContent> | undefined, uids: string): Partial<RuleContent> {
+  const target = onlyUnit(uids);
+  const [trigger] = source?.triggers ?? [];
+  if (trigger) return { triggers: [{ ...trigger, target }] };
+  const step = source?.steps?.find((s) => isUnitStep(s) && s.action === "replicate");
+  return step && isUnitStep(step) ? { steps: [{ ...step, target }] } : {};
+}
 /** Шаблоны, которые забирают записи хранилища: из его карточки они приходят с источником. */
 export const COPIES: readonly string[] = GROUPS.copies;
 /** Шаг шаблона-источника в другом правиле: в свой шаг того же действия, а нет такого — последним, как в старой. */

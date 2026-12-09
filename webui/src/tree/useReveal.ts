@@ -31,6 +31,12 @@ export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
       const own = groupPlace(node);
       const server = own?.group === "gpu" ? own.ownerId : null;
       const id = server ?? node;
+      // Внешний распознаватель и мультикамерный трекер: строки у них только в «Детекторах» по видам, как в старой
+      if (server === null && (await isServerDetector(client, system, id))) {
+        const there = slice === "det" && group === "kind";
+        if (!there && stay !== "slice" && system.slices.includes("det")) go({ ...place, slice: "det", group: "kind" });
+        return;
+      }
       // Строка тома — только в раскладках системы
       const volume = await isOne(client, system, id, "vms.volume/1");
       for (const at of viewsFrom(system, slice, group)) {
@@ -85,6 +91,11 @@ const STORAGE_SLICES = new Set<SliceId>(["all", "cam", "srv", "arch"]);
 async function isOne(client: QueryClient, system: System, id: string, profile: string): Promise<boolean> {
   const unit = await client.query(unitQuery(id)).catch(() => null);
   return unit !== null && isOf(system, unit.kind, profile);
+}
+
+async function isServerDetector(client: QueryClient, system: System, id: string): Promise<boolean> {
+  const unit = await client.query(unitQuery(id)).catch(() => null);
+  return system.kinds.get(unit?.kind ?? "")?.["x-ui-category"]?.some((c) => c.group === "detsrv") === true;
 }
 
 /** Раскрыть пути ко всем объектам, которые этот срез показывает. */

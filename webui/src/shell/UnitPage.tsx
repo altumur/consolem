@@ -11,6 +11,7 @@ import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
 import { rememberTab, usualTab } from "../core/nav/usualTab";
 import { unitQuery } from "../core/units/queries";
+import { BaseCard } from "../form/BaseCard";
 import { SchemaCard, schemaTabs } from "../form/SchemaCard";
 import { asFields, entries } from "../form/schema";
 import { useChildList } from "../form/useChildren";
@@ -169,13 +170,17 @@ function UnitView({ unit }: { unit: Unit }) {
         {page.open && (
           <PageTab key={page.key} unit={unit} hidden={!onPage} onFail={page.fail} onAll={() => all.set(true)} />
         )}
-        {all.on && !AllCard && <AllParams unit={unit} onBack={() => all.set(false)} />}
+        {all.on && !AllCard && (
+          <AllParams unit={unit} first={tab === tabs[0]?.id} base={ownCard !== null} onBack={() => all.set(false)} />
+        )}
         {!onPage && (
           <CardError key={`${unit.uid}|${tab}`}>
             {AllCard ? (
               <AllCard unit={unit} tab={tab} onBack={() => all.set(false)} />
             ) : Card ? (
               <Card unit={unit} tab={tab} />
+            ) : all.on && ownCard && schema ? (
+              <BaseCard unit={unit} schema={schema} tab={tab} />
             ) : (
               schema && <SchemaCard unit={unit} schema={schema} tab={tab} all={all.on} />
             )}
