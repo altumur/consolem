@@ -169,7 +169,7 @@ test("событие списка номеров: список и запись �
   await openApp();
   await openRules(page);
   await row(page, "Вход на видеостене по движению").click();
-  const event = page.getByLabel("Событие 1");
+  const event = page.getByLabel("Вид события 1");
   const plate = await event
     .locator("option", { hasText: /номер.*спис|спис.*номер/i })
     .first()
@@ -202,9 +202,9 @@ test("новое правило с нуля: движение и запись, �
   await page.getByRole("button", { name: "Создать правило" }).click();
   await page.getByLabel("Добавить событие").selectOption({ label: "Детектор: движение" });
   await page.getByRole("button", { name: "Добавить…", exact: true }).click();
-  const event = page.getByLabel("Событие 1");
+  const event = page.getByLabel("Вид события 1");
   await expect(event.locator("option:checked")).toHaveText("Детектор: движение");
-  await expect(page.getByLabel("Действие 1: что сделать").locator("option:checked")).toHaveText("Записывать");
+  await expect(page.getByLabel("Вид пункта 1").locator("option:checked")).toHaveText("Записывать");
 
   await event.click();
   await page.keyboard.type("пересечение линии");
@@ -307,7 +307,7 @@ test("нагрузка сервера: поиск по значению, «вн�
   await openApp();
   await openRules(page);
   await row(page, "Вход на видеостене по движению").click();
-  await page.getByLabel("Событие 1").click();
+  await page.getByLabel("Вид события 1").click();
   await page.keyboard.type("диск");
   const found = page.locator(".cbx-o", { hasText: "Сервер: порог нагрузки" });
   await expect(found.locator(".cbx-why")).toHaveText("есть значение «диск»");
@@ -332,7 +332,7 @@ test("событие расписания: поиск по имени, выбо�
   await openApp();
   await openRules(page);
   await row(page, "Вход на видеостене по движению").click();
-  await page.getByLabel("Событие 1").click();
+  await page.getByLabel("Вид события 1").click();
   await page.keyboard.type("рабочие дни");
   await page.locator(".cbx-o", { hasText: "Расписание: начало или конец" }).click();
   await page.getByLabel("Расписание", { exact: true }).selectOption({ label: "Рабочие дни" });
@@ -426,7 +426,7 @@ test("длинный список сразу после ввода в друго
     if (field !== "Название") await page.keyboard.press("Escape");
   }
   await option.click();
-  await expect(page.getByLabel("Событие 2").locator("option:checked")).toHaveText("Детектор: движение");
+  await expect(page.getByLabel("Вид события 2").locator("option:checked")).toHaveText("Детектор: движение");
 });
 
 test("режим «выключает все правила»: у правила сказано, где это задают", async ({ page, openApp }) => {
@@ -488,19 +488,19 @@ test("действие: сменить вид — устройства оста�
   await openRules(page);
   await row(page, "Охрана входа ночью").click();
   const was = (await ruleOf(stand.url, "Охрана входа ночью"))?.steps[0]?.target?.include;
-  await page.getByLabel("Действие 1: что сделать").selectOption("Поставить на охрану");
+  await page.getByLabel("Вид пункта 1").selectOption("Поставить на охрану");
   await page
     .getByRole("button", { name: /^Добавить…/ })
     .last()
     .click();
-  await page.getByLabel("Действие 4: что сделать").selectOption("Ждать");
-  await page.getByLabel("Действие 4: что сделать").selectOption("Снять с охраны");
+  await page.getByLabel("Вид пункта 4").selectOption("Ждать");
+  await page.getByLabel("Вид пункта 4").selectOption("Снять с охраны");
   await expect(
     page.getByRole("group", { name: "Действие 4", exact: true }).getByRole("button", { name: /^Выбрать камеру/ }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Убрать пункт 4" }).click();
   // Число вне предела остаётся на экране, причина сказана
-  await page.getByLabel("Действие 2: что сделать").selectOption("Ждать");
+  await page.getByLabel("Вид пункта 2").selectOption("Ждать");
   const seconds = page.getByRole("group", { name: "Действие 2", exact: true }).getByRole("spinbutton");
   await seconds.fill("9999");
   await expect(page.getByText("«Ждать»: от 1 до 3600 секунд").first()).toBeVisible();

@@ -38,7 +38,7 @@ export function TriggersCard({ content: c, rule, words, error, onChange }: Props
         <div className="rl-row" key={i}>
           <div className="rl-n">{t(i === 0 ? "rules.if" : any ? "rules.sum.or" : "rules.sum.and")}</div>
           <TriggerFields
-            label={t("rules.eventN", { n: i + 1 })}
+            label={t("rules.aria.triggerKind", { n: i + 1 })}
             trigger={x}
             words={words}
             onChange={(next) => onChange(withTriggers(c, c.triggers.with(i, next)))}

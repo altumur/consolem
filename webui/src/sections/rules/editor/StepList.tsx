@@ -69,7 +69,7 @@ export function StepList({ steps, prefix = "", depth = 0, onChange, ...ctx }: Pr
               <div className="rl-n">{num}</div>
               <div className="rl-f">
                 <StepKind
-                  label={t("rules.stepKind", { n: num })}
+                  label={t("rules.aria.stepKind", { n: num })}
                   step={step}
                   words={ctx.words}
                   options={options}
