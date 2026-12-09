@@ -78,3 +78,13 @@ test("камеры хранилища: имя открывает обычную 
   await page.getByRole("main").getByRole("link", { name: "Главный вход" }).click();
   await expect(page.getByRole("region", { name: "Подключение" })).toBeVisible();
 });
+
+test("сетевое хранилище: ссылка на домен открывает «Общие» в той же раскладке дерева, как в старой", async ({
+  page,
+  openApp,
+}) => {
+  await openApp(`#node=${id(50000009)}&tab=arch`);
+  const note = page.getByRole("main").getByText("Сетевое хранилище домена");
+  await note.getByRole("button").click();
+  await expect(page.getByRole("main").locator(".tab.on").first()).toHaveText(/Общие/);
+});
