@@ -63,3 +63,21 @@ test("домен, «Устройства»: состояние по связи �
   await expect(main.getByText("Склады/Сервер — КПП").first()).toBeVisible();
   await expect(main.getByText("Переговорная", { exact: true })).toHaveCount(0);
 });
+
+test("найденное устройство, «Производитель»: текущий первым, без драйверов кассы и ACFA — как в старой", async ({
+  page,
+  openApp,
+}) => {
+  await openApp(`#node=${id(20000002)}&tab=disk`);
+  await page
+    .getByRole("button", { name: /^Добавить устройства/ })
+    .first()
+    .click();
+  const vendor = page.getByRole("dialog").getByLabel("Производитель", { exact: true }).first();
+  await expect(vendor).toHaveValue("Hikvision");
+  await vendor.click();
+  const list = page.getByRole("listbox");
+  await expect(list.getByRole("option").first()).toHaveText("Hikvision");
+  await expect(list.getByRole("option", { name: "Commax", exact: true })).toHaveCount(0);
+  await expect(page.getByText("Показаны первые 100 из 343: уточните запрос")).toBeVisible();
+});
