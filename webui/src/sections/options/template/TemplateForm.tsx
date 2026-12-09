@@ -69,13 +69,11 @@ export function TemplateForm({ domain, editing, readOnly }: Props) {
                 maxLength={7}
                 value={now.color.toUpperCase()}
                 disabled={readOnly}
-                onDone={(v, back) => {
+                onDone={(v) => {
                   const color = `#${v.trim().replace("#", "").toLowerCase()}`;
                   if (/^#[0-9a-f]{6}$/.test(color)) set({ color });
-                  else {
-                    back();
-                    toast(t("tpl.badColor"));
-                  }
+                  // Набранное остаётся в поле, как в старой: его можно поправить
+                  else toast(t("tpl.badColor"));
                 }}
               />
             </div>

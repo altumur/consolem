@@ -35,6 +35,13 @@ export const FROM_EVENT: RuleTarget = { ...NO_TARGET, fromEvent: true };
 export const isEmptyTarget = (t: RuleTarget | null | undefined) =>
   !t || (!t.include.length && !t.gone.length && !t.fromEvent);
 
+/** «Устройство из события» к месту: правило по событию, и событие идёт от устройства одного из видов `own` */
+export const sourceFits = (
+  c: Pick<RuleContent, "start" | "triggers">,
+  own: readonly string[],
+  eventKinds: (x: RuleTrigger) => readonly string[],
+) => c.start === "event" && c.triggers.some((x) => eventKinds(x).some((k) => own.includes(k)));
+
 export type RuleMode = "off" | "watch" | "work";
 export const modeOf = (r: Pick<Rule, "enabled" | "logOnly">): RuleMode =>
   !r.enabled ? "off" : r.logOnly ? "watch" : "work";

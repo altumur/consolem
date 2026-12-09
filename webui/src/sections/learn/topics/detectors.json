@@ -3,14 +3,18 @@
     "open": {
       "app": "hw",
       "node": "10000001-0000-4000-8000-000000000000",
-      "slice": "all"
+      "slice": "det"
     },
     "steps": [
       {
-        "ru": "Кнопка «Детекторы» над деревом показывает все детекторы одной таблицей. Нажимаем её.",
-        "en": "The “Detectors” button above the tree shows all detectors in one table. Click it.",
-        "at": "css:#aside > button Детекторы",
-        "do": "click"
+        "ru": "Срез «Детекторы» показывает все детекторы системы одной таблицей.",
+        "en": "The “Detectors” slice shows all detectors of the system in one table.",
+        "at": "css:#main > table"
+      },
+      {
+        "ru": "Кнопка среза показывает, сколько детекторов в системе.",
+        "en": "The slice button shows how many detectors are in the system.",
+        "at": "css:#aside > button Детекторы"
       },
       {
         "ru": "В таблице видно вид детектора, камеру, размещение, зону и состояние.",

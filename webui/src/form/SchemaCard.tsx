@@ -1,3 +1,4 @@
+import { BaseName } from "./BaseName";
 import { NameField } from "./NameField";
 import type { ReactNode } from "react";
 import type { Unit, UnitKind } from "../core/api/gen/contract.schemas";
@@ -23,10 +24,12 @@ interface Props {
   hide?: readonly string[];
   /** Под полями первой вкладки */
   children?: ReactNode;
+  /** «Все параметры» объекта со своей карточкой: как в старой — только свойства, имя для просмотра, без команд и состояния */
+  all?: boolean;
 }
 
 /** Карточка объекта по схеме вида: поля, команды, состояние. Вид незнакомый — только просмотр. */
-export function SchemaCard({ unit, schema, tab, hide = [], children }: Props) {
+export function SchemaCard({ unit, schema, tab, hide = [], children, all = false }: Props) {
   const t = useT();
   const text = useText();
   const { kinds, can } = useSystem();
@@ -37,7 +40,19 @@ export function SchemaCard({ unit, schema, tab, hide = [], children }: Props) {
   if (!current) return null;
   const first = current === tabs[0];
   const search = kind && discoverAction(kind);
-  const canRename = first && !locked && kind.capabilities?.includes("rename") === true;
+  const canRename = first && !locked && !all && kind.capabilities?.includes("rename") === true;
+  if (all)
+    return current.groups.map(({ label, fields }, i) => (
+      <section className="card" key={label?.key ?? label?.text ?? ""}>
+        <div className="ch">{text(label ?? undefined) || t("card.params")}</div>
+        <div className="cb">
+          <div className="g g-form">
+            {i === 0 && first && <BaseName unit={unit} />}
+            <SchemaFields unit={unit} schema={schema} fields={fields} locked={locked} />
+          </div>
+        </div>
+      </section>
+    ));
   return (
     <>
       {first && <KindNote unit={unit} kind={kind} />}

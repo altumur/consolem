@@ -1,7 +1,7 @@
 import { findLanguage } from "../../core/i18n/languages";
 import { useT } from "../../core/i18n/I18n";
 import type { Setting } from "./settings";
-import { unitOf } from "./values";
+import { rangeText, unitOf } from "./values";
 
 export const ZONES = ["Europe/Moscow", "Europe/Samara", "Asia/Yekaterinburg", "UTC"] as const;
 const isZone = (v: unknown): v is (typeof ZONES)[number] => ZONES.some((z) => z === v);
@@ -14,7 +14,7 @@ export function useSettingText() {
   return ({ control }: Setting, value: unknown, empty = t("opt.none")): string => {
     if (control.type === "device" && value === "" && control.none) return t(control.none);
     if (value === undefined || value === null || value === "") return empty;
-    if (Array.isArray(value)) return value.join(", ") || t("copy.nothing");
+    if (Array.isArray(value)) return value.map(rangeText).join(", ") || t("copy.nothing");
     switch (control.type) {
       case "bool":
         return t(value === true ? "common.on" : "common.off");

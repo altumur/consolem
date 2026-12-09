@@ -4,7 +4,7 @@ import { useT } from "../../../core/i18n/I18n";
 import { useText } from "../../../core/i18n/useText";
 import { useWord } from "../../../core/i18n/useWord";
 import { asFields, type FieldSchema } from "../../../form/schema";
-import { without } from "../model";
+import { sourceFits, without } from "../model";
 import { IconButton, NumberInput } from "../parts";
 import { useReference } from "../queries";
 import { useUnitsOf } from "../useUnitsOf";
@@ -59,7 +59,7 @@ export function CheckFields({ step, onChange, content, words }: Props) {
         kinds={words.checkKinds(step.what)}
         words={words}
         use="then"
-        fromEvent={content.start === "event"}
+        fromEvent={sourceFits(content, words.checkKinds(step.what), words.eventKinds)}
         onChange={(target) => onChange({ ...step, target })}
       />
       {fields.map((f) => {

@@ -111,29 +111,25 @@ export const hasField = (schema: FieldSchema, name: string) => {
   return p !== undefined && !p["x-hidden"];
 };
 
-/** Производители, у которых в схеме вида есть своя ветка моделей. */
-function branchVendors({ kinds }: Kinds, kind: string): Set<string> {
-  const allOf = (kinds.get(kind)?.schema as { allOf?: unknown } | undefined)?.allOf;
-  const out = new Set<string>();
-  if (!Array.isArray(allOf)) return out;
-  for (const x of allOf as { if?: { properties?: { vendor?: { const?: unknown } } } }[]) {
-    const v = x.if?.properties?.vendor?.const;
-    if (typeof v === "string") out.add(v);
-  }
-  return out;
-}
-const examplesOf = (system: Kinds, kind: string): string[] =>
+const listed = (system: Kinds, kind: string) =>
   (schemaOf(system, kind).properties?.["vendor"]?.examples ?? []).map(String);
-// Драйверы кассы и СКУД перечислены и в vendor.examples камеры и IP-сервера (данные профиля). Их показывает свой вид;
-// камера и IP-сервер оставляют такого производителя, только если у них есть его ветка моделей, как в старой
-const OWN_VENDORS = ["eventsrc", "acfa"];
+/** Производители, у которых вид знает свои модели (ветки allOf по vendor). */
+const branched = (system: Kinds, kind: string) =>
+  (schemaOf(system, kind).allOf ?? []).flatMap(({ if: when }) => {
+    const v = when?.properties?.["vendor"]?.const;
+    return typeof v === "string" || typeof v === "number" ? [String(v)] : [];
+  });
+/** Виды со своими драйверами: кассу и ACFA выбирают в их типе */
+const OWN_DRIVERS = ["eventsrc", "acfa"];
+
 /** Производители вида: список драйверов. */
 export function vendorsOf(system: Kinds, kind: string): string[] {
-  const all = examplesOf(system, kind);
+  const all = listed(system, kind);
   if (kind !== "camera" && kind !== HUB) return all;
-  const others = new Set(OWN_VENDORS.flatMap((k) => [...examplesOf(system, k), ...branchVendors(system, k)]));
-  const own = branchVendors(system, kind);
-  return all.filter((v) => !others.has(v) || own.has(v));
+  // Как в старой: драйверы кассы и ACFA ещё перечислены у камеры и IP-сервера; вид оставляет их, только если знает их модели
+  const own = new Set(OWN_DRIVERS.flatMap((k) => [...listed(system, k), ...branched(system, k)]));
+  const models = new Set(branched(system, kind));
+  return all.filter((v) => !own.has(v) || models.has(v));
 }
 export const modelsOf = (system: Kinds, kind: string, vendor: string): string[] =>
   (solve(schemaOf(system, kind), { vendor }).properties?.["model"]?.examples ?? []).map(String);

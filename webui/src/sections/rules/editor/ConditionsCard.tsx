@@ -93,7 +93,7 @@ export function ConditionRows({ content: c, rule, words, onChange }: Omit<Props,
               kinds={words.conditionKinds(x.kind)}
               words={words}
               use="then"
-              fromEvent={c.start === "event"}
+              fromEvent={false}
               onChange={(target) => set(c.conditions.with(i, { ...x, target }))}
             />
           )}

@@ -1,6 +1,8 @@
 import { Dialog as Base } from "@base-ui/react/dialog";
 import { useEffect, type ReactNode, type RefObject } from "react";
 import { createStore } from "zustand/vanilla";
+import { useT } from "../core/i18n/I18n";
+import { Icon } from "./Icon";
 
 /** Сколько окон открыто: вопрос своей страницы подсистемы не открывается поверх окна консоли. */
 export const openDialogs = createStore<{ count: number }>(() => ({ count: 0 }));
@@ -23,6 +25,8 @@ interface Props {
 /** Окно по центру. Esc и щелчок мимо закрывают его, фокус не уходит наружу и возвращается назад. */
 export function Dialog(props: Props) {
   const { title, wide = false, className = "", onClose, firm = false, focus, onEnter, foot, children } = props;
+  const t = useT();
+  const full = wide === "full";
   useEffect(() => {
     const add = (n: number) => openDialogs.setState((s) => ({ count: s.count + n }));
     add(1);
@@ -38,20 +42,46 @@ export function Dialog(props: Props) {
     >
       <Base.Portal>
         <Base.Backdrop className="confirm open" style={{ padding: 0 }} />
-        <Base.Viewport className="confirm open" style={{ background: "none" }}>
+        <Base.Viewport
+          className={full ? "xp-zmask" : "confirm open"}
+          // Над подложкой окна (.confirm), как и обычные окна
+          style={full ? { background: "none", zIndex: 55 } : { background: "none" }}
+        >
           <Base.Popup
-            className={`cbox bbox ${wide === "full" ? "xp-zw" : wide ? "bbox-wide" : ""} ${className}`}
+            className={`${full ? "xp-zw" : `cbox bbox ${wide ? "bbox-wide" : ""}`} ${className}`}
             onKeyDown={(e) => {
               const at = e.target instanceof HTMLElement && e.target.closest("button, a, textarea, select");
               if (e.key === "Enter" && !e.repeat && !at) onEnter?.();
             }}
             {...(focus && { initialFocus: focus })}
           >
-            <Base.Title className="chead" render={<div />}>
-              {title}
-            </Base.Title>
-            <div className="cbody">{children}</div>
-            <div className="cfoot">{foot}</div>
+            {full ? (
+              // Как в старой: шапка с крестиком, тело без отступов окна, низ — полоса действий
+              <>
+                <div className="xp-zh">
+                  <Base.Title render={<span style={{ display: "contents" }} />}>{title}</Base.Title>
+                  <span className="tfoot-gap" />
+                  <Base.Close
+                    className="btn-icon"
+                    aria-label={t("common.close")}
+                    data-tip={t("common.close")}
+                    render={<button type="button" />}
+                  >
+                    <Icon name="x" size={16} />
+                  </Base.Close>
+                </div>
+                {children}
+                <div className="main-actions bk-foot xp-zf">{foot}</div>
+              </>
+            ) : (
+              <>
+                <Base.Title className="chead" render={<div />}>
+                  {title}
+                </Base.Title>
+                <div className="cbody">{children}</div>
+                <div className="cfoot">{foot}</div>
+              </>
+            )}
           </Base.Popup>
         </Base.Viewport>
       </Base.Portal>

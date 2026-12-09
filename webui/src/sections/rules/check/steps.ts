@@ -8,6 +8,7 @@ import {
   isControl,
   isEmptyTarget,
   isUnitStep,
+  sourceFits,
   type ControlStep,
   type SystemStep,
   type UnitStep,
@@ -54,8 +55,7 @@ export function stepsProblem(c: RuleContent, self: string | null, tools: Tools):
 
 /** «Устройство из события», а события от такого устройства нет */
 const noSource = (c: RuleContent, target: RuleTarget | null, own: readonly string[], { words }: Tools) =>
-  !!target?.fromEvent &&
-  !(c.start === "event" && c.triggers.some((x) => words.eventKinds(x).some((k) => own.includes(k))));
+  !!target?.fromEvent && !sourceFits(c, own, words.eventKinds);
 const hasEnd = (c: RuleContent, { words }: Tools) =>
   c.start === "event" && c.triggers.some((x) => eventOf(words.events, x)?.event.ends);
 

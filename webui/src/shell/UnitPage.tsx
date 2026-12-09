@@ -182,7 +182,7 @@ function UnitView({ unit }: { unit: Unit }) {
             ) : all.on && ownCard && schema ? (
               <BaseCard unit={unit} schema={schema} tab={tab} />
             ) : (
-              schema && <SchemaCard unit={unit} schema={schema} tab={tab} />
+              schema && <SchemaCard unit={unit} schema={schema} tab={tab} all={all.on} />
             )}
           </CardError>
         )}
