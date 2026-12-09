@@ -8,16 +8,7 @@ import { Button } from "../../../ui/Button";
 import { Confirm } from "../../../ui/Confirm";
 import { Icon } from "../../../ui/Icon";
 import { useShownDomains } from "../useSettings";
-import {
-  beginWizard,
-  forgetLanded,
-  hasWork,
-  isStale,
-  landOn,
-  resumeWizard,
-  useKeyWizard,
-  type Target,
-} from "./draft";
+import { beginWizard, forgetLanded, hasWork, isStale, landOn, resumeWizard, useKeyWizard, type Target } from "./draft";
 import { KeyCardView } from "./KeyCardView";
 import { cardsOf, issuesOf } from "./model";
 import { useLicenses } from "./useLicenses";

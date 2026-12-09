@@ -145,8 +145,33 @@ test("удаление хранилища: по умолчанию файлы з
   await ask.getByRole("textbox").fill("1");
   await ask.getByRole("button", { name: "Удалить", exact: true }).click();
   await page.clock.runFor(9_000); // ещё секунда идёт сама: уведомление видно 2 с
-  await expect(page.getByText("Консоль удалила файлы записей.")).toBeVisible();
+  await expect(page.getByText("Хранилище удалено. Консоль удалила и файлы записей.")).toBeVisible();
   expect((await fetch(`${stand.url}/units/${NETWORK}`)).status).toBe(404);
+});
+
+test("удаление тома: назад к томам хранилища, «Том удалён», шаг плана помечает строку дерева", async ({
+  page,
+  openApp,
+  stand,
+}) => {
+  await page.clock.install();
+  await openApp(`#node=${ARCHIVE}&tab=arch`);
+  // Новый том в плане — строка хранилища в дереве «не применено», как в старой
+  await page.getByRole("button", { name: "Том", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Добавить в план" }).click();
+  await expect(page.getByRole("treeitem", { name: /Хранилище — Офис/, selected: true })).toContainText("не применено");
+  await page.getByRole("button", { name: "Сбросить" }).click();
+  await openApp(`#node=${VOLUME}`);
+  await expect(page.getByRole("combobox", { name: "Диск" })).toContainText("— уже том этого хранилища");
+  await page.getByRole("button", { name: "Удалить том" }).click();
+  const ask = page.getByRole("dialog").or(page.getByRole("alertdialog"));
+  await ask.getByRole("textbox").fill("1");
+  await ask.getByRole("button", { name: "Удалить", exact: true }).click();
+  await page.clock.runFor(9_000);
+  await expect(page.getByText("Том удалён. Консоль оставила файлы записей.")).toBeVisible();
+  await expect(page.getByText("Параметры хранилища")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Имя" })).toHaveValue("Хранилище — Офис");
+  expect((await fetch(`${stand.url}/units/${VOLUME}`)).status).toBe(404);
 });
 
 test("том на NAS: сервер ищет записи, когда пароль введён до конца", async ({ page, openApp }) => {
