@@ -60,6 +60,7 @@ export function useKeptDrafts(onBack: (back: number, lost: number) => void) {
   const keep = useEffectEvent(() => {
     const kept = keptOf(system, userId);
     if (kept) sessionStorage.setItem(KEY, JSON.stringify(kept));
+    else sessionStorage.removeItem(KEY);
   });
   useEffect(() => {
     // Показ рабочего черновика не берёт и не стирает
@@ -69,8 +70,11 @@ export function useKeptDrafts(onBack: (back: number, lost: number) => void) {
     const save = () => {
       keep();
     };
+    // Пишем при каждой правке: Safari при перезагрузке не всегда успевает pagehide
+    const stop = drafts.subscribe(save);
     window.addEventListener("pagehide", save);
     return () => {
+      stop();
       window.removeEventListener("pagehide", save);
     };
   }, []);
