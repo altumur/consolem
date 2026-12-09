@@ -34,7 +34,7 @@ export function useStorageDelete(unit: Unit | undefined) {
     const kept = read
       ? new Set(
           inside
-            .flatMap((q) => q.data ?? [])
+            .flatMap((q) => q.data)
             .filter((u) => !isOf(system, u.kind, "core.folder/1"))
             .map((u) => u.uid),
         ).size
