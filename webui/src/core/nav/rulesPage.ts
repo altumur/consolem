@@ -4,19 +4,22 @@ import type { Place } from "./link";
 export type Page =
   | { type: "overview" | "modes" | "days" | "between" | "newSchedule" }
   | { type: "rule" | "schedule"; id: string }
-  /** from — шаблон или копируемое правило, unit — объект, который сразу встаёт в правило */
-  | { type: "new"; start: "event" | "schedule" | "manual"; from: string; unit?: string };
+  /**
+   * from — шаблон или копируемое правило, unit — объект, который сразу встаёт в правило,
+   * seed — его событие или действие (motion, io.input, output, record), когда выбран шаблон
+   */
+  | { type: "new"; start: "event" | "schedule" | "manual"; from: string; unit?: string; seed?: string };
 
 const SIMPLE = ["overview", "modes", "days", "between", "newSchedule"] as const;
 
 /** Страница — в поле option места: история «Назад» и «Вперёд» ходит по страницам раздела. */
 export function parsePage(option: string | undefined): Page {
-  const [type = "", a = "", b = "", unit] = (option ?? "").split("|");
+  const [type = "", a = "", b = "", unit, seed] = (option ?? "").split("|");
   const simple = SIMPLE.find((s) => s === type);
   if (simple) return { type: simple };
   if ((type === "rule" || type === "schedule") && a) return { type, id: a };
   if (type === "new" && (a === "event" || a === "schedule" || a === "manual"))
-    return { type, start: a, from: b, ...(unit && { unit }) };
+    return { type, start: a, from: b, ...(unit && { unit }), ...(unit && seed && { seed }) };
   return { type: "overview" };
 }
 export function pageOption(p: Page): string {
@@ -25,7 +28,7 @@ export function pageOption(p: Page): string {
     case "schedule":
       return `${p.type}|${p.id}`;
     case "new":
-      return `new|${p.start}|${p.from}${p.unit ? `|${p.unit}` : ""}`;
+      return `new|${p.start}|${p.from}${p.unit ? `|${p.unit}${p.seed ? `|${p.seed}` : ""}` : ""}`;
     default:
       return p.type;
   }
@@ -35,3 +38,14 @@ export const pagePlace = (p: Page, tab?: string): Place => ({
   option: pageOption(p),
   ...(tab !== undefined && { tab }),
 });
+
+/** Событие объекта строкой страницы: «other:detectorKind=fire». */
+export const seedOf = ({ from = "", match = {} }: { from?: string; match?: Record<string, string> }) => {
+  const more = Object.entries(match).map(([key, v]) => `${key}=${encodeURIComponent(v)}`);
+  return more.length ? `${from}:${more.join(",")}` : from;
+};
+export function parseSeed(seed: string): { from: string; match: Record<string, string> } {
+  const [from = "", more = ""] = seed.split(":");
+  const match = more ? more.split(",").map((x) => x.split("=")) : [];
+  return { from, match: Object.fromEntries(match.map(([key = "", v = ""]) => [key, decodeURIComponent(v)])) };
+}

@@ -14,7 +14,7 @@ import {
   withTriggers,
   type UnitStep,
 } from "./model";
-import { pageOption, parsePage, type Page } from "../../core/nav/rulesPage";
+import { pageOption, parsePage, parseSeed, seedOf, type Page } from "../../core/nav/rulesPage";
 
 const on = (uid: string) => ({ ...NO_TARGET, include: [{ uid }] });
 const motion = (uid: string) => ({ source: "unit" as const, event: "motion", target: on(uid), match: {} });
@@ -168,7 +168,14 @@ test.each<Page>([
   { type: "rule", id: "a" },
   { type: "new", start: "manual", from: "gate" },
   { type: "new", start: "event", from: "mrec", unit: "c1" },
+  { type: "new", start: "event", from: "", unit: "c1", seed: seedOf({ from: "other", match: { template: "a:b,c" } }) },
   { type: "newSchedule" },
 ])("страница в истории: $type", (page) => {
   expect(parsePage(pageOption(page))).toEqual(page);
+});
+
+test("событие детектора строкой страницы", () => {
+  const seed = { from: "other", match: { detectorKind: "fire", template: "a:b,c=d" } };
+  expect(parseSeed(seedOf(seed))).toEqual(seed);
+  expect(parseSeed(seedOf({ from: "motion" }))).toEqual({ from: "motion", match: {} });
 });

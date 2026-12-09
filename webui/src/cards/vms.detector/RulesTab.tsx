@@ -7,10 +7,12 @@ import { useNav } from "../../core/nav/nav";
 import { askNewRule } from "../../core/nav/newRule";
 import { pagePlace } from "../../core/nav/rulesPage";
 import { rulesQuery } from "../../core/rules";
+import { asEvents, eventsOf } from "../../form/detectors/events";
 import { AddToRule } from "../../form/rules/AddToRule";
 import { ruleState } from "../../form/rules/ruleState";
 import { usesOf, type Use } from "../../form/rules/uses";
 import { useUseText } from "../../form/rules/useUseText";
+import { asFields } from "../../form/schema";
 import { usePlaces } from "../../form/storage/useRulesOf";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
@@ -46,7 +48,7 @@ interface Props {
 }
 export function RulesTab({ unit, camera, list }: Props) {
   const t = useT();
-  const { can } = useSystem();
+  const { can, kinds } = useSystem();
   const go = useNav((s) => s.go);
   const [adding, setAdding] = useState(false);
   const { data: rules } = useQuery({ ...rulesQuery, enabled: can("listRules") });
@@ -55,7 +57,16 @@ export function RulesTab({ unit, camera, list }: Props) {
     camera ?? unit,
     list.map(({ rule }) => rule),
   );
-  const create = () => askNewRule({ start: "event", from: "motion", unit: (camera ?? unit).uid });
+  // Событие этого детектора: с ним старая начинает правило и ищет, к какому добавить камеру
+  const events = eventsOf(unit.properties, asEvents(asFields(kinds.get(unit.kind)?.schema)));
+  const [own] = events;
+  const create = () =>
+    askNewRule({
+      start: "event",
+      from: own?.event ?? "motion",
+      ...(own && Object.keys(own.match).length > 0 && { match: own.match }),
+      unit: (camera ?? unit).uid,
+    });
   return (
     <section className="dw-sec dw-rules">
       <Card title={t("cam.rules", { n: list.length })}>
@@ -111,6 +122,7 @@ export function RulesTab({ unit, camera, list }: Props) {
             unit={camera}
             rules={rules ?? []}
             places={places}
+            events={events}
             onCreate={create}
             onClose={() => setAdding(false)}
           />

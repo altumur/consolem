@@ -40,6 +40,8 @@ export function useUseText(unit: Unit, rules: readonly Rule[]) {
     const label = word(`cam.rules.do.${id}`, text(a?.label) || id);
     const shown = (key: string) => valueText(asFields(a?.params).properties?.[key] ?? {}, p[key]);
     const num = (key: string) => (typeof p[key] === "number" ? p[key] : 0);
+    const { channel } = unit.properties;
+    const port = typeof p["port"] === "number" ? p["port"] : typeof channel === "number" ? channel : null;
     const minutes = num("minutes") > 0 && t("cam.rules.min", { n: num("minutes") });
     const detector = isSet(p["detectorKind"]) && word(`rules.value.detectorKind.${String(p["detectorKind"])}`, "");
     const rest: Readonly<Record<string, readonly (string | false)[]>> = {
@@ -53,6 +55,16 @@ export function useUseText(unit: Unit, rules: readonly Rule[]) {
       preset: [isSet(p["preset"]) && t("cam.rules.preset", { n: num("preset") })],
       alarm: [p["priority"] === "high" && t("cam.rules.high")],
       wall: [isSet(p["monitorId"]) && shown("monitorId")],
+      // Включить и выключить — словом, импульс — длительностью, как в разделе правил
+      output: [
+        // Номер выхода — из записи реле (channel), port только повторяет его
+        port !== null && t("rules.rest.output", { n: port }),
+        p["state"] === false
+          ? t("rules.value.state.off")
+          : p["pulseMs"] === undefined
+            ? t("rules.value.state.on")
+            : num("pulseMs") > 0 && t("rules.rest.pulse", { n: num("pulseMs") }),
+      ],
     };
     return [label, ...(rest[id] ?? [])].filter(Boolean).join(" · ");
   };

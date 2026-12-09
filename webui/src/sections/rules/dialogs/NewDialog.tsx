@@ -8,7 +8,13 @@ import { Button } from "../../../ui/Button";
 import { Confirm } from "../../../ui/Confirm";
 import { Dock } from "../../../ui/Dock";
 import { WizardWindow } from "../../../ui/WizardWindow";
-import { useTemplates } from "../templates";
+import type { RuleContent, RuleStep } from "../../../core/api/gen/contract.schemas";
+import { useSystem } from "../../../core/kinds/SystemProvider";
+import type { RuleSeed } from "../../../core/nav/newRule";
+import { seedOf } from "../../../core/nav/rulesPage";
+import { emptyRule, isUnitStep } from "../model";
+import { seedInto, startWith, useTemplates } from "../templates";
+import { useRuleWords } from "../words";
 import { askDraft, editNewRule, lastPlace, openDialog, usePage, useView, view, type NewRule } from "../view";
 import { Option } from "./Options";
 
@@ -35,6 +41,44 @@ function cancel() {
   if (newRule.seed?.back && dialog?.type === "new") nav.getState().go(newRule.seed.back, { link: true });
 }
 
+/** Действия объекта: их правило берёт при любом запуске. */
+const ACTS = ["output", "record"];
+
+/** Что консоль сделает с событием или действием объекта: ««Дверь» подставлено в событие 1», «… добавлено как 2-е». */
+function useSeedNotes(seed: RuleSeed | null, start: RuleContent["start"], template: Partial<RuleContent> | undefined) {
+  const t = useT();
+  const { kinds } = useSystem();
+  const { data: object } = useQuery({
+    ...unitQuery(seed?.unit ?? ""),
+    enabled: !!seed?.unit && !seed.unit.includes(","),
+  });
+  const base = { ...emptyRule(start, ""), ...template, start };
+  const { content, notes } =
+    seed?.from && seed.unit
+      ? seedInto(base, startWith(seed.from, kinds, seed.unit, start, seed.match), kinds)
+      : { content: base, notes: [] };
+  const words = useRuleWords([content]);
+  if (!seed?.from) return "";
+  // Действие реле называет и выход из записи реле, как в старой; в правило номер не идёт
+  const channel = object?.properties["channel"];
+  const withPort = (s: RuleStep): RuleStep =>
+    isUnitStep(s) && s.action === "output" && typeof channel === "number"
+      ? { ...s, params: { ...s.params, port: channel } }
+      : s;
+  const event = !ACTS.includes(seed.from);
+  return [
+    ...notes.map((x) =>
+      x.put
+        ? t(`rules.seed.put.${x.what}`, { name: object?.name ?? "", n: x.n })
+        : t(`rules.seed.added.${x.what}`, {
+            n: x.n,
+            label: x.what === "event" ? words.trigger(x.item) : words.step(withPort(x.item)),
+          }),
+    ),
+    ...(event && start !== "event" ? [t("rules.seed.noEvent")] : []),
+  ].join("; ");
+}
+
 /** «Новое правило»: как запускается, потом — с нуля или по шаблону. Закрытое окно помнит выбранное. */
 function NewDialog({ onCancel }: { onCancel: () => void }) {
   const t = useT();
@@ -44,30 +88,22 @@ function NewDialog({ onCancel }: { onCancel: () => void }) {
   const all = useTemplates().filter((x) => x.start === start);
   const has = (x: { name: string; sub: string }) => `${x.name} ${x.sub}`.toLowerCase().includes(q.trim().toLowerCase());
   const shown = all.filter(has);
-  const { data: object } = useQuery({
-    ...unitQuery(seed?.unit ?? ""),
-    enabled: !!seed?.unit && !seed.unit.includes(","),
-  });
-  // Событие — только правилу по событию; действие с реле — любому
-  const fits = seed !== null && (start === seed.start || seed.from === "output");
+  // Событие объекта — только правилу по событию; действие (реле, запись) — любому
+  const own = seed?.from ? seedOf(seed) : "";
+  const fits = seed !== null && (start === seed.start || ACTS.includes(seed.from ?? ""));
   const create = () => {
     hide();
     askDraft(() => {
       stop();
       view.setState((s) => ({ newRun: s.newRun + 1 }));
       const unit = seed && (template || fits) ? seed.unit : undefined;
-      open({ type: "new", start, from: template || (unit ? seed?.from : "") || "", ...(unit && { unit }) });
+      // Событие или действие объекта встаёт в правило на его странице: в шаблон или в пустое
+      open({ type: "new", start, from: template, ...(unit && { unit, ...(own && { seed: own }) }) });
     });
   };
-  // Действие реле называет и выход, как строка действия в правиле
-  const channel = object?.properties["channel"];
-  const seedName = [
-    object?.name ?? "",
-    seed?.from === "output" && typeof channel === "number" && t("rules.rest.output", { n: channel }),
-  ]
-    .filter(Boolean)
-    .join(" · ");
   const templateName = all.find((x) => x.id === template)?.name ?? t("rules.new.blank");
+  const notes = useSeedNotes(seed, start, all.find((x) => x.id === template)?.content);
+  const said = [seed?.note && t(seed.note), notes].filter(Boolean).join(" ");
   const isLast = step === "template";
   return (
     <WizardWindow
@@ -95,9 +131,7 @@ function NewDialog({ onCancel }: { onCancel: () => void }) {
     >
       <section className="cp-col">
         <div className="cp-scroll wz-scroll">
-          {seed?.note && (
-            <div className="nt">{t(fits || template ? seed.note : "rules.seed.noEvent", { name: seedName })}</div>
-          )}
+          {said && <div className="nt">{said}</div>}
           {isLast ? (
             <>
               {all.length >= FIND_FROM && (

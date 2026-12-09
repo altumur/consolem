@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent } from "react";
 import { useStore } from "zustand";
 import { useT } from "../../../core/i18n/I18n";
-import { newRule, seedTemplate, type RuleSeed } from "../../../core/nav/newRule";
+import { newRule, type RuleSeed } from "../../../core/nav/newRule";
 import { Confirm } from "../../../ui/Confirm";
 import { openDialog, useView, view } from "../view";
 import { CheckDialog } from "./CheckDialog";
@@ -13,7 +13,7 @@ import { TurnOnDialog } from "./TurnOnDialog";
 
 const forget = () => newRule.setState({ seed: null });
 function startFrom(seed: RuleSeed) {
-  const template = seedTemplate(seed);
+  const template = seed.template ?? "";
   view.setState({
     newRule: { step: template ? "template" : "start", start: seed.start, template, q: "", seed },
   });

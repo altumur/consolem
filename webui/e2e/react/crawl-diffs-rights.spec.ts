@@ -101,3 +101,58 @@ test("копия правила: порядок на событие виден, 
   await expect(order.getByRole("listitem").last()).toContainText("Охрана входа ночью (копия)");
   await expect(order.getByRole("button", { name: "Выполнять раньше" })).toBeDisabled();
 });
+
+// Правило из карточки объекта: событие или действие объекта встаёт в шаблон так же, как в старой
+const unit = (n: number) => `${n}-0000-4000-8000-000000000000`;
+const newRule = (page: Page) => page.getByRole("dialog", { name: "Новое правило" });
+
+test("датчик: событие входа в шаблоне с движением — вторым событием, а не в движение", async ({ page, openApp }) => {
+  await openApp(`#node=${unit(30000323)}&tab=gen`);
+  await main(page).getByRole("button", { name: /^Ещё/ }).first().click();
+  await page.getByRole("menuitem", { name: /Создать правило по событию/ }).click();
+  const dialog = newRule(page);
+  await expect(dialog).toContainText("событие «Вход устройства · Дверь склада · сработал» добавлено как 1-е");
+  await dialog.getByRole("button", { name: "Далее" }).click();
+  await dialog.getByRole("radio", { name: /^Дверь открыта ночью/ }).check();
+  await expect(dialog).toContainText("«Дверь склада» подставлено в событие 1");
+  await dialog.getByRole("radio", { name: /^Движение — запись/ }).check();
+  await expect(dialog).toContainText("событие «Вход устройства · Дверь склада · сработал» добавлено как 2-е");
+  await dialog.getByRole("button", { name: "Создать правило" }).click();
+  await expect(main(page)).toContainText(
+    "Если детектор: движение и Вход устройства · Дверь склада · сработал (в пределах 30 с)",
+  );
+});
+
+test("реле СКУД: правило с командой единицы видно в карточке", async ({ page, openApp }) => {
+  await openApp(`#node=${unit(30000088)}&tab=gen`);
+  await expect(main(page)).toContainText("Правила автоматизации (1)");
+  await expect(main(page)).toContainText("Открыть шлагбаум — действие «Команда»");
+  await openApp(`#node=${unit(30000056)}&tab=gen`);
+  await expect(main(page)).toContainText("Охрана входа ночью — действие «Реле · выход 2 · импульс 500 мс»");
+});
+
+test("камера: «Правило с записью…» вручную — запись на 10 мин, «Отмена» — сразу назад", async ({ page, openApp }) => {
+  await openApp(`#node=${unit(30000013)}&tab=rec`);
+  await main(page)
+    .getByRole("button", { name: /Правило с записью/ })
+    .click();
+  const dialog = newRule(page);
+  await dialog.getByRole("radio", { name: /^Вручную/ }).check();
+  await expect(dialog).toContainText(
+    "Консоль подставила камеру. действие «Записывать · Главный вход · 10 мин» добавлено как 1-е",
+  );
+  await expect(dialog).not.toContainText("Консоль не добавила событие");
+  await dialog.getByRole("button", { name: "Отмена", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(page).toHaveURL(/tab=rec/);
+});
+
+test("детектор: «Добавить камеру к правилу» — только правила с его событием", async ({ page, openApp }) => {
+  await openApp(`#node=${unit(30000016)}`);
+  await main(page).locator(".tab").filter({ hasText: "Автоматизация" }).first().click();
+  await main(page).getByRole("button", { name: "Добавить камеру к правилу…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Добавить камеру к правилу" });
+  await expect(dialog).toContainText("Охрана входа ночью");
+  await expect(dialog).not.toContainText("Тревога на периметре");
+});

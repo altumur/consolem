@@ -184,7 +184,7 @@ export function useUnitMenu() {
         : detector && target.parentId
           ? [rule("motion", target.parentId, "tree.menu.ruleBy")]
           : kind === "sensor" || kind === "acfa_sensor"
-            ? [rule("input", id, "tree.menu.ruleBy")]
+            ? [rule("io.input", id, "tree.menu.ruleBy")]
             : kind === "relay"
               ? [rule("output", id, "tree.menu.ruleRelay")]
               : [];
