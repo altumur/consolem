@@ -12,16 +12,29 @@ import { triggerDevices } from "../useAudit";
 import { usePage } from "../view";
 import { useRuleWords } from "../words";
 
+const UNSAVED = {
+  id: "",
+  version: "",
+  order: Number.MAX_SAFE_INTEGER,
+  mute: null,
+  createdAt: "",
+  createdBy: "",
+  changedAt: "",
+  changedBy: "",
+};
+
 /** Кто ещё слышит это событие и в каком порядке правила выполняются. */
-export function OrderList({ rule, content }: { rule: Rule; content: RuleContent }) {
+export function OrderList({ rule: saved, content }: { rule: Rule | null; content: RuleContent }) {
   const t = useT();
   const { can } = useSystem();
   const { rules } = useLists();
   const { open } = usePage();
   const act = useAct();
+  // Правило ещё не записано (копия, новое): в списке — последним, переставить его нельзя, как и в старой
+  const rule = saved ?? { ...UNSAVED, ...content };
   const pending = usePending(rule.id);
   const words = useRuleWords([...rules, content]);
-  const list = sharing(rule.id, content, rules, (x) => triggerDevices(words, x));
+  const list = sharing(rule.id, content, saved ? rules : [...rules, rule], (x) => triggerDevices(words, x));
   if (!list.length) return null;
   const at = list.findIndex((r) => r.id === rule.id);
   const orders = list.map((r) => r.order);
@@ -46,7 +59,7 @@ export function OrderList({ rule, content }: { rule: Rule; content: RuleContent 
     <IconButton
       icon={by < 0 ? "arrow-up" : "arrow-down"}
       label={t(by < 0 ? "rules.earlier" : "rules.later")}
-      disabled={!!pending || !(at + by in list)}
+      disabled={!saved || !!pending || !(at + by in list)}
       onClick={() => void move(by)}
     />
   );

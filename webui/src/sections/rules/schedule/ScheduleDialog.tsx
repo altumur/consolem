@@ -74,7 +74,12 @@ export function ScheduleDialog(props: Props) {
         title={
           <>
             {`${t(schedule ? "rules.sch" : "rules.sch.newName")} «${name}»`}
-            {schedule && dirty && <span className="draft-chip rl-chip">{t("rules.sch.unsaved")}</span>}
+            {schedule && dirty && (
+              <>
+                {" "}
+                <span className="draft-chip rl-chip">{t("rules.sch.unsaved")}</span>
+              </>
+            )}
           </>
         }
         onClose={close}

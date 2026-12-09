@@ -92,7 +92,7 @@ export function TriggersCard({ content: c, rule, words, error, onChange }: Props
         />{" "}
         {t("rules.f.manualOnly")}
       </label>
-      {rule && <OrderList rule={rule} content={c} />}
+      <OrderList rule={rule} content={c} />
     </Card>
   );
 }
