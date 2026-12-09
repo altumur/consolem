@@ -243,7 +243,10 @@ test("встроенное хранилище: подсказки «Постоя
   await main(page).getByLabel("Какие кадры забирать").selectOption({ label: "1 кадр в 240 с" });
   await expect(page.getByText("Прореживание кадров: 1 кадр в 240 с", { exact: true })).toBeVisible();
   await expect(main(page)).toContainText("Сервер забирает 1 опорный кадр в 4 минуты.");
-  await expect(main(page).locator(".er-gaps td").first()).toHaveText(/^\d\d\.\d\d, \d\d:\d\d–\d\d:\d\d$/);
+  // Пропуск через полночь — с датой и в конце, как в старой: «09.12, 23:39–10.12, 00:07»
+  await expect(main(page).locator(".er-gaps td").first()).toHaveText(
+    /^\d\d\.\d\d, \d\d:\d\d–(\d\d\.\d\d, )?\d\d:\d\d$/,
+  );
   await expect(main(page).locator(".er-st").first()).toHaveText(/^(работает|выключено)$/);
 });
 
@@ -303,4 +306,19 @@ test("камера, «Архив»: другое хранилище — сост
   await storage.selectOption({ label: "Сетевое хранилище — Склад ЗИП · сетевое" });
   await expect(storage.locator("option")).toHaveText(before);
   await expect(block).toContainText("запись: ждёт · На сервере нет места");
+});
+
+test("«Периферия», «Отметить в дереве» с одной строкой: вкладка камеры, у хранилища её нет — первая, «Репликация», как в старой", async ({
+  page,
+  openApp,
+}) => {
+  await openApp(`#node=${CAMERA}&tab=io`);
+  await main(page).getByRole("button", { name: "Изменить", exact: true }).first().click();
+  await main(page)
+    .getByRole("checkbox", { name: /Встроенное хранилище/ })
+    .first()
+    .check();
+  await main(page).getByRole("button", { name: "Отметить в дереве" }).click();
+  await expect(main(page).locator(".tabs .tab")).toHaveText(["Репликация", "Хранилище"]);
+  await expect(main(page).locator(".tabs .tab.on")).toHaveText("Репликация");
 });

@@ -125,7 +125,8 @@ function DiskFields({ place, value, disks, onChange }: FieldsProps & { disks: Di
           source={{ serverId: place.serverId }}
           allowNew
           start={value["disk"] ? `${str(value["disk"])}\\` : ""}
-          onChange={(dir) => onChange({ dir })}
+          // Выбрали ту же папку — правки нет, как в старой
+          onChange={(dir) => dir !== str(value["dir"]) && onChange({ dir })}
         />
       )}
     </>

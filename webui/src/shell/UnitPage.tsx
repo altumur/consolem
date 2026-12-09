@@ -86,9 +86,10 @@ function UnitView({ unit }: { unit: Unit }) {
   const tabs = paged
     ? [{ id: "gen", label: t("page.tab") }, ...(card ? ownTabs : []).filter((x) => MECHANISM_TABS.has(x.id))]
     : ownTabs;
-  // «Все параметры» детектора — со вкладками схемы, как в старой
+  // «Все параметры» детектора и тома — со вкладками схемы, как в старой
   const tabless = NO_TABS.some((profile) => isOf(system, unit.kind, profile));
-  const shownTabs = tabless && !(all.on && isOf(system, unit.kind, "vms.detector/1")) ? [] : tabs;
+  const allTabs = all.on && ["vms.detector/1", "vms.volume/1"].some((profile) => isOf(system, unit.kind, profile));
+  const shownTabs = tabless && !allTabs ? [] : tabs;
   useShowTabs(unit, shownTabs);
   const unfinished = useUnfinished(unit.uid);
   useEffect(() => () => closeEdits(unit.uid), [unit.uid]);

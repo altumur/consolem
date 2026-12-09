@@ -55,10 +55,10 @@ function Volume({ unit, archive }: { unit: Unit; archive: Unit }) {
           value={draftValues(unit, draft)}
           self={unit}
           onChange={(change) => {
-            for (const [name, value] of Object.entries(change)) edits.set(name, value);
-            // Имя тома — его место, как в старой: новое место — новое имя
+            // Имя тома — его место, как в старой: новое место — новое имя; в плане оно первым — «Имя, Объём»
             const name = volumeName(place, { ...draftValues(unit, draft), ...change });
             if (name !== edits.name) edits.rename(name);
+            for (const [key, value] of Object.entries(change)) edits.set(key, value);
           }}
         />
         <div className="sw-grp">

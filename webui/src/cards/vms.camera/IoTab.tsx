@@ -119,8 +119,10 @@ function Periphery({ camera, list, editing }: { camera: Unit; list: Unit[]; edit
                   true,
                   { fresh: true },
                 );
-                // Отмечен один — его карточка, как в старой; несколько — выборка
-                if (chosen.length === 1 && chosen[0]) go(nodePlace(place, chosen[0].uid));
+                // Отмечен один — его карточка, как в старой; несколько — выборка. Вкладка — та же, что у камеры:
+                // у объекта её нет — первая его вкладка, как в старой («Репликация» встроенного хранилища)
+                if (chosen.length === 1 && chosen[0])
+                  go({ ...nodePlace(place, chosen[0].uid), ...(place.tab !== undefined && { tab: place.tab }) });
               }}
             >
               {t("cam.io.inTree")}
