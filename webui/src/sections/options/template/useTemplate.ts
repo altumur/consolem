@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getFileLink, patchUnit, uploadFile } from "../../../core/api/gen/contract";
+import { createOperation, getFileLink, getUnit, patchUnit, uploadFile } from "../../../core/api/gen/contract";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { ApiError } from "../../../core/api/problem";
 import { ifMatch } from "../../../core/api/request";
@@ -16,6 +16,7 @@ import { BLOCKS, changes, FILES, initialTemplate, patchOf, templateOf, withEdits
 export function useTemplate(domain: Unit) {
   const t = useT();
   const client = useQueryClient();
+  const { can, feature } = useSystem();
   const schema = useDomainSchema().properties?.["export"];
   const draft = useDrafts()[domain.uid] ?? NO_DRAFT;
   const initial = initialTemplate(schema);
@@ -31,7 +32,26 @@ export function useTemplate(domain: Unit) {
         next[field] = id;
       }
       const properties = { export: patchOf(saved, next) };
-      return patchUnit(domain.uid, { properties }, undefined, ifMatch(domain.version));
+      if (!can("createOperation")) return patchUnit(domain.uid, { properties }, undefined, ifMatch(domain.version));
+      // Как в старой консоли: шаг операции — правку видно в истории операций и её можно отменить
+      const op = await createOperation(
+        {
+          idempotencyKey: crypto.randomUUID(),
+          items: [{ uid: domain.uid, patch: { properties } }],
+          expectedVersions: { [domain.uid]: domain.version },
+          wait: true,
+        },
+        feature("autoRules") ? { autoRules: true } : undefined,
+      );
+      const [item] = op.items;
+      if (item?.state === "fail")
+        throw new ApiError(422, {
+          code: item.code ?? "VALIDATION_FAILED",
+          message: "",
+          ...(item.params && { params: item.params }),
+          ...(item.params?.field !== undefined && { field: String(item.params.field) }),
+        });
+      return getUnit(domain.uid);
     },
     onSuccess: (unit) => {
       client.setQueryData(unitKey(unit.uid), unit);
