@@ -5,6 +5,7 @@ import { useSettled } from "../../../form/export/useOrder";
 import { Button } from "../../../ui/Button";
 import { Dialog } from "../../../ui/Dialog";
 import { Icon } from "../../../ui/Icon";
+import { matches } from "../../../ui/pages";
 import { useDevices, type Devices } from "../deviceMap";
 import { isEmptyTarget } from "../model";
 import { useReference } from "../queries";
@@ -76,7 +77,8 @@ function PickDialog({
   const q = useSettled(typed.trim().toLowerCase());
   const search = useRef<HTMLInputElement>(null);
   const rows = usePickRows({ map, pick, kinds, words, single, isOpen: (key) => opened.has(key) });
-  const hit = (...texts: string[]) => texts.some((x) => x.toLowerCase().includes(q));
+  // Как поиск остальных списков: каждое слово — в любом из полей (имя, вид, сервер, путь), раскладка прощается
+  const hit = (...texts: string[]) => matches(q, ...texts);
   const fold = (key: string) =>
     setOpened((was) => new Set(was.has(key) ? [...was].filter((x) => x !== key) : [...was, key]));
   const { value } = pick;
