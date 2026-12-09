@@ -48,18 +48,23 @@ export function CopyDay({ schedule, day, onChange }: Props) {
           <Popover.Popup className="sch-pop" style={{ position: "static" }}>
             <b>{t("rules.sch.copyFrom", { day: text.dayName(day + 1) })}</b>
             <div className="sch-pdays">
-              {DAYS.map((d, i) => (
-                <button
-                  key={d}
-                  type="button"
-                  className={i === day ? "sch-chip src" : picked.includes(i) ? "sch-chip on" : "sch-chip"}
-                  disabled={i === day}
-                  aria-pressed={picked.includes(i)}
-                  onClick={() => setPicked(picked.includes(i) ? picked.filter((x) => x !== i) : [...picked, i])}
-                >
-                  {text.dow(d)}
-                </button>
-              ))}
+              {DAYS.map((d, i) =>
+                i === day ? (
+                  <span key={d} className="sch-chip src" title={t("rules.sch.copySource")}>
+                    {text.dow(d)}
+                  </span>
+                ) : (
+                  <button
+                    key={d}
+                    type="button"
+                    className={picked.includes(i) ? "sch-chip on" : "sch-chip"}
+                    aria-pressed={picked.includes(i)}
+                    onClick={() => setPicked(picked.includes(i) ? picked.filter((x) => x !== i) : [...picked, i])}
+                  >
+                    {text.dow(d)}
+                  </button>
+                ),
+              )}
               <button
                 type="button"
                 className={all ? "sch-chip all on" : "sch-chip all"}
