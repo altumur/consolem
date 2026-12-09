@@ -78,7 +78,9 @@ const rule = async (page: Page, name: string) => {
 test("паспорт правила: в плане сервер — по имени, а не uid", async ({ page, openApp }) => {
   await openApp();
   await rule(page, "Охрана входа ночью");
-  await main(page).getByRole("tab", { name: /^Паспорт/ }).click();
+  await main(page)
+    .getByRole("tab", { name: /^Паспорт/ })
+    .click();
   await main(page).getByLabel("Выполняется на сервере").selectOption({ label: "Центр/Сервер — Тестовый стенд" });
   await main(page)
     .getByRole("button", { name: /^Показать план/ })
@@ -92,10 +94,7 @@ test("паспорт правила: в плане сервер — по име�
 test("копия правила: порядок на событие виден, копия — последней, без стрелок", async ({ page, openApp }) => {
   await openApp();
   await rule(page, "Охрана входа ночью");
-  await main(page)
-    .getByRole("button", { name: /^Ещё/ })
-    .first()
-    .click();
+  await main(page).getByRole("button", { name: /^Ещё/ }).first().click();
   await page.getByRole("menuitem", { name: "Дублировать" }).click();
   const order = main(page).getByRole("group", { name: "Порядок выполнения" });
   await expect(order).toContainText("На это событие также реагируют ещё 2 правила");
