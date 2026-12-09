@@ -4,12 +4,15 @@ import type { ReactNode } from "react";
 import { draftRows, type Draft } from "../core/draft/draft";
 import { cardUids, dropDraft, useDrafts } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
+import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
 import { nodePlace } from "../core/nav/usualTab";
 import { busyOf, hush, isDone, useQueue } from "../core/ops/queue";
 import { usePageInvalid } from "../subsystem/openPage";
 import { Button } from "../ui/Button";
 import { toast } from "../ui/toasts";
+import { planCardFor } from "./cardFor";
+import { CARDS } from "./cards";
 import { PlanDialog } from "./PlanDialog";
 import { usePlanSteps } from "./usePlanSteps";
 import { useFieldName, usePlanLines } from "./useRowText";
@@ -21,13 +24,14 @@ const NAMES = 3;
 export function CardFoot({ uid }: { uid: string }) {
   const t = useT();
   const { drafts, steps } = useDrafts((s) => s);
+  const system = useSystem();
   const fieldName = useFieldName();
   const linesOf = usePlanLines();
   const labelsOf = (d: Draft) =>
     linesOf(d.base, draftRows(d)).map(({ row, own }) => {
       const field = own?.label ?? fieldName(d.base, row.path);
       const { name } = d.base;
-      if (d.base.uid === uid) return field;
+      if (d.base.uid === uid || own?.whole) return field;
       return row.path[0] === "folders" ? t("plan.innerFolders", { name }) : t("plan.inner", { name, field });
     });
   const invalid = usePageInvalid();
@@ -72,7 +76,8 @@ export function CardFoot({ uid }: { uid: string }) {
             onClick={() => {
               for (const id of [uid, ...own]) dropDraft(id);
               hush(uid);
-              toast(t("card.dropped"));
+              const base = drafts[uid]?.base;
+              toast(t((base && planCardFor(system, base, CARDS)?.planDropped) || "card.dropped"));
             }}
           >
             {t("common.reset")}

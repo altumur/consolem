@@ -95,7 +95,10 @@ export function FieldsBody({
   described = false,
   empty,
   top,
+  defaults,
 }: {
+  /** Пустое поле в правке показывает значение по умолчанию из схемы */
+  defaults?: boolean | undefined;
   unit: Unit;
   schema: FieldSchema;
   fields: Entry[];
@@ -142,6 +145,7 @@ export function FieldsBody({
         locked={locked}
         label={labels?.[name]}
         described={described}
+        defaults={defaults}
       />
     );
   // Переключатели подряд — столбиком: стоят на одной вертикали

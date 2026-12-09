@@ -61,7 +61,7 @@ export function Focus({ name, subs, current, typeOf, onPick, onHover }: FocusPro
               <i className="dw-tdot" style={{ background: s ? subColor(i - 1) : "var(--dw-in)" }} />
             )}
             <span>{s ? s.name : name}</span>
-            {off && <span className="sub">{t("common.off")}</span>}
+            {off && <span className="sub">{t("det.sub.offShort")}</span>}
           </button>
         );
       })}

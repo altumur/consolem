@@ -47,7 +47,7 @@ export function Presets({ unit, off }: { unit: Unit; off: boolean }) {
     if (await save(() => putUnitPreset(unit.uid, free, {}))) {
       if (title) await save(() => putUnitPreset(unit.uid, free, { name: title }));
       setName("");
-      toast(t("cam.ptz.saved", { name: title || t("cam.ptz.preset", { n: free }) }));
+      toast(title ? t("cam.ptz.savedNamed", { n: free, name: title }) : t("cam.ptz.saved", { n: free }));
     }
     setBusy(false);
   };
@@ -115,7 +115,7 @@ function PresetRow({ unit, preset, off }: { unit: Unit; preset: Preset; off: boo
   const key = `${unit.uid}#${n}`;
   const pending = usePending(key);
   const write = async () => {
-    if (await save(() => putUnitPreset(unit.uid, n, {}))) toast(t("cam.ptz.saved", { name }));
+    if (await save(() => putUnitPreset(unit.uid, n, {}))) toast(t("cam.ptz.saved", { n }));
   };
   return (
     <li>

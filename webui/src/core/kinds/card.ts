@@ -24,6 +24,8 @@ export interface PlanLine {
   label: string;
   from: string;
   to: string;
+  /** Подпись уже называет объект («Поддетектор «Вход»»): в плане того, кто выше, — без ««имя»: …» */
+  whole?: true;
 }
 
 /** Значение свойства в плане. was — чем оно было, в столбце «Станет». */
@@ -44,6 +46,8 @@ export interface ProfileCard {
   /** Единственную вкладку тоже показать */
   oneTab?: true;
   Card: ComponentType<{ unit: Unit; tab: string }>;
+  /** «Все параметры», если не обычная форма по схеме */
+  AllCard?: ComponentType<{ unit: Unit; tab: string; onBack: () => void }>;
   /** Кнопки в шапке объекта */
   HeadActions?: ComponentType<{ unit: Unit }>;
   /** Свои пункты меню объекта */
@@ -52,6 +56,10 @@ export interface ProfileCard {
   planValues?: Readonly<Record<string, ComponentType<PlanValueProps>>>;
   /** Названия свойств в плане: главнее подписи схемы */
   planNames?: Readonly<Record<string, MessageKey>>;
+  /** Без группы перед названием свойства в плане: «Включено», а не «Основные: Включено» */
+  planGroups?: false;
+  /** Уведомление после «Сбросить» внизу карточки, если не обычное */
+  planDropped?: MessageKey;
   /** Все «да» и «нет» в плане — «вкл» и «выкл» */
   planOnOff?: true;
   /** То же, когда хватает текста */

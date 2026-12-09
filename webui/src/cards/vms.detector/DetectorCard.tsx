@@ -4,10 +4,10 @@ import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useNav } from "../../core/nav/nav";
 import { unitQuery } from "../../core/units/queries";
-import { SchemaCard } from "../../form/SchemaCard";
-import type { FieldSchema } from "../../form/schema";
+import { keepAll } from "../../form/allParams";
 import { useUnitSchema } from "../../form/useUnitSchema";
 import { Icon } from "../../ui/Icon";
+import { DetectorAll } from "./DetectorAll";
 import { DetectorWindow } from "./DetectorWindow";
 
 export function DetectorCard({ unit }: { unit: Unit }) {
@@ -26,11 +26,21 @@ function useParent({ parentId }: Unit): Unit | undefined {
 function Detector({ unit, sub }: { unit: Unit; sub: string | null }) {
   const t = useT();
   const go = useNav((s) => s.go);
+  const place = useNav((s) => s.place);
   const [all, setAll] = useState(false);
+  // Как в старой: «Все параметры» детектора — та же форма, что из меню «Ещё», со вкладками схемы
+  const openAll = () => {
+    if (sub !== null) {
+      setAll(true);
+      return;
+    }
+    keepAll(unit.kind, true);
+    go({ ...place, app: "hw", node: unit.uid, tab: "gen", form: "all" });
+  };
   const camera = useParent(unit);
   const schema = useUnitSchema(unit);
   if (!schema) return null;
-  if (all) return <AllParams unit={unit} schema={schema} onBack={() => setAll(false)} />;
+  if (all) return <DetectorAll unit={unit} schema={schema} tab="gen" onBack={() => setAll(false)} />;
   return (
     <>
       {camera && (
@@ -43,22 +53,7 @@ function Detector({ unit, sub }: { unit: Unit; sub: string | null }) {
           {t("det.back", { name: camera.name })}
         </button>
       )}
-      <DetectorWindow unit={unit} schema={schema} camera={camera ?? null} sub={sub} onAll={() => setAll(true)} />
-    </>
-  );
-}
-
-function AllParams({ unit, schema, onBack }: { unit: Unit; schema: FieldSchema; onBack: () => void }) {
-  const t = useT();
-  return (
-    <>
-      <div className="nt">
-        {t("det.all.note")}{" "}
-        <button type="button" className="lk" onClick={onBack}>
-          {t("det.all.back")}
-        </button>
-      </div>
-      <SchemaCard unit={unit} schema={schema} tab="gen" />
+      <DetectorWindow unit={unit} schema={schema} camera={camera ?? null} sub={sub} onAll={openAll} />
     </>
   );
 }

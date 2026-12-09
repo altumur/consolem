@@ -72,6 +72,7 @@ export function useSchemaSections(
               editing={editing}
               empty={empty?.[key]}
               described
+              defaults
             />
           )}
         </>

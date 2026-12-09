@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useIntl } from "react-intl";
 import { useT } from "../core/i18n/I18n";
 import { Suggest } from "../ui/Suggest";
@@ -43,6 +43,8 @@ export function Field(props: FieldProps) {
   const intl = useIntl();
   const valueText = useValueText();
   const id = useId();
+  // Текст числа, пока его набирают: стёртое поле не заполняется снова значением по умолчанию
+  const [typed, setTyped] = useState<string | null>(null);
   const uids = readOnly && refOf(schema) ? [value].flat().filter((x): x is string => typeof x === "string") : [];
   const names = useNames(uids);
   const label = props.label ?? fieldText.label(name, schema);
@@ -197,9 +199,12 @@ export function Field(props: FieldProps) {
           step={typeOf(schema) === "integer" ? 1 : "any"}
           min={schema.minimum}
           max={schema.maximum}
-          placeholder={[...(schema.examples ?? []), schema.default].filter((x) => x !== undefined).map(String)[0]}
-          value={string}
+          value={typed ?? string}
+          onBlur={() => {
+            setTyped(null);
+          }}
           onChange={(e) => {
+            setTyped(e.target.value);
             onChange(e.target.value === "" ? (isNullable(schema) ? null : undefined) : Number(e.target.value));
           }}
         />,
