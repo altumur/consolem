@@ -2547,7 +2547,7 @@ export interface RuleChange {
 export interface OperationItem {
   /** @minimum 0 */
   index: number;
-  /** uid объекта шага. У шага команды вида (с 0.72.0, есть поле kind) объекта нет: здесь код вида */
+  /** uid объекта шага. У шага команды вида (с 0.72.0, есть поле kind) объекта нет: здесь код вида, тот же, что в kind. Он записан по правилу кода вида (UnitKind.kind: непустая строка, может быть с точкой и «/»: archive.local, security_controller/CONTROLLER), а не по правилу uid объекта (буквы, цифры, - и _, с 0.69.0): сервер и клиент не проверяют его как uid. Шаг команды вида узнают по полю kind, а не по виду targetId */
   targetId: string;
   state: OperationItemState;
   /** Почему шаг не выполнен */
@@ -2563,7 +2563,7 @@ export interface OperationItem {
   /** С 0.62.0, необязательно. Чего ждёт шаг в состоянии wait: link — связи с объектом шага (шаг move с waitLink, объект без связи). Нет поля — шаг ничего не ждёт сверх своей очереди */
   waitsFor?: OperationItemWaitsFor;
   /**
-     * С 0.72.0, необязательно. Шаг — команда вида без объекта (POST /kinds/{kind}/actions/{action} с execution longRunning): код вида, тот же, что в targetId. Нет поля — шаг по uid объекта
+     * С 0.72.0, необязательно. Шаг — команда вида без объекта (POST /kinds/{kind}/actions/{action} с execution longRunning): код вида, тот же, что в targetId; правило uid объекта к нему не относится. Нет поля — шаг по uid объекта
      * @minLength 1
      */
   kind?: string;
