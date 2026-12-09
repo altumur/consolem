@@ -52,7 +52,9 @@ test("пульт: кнопка уже занята — отказ словами
   await main.getByRole("button", { name: "K1", exact: true }).first().click();
   await page.getByRole("button", { name: /^Показать план/ }).click();
   await expect(
-    page.getByText("Сервер не примет правку — «Предыдущая раскладка»: Кнопка K1 уже у действия «Выбрать камеру по номеру»."),
+    page.getByText(
+      "Сервер не примет правку — «Предыдущая раскладка»: Кнопка K1 уже у действия «Выбрать камеру по номеру».",
+    ),
   ).toBeVisible();
 });
 
