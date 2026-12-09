@@ -71,3 +71,17 @@ test("режимы: builtin в теле записи не уходит", async (
   const { items } = (await put).postDataJSON() as { items: Record<string, unknown>[] };
   expect(items.some((m) => "builtin" in m)).toBe(false);
 });
+
+test("камера: пустое имя — «Укажите имя» у поля, в черновик и план не попадает", async ({ page, openApp }) => {
+  await openApp(`#node=${CAMERA}&tab=gen`);
+  const ident = page.getByRole("region", { name: "Идентификация объекта" });
+  await ident.getByRole("button", { name: "Изменить" }).click();
+  const name = ident.getByRole("textbox", { name: "Имя", exact: true });
+  await name.fill("");
+  await expect(ident.getByRole("alert").filter({ hasText: "Укажите имя" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Показать план/ })).toHaveCount(0);
+  await expect(page.getByRole("treeitem").filter({ hasText: "не применено" })).toHaveCount(0);
+  await ident.getByRole("button", { name: "Добавить в план" }).click();
+  await expect(ident).toContainText("Главный вход");
+  await expect(page.getByRole("button", { name: /Показать план/ })).toHaveCount(0);
+});

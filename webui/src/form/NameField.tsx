@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useId } from "react";
+import { useId, useState } from "react";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import { shown } from "../core/draft/draft";
 import { editUnit, useDrafts } from "../core/draft/drafts";
@@ -19,7 +19,9 @@ export function NameField({ unit }: { unit: Unit }) {
   const draft = useDrafts((s) => s.drafts[unit.uid]);
   const refused = useDrafts((s) => s.errors[unit.uid])?.some((e) => e.field === "/name") === true;
   const value = shown(unit, draft, ["name"]);
-  const name = typeof value === "string" ? value : "";
+  // Пустое имя в черновик не идёт, как в старой: поле держит набранное и говорит «Укажите имя»
+  const [blank, setBlank] = useState<string | null>(null);
+  const name = blank ?? (typeof value === "string" ? value : "");
   const ofDomain = isOf(system, unit.kind, "core.domain/1");
   const edited = name !== unit.name;
   const others = useQuery({ ...domains, enabled: ofDomain && edited }).data ?? [];
@@ -42,7 +44,11 @@ export function NameField({ unit }: { unit: Unit }) {
         aria-describedby={error ? `${id}e` : undefined}
         maxLength={maxLength}
         value={name}
-        onChange={(e) => editUnit(unit, ["name"], e.target.value)}
+        onChange={({ target: { value: typed } }) => {
+          const empty = !typed.trim();
+          setBlank(empty ? typed : null);
+          editUnit(unit, ["name"], empty ? unit.name : typed);
+        }}
       />
       {error && (
         <div className="fld-err" id={`${id}e`} role="alert">
