@@ -124,3 +124,50 @@ test("контроллер, «Применить к другим»: распол
     .click();
   await expect(page.getByRole("dialog")).toContainText("Офис на Тверской / Главное здание / Входная группа");
 });
+
+test("ACFA: путь над карточкой — «Без папки», когда убрали из последней папки; через добавленную папку", async ({
+  page,
+  openApp,
+}) => {
+  await openApp(`#node=${id(30000083)}&tab=gen`);
+  const path = page.getByRole("navigation", { name: "Путь к объекту" });
+  await expect(path).toContainText("Инженерные системы");
+  await page.getByRole("button", { name: "Убрать", exact: true }).first().click();
+  await expect(path).toContainText("Без папки");
+  await page.locator("main select.lst-add").first().selectOption({ label: "Периметр — все площадки" });
+  await expect(path).toContainText("Периметр — все площадки");
+  await expect(path).not.toContainText("Без папки");
+});
+
+test("«Все параметры» реле: имя только для просмотра, без команд и состояния, как в старой", async ({
+  page,
+  openApp,
+}) => {
+  await openApp(`#node=${id(30000088)}&tab=gen`);
+  const main = page.locator("main");
+  await page.getByRole("button", { name: "Ещё", exact: true }).click();
+  await page.getByText("Все параметры", { exact: true }).click();
+  await expect(main.getByText("Имя меняют в настройке")).toBeVisible();
+  await expect(main.getByLabel("Имя", { exact: true })).toBeDisabled();
+  await expect(main.getByText("Команды", { exact: true })).toHaveCount(0);
+  await expect(main.getByText(/^Вид:/)).toHaveCount(0);
+});
+
+test("том: новое место — новое имя тома в черновике, как в старой", async ({ page, openApp }) => {
+  await openApp(`#node=${id(60000014)}`);
+  await page.locator("main").getByText("Всё свободное").click();
+  await expect(page.getByText(/Не применено: 1 изменение — Имя/)).toBeVisible();
+  const rows = await planRows(page);
+  await expect(rows.filter({ hasText: "F:\\Axxon\\Склад.afs" })).toHaveCount(1);
+});
+
+test("пульт по ссылке: «Папки» и группа «Службы» со службами серверов, как в старой", async ({ page, openApp }) => {
+  await openApp(`#node=${KEYPAD}&tab=gen`);
+  const tree = page.getByRole("tree");
+  await expect(tree.getByRole("treeitem", { name: /Пульт — пост охраны 1/ })).toBeVisible();
+  await expect(tree.getByRole("treeitem", { name: /Шлюз вызывных панелей — проходная/ })).toBeVisible();
+  await expect(tree.getByRole("treeitem", { name: /^Службы/ }).first()).toHaveAttribute("aria-expanded", "true");
+  const path = page.getByRole("navigation", { name: "Путь к объекту" });
+  await path.getByText("Домен 1", { exact: true }).click();
+  await expect(page.getByRole("main").locator(".tabs .tab.on")).toHaveText("Папки");
+});

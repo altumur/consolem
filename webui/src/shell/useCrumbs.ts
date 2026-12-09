@@ -26,20 +26,34 @@ interface Step {
 }
 
 /** Путь в раскладке. Цепочек несколько — та, по которой объект открыли в дереве, иначе самая короткая.
- *  inside — папки объекта с черновиком: из папки, откуда его убрали, путь не идёт, как в старой. */
+ *  inside — папки объекта с черновиком, как в старой: из папки, откуда его убрали, путь не идёт;
+ *  через добавленную папку идёт; папок не осталось — путь через «Без папки» (домен и сам объект). */
 function useChain(uid: string, layout: string, on: boolean, inside?: readonly string[]): Step[] {
   const system = useSystem();
   const { layouts, can } = system;
   const known = layouts.some((l) => l.id === layout);
   const picked = useStore(treeState, (s) => s.picked);
+  const enabled = on && known && can("getTreePaths");
   const read =
     useQuery({
       queryKey: ["path", layout, uid],
-      enabled: on && known && can("getTreePaths"),
+      enabled,
       staleTime: 60_000,
       queryFn: () => getTreePaths({ layout, ids: uid }),
     }).data?.items[0]?.chains ?? [];
-  const chains = inside ? read.filter((c) => !outOf(system, c, inside)) : read;
+  const self = read[0]?.at(-1);
+  const added = inside?.filter((f) => !read.some((c) => c.at(-2)?.id === f)) ?? [];
+  const extra =
+    useQuery({
+      queryKey: ["path", layout, added.join(",")],
+      enabled: enabled && added.length > 0,
+      staleTime: 60_000,
+      queryFn: () => getTreePaths({ layout, ids: added.join(",") }),
+    }).data?.items.flatMap((i) => i.chains) ?? [];
+  const through = self ? extra.filter((c) => added.includes(c.at(-1)?.id ?? "")).map((c) => [...c, self]) : [];
+  const kept = inside ? [...read.filter((c) => !outOf(system, c, inside)), ...through] : read;
+  const domain = read[0]?.[0];
+  const chains = kept.length || !inside || !domain || !self || domain === self ? kept : [[domain, self]];
   const own = picked === null ? undefined : chains.find((c) => picked.endsWith(c.map((s) => s.id).join("/")));
   return own ?? chains.reduce<Step[] | null>((a, b) => (a && a.length <= b.length ? a : b), null) ?? [];
 }

@@ -177,7 +177,7 @@ function UnitView({ unit }: { unit: Unit }) {
             ) : Card ? (
               <Card unit={unit} tab={tab} />
             ) : (
-              schema && <SchemaCard unit={unit} schema={schema} tab={tab} />
+              schema && <SchemaCard unit={unit} schema={schema} tab={tab} all={all.on} />
             )}
           </CardError>
         )}

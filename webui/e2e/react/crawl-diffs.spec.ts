@@ -72,16 +72,28 @@ test("режимы: builtin в теле записи не уходит", async (
   expect(items.some((m) => "builtin" in m)).toBe(false);
 });
 
-test("камера: пустое имя — «Укажите имя» у поля, в черновик и план не попадает", async ({ page, openApp }) => {
+test("камера: пустое имя идёт в черновик, как в старой; отказ сервера — «Укажите имя» у поля", async ({
+  page,
+  openApp,
+}) => {
   await openApp(`#node=${CAMERA}&tab=gen`);
   const ident = page.getByRole("region", { name: "Идентификация объекта" });
   await ident.getByRole("button", { name: "Изменить" }).click();
   const name = ident.getByRole("textbox", { name: "Имя", exact: true });
   await name.fill("");
-  await expect(ident.getByRole("alert").filter({ hasText: "Укажите имя" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Показать план/ })).toHaveCount(0);
-  await expect(page.getByRole("treeitem").filter({ hasText: "не применено" })).toHaveCount(0);
+  await expect(ident.getByRole("alert")).toHaveCount(0);
   await ident.getByRole("button", { name: "Добавить в план" }).click();
-  await expect(ident).toContainText("Главный вход");
-  await expect(page.getByRole("button", { name: /Показать план/ })).toHaveCount(0);
+  await expect(page.getByText(/Не применено: 1 изменение — Имя/)).toBeVisible();
+  await page.getByRole("button", { name: /^Показать план/ }).click();
+  await expect(page.locator(".toast-i").filter({ hasText: "Укажите имя" })).toBeVisible();
+});
+
+test("домен: пустое имя — в черновике, «Указать имя домена» у поля, план закрыт", async ({ page, openApp }) => {
+  await openApp(`#node=${id(10000001)}&tab=gen`);
+  await page.getByRole("main").getByRole("textbox", { name: "Имя", exact: true }).fill("");
+  await expect(page.getByRole("main").getByRole("alert").filter({ hasText: "Указать имя домена" })).toBeVisible();
+  await expect(page.getByText(/Не применено: 1 изменение — Имя/)).toBeVisible();
+  await page.getByRole("button", { name: /^Показать план/ }).click();
+  await expect(page.locator(".toast-i").filter({ hasText: "Указать имя домена" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
