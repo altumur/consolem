@@ -51,3 +51,22 @@ test("форма: правки переживают уход с объекта; 
   const plan = page.getByRole("dialog");
   await expect(plan.locator(".bk-srv")).toHaveText("Чужое имя");
 });
+
+test("форма по схеме: расписание выбирают по имени, в плане — имя", async ({ page, openApp, stand }) => {
+  const { items } = (await (await fetch(`${stand.url}/units?kind=test.unknown`)).json()) as { items: Unit[] };
+  const uid = items[0]?.uid ?? "";
+  await openApp(`#node=${uid}&form=all`);
+  // Поле — на вкладке «Дополнительно»
+  await page.getByRole("button", { name: "Дополнительно" }).click();
+  await page.getByLabel("Расписание").selectOption("Ночь");
+  await page.getByRole("button", { name: "Показать план (1)" }).click();
+  const plan = page.getByRole("dialog");
+  await expect(plan.getByRole("cell", { name: "Ночь", exact: true })).toBeVisible();
+  await plan.getByRole("button", { name: "Применить (1)" }).click();
+  await expect(page.getByText(/^Применено: /)).toBeVisible();
+  const { id } = (
+    (await (await fetch(`${stand.url}/schedules`)).json()) as { items: { id: string; name: string }[] }
+  ).items.find((s) => s.name === "Ночь") ?? { id: "" };
+  const saved = (await (await fetch(`${stand.url}/units/${uid}`)).json()) as Unit;
+  expect(saved.properties["scheduleId"]).toBe(id);
+});

@@ -1,8 +1,9 @@
 import { Fragment } from "react";
+import { pageOption } from "../../../core/nav/rulesPage";
 import { useT } from "../../../core/i18n/I18n";
 import { Card } from "../parts";
 import { useLists } from "../queries";
-import { usePage } from "../view";
+import { usePage, useView } from "../view";
 import { usesOf } from "./uses";
 
 /** «Где используется»; в окне — без ссылок. */
@@ -10,7 +11,12 @@ export function UsesCard({ id, links = false }: { id: string; links?: boolean })
   const t = useT();
   const { rules, modes } = useLists();
   const { open } = usePage();
-  const uses = usesOf(id, rules, modes);
+  // Правка правила, которую ещё не применили, тоже считается
+  const kept = useView((s) => s.kept);
+  const now = rules.map((r) =>
+    kept?.option === pageOption({ type: "rule", id: r.id }) ? { ...r, ...kept.content } : r,
+  );
+  const uses = usesOf(id, now, modes);
   return (
     <Card title={t("rules.uses")}>
       {(["mode", "rule"] as const).map((type) => {

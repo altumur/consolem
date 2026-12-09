@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { LicenseKeyFeature } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { checkLimits, usedIn, type LimitNote, type Limits } from "./model";
@@ -59,6 +60,8 @@ function Feature({
 }: StepProps & { feature: LicenseKeyFeature; onChange: (limits: Limits) => void }) {
   const t = useT();
   const noteText = useNoteText(domains);
+  // Лимит только что сняли с «без лимита»: поле ждёт числа
+  const [fresh, setFresh] = useState("");
   const { code, total } = feature;
   const set = (id: string, limit: number | "" | null) => {
     onChange({ ...limits, [code]: { ...limits[code], [id]: limit } });
@@ -83,6 +86,7 @@ function Feature({
               checked={limit === null}
               onChange={(e) => {
                 // Лимит, равный занятому, ни одно устройство не лишит лицензии
+                setFresh(id);
                 set(id, e.target.checked ? null : used);
               }}
             />
@@ -94,6 +98,11 @@ function Feature({
               <input
                 type="number"
                 className="lw-num"
+                autoFocus={fresh === id}
+                onFocus={(e) => {
+                  if (fresh === id) e.target.select();
+                }}
+                onBlur={() => setFresh("")}
                 min={0}
                 max={total ?? undefined}
                 aria-label={t("lic.wz.limitOf", { x: name, feature: words.feature(feature) })}

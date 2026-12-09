@@ -10,7 +10,7 @@ import { addMembers, assign, removeMembers, setRoleEnd, unassign } from "./edits
 import { catalogOf, groupOf, groupsOf, roleOf, type User } from "./model";
 import { Card } from "./Page";
 import { isPast, roleEnd, roleSources } from "./people";
-import { supervision } from "./plan";
+import { isSupervised, supervision } from "./plan";
 import { AddRole, EndChip, GroupRoles, GroupSource, GroupTerm, NodeLink, Via } from "./UserParts";
 import { useWords } from "./useWords";
 
@@ -86,7 +86,7 @@ export function UserRoles({ user }: { user: User }) {
             <td className="sub">{words.rights(role)}</td>
             <td className="sub">
               {words.schedule?.(role.loginSchedule)}
-              {boss && (
+              {isSupervised(role) && boss && (
                 <>
                   <br />
                   {supervision(role, boss, words)}

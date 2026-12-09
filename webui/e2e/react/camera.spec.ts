@@ -24,14 +24,22 @@ test("камера, «Подключение»: изменить, отменит
   expect(unit.properties["ip"]).toBe("192.168.2.99");
 });
 
-test("камера: папку убрать; раздел свернуть", async ({ page, openApp, stand }) => {
+test("камера: папку убрать — через план; раздел свернуть", async ({ page, openApp, stand }) => {
   await openApp(`#node=${CAMERA}&tab=gen`);
   const folders = page.getByRole("region", { name: "Расположение" });
   await expect(folders.getByRole("button", { name: "Убрать" })).toHaveCount(2);
   await folders.getByRole("link", { name: "Входные группы" }).getByRole("button", { name: "Убрать" }).click();
   await expect(folders.getByRole("button", { name: "Убрать" })).toHaveCount(1);
-  const unit = (await (await fetch(`${stand.url}/units/${CAMERA}`)).json()) as { folders: string[] };
-  expect(unit.folders).toHaveLength(1);
+  const saved = async () => {
+    const unit = (await (await fetch(`${stand.url}/units/${CAMERA}`)).json()) as { folders: string[] };
+    return unit.folders.length;
+  };
+  expect(await saved()).toBe(2);
+  await page.getByRole("button", { name: "Показать план (1)" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("cell", { name: "Папки", exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Применить (1)" }).click();
+  await expect.poll(saved).toBe(1);
   const toggle = page.getByRole("button", { name: "Свернуть или развернуть «Расположение»" });
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -44,4 +52,16 @@ test("камера: производитель RTSP — вместо IP адре
   await conn.getByLabel("Производитель").fill("RTSP");
   await expect(conn.getByLabel("RTSP", { exact: true })).toBeVisible();
   await expect(conn.getByLabel("IP-адрес", { exact: true })).toHaveCount(0);
+});
+
+test("камера, «Отправлять настройки устройству»: вопрос, Enter — да", async ({ page, openApp }) => {
+  await openApp("#node=30000013-0000-4000-8000-000000000000&tab=gen");
+  await page.getByRole("main").getByRole("button", { name: "Изменить" }).first().click();
+  await page.getByRole("switch", { name: "Отправлять настройки устройству" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Включить" })).toBeFocused();
+  await expect(page.getByText(/^Не применено/)).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Показать план (1)" })).toBeVisible();
 });

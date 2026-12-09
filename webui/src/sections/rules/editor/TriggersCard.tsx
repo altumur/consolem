@@ -27,22 +27,25 @@ export function TriggersCard({ content: c, rule, words, error, onChange }: Props
     const both = c.triggers.length === 1 && !c.windowSec && features.includes("whenAny");
     onChange(withTriggers({ ...c, ...(both && { whenLogic: "any" }) }, [...c.triggers, newTrigger(o)]));
   };
+  const remove = (i: number) => {
+    const left = c.triggers.toSpliced(i, 1);
+    // У одного события связки нет: поле уходит из правила, как в старой консоли (по умолчанию — all)
+    const alone = { ...c };
+    if (left.length < 2) Reflect.deleteProperty(alone, "whenLogic");
+    onChange(withTriggers(alone, left));
+  };
   return (
     <Card title={t("rules.when")} error={error}>
       {c.triggers.map((x, i) => (
         <div className="rl-row" key={i}>
           <div className="rl-n">{t(i === 0 ? "rules.if" : any ? "rules.sum.or" : "rules.sum.and")}</div>
           <TriggerFields
-            label={t("rules.eventN", { n: i + 1 })}
+            label={t("rules.aria.triggerKind", { n: i + 1 })}
             trigger={x}
             words={words}
             onChange={(next) => onChange(withTriggers(c, c.triggers.with(i, next)))}
           />
-          <IconButton
-            icon="x"
-            label={t("rules.remove")}
-            onClick={() => onChange(withTriggers(c, c.triggers.toSpliced(i, 1)))}
-          />
+          <IconButton icon="x" label={t("rules.remove")} onClick={() => remove(i)} />
         </div>
       ))}
       <div className="rl-foot">
@@ -70,6 +73,7 @@ export function TriggersCard({ content: c, rule, words, error, onChange }: Props
               label={t("rules.f.window")}
               min={1}
               max={3600}
+              free
               value={c.windowSec}
               onChange={(windowSec) => onChange({ ...c, windowSec })}
             />{" "}

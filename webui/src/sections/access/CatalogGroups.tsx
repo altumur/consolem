@@ -7,10 +7,11 @@ import { useAccess } from "./AccessProvider";
 import { startConnect } from "./ConnectGroup";
 import { DeleteGroup } from "./Delete";
 import { List } from "./List";
-import { roleOf, type Catalog, type UserGroup } from "./model";
+import { catalogOf, equal, roleOf, type Catalog, type UserGroup } from "./model";
 import { Card } from "./Page";
 import { SyncButton, SyncState, useSyncAgo } from "./SyncState";
 import { NodeLink } from "./UserParts";
+import { nextRun } from "./useSchedule";
 import { useMoment } from "./useWords";
 
 /** Каталог, «Группы каталога»: состояние синхронизации и что подключено. */
@@ -135,7 +136,11 @@ function Status({ catalog }: { catalog: Catalog }) {
   const t = useT();
   const moment = useMoment();
   const ago = useSyncAgo();
-  const { lastSyncAt, nextSyncAt } = catalog;
+  const { server } = useAccess();
+  const { lastSyncAt } = catalog;
+  // Расписание ещё в черновике — следующий запуск по часам, как на вкладке «Расписание»
+  const saved = equal(catalogOf(server, catalog.id)?.schedule, catalog.schedule);
+  const nextSyncAt = saved ? catalog.nextSyncAt : nextRun(catalog.schedule, new Date());
   return (
     <Card title={t("access.syncState")} head={<SyncButton catalogId={catalog.id} status={catalog.status} />}>
       <div className="g acc-g3">

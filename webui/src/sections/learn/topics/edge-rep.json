@@ -129,25 +129,20 @@
         "do": "click"
       },
       {
-        "ru": "Открылось новое правило. Консоль сама выбрала шаблон: ждать возврата связи и забрать пропуски.",
-        "en": "A new rule opened. The console chose the template itself: wait until the connection is back and fetch the gaps.",
-        "at": "css:#main > textbox Название"
+        "ru": "Открылся мастер правила. Консоль сама выбрала шаблон и подставила камеры хранилища.",
+        "en": "The rule wizard opened. The console chose the template and put in the cameras of the storage itself.",
+        "at": "dialog > radio Связь вернулась"
       },
       {
-        "ru": "Сейчас мы только смотрим. Вернёмся на страницу хранилища кнопкой «Назад».",
-        "en": "Now we only look. Go back to the storage page with the “Back” button.",
-        "at": "css:#hd,header > button Назад",
+        "ru": "Сейчас мы только смотрим. «Отмена» закрывает мастер и возвращает на страницу хранилища.",
+        "en": "Now we only look. “Cancel” closes the wizard and goes back to the storage page.",
+        "at": "dialog > button Отмена",
         "do": "click"
-      },
-      {
-        "ru": "Правило не применено. Оно ждёт в разделе «Автоматизация», консоль о нём не спрашивает.",
-        "en": "The rule is not applied. It waits in the “Automation” section, and the console does not ask about it.",
-        "at": "css:#main > button Забрать период…"
       },
       {
         "ru": "Мы снова на странице хранилища. Кнопка «Забрать период…» забирает записи за выбранный период один раз, без правила.",
         "en": "We are on the page of the storage again. The button “Pull a period…” pulls the recordings of the selected period once, without a rule.",
-        "at": "css:#main .tabs > button Репликация"
+        "at": "css:#main > button Забрать период…"
       }
     ]
   },
@@ -218,7 +213,7 @@
       {
         "ru": "Правило выполняет действие «Начать репликацию». Поле «Что забрать» говорит: пропуски, пока не было связи. Камеру действие берёт из события.",
         "en": "The rule does the action “Start replication”. The field “What to pull” says: gaps while there was no link. The action takes the camera from the event.",
-        "at": "css:#main > select Действие 1"
+        "at": "css:#main > select Вид пункта 1"
       },
       {
         "ru": "Чтобы сохранить правило, покажем план изменений.",

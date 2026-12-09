@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { nav, useNav } from "../../core/nav/nav";
 import { Switch } from "../../form/Field";
@@ -73,17 +73,34 @@ interface SegmentProps<T extends string> {
   disabled?: boolean;
   onChange: (value: T) => void;
 }
-/** Переключатель: одно из нескольких. */
+const STEPS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+/** Переключатель: одно из нескольких; стрелки меняют выбор. */
 export function Segment<T extends string>(props: SegmentProps<T>) {
   const { label, className, options, value, disabled = false, onChange } = props;
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = STEPS[e.key];
+    if (step === undefined) return;
+    e.preventDefault();
+    const at = options.findIndex((o) => o.id === value);
+    const next = (at + step + options.length) % options.length;
+    const button = e.currentTarget.children[next];
+    if (options[next]) onChange(options[next].id);
+    if (button instanceof HTMLElement) button.focus();
+  };
   return (
-    <div className={["rl-seg", className].filter(Boolean).join(" ")} role="radiogroup" aria-label={label}>
+    <div
+      className={["rl-seg", className].filter(Boolean).join(" ")}
+      role="radiogroup"
+      aria-label={label}
+      onKeyDown={onKey}
+    >
       {options.map((o) => (
         <button
           key={o.id}
           type="button"
           role="radio"
           aria-checked={o.id === value}
+          tabIndex={o.id === value ? 0 : -1}
           className={o.id === value ? "on" : undefined}
           title={o.title}
           disabled={disabled}
@@ -112,7 +129,7 @@ export function LogicChips(props: {
           type="button"
           aria-pressed={x === props.value}
           className={x === props.value ? "stchip on" : "stchip"}
-          onClick={() => props.onChange(x)}
+          onClick={() => x !== props.value && props.onChange(x)}
         >
           <span className="stchip-lab">{props.names[x]}</span>
         </button>
@@ -173,11 +190,20 @@ interface IconButtonProps {
   /** Подсказка, если она короче подписи */
   tip?: string;
   disabled?: boolean;
+  ref?: Ref<HTMLButtonElement> | undefined;
   onClick: () => void;
 }
-export function IconButton({ icon, label, tip = label, disabled, onClick }: IconButtonProps) {
+export function IconButton({ icon, label, tip = label, disabled, ref, onClick }: IconButtonProps) {
   return (
-    <Button small className="btn-icon" aria-label={label} title={tip} disabled={disabled} onClick={onClick}>
+    <Button
+      small
+      className="btn-icon"
+      aria-label={label}
+      title={tip}
+      disabled={disabled}
+      ref={ref ?? null}
+      onClick={onClick}
+    >
       <Icon name={icon} />
     </Button>
   );
@@ -190,11 +216,20 @@ interface NumberProps {
   max: number;
   /** Принять и вне предела: об ошибке скажет правило */
   free?: boolean;
+  /** Вне предела — ближайшее допустимое */
+  clamp?: boolean;
   onChange: (value: number) => void;
 }
 /** Число. Пока в поле не число или вне предела, значение прежнее: поле красное. */
-export function NumberInput({ label, value, min, max, free = false, onChange }: NumberProps) {
+export function NumberInput({ label, value, min, max, free = false, clamp = false, onChange }: NumberProps) {
   const [typed, setTyped] = useState<string | null>(null);
+  const leave = () => {
+    if (typed === null) return;
+    setTyped(null);
+    const n = parseInt(typed, 10) || 0;
+    if (clamp) onChange(Math.min(max, Math.max(min, n)));
+    else if (free) onChange(n);
+  };
   return (
     <input
       type="number"
@@ -204,7 +239,7 @@ export function NumberInput({ label, value, min, max, free = false, onChange }: 
       min={min}
       max={max}
       value={typed ?? value}
-      onBlur={() => setTyped(null)}
+      onBlur={leave}
       onChange={(e) => {
         const n = Number(e.target.value);
         const fine = e.target.value !== "" && Number.isInteger(n) && (free || (n >= min && n <= max));

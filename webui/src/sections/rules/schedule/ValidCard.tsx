@@ -14,6 +14,7 @@ export function ValidCard({ valid, onChange }: { valid: Valid; onChange: ((valid
       <input
         id={id + name}
         type="date"
+        aria-label={t(`rules.valid.${name}Long`)}
         value={valid[name]}
         disabled={!onChange}
         onChange={(e) => onChange?.({ ...valid, [name]: e.target.value })}

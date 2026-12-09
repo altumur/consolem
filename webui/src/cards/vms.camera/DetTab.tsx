@@ -12,7 +12,7 @@ import { takesDetectors } from "../../form/detectors/wizard/usePlan";
 import { EditSections } from "../../form/EditSections";
 import { type FieldSchema } from "../../form/schema";
 import { subColor } from "../../form/detectors/shapes";
-import { pagePlace } from "../../core/nav/rulesPage";
+import { askNewRule } from "../../core/nav/newRule";
 import { matches } from "../../ui/pages";
 import { Pager } from "../../ui/Pager";
 import { SearchBox } from "../../ui/SearchBox";
@@ -87,9 +87,7 @@ function Empty({ unit }: { unit: Unit }) {
               <button
                 type="button"
                 className="lk lk-act"
-                onClick={() =>
-                  go(pagePlace({ type: "new", start: "event", from: "motion", unit: unit.uid }), { link: true })
-                }
+                onClick={() => askNewRule({ start: "event", from: "motion", unit: unit.uid })}
               >
                 {t("cam.det.newRule")}
               </button>
@@ -130,7 +128,7 @@ function DetectorList({ camera, detectors }: { camera: Unit; detectors: Unit[] }
           <p className="sub">{t("common.nothing")}</p>
         )}
       </div>
-      <Pager {...pages} noun={t("cam.det.noun", { n: found.length })} />
+      <Pager {...pages} emptied={detectors.length > pages.size} noun={t("cam.det.noun", { n: found.length })} />
       {removing && <DeleteDialog ids={[removing.uid]} onClose={() => setRemoving(null)} />}
     </>
   );

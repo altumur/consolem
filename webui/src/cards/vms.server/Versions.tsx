@@ -73,9 +73,15 @@ export function Versions({ unit }: { unit: Unit }) {
           <button type="button" className="lk" onClick={license}>
             {t("server.lic.domain")}
           </button>{" "}
-          <button type="button" className="lk" onClick={() => go({ app: "sys", option: "lic" }, { link: true })}>
-            {t("server.lic.all")}
-          </button>
+          {key && (
+            <button
+              type="button"
+              className="lk"
+              onClick={() => go({ app: "sys", option: "lic", licenseKey: key.id }, { link: true, domain: domainId })}
+            >
+              {t("server.lic.all")}
+            </button>
+          )}
         </p>
       )}
       <p className="sub">{t("server.ver.packs")}</p>

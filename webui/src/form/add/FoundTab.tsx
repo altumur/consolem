@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useDeferredValue, useRef, useState } from "react";
+import { useDeferredValue, useRef } from "react";
 import type { DiscoveryCandidate, DiscoveryCandidateCategory } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { Button } from "../../ui/Button";
@@ -9,7 +9,7 @@ import { FindBox } from "./FindBox";
 import { FoundCard } from "./FoundCard";
 import { FoundFilter, NO_FILTER, passes, type FoundFilterState } from "./FoundFilter";
 import { SearchState } from "./SearchState";
-import { editAdd, useAdd } from "./store";
+import { editAdd, useAdd, useAddKept } from "./store";
 import { TabFoot } from "./TabFoot";
 import { editCandidate, useFound } from "./useFound";
 import { useDiscovery } from "./useDiscovery";
@@ -22,22 +22,23 @@ const CATEGORIES: readonly DiscoveryCandidateCategory[] = ["ip", "acfa", "textEv
 export function FoundTab({ facts }: { facts: Facts }) {
   const t = useT();
   const start = useAdd((s) => s.server);
-  const [server, setServer] = useState(start);
-  const [category, setCategory] = useState<DiscoveryCandidateCategory>("ip");
+  const [server, setServer] = useAddKept("net.server", start);
+  const [category, setCategory] = useAddKept<DiscoveryCandidateCategory>("net.category", "ip");
   const search = useDiscovery(facts.domainId, { ...(server && { serverId: server }), category });
   const candidates = search.data?.candidates ?? [];
   const { rows, deviceOf, put, isFree } = useFound(facts, candidates, server, true);
 
   const marked = useAdd((s) => s.marked);
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = useAddKept("net.q", "");
   const query = useDeferredValue(typed);
-  const [filter, setFilter] = useState<FoundFilterState>(NO_FILTER);
-  const [filtering, setFiltering] = useState(false);
-  const [only, setOnly] = useState(false);
+  const [filter, setFilter] = useAddKept<FoundFilterState>("net.filter", NO_FILTER);
+  const [filtering, setFiltering] = useAddKept("net.filtering", false);
+  const [only, setOnly] = useAddKept("net.only", false);
   const [view, setView] = useView();
 
+  // Название — то, что ввёл человек, как в старой; имя, которое назвало устройство, поиск не смотрит
   const fits = (words: string, c: DiscoveryCandidate) =>
-    hasWords(words, c.ip, c.vendor, c.model, c.name, c.mac, c.mac.replace(/[^a-f0-9]/gi, ""));
+    hasWords(words, c.ip, c.vendor, c.model, deviceOf(c).name, c.mac, c.mac.replace(/[^a-f0-9]/gi, ""));
   const worded = rows.filter((c) => fits(query, c));
   const onlyOn = only && marked.size > 0;
   const listed = worded.filter((c) => passes(filter, c));

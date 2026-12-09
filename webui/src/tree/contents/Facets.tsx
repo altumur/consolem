@@ -5,6 +5,7 @@ import { useText } from "../../core/i18n/useText";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import type { Binding } from "../../form/storage/archiveCameras";
 import { facets, type Dim, type Faceted, type Filter, type State } from "./items";
+import { useKindNames } from "./useKindNames";
 
 /** Отбор над таблицей: «все» или значения, которые есть в строках. */
 export function Facets({
@@ -31,11 +32,13 @@ export function Facets({
   const t = useT();
   const text = useText();
   const { kinds } = useSystem();
+  const plural = useKindNames();
   const [open, setOpen] = useState<readonly Dim[]>([]);
   const rows = facets(items, filter, !!table);
   const said = (Object.entries(filter) as [Dim, string][]).filter(([, value]) => value);
   if (!rows.length && !said.length && !table) return null;
   const label = (dim: Dim, value: string) => {
+    if (dim === "kind" && !table) return plural(value);
     if (dim === "kind") return text(kinds.get(value)?.labelPlural) || text(kinds.get(value)?.label) || value;
     if (dim === "record") return t(`contents.record.${value as Binding}`);
     if (dim === "state") return t(`contents.${table ? "word" : "state"}.${value as State}`);

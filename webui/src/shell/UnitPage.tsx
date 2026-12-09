@@ -20,6 +20,7 @@ import { usePage } from "../subsystem/usePage";
 import { AddButton } from "../tree/AddButton";
 import { UnitCopyButton } from "../tree/copy/UnitCopy";
 import { canCopySettings } from "../tree/handKinds";
+import { HiddenNote } from "../tree/HiddenNote";
 import { useTreeView } from "../tree/useTree";
 import { StarButton, UnitMenu } from "../tree/UnitMenu";
 import { openTask } from "../tree/unitTasks";
@@ -90,7 +91,7 @@ function UnitView({ unit }: { unit: Unit }) {
   useEffect(() => () => closeEdits(unit.uid), [unit.uid]);
   const usual = useUsualTab(unit);
   const tab =
-    (place.node && place.tab === undefined
+    ((place.node || usual?.startsWith("!")) && place.tab === undefined
       ? usualTab(all.on ? `all:${unit.kind}` : unit.kind, tabs, usual)
       : (tabs.find((x) => x.id === (place.node ? place.tab : "gen")) ?? tabs[0])?.id) ?? "gen";
   // Другая вкладка — с начала
@@ -153,6 +154,7 @@ function UnitView({ unit }: { unit: Unit }) {
       </div>
       <DeleteNote uid={unit.uid} />
       <div ref={body} className={pending ? "sc pend-ro" : "sc"} inert={pending}>
+        <HiddenNote unit={unit} />
         <StatusNotes unit={unit} tab={tab} />
         {page.failed !== null && (
           <PageFailed

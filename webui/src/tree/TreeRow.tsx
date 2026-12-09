@@ -118,12 +118,17 @@ function Node({
   const number = draftShort ?? (full ? shortOf(node, full) : "");
   const short = draftShort ?? shortOf(node);
   const ruleOff = isOf(system, node.kind, "vms.camera/1") && isRuleOff(full);
-  const edited = useDrafts((s) => node.id in s.drafts);
+  // Шаги плана карточки (новый том, удаление, команда) — тоже неприменённые правки
+  const edited = useDrafts((s) => node.id in s.drafts || Boolean(s.steps[node.id]?.length));
   const pending = usePending(node.id);
   const busy = useQueue((s) => busyOf(s.job).has(node.id));
   const cut = useCut().includes(node.id);
   const status = nodeStatus(node);
-  const { off } = status;
+  // Выключатель виден сразу, до применения
+  const off = useDrafts((s) => {
+    const edit = s.drafts[node.id]?.edits.find((e) => e.path.join(".") === "properties.enabled");
+    return edit ? edit.value === false : status.off;
+  });
   const named = { ...node, ...(draftName !== undefined && { name: draftName }) };
   const place = node.group === true || status.lost !== null || !node.unit?.brief;
   const inPlan = draftName !== undefined || draftShort !== undefined;
@@ -167,7 +172,12 @@ function Node({
       >
         {expandable && <Chevron open={open} />}
       </span>
-      {node.kind !== "svcs" && <Check row={row} mark={mark} onPart={onPart} />}
+      {node.kind === "svcs" ? null : hollow ? (
+        // Как в старой: внутри нечего отмечать — место галочки пустое
+        <span className="n-chk n-chk-ph" aria-hidden="true" />
+      ) : (
+        <Check row={row} mark={mark} onPart={onPart} />
+      )}
       {node.kind !== "detkind" && <KindMark row={row} lost={status.lost} ruleOff={ruleOff} />}
       <span className="nm" style={strong ? STRONG : undefined} title={label || onRename ? undefined : rowTip(row, t)}>
         {onRename ? (

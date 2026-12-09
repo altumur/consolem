@@ -9,13 +9,23 @@ import { useProblemText } from "../../core/i18n/useProblemText";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { toast } from "../../ui/toasts";
 import { upsertExport } from "./exports";
-import { isFrame, tabOfField, toRequest, type Order, type TabId } from "./order";
+import { isFrame, NO_REFERENCE, tabOfField, toRequest, type Order, type TabId } from "./order";
 import { useErrorText } from "./useErrorText";
 
 const PAUSE = 250;
 
 export const REFERENCE = { queryKey: ["export", "reference"], queryFn: () => getExportReference() };
 export const useReference = () => useQuery(REFERENCE);
+
+const RETRY_MS = 5000;
+/** Справочник для заказа. Не прочитался — пустой: заказ заполняют, пока консоль читает его снова. */
+export function useOrderReference(): ExportReference | undefined {
+  const { data, isError } = useQuery({
+    ...REFERENCE,
+    refetchInterval: (query) => query.state.status === "error" && RETRY_MS,
+  });
+  return data ?? (isError ? NO_REFERENCE : undefined);
+}
 
 function useGrant(uids: readonly string[]) {
   const { can } = useSystem();
@@ -47,9 +57,11 @@ export function useSettled(value: string): string {
 function useCheck(order: Order, reference: ExportReference): ExportCheck | undefined {
   const { can, feature } = useSystem();
   const body = useSettled(JSON.stringify(toRequest(order, reference, feature)));
+  // Камеру только выбрали: остановившийся заказ ещё без неё
+  const settled = (JSON.parse(body) as ReturnType<typeof toRequest>).cameras.length > 0;
   return useQuery({
     queryKey: ["export", "check", body],
-    enabled: order.cameras.length > 0 && can("checkExport"),
+    enabled: order.cameras.length > 0 && settled && can("checkExport"),
     staleTime: 0,
     gcTime: 0,
     placeholderData: keepPreviousData,

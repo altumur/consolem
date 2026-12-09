@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type Ref } from "react";
 import type { RuleContent, RuleStep } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useText } from "../../../core/i18n/useText";
@@ -25,6 +25,8 @@ interface StepOption {
   label: string;
   group: string;
   make: () => RuleStep | null;
+  /** Над чем команда */
+  kinds?: readonly string[];
 }
 const KNOWN = Object.keys(STEPS);
 const keyOf = (o: StepOption) => o.id.slice(2);
@@ -63,9 +65,11 @@ export function useStepOptions(content: RuleContent, depth: number): StepOption[
     });
     const units = actionOptions(kinds).map((o): StepOption => ({
       id: `u:${o.id}`,
-      label: o.labels.map(text).join(" / "),
+      // Как в старой консоли: подпись первого вида («Включить»), а не все через «/»
+      label: text(o.labels[0]),
       group: text(o.group),
       make: () => newUnitStep(o, triggers, kinds),
+      kinds: o.kinds,
     }));
     const controls = (reference?.ruleControls ?? [])
       .filter((c) => !c.branches.length || (depth < DEPTH_MAX && (c.control !== "waitEvent" || event)))
@@ -93,20 +97,26 @@ interface Props {
   step: RuleStep;
   words: RuleWords;
   options: readonly StepOption[];
+  ref?: Ref<HTMLSelectElement> | undefined;
   /** keeps — ветки прежнего шага остались */
   onChange: (step: RuleStep, keeps: boolean) => void;
 }
-export function StepKind({ label, step, words, options, onChange }: Props) {
+export function StepKind({ label, step, words, options, ref, onChange }: Props) {
   const t = useT();
   return (
     <GroupedSelect
+      ref={ref}
       label={label}
       value={optionId(step)}
       unknown={isControl(step) ? words.step(step) : t("rules.absent", { name: words.actionHead(step) })}
       options={options}
       onChange={(id) => {
-        const next = options.find((o) => o.id === id)?.make();
-        if (!next) return;
+        const option = options.find((o) => o.id === id);
+        const made = option?.make();
+        if (!made) return;
+        // Устройства прежнего пункта остаются, если подходят новому
+        const same = isUnitStep(made) && isUnitStep(step) && words.suits(step.target, option?.kinds ?? []);
+        const next = same ? { ...made, target: step.target } : made;
         const keeps = hasBranches(next) && hasBranches(step);
         onChange(keeps ? { ...next, yes: step.yes, no: step.no } : next, keeps);
       }}

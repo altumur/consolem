@@ -60,9 +60,14 @@ export function ConditionRows({ content: c, rule, words, onChange }: Omit<Props,
           <div className="rl-n">{t(i === 0 ? "rules.if" : any ? "rules.sum.or" : "rules.sum.and")}</div>
           <div className="rl-f">
             <select
-              aria-label={t("rules.condN", { n: i + 1 })}
+              aria-label={t("rules.aria.condKind", { n: i + 1 })}
               value={x.kind}
-              onChange={(e) => set(c.conditions.with(i, fresh(e.target.value)))}
+              onChange={(e) => {
+                const next = fresh(e.target.value);
+                // Устройство подходит и новому условию — остаётся, как в старой
+                const keep = "target" in next && words.suits(x.target ?? null, words.conditionKinds(next.kind));
+                set(c.conditions.with(i, keep ? { ...next, target: x.target ?? null } : next));
+              }}
             >
               {!catalog.some((k) => k.kind === x.kind) && (
                 <option value={x.kind}>{t("rules.absent", { name: word(`rules.cond.${x.kind}`, x.kind) })}</option>
@@ -75,7 +80,13 @@ export function ConditionRows({ content: c, rule, words, onChange }: Omit<Props,
             </select>
           </div>
           {x.kind === "time" ? (
-            <TimeFields condition={x} rule={rule} name={c.name} onChange={(next) => set(c.conditions.with(i, next))} />
+            <TimeFields
+              n={i + 1}
+              condition={x}
+              rule={rule}
+              name={c.name}
+              onChange={(next) => set(c.conditions.with(i, next))}
+            />
           ) : (
             <TargetButton
               target={x.target ?? null}
@@ -122,6 +133,8 @@ export function ConditionRows({ content: c, rule, words, onChange }: Omit<Props,
 }
 
 interface TimeProps {
+  /** Номер условия */
+  n: number;
   condition: RuleCondition;
   rule: Rule | null;
   /** Название правила в черновике */
@@ -129,7 +142,7 @@ interface TimeProps {
   onChange: (c: RuleCondition) => void;
 }
 /** Условие «Время»: расписание, его правка и что в нём сейчас. */
-function TimeFields({ condition: c, rule, name, onChange }: TimeProps) {
+function TimeFields({ n, condition: c, rule, name, onChange }: TimeProps) {
   const t = useT();
   const now = useNow(30_000);
   const { schedules, groups } = useLists();
@@ -141,7 +154,7 @@ function TimeFields({ condition: c, rule, name, onChange }: TimeProps) {
     <>
       <div className="rl-f">
         <ScheduleSelect
-          label={t("rules.cond.time")}
+          label={t("rules.aria.condSchedule", { n })}
           value={c.scheduleId ?? ""}
           rule={{ id: rule?.id ?? null, name }}
           onChange={(scheduleId) => onChange({ ...c, scheduleId })}

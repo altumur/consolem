@@ -50,7 +50,11 @@ export function Logs({ unit }: { unit: Unit }) {
       {level && <p className="sub">{t("server.log.how")}</p>}
       <p className="sub">
         {t("server.log.keep")}{" "}
-        <button type="button" className="lk" onClick={() => go({ app: "sys", option: "keep" }, { link: true })}>
+        <button
+          type="button"
+          className="lk"
+          onClick={() => go({ app: "sys", option: "keep.sysLogDays" }, { link: true, domain: unit.domainId })}
+        >
           {t("server.log.keepLink")}
         </button>
       </p>
@@ -70,9 +74,20 @@ function Level({ unit, levels, offline }: { unit: Unit; levels: readonly string[
   const set = (level: string) => {
     if (step) dropSteps([step]);
     if (level === now) return;
-    const result = t("server.log.result", { level });
     const item = { uid: unit.uid, action: SET, params: { level } };
-    addSteps(unit.uid, [{ owner: unit.uid, step: 1, op: "runUnitAction", item, label: t("server.log.plan"), result }]);
+    // Было — уровень сейчас; «Отменить» его не вернёт: об этом план говорит под таблицей, как в старой
+    addSteps(unit.uid, [
+      {
+        owner: unit.uid,
+        step: 1,
+        op: "runUnitAction",
+        item,
+        label: t("server.log.plan"),
+        result: level,
+        was: now,
+        noUndo: true,
+      },
+    ]);
   };
   return (
     <>

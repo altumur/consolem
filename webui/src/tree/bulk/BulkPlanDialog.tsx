@@ -19,7 +19,8 @@ interface Props {
   change: Change;
   world: World;
   onClose: () => void;
-  onDone: () => void;
+  /** sent — сервер операцию принял */
+  onDone: (sent: boolean) => void;
 }
 /** План групповой правки: шаги, скольким объектам, кто не войдёт. */
 export function BulkPlanDialog({ units, change, world, onClose, onDone }: Props) {
@@ -54,18 +55,18 @@ export function BulkPlanDialog({ units, change, world, onClose, onDone }: Props)
   const apply = async () => {
     if (!plan) return;
     setBusy(true);
-    try {
-      await run(
-        plan,
-        units.length,
-        reportRows(all, plan, change, { step: (step) => stepText(step).text, skip: reasonText }),
-      );
-      onDone();
-    } catch (e) {
-      toast(problemText(e));
-      setBusy(false);
-      void read.refetch();
+    const end = await run(
+      plan,
+      units.length,
+      reportRows(all, plan, change, { step: (step) => stepText(step).text, skip: reasonText }),
+    );
+    if (end !== "stale") {
+      onDone(end === "sent");
+      return;
     }
+    toast(problemText({ code: "VERSION_MISMATCH" }));
+    setBusy(false);
+    void read.refetch();
   };
   const lost = units.filter((u) => world.offline.has(serverOf(u))).length;
   const skips = groupBy(

@@ -19,22 +19,24 @@ import { useSystem } from "../core/kinds/SystemProvider";
 import { nodeLink } from "../core/nav/link";
 import { nav, useNav } from "../core/nav/nav";
 import { nodePlace } from "../core/nav/usualTab";
-import { pagePlace } from "../core/nav/rulesPage";
+import { askNewRule } from "../core/nav/newRule";
 import { useServersReason } from "../core/licenses/useServersReason";
 import { unitKey, unitQuery } from "../core/units/queries";
-import { otherGroups, placeFor } from "../form/add/entries";
+import { placeFor } from "../form/add/entries";
 import { openAddWizard } from "../form/add/store";
 import { canAddUnder } from "../form/AddDialog";
 import { keepAll, showsAll } from "../form/allParams";
 import { openDetectorWizard } from "../form/detectors/wizard/draft";
 import { takesDetectors } from "../form/detectors/wizard/usePlan";
 import { asFields, entries } from "../form/schema";
+import { serverDetectors, serviceKinds } from "../form/service/kinds";
+import { openAddAcs, openAddService, openToServer } from "../form/service/wizard";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import type { MenuEntry } from "../ui/Menu";
 import { toast } from "../ui/toasts";
 import { unitsQuery } from "../core/units/lists";
 import { canAddFolder } from "./contents/NewFolderRow";
-import { canCopySettings, isHand } from "./handKinds";
+import { isAcsUnit, isDevicePart, isHand } from "./handKinds";
 import { menuGroups, menuItem } from "./menuItems";
 import { movesToCamera } from "./moveToCamera";
 import { useCutPaste } from "./cutPaste";
@@ -76,6 +78,21 @@ export function useLinkItems() {
   ];
 }
 
+/** «Свернуть всё внутри»: есть у строки, которую можно раскрыть. */
+export function useCollapseItem() {
+  const t = useT();
+  return (id: string): MenuEntry[] => {
+    const { rows, fold } = tasks.getState();
+    const row = rows.find((r) => r.type === "node" && r.node.id === id && r.expandable);
+    if (!row) return [];
+    return [
+      menuItem("collapse", t("tree.menu.collapse"), () => {
+        for (const r of [row, ...rowsInside(rows, row)]) if (r.type === "node" && r.open) fold(r, false);
+      }),
+    ];
+  };
+}
+
 /** Меню объекта: правый щелчок, «⋮» строки и «Ещё» карточки. */
 export function useUnitMenu() {
   const t = useT();
@@ -87,6 +104,7 @@ export function useUnitMenu() {
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
   const linkItems = useLinkItems();
+  const collapseItem = useCollapseItem();
   const opened = useOpened();
   const { slice } = useTreeView();
   const clip = useCutPaste();
@@ -158,7 +176,7 @@ export function useUnitMenu() {
         ]
       : [];
     const rule = (from: string, unit: string, label: "tree.menu.ruleBy" | "tree.menu.ruleRelay") =>
-      menuItem("rule", t(label), () => go(pagePlace({ type: "new", start: "event", from, unit }), { link: true }));
+      menuItem("rule", t(label), () => askNewRule({ start: "event", from, unit }));
     const rules = !system.can("createRule")
       ? []
       : camera
@@ -209,7 +227,16 @@ export function useUnitMenu() {
         canDelete(system, kind) ? [remove(t("tree.menu.delete"))] : [],
       );
     if (slice === "det" && camera) return menuGroups(links, [addDetectors], params);
-    if (slice === "det" && (domain || server || folder)) return menuGroups(links, [addDetectors], params);
+    if (slice === "det" && (domain || server || folder)) {
+      const toServer = menuItem(
+        "toServer",
+        t("tree.menu.toServer"),
+        act(() => read(openToServer)),
+        plus,
+      );
+      const own = server && serverDetectors(system).length > 0;
+      return menuGroups(links, [addDetectors, ...(own ? [toServer] : [])], params);
+    }
     if (slice === "arch" && (domain || server)) {
       const own = server ? (archives?.filter((a) => a.parentId === id) ?? []) : [];
       const [only] = own;
@@ -228,25 +255,9 @@ export function useUnitMenu() {
       ]);
     }
 
-    const { rows, fold } = tasks.getState();
-    const row = rows.find((r) => r.type === "node" && r.node.id === id && r.expandable);
-    const collapse = row
-      ? [
-          menuItem("collapse", t("tree.menu.collapse"), () => {
-            for (const r of [row, ...rowsInside(rows, row)]) if (r.type === "node" && r.open) fold(r, false);
-          }),
-        ]
-      : [];
-
     const devices = free ? null : archive && domainId ? { domainId } : placeFor(system, { uid: id, kind, domainId });
-    const others = free ? [] : otherGroups(system, { kind });
-    const services = others.find((g) => g.id === "service")?.kinds;
-    const acs = otherGroups(system, {
-      kind: [...system.kinds.keys()].find((k) => isOf(system, k, "core.domain/1")) ?? "",
-    });
-    const acsKinds = acs.find((g) => g.id === "acs")?.kinds;
-    const addTo = (kinds: readonly string[], parent: string) =>
-      read((unit) => openTask({ do: "add", parent: unit, kinds }), parent);
+    const services = serviceKinds(system).length > 0;
+    const acsKinds = system.can("createUnits") && hasAbility(system, "acfa", "create");
     const volumes = [...system.kinds.keys()].filter((k) => isOf(system, k, "vms.volume/1"));
     const add: MenuEntry[] = [
       ...(devices
@@ -264,7 +275,7 @@ export function useUnitMenu() {
             menuItem(
               "volume",
               t("tree.menu.addVolume"),
-              act(() => addTo(volumes, id)),
+              act(() => read((unit) => openTask({ do: "volume", archive: unit }))),
               plus,
             ),
           ]
@@ -290,7 +301,7 @@ export function useUnitMenu() {
             menuItem(
               "service",
               t("tree.menu.addService"),
-              act(() => addTo(services, id)),
+              act(() => read((unit) => openAddService(unit, true))),
               plus,
             ),
           ]
@@ -314,7 +325,7 @@ export function useUnitMenu() {
             menuItem(
               "acs",
               t("tree.menu.addAcs"),
-              act(() => addTo(acsKinds, domainId)),
+              act(() => openAddAcs(id, domainId)),
               plus,
             ),
           ]
@@ -322,7 +333,7 @@ export function useUnitMenu() {
       ...(camera && takesDetectors(system, kind) ? [addDetectors] : []),
     ];
 
-    const above = rows.find((r) => r.type === "node" && r.node.id === target.parentId);
+    const above = tasks.getState().rows.find((r) => r.type === "node" && r.node.id === target.parentId);
     const parentKind =
       target.parentId === null
         ? undefined
@@ -384,7 +395,7 @@ export function useUnitMenu() {
             ),
           ]
         : []),
-      ...(canCopySettings(system, kind) && system.can("createOperation")
+      ...(camera && system.can("createOperation")
         ? [menuItem("copy", t("tree.menu.copySettings"), () => ask("copy"), { icon: "square-check" })]
         : []),
       ...params,
@@ -413,7 +424,7 @@ export function useUnitMenu() {
           ]
         : []),
       ...(canDeleteDomain(system, kind) ? [remove(t("domain.delete"))] : []),
-      ...(canDelete(system, kind)
+      ...(canDelete(system, kind) && !(isDevicePart(kind) && !isAcsUnit(parentKind ?? ""))
         ? [
             remove(
               t(
@@ -429,6 +440,6 @@ export function useUnitMenu() {
           ]
         : []),
     ];
-    return menuGroups(links, collapse, add, edit, del);
+    return menuGroups(links, collapseItem(id), add, edit, del);
   };
 }

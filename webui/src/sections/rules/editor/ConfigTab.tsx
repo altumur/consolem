@@ -2,6 +2,7 @@ import { useId } from "react";
 import { useIntl } from "react-intl";
 import type { Rule, RuleContent } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
+import { todayIso } from "../../../core/zone";
 import { modeOf, modeSet, type RuleMode } from "../model";
 import { Card, NumberInput, Segment, SwitchLine } from "../parts";
 import { useIssueText, type RuleWords } from "../words";
@@ -70,7 +71,7 @@ function MainCard({ content: c, rule, onChange }: Omit<EditProps, "error">) {
           <div className="rl-rate">
             {t("rules.rate.before")}{" "}
             <NumberInput
-              label={t("rules.f.rate")}
+              label={t("rules.c.rate")}
               min={1}
               max={600}
               free
@@ -100,7 +101,7 @@ function MainCard({ content: c, rule, onChange }: Omit<EditProps, "error">) {
           <label>{t("rules.f.valid")}</label>
           <div className="rl-rate">
             <NumberInput
-              label={t("rules.f.valid")}
+              label={t("rules.c.valid")}
               min={10}
               max={600}
               free
@@ -118,7 +119,12 @@ function MainCard({ content: c, rule, onChange }: Omit<EditProps, "error">) {
           label={t("rules.stateOf")}
           value={mode}
           options={(["off", "watch", "work"] as const).map((m) => ({ id: m, label: t(`rules.mode.${m}`) }))}
-          onChange={(m) => onChange({ ...c, ...modeSet(m) })}
+          onChange={(m) => {
+            // Срок «в наблюдении» считают с каждого входа в режим; «Работает» его снимает, «Выключено» не трогает
+            const since =
+              m === "watch" ? (mode === "watch" ? c.logOnlySince : todayIso()) : m === "work" ? null : c.logOnlySince;
+            onChange({ ...c, ...modeSet(m), logOnlySince: since });
+          }}
         />
         <p className="sub">
           {t(`rules.modeHint.${mode}`)}

@@ -43,7 +43,10 @@ export function SizeField({ label, hint, bytes, disk, onChange }: Props) {
           className="vsz-unit"
           aria-label={t("stor.size.unit")}
           value={unit}
-          onChange={(e) => setUnit(Number(e.target.value))}
+          onChange={(e) => {
+            setTyped(null);
+            setUnit(Number(e.target.value));
+          }}
         >
           <option value={GB}>{t("stor.unit.gb")}</option>
           <option value={TB}>{t("stor.unit.tb")}</option>
@@ -61,8 +64,9 @@ export function SizeField({ label, hint, bytes, disk, onChange }: Props) {
             <Button
               small
               onClick={() => {
-                // Вниз до гигабайта: том не больше места на диске
-                onChange(Math.floor(free / GB) * GB);
+                // Вниз, как показывает поле: том не больше места на диске
+                const step = unit === TB && free >= TB / 10 ? TB / 10 : GB;
+                onChange(Math.round(Math.floor(free / step) * step));
               }}
             >
               {t("stor.size.all")}

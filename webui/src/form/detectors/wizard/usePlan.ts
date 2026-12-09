@@ -109,7 +109,7 @@ export function usePlan(draft: WizardDraft, kind: UnitKind): WizardPlan {
   const suited = (list: readonly Unit[]) =>
     list
       .filter((c) => kind.createParents?.includes(c.kind))
-      .toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      .toSorted((a, b) => a.name.localeCompare(b.name, "ru", { numeric: true }));
   const cameras = suited(only ? picked : (listed.list ?? NONE));
   const field: (FieldSchema & { "x-conflicts"?: World["conflicts"] }) | undefined =
     schema.properties?.["analyticsKind"];

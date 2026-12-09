@@ -42,6 +42,7 @@ function PeriphCard({ unit }: { unit: Unit }) {
             schema={schema}
             fields={["norm", "alarmResetSec"]}
             hints={{ alarmResetSec: <p className="sub">{t("periph.reset")}</p> }}
+            ranged={["alarmResetSec"]}
           />
         )}
         <MoveField unit={unit} note={mic && <p className="sub">{t("periph.micMove")}</p>} />

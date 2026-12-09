@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useStore } from "zustand";
 import { getTreePaths } from "../core/api/gen/contract";
@@ -7,14 +7,16 @@ import { isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { groupsOf, layoutOf, type Grouping, type SliceId, type System } from "../core/kinds/system";
 import { useNav } from "../core/nav/nav";
+import { groupPlace } from "../core/units/group";
+import { unitQuery } from "../core/units/queries";
 import { refKey } from "./branchReader";
 import { groupId, treeShape } from "./shape";
 import { setOpen, treeState } from "./treeState";
-import type { useTreeView } from "./useTree";
+import { useTreeView } from "./useTree";
 
 const NO_NAMES = { nofolder: "", unalloc: "", svcs: "", norec: "", asnet: "", asbare: "", unlinked: "" };
 
-/** «Показать в дереве»: раскрыть путь к объекту. Нет его в этом срезе — открыть срез, где он есть. */
+/** «Показать в дереве»: раскрыть путь к объекту. Нет его в этом срезе — открыть срез, где он есть: по ссылке (stay) к хранилищу среза не меняют, а сразу после выбора среза («slice») не меняют ни среза, ни папок. */
 export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
   const client = useQueryClient();
   const system = useSystem();
@@ -24,8 +26,25 @@ export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
   const wish = useStore(treeState, (s) => s.wish);
 
   const show = useCallback(
-    async (id: string) => {
+    async (node: string, stay: boolean | "slice" = false) => {
+      // Видеокарта стоит под своим сервером
+      const own = groupPlace(node);
+      const server = own?.group === "gpu" ? own.ownerId : null;
+      const id = server ?? node;
+      // Строка тома — только в раскладках системы
+      const volume = await isOne(client, system, id, "vms.volume/1");
       for (const at of viewsFrom(system, slice, group)) {
+        if (server !== null && at.group !== "server") continue;
+        if (volume && !at.slice.startsWith("lay:")) continue;
+        if (stay === "slice" && (at.slice !== slice || at.group !== group)) return;
+        // Том ведут в раскладку системы, поэтому здесь — только хранилище
+        if (
+          stay &&
+          at.slice !== slice &&
+          STORAGE_SLICES.has(slice) &&
+          (await isOne(client, system, id, "vms.archive/1"))
+        )
+          return;
         const layout = layoutOf(at.slice, at.group);
         const path = await client
           .query({
@@ -47,7 +66,7 @@ export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
         );
         if (!chains.length) continue;
         const { open, pins } = waysTo(system, chains, layout);
-        setOpen(`${at.slice}|${at.group}`, open, true);
+        setOpen(`${at.slice}|${at.group}`, [...open, ...(server !== null ? [server] : [])], true);
         if (at.slice !== slice || at.group !== group) go({ ...place, slice: at.slice, group: at.group });
         treeState.setState((s) => ({ pinned: pins, wish: s.wish + 1 }));
         return;
@@ -59,16 +78,39 @@ export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
   return { pinned, wish, show };
 }
 
+// Срезы, где к хранилищу приходят без смены среза
+const STORAGE_SLICES = new Set<SliceId>(["all", "cam", "srv", "arch"]);
+async function isOne(client: QueryClient, system: System, id: string, profile: string): Promise<boolean> {
+  const unit = await client.query(unitQuery(id)).catch(() => null);
+  return unit !== null && isOf(system, unit.kind, profile);
+}
+
+/** Раскрыть пути ко всем объектам, которые этот срез показывает. */
+export function useShowAll() {
+  const system = useSystem();
+  const { slice, group, view } = useTreeView();
+  return async (ids: readonly string[]) => {
+    const layout = layoutOf(slice, group);
+    const { items } = await getTreePaths({ layout, ids: ids.slice(0, system.limits.idsMax).join(",") }).catch(() => ({
+      items: [],
+    }));
+    const chains = items.flatMap((i) => i.chains).filter((c) => c.length > 0 && isLaidOut(system, c, layout));
+    const { open, pins } = waysTo(system, chains, layout);
+    setOpen(view, open, true);
+    treeState.setState((s) => ({ pinned: new Map([...s.pinned, ...pins]), wish: s.wish + 1 }));
+  };
+}
+
 function viewsFrom({ slices, layouts, kinds }: System, slice: SliceId, group: Grouping) {
   const all = slices.flatMap((s) => groupsOf(s, layouts, kinds).map((g) => ({ slice: s, group: g })));
   const rest = all.filter((v) => v.slice !== slice || v.group !== group);
-  // Из «Хранилищ» — к серверам: там объект на том же месте
-  const near =
-    slice === "arch" ? rest.toSorted((a, b) => Number(a.group === "folder") - Number(b.group === "folder")) : rest;
+  // Из «Хранилищ» — к серверам: там объект на том же месте. Иначе сначала другие группировки этого среза
+  const isFar = (v: (typeof all)[number]) => (slice === "arch" ? v.group === "folder" : v.slice !== slice);
+  const near = rest.toSorted((a, b) => Number(isFar(a)) - Number(isFar(b)));
   return [{ slice, group }, ...near];
 }
 
-/** Путь сервер даёт и там, где раскладка объект не показывает: хранилище и сервер — не в папках, общее хранилище — не под сервером. */
+/** Путь сервер даёт и там, где раскладка объект не показывает: хранилище и сервер — не в папках. */
 function isLaidOut(system: System, chain: readonly Pick<TreePathStep, "kind">[], layout: string): boolean {
   const top = chain.find(({ kind }) => !isOf(system, kind, "core.domain/1") && !isOf(system, kind, "core.folder/1"));
   if (!top) return true;
@@ -78,7 +120,7 @@ function isLaidOut(system: System, chain: readonly Pick<TreePathStep, "kind">[],
       .slice(chain.indexOf(top))
       .every((s) => ["vms.server/1", "vms.archive/1", "vms.volume/1"].some((p) => isOf(system, s.kind, p)));
   if (layout === "folders") return !["vms.server/1", "vms.archive/1"].some((p) => isOf(system, top.kind, p));
-  return layout !== "servers" || !isOf(system, top.kind, "vms.archive/1");
+  return true;
 }
 
 /** Что раскрыть на пути и какие строки поставить, если их страница ещё не прочитана. */

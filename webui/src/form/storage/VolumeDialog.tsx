@@ -9,8 +9,8 @@ import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
 import { toast } from "../../ui/toasts";
 import { kindsUnder } from "../AddDialog";
-import { useSizeText } from "./size";
 import { placeOf, plannedVolumes, useStorages } from "./useVolumes";
+import { useVolumeWords } from "./useVolumeWords";
 import { volumeName } from "./volume";
 import { NEW_VOLUME } from "./volumeDraft";
 import { useNewVolume, VolumeForm } from "./VolumeForm";
@@ -23,7 +23,7 @@ export const volumeKind = (system: System, archiveKind: string) =>
 export function VolumeDialog({ archive, onClose }: { archive: Unit; onClose: () => void }) {
   const t = useT();
   const system = useSystem();
-  const sizeText = useSizeText();
+  const words = useVolumeWords();
   const [draft, setDraft] = useState(NEW_VOLUME);
   const place = placeOf(system, archive);
   const { volumes } = useStorages(place.domainId);
@@ -41,8 +41,12 @@ export function VolumeDialog({ archive, onClose }: { archive: Unit; onClose: () 
         step: Math.max(0, ...steps.map((s) => s.step)) + 1,
         op: "createUnits",
         item: { uid: archive.uid, createUnit: { kind, parentId: archive.uid, name, properties: { ...properties } } },
-        label: t("stor.new"),
-        result: `${name} · ${sizeText(properties["sizeBytes"])}`,
+        // План построен по этой версии хранилища: чужая правка за это время — 412, как в старой
+        version: archive.version,
+        label: t("stor.new.row", { name }),
+        result: [words.about(place, properties), properties["attachExisting"] && t("arc.volumes.withRecords")]
+          .filter(Boolean)
+          .join(" · "),
       },
     ]);
     toast(t("stor.new.planned"));

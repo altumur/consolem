@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { ProblemError, Unit } from "../core/api/gen/contract.schemas";
-import { shown, type Path } from "../core/draft/draft";
+import { same, shown, valueAt, type Path } from "../core/draft/draft";
 import { covers, editUnit, useDrafts } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
 import { useFieldError } from "./errorText";
@@ -34,7 +34,10 @@ export function UnitField({
   described,
   hint,
   unitAfter,
+  keepRange,
 }: {
+  /** Число вне пределов схемы в черновик не идёт: ошибка под полем, прежнее значение остаётся */
+  keepRange?: boolean;
   /** Подсказка под полем */
   hint?: ReactNode;
   /** Единица — справа от поля */
@@ -52,6 +55,7 @@ export function UnitField({
   const errorText = useFieldError();
   const draft = useDrafts((s) => s.drafts[unit.uid]);
   const errors = useDrafts((s) => s.errors[unit.uid]) ?? NO_ERRORS;
+  const [held, setHeld] = useState<number | null>(null);
   const name = path.at(-1) ?? "";
   const top = path[0] === "name" ? "name" : (path[1] ?? "");
   // Вложенный объект — своя группа: без заголовка «min» и «max» ничего не значат
@@ -75,19 +79,40 @@ export function UnitField({
       name={name}
       label={label}
       described={described}
-      hint={hint}
+      hint={
+        held === null ? (
+          hint
+        ) : (
+          <p className="sub dev-addr-warn" role="alert">
+            {t("ips.range.err.limits", { min: schema.minimum ?? 0, max: schema.maximum ?? 100 })}
+          </p>
+        )
+      }
       unitAfter={unitAfter}
       schema={schema}
-      value={value === undefined && byDefault ? schema.default : value}
+      value={held ?? (value === undefined && byDefault ? schema.default : value)}
       readOnly={locked || isReadOnly(schema) || (unit.writable !== undefined && !unit.writable.includes(top))}
       required={parent.required?.includes(name) ?? false}
-      error={error && errorText(error)}
+      error={error && t("field.error", { label: label ?? fieldText.label(name, schema), why: errorText(error) })}
       secretSet={unit.secrets?.[name] === true}
       inherited={origin && t(`field.inherited.${origin.from}`)}
       resets={bound === undefined ? undefined : fieldText.label(bound, parent.properties?.[bound])}
       self={{ uid: unit.uid, domainId: unit.domainId ?? null }}
       onChange={(next) => {
-        editUnit(unit, path, next);
+        const outside =
+          typeof next === "number" &&
+          ((schema.minimum !== undefined && next < schema.minimum) ||
+            (schema.maximum !== undefined && next > schema.maximum) ||
+            (schema.type === "integer" && !Number.isInteger(next)));
+        if (keepRange && outside) {
+          setHeld(next);
+          return;
+        }
+        setHeld(null);
+        // На сервере значения нет, вернули умолчание — правки нет
+        const own = valueAt(unit, path);
+        const back = own === undefined && schema.default !== undefined && same(next, schema.default);
+        editUnit(unit, path, back ? own : next);
       }}
     />
   );

@@ -55,6 +55,7 @@ export function Console() {
   const [plan, setPlan] = useState(false);
   const deleting = useStore(deletions, (s) => s.list.length);
   useLeaveWarning();
+  useNoFileOpen();
   useIdleExit();
   useKeptDrafts((n, lost) => {
     toast([n && t("draft.back", { n }), lost && t("draft.lost", { n: lost })].filter(Boolean).join(". "));
@@ -146,6 +147,21 @@ function Hardware({ uid }: { uid: string | undefined }) {
   if (open === undefined) return null;
   const group = groupPlace(open);
   return group ? <GroupPage key={open} group={group} /> : <UnitPage uid={open} />;
+}
+
+/** Файл бросили мимо места для файлов: без этого браузер открыл бы его вместо консоли. */
+function useNoFileOpen() {
+  useEffect(() => {
+    const stop = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
+    };
+    document.addEventListener("dragover", stop);
+    document.addEventListener("drop", stop);
+    return () => {
+      document.removeEventListener("dragover", stop);
+      document.removeEventListener("drop", stop);
+    };
+  }, []);
 }
 
 /** Закрывают вкладку с непримененными правками — браузер спросит. */

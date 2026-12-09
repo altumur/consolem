@@ -11,6 +11,7 @@ import { usePageInvalid } from "../subsystem/openPage";
 import { Button } from "../ui/Button";
 import { toast } from "../ui/toasts";
 import { PlanDialog } from "./PlanDialog";
+import { usePlanSteps } from "./usePlanSteps";
 import { useFieldName, usePlanLines } from "./useRowText";
 
 const LABELS = 2;
@@ -23,17 +24,24 @@ export function CardFoot({ uid }: { uid: string }) {
   const fieldName = useFieldName();
   const linesOf = usePlanLines();
   const labelsOf = (d: Draft) =>
-    linesOf(d.base, draftRows(d)).map(({ row, own }) => own?.label ?? fieldName(d.base, row.path));
+    linesOf(d.base, draftRows(d)).map(({ row, own }) => {
+      const field = own?.label ?? fieldName(d.base, row.path);
+      const { name } = d.base;
+      if (d.base.uid === uid) return field;
+      return row.path[0] === "folders" ? t("plan.innerFolders", { name }) : t("plan.inner", { name, field });
+    });
   const invalid = usePageInvalid();
   const job = useQueue((s) => s.job);
   const [plan, setPlan] = useState<"own" | "all" | null>(null);
   const own = cardUids(drafts, uid);
+  const more = usePlanSteps(Object.values(drafts));
   const labels = [
     ...own.flatMap((id) => {
       const draft = drafts[id];
       return draft ? labelsOf(draft) : [];
     }),
     ...(steps[uid] ?? []).map((s) => s.label),
+    ...more.filter((s) => own.includes(s.owner)).map((s) => s.label),
   ];
   const n = labels.length;
   const others = Object.values(drafts).filter((d) => !own.includes(d.base.uid));
@@ -50,7 +58,11 @@ export function CardFoot({ uid }: { uid: string }) {
         </span>
       )}
       {others.length > 0 && (
-        <Others list={others.map((d) => d.base)} n={others.flatMap(labelsOf).length} onAll={() => setPlan("all")} />
+        <Others
+          list={others.map((d) => d.base)}
+          n={others.flatMap(labelsOf).length + more.filter((s) => !own.includes(s.owner)).length}
+          onAll={() => setPlan("all")}
+        />
       )}
       {n > 0 && (
         <>

@@ -2,6 +2,7 @@ import type { Unit, WebCertificate } from "../../../core/api/gen/contract.schema
 import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { unitActions } from "../../../form/Commands";
+import { BrowseButton } from "../../../form/files/BrowseButton";
 import { asFields } from "../../../form/schema";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
@@ -11,6 +12,10 @@ import { PARTS, useCertificate, type Part, type Source } from "./useCertificate"
 import { SET } from "./web";
 
 const MAX = 65536;
+const TYPES = {
+  certificate: { label: "web.certFiles", extensions: [".pem", ".crt", ".cer"] },
+  privateKey: { label: "web.keyFiles", extensions: [".pem", ".key"] },
+} as const;
 
 /** Сертификат HTTPS. */
 export function Certificate({ unit }: { unit: Unit }) {
@@ -45,6 +50,7 @@ export function Certificate({ unit }: { unit: Unit }) {
               {PARTS.map((part) => (
                 <div className="web-f web-f-wide" key={`${part}${files.onServer}`}>
                   <Pick
+                    serverId={unit.uid}
                     part={part}
                     onServer={files.onServer}
                     source={files[part]}
@@ -82,6 +88,7 @@ function Where({ onServer, onChange }: { onServer: boolean; onChange: (onServer:
 }
 
 interface PickProps {
+  serverId: string;
   part: Part;
   onServer: boolean;
   source: Source | undefined;
@@ -93,21 +100,30 @@ function Pick(props: PickProps) {
   return props.onServer ? <PickPath {...props} /> : <PickFile {...props} />;
 }
 
-function PickPath({ part, source, onPick }: PickProps) {
+function PickPath({ serverId, part, source, onPick }: PickProps) {
   const t = useT();
+  const path = source?.text ?? "";
   return (
     <>
       <label>{t(`web.${part}Path`)}</label>
       <div className="gb-in">
         <input
+          key={path}
           type="text"
           aria-label={t(`web.${part}Path`)}
           placeholder={part === "privateKey" ? "D:\\Certs\\privkey.pem" : "D:\\Certs\\fullchain.pem"}
           defaultValue={source?.text}
           onBlur={(e) => {
             const text = e.target.value.trim();
-            if (text !== (source?.text ?? "")) onPick(text ? { name: text, text } : undefined);
+            if (text !== path) onPick(text ? { name: text, text } : undefined);
           }}
+        />
+        <BrowseButton
+          mode="file"
+          source={{ serverId }}
+          start={path}
+          type={TYPES[part]}
+          onPick={(picked) => onPick({ name: picked, text: picked })}
         />
       </div>
     </>

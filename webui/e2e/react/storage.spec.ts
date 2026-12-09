@@ -29,7 +29,16 @@ async function apply(page: Page, n: number) {
 
 test("хранилище: глубина уходит на сервер через план", async ({ page, openApp, stand }) => {
   await openApp(`#node=${ARCHIVE}&tab=arch`);
-  await page.getByLabel("Глубина", { exact: false }).first().fill("45");
+  const days = page.getByLabel("Глубина", { exact: false }).first();
+  const was = await days.inputValue();
+  // Пустое поле и −3 — не «без ограничения»
+  for (const value of ["", "-3"]) {
+    await days.fill(value);
+    await days.press("Enter");
+    await expect(days).toHaveValue(was);
+  }
+  await days.fill("45");
+  await page.getByLabel("Глубина", { exact: false }).first().press("Enter");
   await apply(page, 1);
   await expect.poll(async () => (await read(stand.url, ARCHIVE)).properties["retentionDays"]).toBe(45);
 });
@@ -136,8 +145,33 @@ test("удаление хранилища: по умолчанию файлы з
   await ask.getByRole("textbox").fill("1");
   await ask.getByRole("button", { name: "Удалить", exact: true }).click();
   await page.clock.runFor(9_000); // ещё секунда идёт сама: уведомление видно 2 с
-  await expect(page.getByText("Консоль удалила файлы записей.")).toBeVisible();
+  await expect(page.getByText("Хранилище удалено. Консоль удалила и файлы записей.")).toBeVisible();
   expect((await fetch(`${stand.url}/units/${NETWORK}`)).status).toBe(404);
+});
+
+test("удаление тома: назад к томам хранилища, «Том удалён», шаг плана помечает строку дерева", async ({
+  page,
+  openApp,
+  stand,
+}) => {
+  await page.clock.install();
+  await openApp(`#node=${ARCHIVE}&tab=arch`);
+  // Новый том в плане — строка хранилища в дереве «не применено», как в старой
+  await page.getByRole("button", { name: "Том", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Добавить в план" }).click();
+  await expect(page.getByRole("treeitem", { name: /Хранилище — Офис/, selected: true })).toContainText("не применено");
+  await page.getByRole("button", { name: "Сбросить" }).click();
+  await openApp(`#node=${VOLUME}`);
+  await expect(page.getByRole("combobox", { name: "Диск" })).toContainText("— уже том этого хранилища");
+  await page.getByRole("button", { name: "Удалить том" }).click();
+  const ask = page.getByRole("dialog").or(page.getByRole("alertdialog"));
+  await ask.getByRole("textbox").fill("1");
+  await ask.getByRole("button", { name: "Удалить", exact: true }).click();
+  await page.clock.runFor(9_000);
+  await expect(page.getByText("Том удалён. Консоль оставила файлы записей.")).toBeVisible();
+  await expect(page.getByText("Параметры хранилища")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Имя" })).toHaveValue("Хранилище — Офис");
+  expect((await fetch(`${stand.url}/units/${VOLUME}`)).status).toBe(404);
 });
 
 test("том на NAS: сервер ищет записи, когда пароль введён до конца", async ({ page, openApp }) => {
@@ -167,4 +201,24 @@ test("камеры сервера: отбор по производителю и
   expect((await saved).suggestedFilename()).toContain("_devices.csv");
   await page.getByRole("button", { name: "Сбросить фильтр" }).click();
   await expect(rows).toHaveCount(10);
+});
+
+test("том: меньший объём — план, потом вопрос", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${VOLUME}`);
+  const before = (await read(stand.url, VOLUME)).properties["sizeBytes"] as number;
+  const size = page.locator("main").getByRole("spinbutton", { name: /Объём|Размер/ });
+  await size.fill("1");
+  await size.press("Enter");
+  await apply(page, 1);
+  await page.getByRole("dialog").getByRole("button", { name: "Уменьшить" }).click();
+  await expect.poll(async () => (await read(stand.url, VOLUME)).properties["sizeBytes"]).toBeLessThan(before);
+});
+test("встроенное хранилище: окно нового правила; отмена возвращает", async ({ page, openApp }) => {
+  await openApp(`#node=${EDGE}&tab=rep`);
+  await page.getByRole("button", { name: /Заполнять пропуски/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Новое правило" });
+  await expect(dialog.getByRole("radio", { name: /Связь вернулась/ })).toBeChecked();
+  await dialog.getByRole("button", { name: "Отмена" }).click();
+  await expect(page.getByRole("button", { name: /Заполнять пропуски/ })).toBeVisible();
+  await expect(page.locator(".dc-dock")).toHaveCount(0);
 });

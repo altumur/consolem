@@ -78,6 +78,24 @@ test("диапазон адресов; план переживает закры�
   expect(made.map((u) => u.properties["identifier"]).toSorted()).toEqual(["9001", "9002", "9003"]);
 });
 
+test("занятый ID — сразу под полем; в плане поле красное, причина — над строкой", async ({ page, openApp }) => {
+  await openApp(`#node=${DOMAIN}&tab=gen`);
+  await openWizard(page, "По адресу");
+  await byAddress(page, "10.79.0.1");
+  const id = wizard(page).getByLabel("ID", { exact: true });
+  await id.fill("1");
+  await expect(wizard(page).getByText("ID «1» уже используется. Ввести другой ID или очистить поле")).toBeVisible();
+  await expect(id).toHaveClass(/dev-id-bad/);
+  await id.fill("");
+  await wizard(page).getByRole("button", { name: "В план", exact: true }).click();
+  await page.getByRole("button", { name: "Далее" }).click();
+  await page.getByText("10.79.0.1").first().click();
+  await page.getByLabel(/^ID/).last().fill("1");
+  // Как в старой: в заголовке строки и над полями, под полем — нет
+  await expect(page.getByText("ID «1» уже используется", { exact: true })).toHaveCount(2);
+  await expect(page.getByLabel(/^ID/).last()).toHaveClass(/dev-id-bad/);
+});
+
 test("отказ сервера остаётся в плане с причиной", async ({ page, openApp, stand }) => {
   await openApp(`#node=${DOMAIN}&tab=gen`);
   await openWizard(page, "По адресу");
@@ -215,11 +233,12 @@ test("под стрелкой сервера — служба", async ({ page, o
   await openApp(`#node=${SERVER}&tab=gen`);
   await page.getByRole("button", { name: "Добавить другое" }).click();
   await page.getByRole("menuitem", { name: "Службу…" }).click();
-  const box = page.getByRole("dialog");
-  // Email-оповещатель — корневой объект: сервер у него в свойстве
-  await box.getByLabel("Вид").selectOption("email");
+  // Мастер, как в старой: вид карточкой, затем имя. Email-оповещатель — корневой объект: сервер у него в свойстве
+  const box = page.getByRole("dialog", { name: "Добавить службу" });
+  await box.getByRole("button", { name: /^Email-оповещатель/ }).click();
+  await box.getByRole("button", { name: "Далее" }).click();
   await box.getByLabel("Имя", { exact: true }).fill("Почта охраны");
-  await box.getByRole("button", { name: "Создать" }).click();
+  await box.getByRole("button", { name: "Добавить", exact: true }).click();
   await expect(box).toHaveCount(0);
   await expect
     .poll(async () => (await units(stand.url, "kind=email")).find((u) => u.name === "Почта охраны")?.properties)

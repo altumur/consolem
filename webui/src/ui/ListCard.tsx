@@ -75,7 +75,7 @@ export function ListCard<T>({
                 ))}
                 {!found.length && <p className="sub">{t("common.nothing")}</p>}
               </div>
-              <Pager {...pages} noun={noun?.(found.length)} />
+              <Pager {...pages} emptied={items.length > pages.size} noun={noun?.(found.length)} />
             </>
           )}
         </div>

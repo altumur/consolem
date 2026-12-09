@@ -6,7 +6,7 @@ import { useT } from "../../../core/i18n/I18n";
 import { Button } from "../../../ui/Button";
 import { WizardWindow } from "../../../ui/WizardWindow";
 import { DetachConfirm } from "./Confirms";
-import { dropWizard, editWizard, type KeyDraft } from "./draft";
+import { dropWizard, editWizard, landOn, type KeyDraft } from "./draft";
 import { cardOf, patchOf } from "./model";
 import { activate, isReady, type Source } from "./source";
 import { StepDomains } from "./StepDomains";
@@ -30,7 +30,6 @@ interface Props {
 /** Ключ → домены → лимиты → проверка. Новый ключ сервер активирует на первом шаге: только тогда известно, что в нём. */
 export function Wizard({ draft, keys, domains, words, onCancel, onClose }: Props) {
   const t = useT();
-  const errorText = useErrorText();
   const choice = useDomainChoice();
   const { write, refresh } = useKeyChanges();
   const { keyId, version, isNew, step, source, chosen, limits } = draft;
@@ -46,6 +45,8 @@ export function Wizard({ draft, keys, domains, words, onCancel, onClose }: Props
       editWizard({ keyId: next.id, version: next.version, isNew: true, step: 1, chosen: [...chosen, ...mark] });
     },
   });
+  const addError = useErrorText(adding.error);
+  const writeError = useErrorText(write.error);
 
   const features = key ? cardOf(key, domains).features.filter((f) => f.total !== 0) : [];
   const bad = chosen.length > 1 && features.some((f) => chosen.some((id) => limits[f.code]?.[id] === ""));
@@ -71,6 +72,7 @@ export function Wizard({ draft, keys, domains, words, onCancel, onClose }: Props
         onSuccess: () => {
           if (choice !== null && !chosen.includes(choice)) chooseDomain(null);
           dropWizard();
+          landOn(key.id);
         },
       },
     );
@@ -122,7 +124,7 @@ export function Wizard({ draft, keys, domains, words, onCancel, onClose }: Props
                 domains={domains}
                 words={words}
                 busy={busy}
-                error={adding.error ? errorText(adding.error) : ""}
+                error={addError}
                 source={source}
                 onChange={(values: Partial<Source>) => {
                   adding.reset();
@@ -135,7 +137,7 @@ export function Wizard({ draft, keys, domains, words, onCancel, onClose }: Props
             {step === 3 && key && <StepReview {...props} licenseKey={key} removed={removed} onStep={setStep} />}
             {step > 0 && write.error && (
               <p className="lw-err" role="alert">
-                {errorText(write.error)}
+                {writeError}
               </p>
             )}
           </div>

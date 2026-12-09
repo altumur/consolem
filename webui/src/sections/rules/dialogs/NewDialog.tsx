@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 import { useT } from "../../../core/i18n/I18n";
 import { referenceQuery } from "../../../core/kinds/queries";
+import { unitQuery } from "../../../core/units/queries";
 import { nav, useNav } from "../../../core/nav/nav";
 import { Button } from "../../../ui/Button";
 import { Confirm } from "../../../ui/Confirm";
@@ -14,35 +15,58 @@ import { Option } from "./Options";
 const FIND_FROM = 8;
 const STEPS = ["start", "template"] as const;
 
-function useNewRule() {
+export function useNewRule() {
   const { data: reference } = useQuery(referenceQuery);
   const draft = useView((s) => s.newRule);
   const starts = (["event", "schedule", "manual"] as const).filter((s) => reference?.ruleStarts.includes(s));
   const first = starts[0] ?? "event";
-  const now: NewRule = { step: "start", start: first, template: "", q: "", ...draft };
-  return { starts, now, started: now.step !== "start" || now.template !== "" || now.start !== first };
+  const now: NewRule = { step: "start", start: first, template: "", q: "", seed: null, ...draft };
+  // С объектом из карточки начато сразу
+  const started = now.seed !== null || now.step !== "start" || now.template !== "" || now.start !== first;
+  return { starts, now, started };
 }
 
 const hide = () => view.setState({ dialog: null, newHidden: true });
 const stop = () => view.setState({ newRule: {}, dialog: null });
+/** Отменили: туда, откуда пришли за правилом. */
+function cancel() {
+  const { newRule, dialog } = view.getState();
+  stop();
+  if (newRule.seed?.back && dialog?.type === "new") nav.getState().go(newRule.seed.back, { link: true });
+}
 
 /** «Новое правило»: как запускается, потом — с нуля или по шаблону. Закрытое окно помнит выбранное. */
 function NewDialog({ onCancel }: { onCancel: () => void }) {
   const t = useT();
   const { open } = usePage();
-  const { starts, now } = useNewRule();
-  const { step, start, template, q } = now;
+  const { starts, now, started } = useNewRule();
+  const { step, start, template, q, seed } = now;
   const all = useTemplates().filter((x) => x.start === start);
   const has = (x: { name: string; sub: string }) => `${x.name} ${x.sub}`.toLowerCase().includes(q.trim().toLowerCase());
   const shown = all.filter(has);
+  const { data: object } = useQuery({
+    ...unitQuery(seed?.unit ?? ""),
+    enabled: !!seed?.unit && !seed.unit.includes(","),
+  });
+  // Событие — только правилу по событию; действие с реле — любому
+  const fits = seed !== null && (start === seed.start || seed.from === "output");
   const create = () => {
     hide();
     askDraft(() => {
       stop();
       view.setState((s) => ({ newRun: s.newRun + 1 }));
-      open({ type: "new", start, from: template });
+      const unit = seed && (template || fits) ? seed.unit : undefined;
+      open({ type: "new", start, from: template || (unit ? seed?.from : "") || "", ...(unit && { unit }) });
     });
   };
+  // Действие реле называет и выход, как строка действия в правиле
+  const channel = object?.properties["channel"];
+  const seedName = [
+    object?.name ?? "",
+    seed?.from === "output" && typeof channel === "number" && t("rules.rest.output", { n: channel }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const templateName = all.find((x) => x.id === template)?.name ?? t("rules.new.blank");
   const isLast = step === "template";
   return (
@@ -54,7 +78,7 @@ function NewDialog({ onCancel }: { onCancel: () => void }) {
       note=""
       className="wz-m wz-rule"
       closeLabel={t("rules.new.close")}
-      onClose={hide}
+      onClose={started ? hide : onCancel}
       foot={
         <>
           <Button onClick={onCancel}>{t("common.cancel")}</Button>
@@ -71,6 +95,9 @@ function NewDialog({ onCancel }: { onCancel: () => void }) {
     >
       <section className="cp-col">
         <div className="cp-scroll wz-scroll">
+          {seed?.note && (
+            <div className="nt">{t(fits || template ? seed.note : "rules.seed.noEvent", { name: seedName })}</div>
+          )}
           {isLast ? (
             <>
               {all.length >= FIND_FROM && (
@@ -138,7 +165,8 @@ export function NewRuleWizard() {
   const { now, started } = useNewRule();
   const go = useNav((s) => s.go);
   const [dropping, setDropping] = useState(false);
-  const drop = () => (started ? setDropping(true) : stop());
+  // С хранилища выбран только шаблон: та же кнопка вернёт его, спрашивать не о чем
+  const drop = () => (started && !(open && now.seed?.back) ? setDropping(true) : cancel());
   return (
     <>
       {open ? (
@@ -158,6 +186,8 @@ export function NewRuleWizard() {
             onFlashed={() => view.setState({ newHidden: false })}
             onResume={() => {
               if (nav.getState().place.app !== "rules") go(lastPlace());
+              // Свёрнутое возврата не знает
+              if (now.seed) editNewRule({ seed: { ...now.seed, back: undefined } });
               openDialog({ type: "new" });
             }}
             onDrop={drop}
@@ -171,7 +201,7 @@ export function NewRuleWizard() {
           cancel={t("access.wz.stay")}
           onConfirm={() => {
             setDropping(false);
-            stop();
+            cancel();
           }}
           onClose={() => setDropping(false)}
         >

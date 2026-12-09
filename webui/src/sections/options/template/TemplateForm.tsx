@@ -109,6 +109,9 @@ export interface FieldProps {
   readOnly: boolean;
   label: string;
 }
+const STYLES = ["regular", "bold", "italic", "boldItalic"] as const;
+const isStyle = (v: string): v is (typeof STYLES)[number] => (STYLES as readonly string[]).includes(v);
+
 function Choice({
   editing,
   readOnly,
@@ -136,7 +139,7 @@ function Choice({
         {!known.includes(value) && <option value={value}>{value || t("tpl.noFont")}</option>}
         {known.map((v) => (
           <option key={v} value={v}>
-            {text(schema?.["x-enum-labels"]?.[v]) || v}
+            {isStyle(v) ? t(`tpl.style.${v}`) : text(schema?.["x-enum-labels"]?.[v]) || v}
           </option>
         ))}
       </select>

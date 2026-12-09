@@ -4,7 +4,6 @@ import { useSystem } from "../../../core/kinds/SystemProvider";
 import { containsOf } from "../../../form/rules/contains";
 import { eventOf, isPlainEvent, newTrigger } from "../catalog";
 import { eventFields, isNumber, putField, type EventField } from "../eventFields";
-import { isEmptyTarget } from "../model";
 import type { RuleWords } from "../words";
 import { EntryField } from "./EntryField";
 import { NumberField, TextField } from "./EventField";
@@ -36,10 +35,6 @@ export function TriggerFields({ label, trigger, words, fromEvent = false, onChan
   );
   const list = match["listId"];
   const set = (name: string, value: unknown) => onChange({ ...trigger, match: putField(option, match, name, value) });
-  // Область подходит любому событию, отдельное устройство — только своему
-  const keeps = (kinds: readonly string[]) =>
-    !isEmptyTarget(trigger.target) &&
-    trigger.target?.include.every((i) => i.area !== undefined || kinds.includes(words.units.get(i.uid)?.kind ?? ""));
   const fieldView = (field: EventField) => {
     const { name, type } = field;
     const props = { field, match, words, onChange: (v: unknown) => set(name, v) };
@@ -63,7 +58,9 @@ export function TriggerFields({ label, trigger, words, fromEvent = false, onChan
           value={option?.key ?? ""}
           unknown={trigger.event}
           words={words}
-          onPick={(o) => onChange({ ...newTrigger(o), target: keeps(o.kinds) ? trigger.target : null })}
+          onPick={(o) =>
+            onChange({ ...newTrigger(o), target: words.suits(trigger.target, o.kinds) ? trigger.target : null })
+          }
         />
       </div>
       <TargetButton

@@ -25,10 +25,12 @@ const TONE = {
 interface Props {
   card: KeyCard;
   words: Words;
+  /** Номер прихода к ключу по ссылке: сменился — шапка моргает; 0 — не приходили */
+  flash: number;
   onEdit: () => void;
   ref: Ref<HTMLDivElement>;
 }
-export function KeyCardView({ card, words, onEdit, ref }: Props) {
+export function KeyCardView({ card, words, flash, onEdit, ref }: Props) {
   const t = useT();
   const { can } = useSystem();
   const all = useDomains().data ?? [];
@@ -51,7 +53,7 @@ export function KeyCardView({ card, words, onEdit, ref }: Props) {
   };
   return (
     <div className={`card lic-card lic-${state}`} ref={ref} role="group" aria-label={words.name(card)}>
-      <div className="ch lic-hd">
+      <div key={flash} className={flash ? "ch lic-hd acc-flash" : "ch lic-hd"}>
         <span className="lic-dn">{words.name(card)}</span>
         {key?.edition === "free" && <span className="lic-st lic-st-mu lic-ed">{t("lic.free")}</span>}
         {shared && <span className="lic-st lic-st-mu">{t("lic.shared", { n: domains.length })}</span>}
@@ -227,7 +229,7 @@ function Domains({
               type="button"
               className="lk"
               onClick={() => {
-                go({ app: "hw", node: domain.uid, tab: "lic" }, { link: true });
+                go({ app: "hw", node: domain.uid, tab: "lic" }, { link: true, domain: domain.uid });
               }}
             >
               {domain.name}

@@ -51,6 +51,9 @@ const DEFAULTS: Partial<Record<keyof RuleContent, unknown>> = {
   labels: [],
 };
 
+/** Правило изменили: поле, которого нет, — то же, что его умолчание. */
+export const differs = (a: RuleContent, b: RuleContent) => !same({ ...DEFAULTS, ...a }, { ...DEFAULTS, ...b });
+
 /** Чем одно содержимое правила отличается от другого: строки плана и истории. */
 export function changesOf(was: RuleContent, now: RuleContent, show: Show): Change[] {
   const value = (c: RuleContent, field: keyof RuleContent) =>

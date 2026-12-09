@@ -7,6 +7,7 @@ import { useNav } from "../../core/nav/nav";
 import { childrenQuery } from "../../core/units/queries";
 import { Chevron } from "../../ui/Chevron";
 import { Icon } from "../../ui/Icon";
+import { MarkBox } from "../contents/MarkBox";
 import { MarkBanner } from "../MarkBanner";
 import { useMark, useSelection } from "../selection";
 import type { DetectorRow, DetectorState, ZoneWord } from "./rows";
@@ -56,13 +57,12 @@ export function DetectorTable({ rows, byKind }: { rows: readonly TableRow[]; byK
     zone: zoneText,
     state: stateText,
   };
-  const compare = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
+  const compare = (a: string, b: string) => a.localeCompare(b, "ru", { numeric: true });
   const of = value[sort.by];
   const sorted = rows.toSorted(
     (a, b) => compare(of(a), of(b)) * (sort.back ? -1 : 1) || compare(a.unit.name, b.unit.name),
   );
   const ids = sorted.map((r) => r.unit.uid);
-  const full = ids.length > 0 && ids.every((id) => marked.has(id));
   const open = (node: string, tab = "gen") => go({ ...place, app: "hw", node, tab }, { link: true });
   const flip = (uid: string) =>
     setOpened((was) => {
@@ -78,14 +78,7 @@ export function DetectorTable({ rows, byKind }: { rows: readonly TableRow[]; byK
           <thead>
             <tr className="gtbl-h">
               <th className="dl-c-chk lan-chk">
-                <input
-                  type="checkbox"
-                  className="ts-chk"
-                  title={t("tree.allOnPage")}
-                  aria-label={t("tree.markPage")}
-                  checked={full}
-                  onChange={() => mark(ids, !full)}
-                />
+                <MarkBox ids={ids} title={t("tree.allOnPage")} label={t("tree.markPage")} />
               </th>
               {columns.map((by) => {
                 const on = sort.by === by;

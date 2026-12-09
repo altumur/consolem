@@ -1,33 +1,37 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useT } from "../core/i18n/I18n";
 import { useProblemText } from "../core/i18n/useProblemText";
 import { Icon } from "../ui/Icon";
 import { useFreeKeys } from "../ui/useFreeKeys";
 import { setPicked, useTreeFilter, type Picked } from "./filter";
-import { setFoundCount } from "./foundCount";
+import { setFoundCount, setInTree } from "./foundCount";
 import type { NodeRow } from "./rows";
 import type { useFound } from "./useFound";
 
 type Found = NonNullable<ReturnType<typeof useFound>>;
 interface Props {
   found: Found;
-  current: string | null;
+  slice: string;
   onStep: (row: NodeRow) => void;
   onShow: (row: NodeRow) => void;
 }
 /** Сколько найдено и шаг по найденному: F3, Shift+F3. */
-export function FoundBar({ found: { rows, hits, found }, current, onStep, onShow }: Props) {
+export function FoundBar({ found: { rows, hits, found }, slice, onStep, onShow }: Props) {
   const t = useT();
   const list = rows.filter((r, i) => hits.has(r.node.id) && rows.findIndex((x) => x.node.id === r.node.id) === i);
-  const at = list.findIndex((r) => r.node.id === current);
+  // Счёт идёт с первого шага по этому отбору, а не с открытого объекта
+  const key = useTreeFilter((s) => JSON.stringify([s.q, s.status, slice]));
+  const [stepped, setStepped] = useState({ key: "", id: "" });
+  const at = stepped.key === key ? list.findIndex((r) => r.node.id === stepped.id) : -1;
   const step = useCallback(
     (by: 1 | -1) => {
       const next = list[at < 0 ? (by > 0 ? 0 : list.length - 1) : (at + by + list.length) % list.length];
       if (!next) return;
+      setStepped({ key, id: next.node.id });
       onStep(next);
       onShow(next);
     },
-    [list, at, onStep, onShow],
+    [list, at, key, onStep, onShow],
   );
   useFreeKeys((e) => {
     if (e.key !== "F3" || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -43,9 +47,16 @@ export function FoundBar({ found: { rows, hits, found }, current, onStep, onShow
       setFoundCount(0);
     };
   }, [n]);
+  const whole = found.isSuccess && !found.isPlaceholderData && !found.hasNextPage;
+  useEffect(() => {
+    setInTree(whole ? new Set([...hits.keys(), ...rows.map((r) => r.node.id)]) : null);
+    return () => {
+      setInTree(null);
+    };
+  }, [whole, hits, rows]);
   const text = picked
     ? t("tree.picked", { n })
-    : found.isPending
+    : found.isPending || found.isPlaceholderData
       ? t("tree.found.busy")
       : found.hasNextPage
         ? t("tree.found.more", { n })
@@ -76,7 +87,9 @@ export function FoundBar({ found: { rows, hits, found }, current, onStep, onShow
             {q ? (
               <>
                 <span className="filt-hint-t">
-                  {at >= 0 ? t("tree.found.at", { i: at + 1, n: list.length }) : text}
+                  {at >= 0 && !found.isPlaceholderData
+                    ? t(found.hasNextPage ? "tree.found.atMore" : "tree.found.at", { i: at + 1, n: list.length })
+                    : text}
                 </span>
                 <span className="filt-steps">
                   {button(-1)}

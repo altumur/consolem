@@ -113,7 +113,7 @@ function nameOf(world: World, d: Device, template: NameTemplate): string {
 }
 
 function typed({ system }: World, d: Device, bulk: Bulk): Device {
-  let next = bulk.vendor ? withVendor(system, d, bulk.vendor) : d;
+  let next = bulk.vendor ? withVendor(system, d, bulk.vendor, d.model) : d;
   if (bulk.model) next = withModel(system, next, bulk.model);
   const camera = isCamera(system, d.kind);
   const keys = ["login", "password", ...(camera ? (["lat", "lon", "azimuth"] as const) : [])] as const;

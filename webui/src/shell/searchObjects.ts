@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { listUnits } from "../core/api/gen/contract";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import { useFavorites } from "../core/favorites";
 import { useT } from "../core/i18n/I18n";
@@ -7,8 +6,11 @@ import { useText } from "../core/i18n/useText";
 import { isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
-import { unitsByIds, unitsQuery } from "../core/units/lists";
-import { searchKinds, setPicked, setStatus, useTreeFilter } from "../tree/filter";
+import { findUnits, unitsByIds, unitsQuery } from "../core/units/lists";
+import { unitNode } from "../core/units/queries";
+import { searchKinds, setPicked, setStatus, statusKinds, useTreeFilter } from "../tree/filter";
+import { hasStatus } from "../tree/nodeStatus";
+import { useFoundPlaces } from "../tree/useFound";
 import { useTreeView } from "../tree/useTree";
 import { kindIcon } from "../ui/kindIcon";
 import { matches } from "../ui/pages";
@@ -17,6 +19,7 @@ import { usePlaceOf } from "./usePlaceOf";
 import type { Target } from "./useSearchTargets";
 
 const FOUND = 20;
+const HIDDEN = 100;
 const RECENT = 6;
 const NOT_IN_FOLDERS = ["vms.server/1", "vms.archive/1", "vms.volume/1"];
 const LAST = ["core.folder/1", "vms.archive/1", "vms.volume/1"];
@@ -41,6 +44,7 @@ export function useObjectTargets(q: string, open: boolean): { recent: Target[]; 
   const steps = useNav((s) => s.steps);
   const go = useNav((s) => s.go);
   const favorites = useFavorites();
+  const status = useTreeFilter((s) => s.status);
   const narrowed = useTreeFilter((s) => s.status !== null || s.picked !== null);
 
   const hardware = useNav((s) => s.place.app === "hw");
@@ -48,12 +52,18 @@ export function useObjectTargets(q: string, open: boolean): { recent: Target[]; 
   const inTree = (hardware ? searchKinds(kinds, slice) : []).filter(
     (k) => group !== "folder" || !NOT_IN_FOLDERS.some((p) => isOf(system, k, p)),
   );
-  const elsewhere = searchKinds(kinds, "all").filter((k) => !inTree.includes(k));
+  // Отбор по состоянию прячет строки дерева: их найдёт только этот список
+  const seen = status ? statusKinds(kinds, slice).filter((k) => inTree.includes(k)) : inTree;
+  const elsewhere = searchKinds(kinds, "any").filter((k) => status !== null || !seen.includes(k));
+  const inSight = (u: Unit) =>
+    status !== null &&
+    seen.includes(u.kind) &&
+    hasStatus({ ...unitNode(u), implements: kinds.get(u.kind)?.implements ?? [] }, status);
   const found = useQuery({
-    queryKey: ["units", "elsewhere", hardware && slice, group, q],
+    queryKey: ["units", "elsewhere", hardware && slice, group, q, status],
     enabled: open && q.length > 1 && elsewhere.length > 0,
     staleTime: 0,
-    queryFn: async () => (await listUnits({ q, kind: elsewhere.join(","), limit: FOUND })).items,
+    queryFn: ({ signal }) => findUnits({ q, kind: elsewhere.join(",") }, status ? HIDDEN : FOUND, signal),
   }).data;
   // Сервер ищет папку по имени, а человек — и по пути
   const folders = useQuery({
@@ -69,7 +79,14 @@ export function useObjectTargets(q: string, open: boolean): { recent: Target[]; 
     queryFn: () => unitsByIds(ids, limits.idsMax),
   }).data;
 
-  const units = (q ? found && [...found, ...byPath(q, folders ?? [], found)] : recent) ?? [];
+  const inRows = useFoundPlaces(slice);
+  const units =
+    (q
+      ? found &&
+        [...found.filter((u) => !inSight(u)), ...byPath(q, folders ?? [], found)].filter(
+          (u) => !hardware || !inRows.includes(u.uid),
+        )
+      : recent) ?? [];
   const placeOf = usePlaceOf(units);
   const markOf = (u: Unit) =>
     isOf(system, u.kind, "vms.archive/1")

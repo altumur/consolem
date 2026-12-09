@@ -4,6 +4,7 @@ import type { Rule, Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
+import { askNewRule } from "../../core/nav/newRule";
 import { pagePlace } from "../../core/nav/rulesPage";
 import { rulesQuery } from "../../core/rules";
 import { AddToRule } from "../../form/rules/AddToRule";
@@ -54,8 +55,7 @@ export function RulesTab({ unit, camera, list }: Props) {
     camera ?? unit,
     list.map(({ rule }) => rule),
   );
-  const create = () =>
-    go(pagePlace({ type: "new", start: "event", from: "motion", unit: (camera ?? unit).uid }), { link: true });
+  const create = () => askNewRule({ start: "event", from: "motion", unit: (camera ?? unit).uid });
   return (
     <section className="dw-sec dw-rules">
       <Card title={t("cam.rules", { n: list.length })}>

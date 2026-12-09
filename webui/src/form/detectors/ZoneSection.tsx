@@ -1,5 +1,6 @@
 import { useT } from "../../core/i18n/I18n";
 import { Button } from "../../ui/Button";
+import { toast } from "../../ui/toasts";
 import type { Settings } from "./family";
 import { DrawButton, ShapeRows } from "./ShapeRows";
 import { Help, Section } from "./rows";
@@ -71,7 +72,14 @@ function VisitorSection({ settings, frame, shapes }: Props) {
             .map((n) => (
               <DrawButton key={n} frame={frame} what={`visit:${n}`} label={t("det.visit.draw", { n })} />
             ))}
-          <Button small disabled={!both} onClick={() => swapAreas(settings)}>
+          <Button
+            small
+            disabled={!both}
+            onClick={() => {
+              swapAreas(settings);
+              toast(t("det.visit.swapped"));
+            }}
+          >
             {t("det.visit.swap")}
           </Button>
         </div>

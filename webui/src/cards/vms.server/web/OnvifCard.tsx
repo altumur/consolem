@@ -19,10 +19,11 @@ export function OnvifCard({ unit }: { unit: Unit }) {
   const t = useT();
   const { onvifEnabled: on, onvifPort: port } = useWebText(unit).web;
   const { ip, driversPackVersion: drivers } = unit.properties;
-  const badge =
-    port === undefined
-      ? t("web.noPort")
-      : t("web.onvifBadge", { port: String(port), state: on === undefined ? "unknown" : on ? "on" : "off" });
+  // Порт вне 1–65535 — «нет порта» и без адреса, как в старой
+  const portOk = typeof port === "number" && Number.isInteger(port) && port >= 1 && port <= 65535;
+  const badge = !portOk
+    ? t("web.noPort")
+    : t("web.onvifBadge", { port: String(port), state: on === undefined ? "unknown" : on ? "on" : "off" });
   const enough = typeof drivers === "string" && compareVersions(drivers, DRIVERS_FROM) >= 0;
   return (
     <WebCard title={t("web.onvif")} badge={badge} off={on === false}>
@@ -33,7 +34,7 @@ export function OnvifCard({ unit }: { unit: Unit }) {
         </div>
         {on === false && <p className="sub web-hint">{t("web.onvifLater")}</p>}
         <div className="web-addr">
-          {on !== false && port !== undefined && typeof ip === "string" && (
+          {on !== false && portOk && typeof ip === "string" && (
             <>
               <span className="web-addr-l">{t("web.onvifAddress")}</span> <CopyChip value={`${ip}:${port}`} />
             </>

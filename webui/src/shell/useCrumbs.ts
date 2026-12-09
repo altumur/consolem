@@ -2,10 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { getTreePaths } from "../core/api/gen/contract";
 import { useStore } from "zustand";
 import type { Unit } from "../core/api/gen/contract.schemas";
+import { shown } from "../core/draft/draft";
+import { useDrafts } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
 import { isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import type { System } from "../core/kinds/system";
+import { gpuId } from "../core/units/group";
 import { unitQuery } from "../core/units/queries";
 import { SERVICES } from "../tree/handKinds";
 import { treeState } from "../tree/treeState";
@@ -22,20 +25,29 @@ interface Step {
   name: string;
 }
 
-/** Путь в раскладке. Цепочек несколько — та, по которой объект открыли в дереве, иначе самая короткая. */
-function useChain(uid: string, layout: string, on: boolean): Step[] {
-  const { layouts, can } = useSystem();
+/** Путь в раскладке. Цепочек несколько — та, по которой объект открыли в дереве, иначе самая короткая.
+ *  inside — папки объекта с черновиком: из папки, откуда его убрали, путь не идёт, как в старой. */
+function useChain(uid: string, layout: string, on: boolean, inside?: readonly string[]): Step[] {
+  const system = useSystem();
+  const { layouts, can } = system;
   const known = layouts.some((l) => l.id === layout);
   const picked = useStore(treeState, (s) => s.picked);
-  const chains =
+  const read =
     useQuery({
       queryKey: ["path", layout, uid],
       enabled: on && known && can("getTreePaths"),
       staleTime: 60_000,
       queryFn: () => getTreePaths({ layout, ids: uid }),
     }).data?.items[0]?.chains ?? [];
+  const chains = inside ? read.filter((c) => !outOf(system, c, inside)) : read;
   const own = picked === null ? undefined : chains.find((c) => picked.endsWith(c.map((s) => s.id).join("/")));
   return own ?? chains.reduce<Step[] | null>((a, b) => (a && a.length <= b.length ? a : b), null) ?? [];
+}
+
+/** Цепочка идёт через папку, которой у объекта уже нет: она стоит прямо перед ним. */
+function outOf(system: System, chain: readonly Step[], inside: readonly string[]): boolean {
+  const holder = chain.at(-2);
+  return !!holder && isOf(system, holder.kind, "core.folder/1") && !inside.includes(holder.id);
 }
 
 const uidOf = (value: unknown) => (typeof value === "string" ? value : "");
@@ -49,7 +61,9 @@ export function useCrumbs(unit: Unit): Crumb[] {
   const detector = is("vms.detector/1");
   const service = SERVICES.has(unit.kind);
   const archiveId = camera ? uidOf(unit.properties["archiveId"]) : "";
-  const folders = useChain(unit.uid, system.layouts[0]?.id ?? "", true);
+  const draft = useDrafts((s) => s.drafts[unit.uid]);
+  const inside = draft ? (shown(unit, draft, ["folders"]) as string[] | undefined) : undefined;
+  const folders = useChain(unit.uid, system.layouts[0]?.id ?? "", true, inside);
   const servers = useChain(unit.uid, "servers", camera || detector || service);
   const archive = useQuery({ ...unitQuery(archiveId), enabled: archiveId !== "" }).data;
   const server = servers.find((s) => isOf(system, s.kind, "vms.server/1"));
@@ -59,12 +73,15 @@ export function useCrumbs(unit: Unit): Crumb[] {
   if (!domain || domain.id === unit.uid) return [];
   const norec = { id: domain.id, name: t("tree.group.norec"), tab: "cams" };
   if ((detector || service) && server)
-    return [domain, server, ...(gpu ? [gpu] : []), ...(detector ? servers.slice(-2, -1) : [])];
+    return [domain, server, ...(gpu ? [gpu] : []), ...(detector ? servers.slice(-2, -1).map(toDetectors) : [])];
   const inner = [...noFolder(system, folders, t("tree.group.nofolder")), ...folders.slice(1, -1)];
   if (!camera) return [domain, ...inner];
   const record = archive && server ? [server, { id: archive.uid, name: archive.name }] : [norec];
   return [domain, ...record, ...inner];
 }
+
+/** Камера детектора: открывается на своих детекторах. */
+const toDetectors = ({ id, name }: Step): Crumb => ({ id, name, tab: "det" });
 
 /** «Без папки»: объект верхнего уровня, который лежит не в папке и не на сервере. */
 function noFolder(system: System, [domain, top]: Step[], name: string): Crumb[] {
@@ -76,5 +93,5 @@ function noFolder(system: System, [domain, top]: Step[], name: string): Crumb[] 
 function useGpu(serverId: string | undefined): Crumb | null {
   const server = useQuery({ ...unitQuery(serverId ?? ""), enabled: serverId !== undefined }).data;
   const gpu = server?.status?.observed?.["gpu"] as { model?: string } | null | undefined;
-  return server && gpu?.model ? { id: server.uid, name: gpu.model } : null;
+  return server && gpu?.model ? { id: gpuId(server.uid), name: gpu.model } : null;
 }

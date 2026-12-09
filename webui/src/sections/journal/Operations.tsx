@@ -188,6 +188,10 @@ function useRun(start: (id: string) => Promise<Operation>, done: "log.returned" 
     onError: (e) => {
       toast(problem(e));
     },
-    onSettled: () => client.invalidateQueries({ queryKey: KEY }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: KEY });
+      // Откат мог вернуть прежнее имя
+      void client.invalidateQueries({ queryKey: ["units", "journal"] });
+    },
   });
 }

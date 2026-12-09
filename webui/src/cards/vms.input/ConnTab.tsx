@@ -7,6 +7,7 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { unitQuery } from "../../core/units/queries";
 import { EnabledLine } from "../../form/EnabledLine";
 import { asFields, type FieldSchema } from "../../form/schema";
+import { RangeNote } from "../../form/RangeNote";
 import { UnitCard } from "../../form/UnitCard";
 import { DeleteDialog } from "../../tree/DeleteDialog";
 
@@ -18,12 +19,15 @@ export function ConnTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
   const [deleting, setDeleting] = useState(false);
   const common = useDomainJoystick(unit.domainId ?? "");
   const joy = schema.properties?.[JOY];
+  const port = schema.properties?.["port"];
   const own: FieldSchema = {
     ...schema,
     // Модель не меняют: звёздочка обязательного поля лишняя
     required: [],
     properties: {
       ...schema.properties,
+      // Стёртый порт — не пустая строка, а «не задан»
+      ...(port && { port: { ...port, type: ["string", "null"] } }),
       ...(joy && {
         [JOY]: { ...joy, "x-ui-unit": "", examples: common === null ? [] : [t("kbd.joyDomain", { common })] },
       }),
@@ -37,7 +41,11 @@ export function ConnTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
       head={<EnabledLine unit={unit} bare />}
       fields={["model", "port", JOY]}
       labels={{ [JOY]: t("kbd.joy") }}
-      hints={{ model: <p className="sub">{t("kbd.model")}</p>, port: <p className="sub">{t("kbd.port")}</p> }}
+      hints={{
+        model: <p className="sub">{t("kbd.model")}</p>,
+        port: <p className="sub">{t("kbd.port")}</p>,
+        [JOY]: <RangeNote unit={unit} schema={schema} name={JOY} />,
+      }}
       grid="g g-form"
     >
       {canDelete(system, unit.kind) && (
@@ -47,8 +55,39 @@ export function ConnTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
           </button>
         </div>
       )}
-      {deleting && <DeleteDialog ids={[unit.uid]} onClose={() => setDeleting(false)} />}
+      {deleting && (
+        <DeleteDialog
+          ids={[unit.uid]}
+          words={{
+            title: t("kbd.del.title", { name: unit.name }),
+            count: t("kbd.del.count"),
+            body: <Loss />,
+          }}
+          onClose={() => setDeleting(false)}
+        />
+      )}
     </UnitCard>
+  );
+}
+
+function Loss() {
+  const t = useT();
+  return (
+    <>
+      <div className="lw-cf lw-cf-lost">
+        <b>{t("lic.willLose")}</b>
+        <ul>
+          <li>{t("kbd.del.pad")}</li>
+          <li>{t("kbd.del.keys")}</li>
+        </ul>
+      </div>
+      <div className="lw-cf">
+        <b>{t("lic.willKeep")}</b>
+        <ul>
+          <li>{t("kbd.del.others")}</li>
+        </ul>
+      </div>
+    </>
   );
 }
 

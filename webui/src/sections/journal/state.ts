@@ -26,6 +26,8 @@ interface JournalState {
   reveal: string | null;
   /** События рядом — из всего журнала */
   nearAll: boolean;
+  /** Сколько раз просили показать условия */
+  asked: number;
 }
 export const journal = createStore<JournalState>(() => ({
   view: "events",
@@ -40,6 +42,7 @@ export const journal = createStore<JournalState>(() => ({
   event: null,
   reveal: null,
   nearAll: false,
+  asked: 0,
 }));
 export const useJournal = <T>(pick: (s: JournalState) => T): T => useStore(journal, pick);
 

@@ -43,7 +43,8 @@ function KeyCard({ unit, licenseKey: key }: { unit: Unit; licenseKey: LicenseKey
   const nameOf = (uid: string) => domains.find((d) => d.uid === uid)?.name ?? uid;
   const shared = key?.domainIds.length ?? 0;
   const others = key?.domainIds.filter((uid) => uid !== unit.uid) ?? [];
-  const all = () => go({ app: "sys", option: "lic" }, { link: true });
+  const all = () =>
+    go({ app: "sys", option: "lic", ...(key && { licenseKey: key.id }) }, { link: true, domain: unit.uid });
   return (
     <section className={`card lic-card lic-${key?.state ?? "missing"}`}>
       <div className="ch lic-hd">
@@ -97,7 +98,7 @@ function KeyCard({ unit, licenseKey: key }: { unit: Unit; licenseKey: LicenseKey
                 <button
                   type="button"
                   className="lk"
-                  onClick={() => go({ app: "hw", node: uid, tab: "lic" }, { link: true })}
+                  onClick={() => go({ app: "hw", node: uid, tab: "lic" }, { link: true, domain: uid })}
                 >
                   {nameOf(uid)}
                 </button>

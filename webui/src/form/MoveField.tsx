@@ -52,6 +52,7 @@ export function MoveField({ unit, note }: { unit: Unit; note?: ReactNode }) {
             multiple={false}
             bad={false}
             required
+            owners
             self={{ uid: unit.uid, domainId: unit.domainId ?? null }}
             onChange={([uid]) => void choose(uid)}
           />

@@ -65,7 +65,8 @@ export function changesOf(from: AccessState, to: AccessState, ownRights: boolean
   const roles: AccessChange[] = [];
   const objects: AccessChange[] = [];
   const objectChanges = (id: string, was: AccessRole["objectAccess"], now: AccessRole["objectAccess"]) => {
-    for (const objectId of new Set([...Object.keys(was), ...Object.keys(now)]))
+    // Порядок старой: сначала то, что есть в черновике, затем снятое
+    for (const objectId of new Set([...Object.keys(now), ...Object.keys(was)]))
       if (!equal(was[objectId], now[objectId]))
         objects.push({ kind: "roleObject", id, op: "set", value: { objectId, levels: now[objectId] ?? null } });
   };
@@ -117,8 +118,10 @@ export interface Cell {
   to: string | null;
 }
 /** Какие ячейки прав изменились. */
-export function cellsOf(was: AccessRole["folderAccess"], now: AccessRole["folderAccess"]): Cell[] {
-  return [...new Set([...Object.keys(was), ...Object.keys(now)])].flatMap((key) =>
+/** editedFirst — порядок плана старой: сначала то, что есть в черновике, затем снятое. */
+export function cellsOf(was: AccessRole["folderAccess"], now: AccessRole["folderAccess"], editedFirst = false): Cell[] {
+  const keys = editedFirst ? [...Object.keys(now), ...Object.keys(was)] : [...Object.keys(was), ...Object.keys(now)];
+  return [...new Set(keys)].flatMap((key) =>
     [...new Set([...Object.keys(was[key] ?? {}), ...Object.keys(now[key] ?? {})])].flatMap((cls) => {
       const from = was[key]?.[cls] ?? null;
       const to = now[key]?.[cls] ?? null;
@@ -132,13 +135,16 @@ export function cellHistoryOf(from: AccessState, to: AccessState): AccessCellWri
     ...added.map((r) => ({ was: {}, now: r })),
     ...changed.map((c) => ({ was: c.from.folderAccess, now: c.to })),
   ];
-  return all.flatMap(({ was, now }) =>
-    cellsOf(was, now.folderAccess).map(({ key, cls, from: f, to: t }) => ({
-      roleId: now.id,
-      key,
-      field: cls,
-      from: f,
-      to: t,
-    })),
-  );
+  // Как в старой: последняя ячейка — первой, как и записи истории
+  return all
+    .flatMap(({ was, now }) =>
+      cellsOf(was, now.folderAccess).map(({ key, cls, from: f, to: t }) => ({
+        roleId: now.id,
+        key,
+        field: cls,
+        from: f,
+        to: t,
+      })),
+    )
+    .reverse();
 }

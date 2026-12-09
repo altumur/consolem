@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 import { listLicenses } from "../../../core/api/gen/contract";
 import type { License, LicenseKeyFeature } from "../../../core/api/gen/contract.schemas";
-import { chooseDomain } from "../../../core/domain/domain";
 import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
 import { useSystem } from "../../../core/kinds/SystemProvider";
@@ -24,9 +23,8 @@ export function Features({ card, words }: { card: KeyCard; words: Words }) {
   const showCameras = (over: boolean) => {
     const [first] = card.domains;
     if (!first) return;
-    chooseDomain(shared ? null : first.uid);
     setStatus(over ? "license" : null);
-    go({ app: "hw", node: first.uid, tab: "gen" }, { link: true });
+    go({ app: "hw", node: first.uid, tab: "gen" }, { link: true, domain: shared ? null : first.uid });
   };
   return (
     <table className="lic-tb">

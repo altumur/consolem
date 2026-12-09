@@ -19,6 +19,8 @@ export interface Job {
   title: string;
   operation: Operation;
   rows: readonly JobRow[];
+  /** Сервер операцию не принял: ни один шаг не выполнен */
+  refused?: { error: unknown; again: (title: string) => Promise<unknown> };
 }
 interface Queue {
   job: Job | null;
@@ -32,7 +34,8 @@ export const useQueue = <T>(pick: (s: Queue) => T): T => useStore(queue, pick);
 
 export type RowState = "wait" | "run" | "ok" | "fail" | "cancel" | "skip" | "excl";
 export const itemOf = ({ operation }: Job, row: JobRow) => operation.items.find((i) => i.index === row.item);
-export const rowState = (job: Job, row: JobRow): RowState => row.left?.state ?? itemOf(job, row)?.state ?? "wait";
+export const rowState = (job: Job, row: JobRow): RowState =>
+  row.left?.state ?? (job.refused ? "fail" : undefined) ?? itemOf(job, row)?.state ?? "wait";
 /** Сколько строк в каждом состоянии. */
 export function tally(job: Job): Record<RowState, number> {
   const out = { wait: 0, run: 0, ok: 0, fail: 0, cancel: 0, skip: 0, excl: 0 };
@@ -97,6 +100,28 @@ export async function untilDone(
     onStep?.(op);
   }
   return op;
+}
+const NO_OPERATION: Operation = {
+  id: "",
+  state: "done",
+  createdAt: "",
+  finishedAt: null,
+  revertOf: null,
+  retryOf: null,
+  redoOf: null,
+  total: 0,
+  done: 0,
+  ok: 0,
+  failed: 0,
+  cancelled: 0,
+  items: [],
+  single: false,
+  revertible: false,
+  redoable: false,
+};
+/** Сервер операцию не принял: отчёт, из которого её отправляют снова. */
+export function showRefused(title: string, rows: readonly JobRow[], refused: NonNullable<Job["refused"]>) {
+  queue.setState({ job: { title, operation: NO_OPERATION, rows, refused }, open: true, hushed: new Set() });
 }
 /** Убрать законченную операцию с экрана. */
 export function dismiss() {

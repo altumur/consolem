@@ -132,6 +132,21 @@ export const serviceCards: ProfileCard[] = [
     ],
     Card: EmailCard,
   },
-  { for: "kind:sms", tabs: () => [{ id: "gen", label: "svc.sms.tab" }], Card: SmsCard },
-  { for: "kind:export", tabs: () => [main], Card: ExportCard },
+  {
+    for: "kind:sms",
+    tabs: () => [{ id: "gen", label: "svc.sms.tab" }],
+    Card: SmsCard,
+    planNames: { gateway: "svc.sms.gateway" },
+  },
+  {
+    for: "kind:export",
+    tabs: () => [main],
+    Card: ExportCard,
+    planNames: {
+      path: "svc.export.path",
+      framesPath: "svc.export.frames",
+      login: "svc.export.login",
+      password: "svc.export.password",
+    },
+  },
 ];

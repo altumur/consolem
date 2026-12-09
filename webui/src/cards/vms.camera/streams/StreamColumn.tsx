@@ -70,6 +70,7 @@ export function StreamColumn({ camera, stream, streams, main, cameraUrl, rtsp, e
             onBlur={(e) => {
               const value = e.target.value.trim();
               if (value) editUnit(stream, ["name"], value);
+              else e.target.value = name;
             }}
           />
         ) : (

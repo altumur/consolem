@@ -25,6 +25,8 @@ const PATH = ["properties", RANGES];
 export function BoardTab({ unit, schema, parts }: TabProps) {
   const t = useT();
   const [query, setQuery] = useKeptQuery("ipsrg");
+  // Пары с ошибкой: в черновик они не идут, но и пропасть не должны
+  const [bad, setBad] = useState<Readonly<Record<string, Typed | undefined>>>({});
   const fields = entries(schema).filter(([, p]) => p["x-ui-tab"]?.key === BOARD_TAB);
   const ranges = fields.find(([name]) => name === RANGES)?.[1];
   const plain = fields.filter(([name]) => name !== RANGES);
@@ -55,6 +57,7 @@ export function BoardTab({ unit, schema, parts }: TabProps) {
       title: t("ips.ranges"),
       mark: <span className="sub">{parts.channels.length}</span>,
       edits: [PATH],
+      keep: () => () => setBad({}),
       body: (editing) => (
         <div className={editing ? undefined : "cs-ro"}>
           <div className="ips-bar">
@@ -84,12 +87,14 @@ export function BoardTab({ unit, schema, parts }: TabProps) {
                     <td className="ips-nm">{c.name}</td>
                     {DIMENSIONS.map((d) => (
                       <RangeCell
-                        key={`${d} ${String(editing)}`}
+                        key={d}
                         unit={unit}
                         channel={c}
                         dimension={d}
                         limits={limitsOf(ranges, d)}
                         locked={!editing}
+                        bad={bad[`${c.uid} ${d}`]}
+                        onBad={(pair) => setBad({ ...bad, [`${c.uid} ${d}`]: pair })}
                       />
                     ))}
                   </tr>
@@ -186,19 +191,21 @@ interface CellProps {
   dimension: Dimension;
   limits: Range;
   locked: boolean;
+  /** Набрано с ошибкой */
+  bad: Typed | undefined;
+  onBad: (pair: Typed | undefined) => void;
 }
 /** «От» и «до» канала. Пара с ошибкой в черновик не идёт. */
-function RangeCell({ unit, channel, dimension, limits, locked }: CellProps) {
+function RangeCell({ unit, channel, dimension, limits, locked, bad, onBad }: CellProps) {
   const t = useT();
   const list = asRanges(useDrafts((s) => shown(unit, s.drafts[unit.uid], PATH)));
   const no = Number(channelNo(channel));
   const saved = list.find((x) => x.channel === no)?.[dimension];
-  const [bad, setBad] = useState<Typed | null>(null);
   const typed = bad ?? { min: String(saved?.min ?? ""), max: String(saved?.max ?? "") };
   const error = rangeError(typed, limits);
   const change = (next: Typed) => {
     const wrong = rangeError(next, limits) !== null;
-    setBad(wrong ? next : null);
+    onBad(wrong ? next : undefined);
     if (!wrong) editUnit(unit, PATH, withRange(list, no, dimension, next));
   };
   const input = (side: keyof Range) => (

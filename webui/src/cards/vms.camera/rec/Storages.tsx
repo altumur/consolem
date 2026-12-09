@@ -55,7 +55,7 @@ export function Storages({ recording, rules, editing }: Props) {
             </table>
           </div>
           {recording.noLicense && rows.some((r) => !r.readOnly && sourcesOf(rows, r, context).length > 0) && (
-            <NoLicense />
+            <NoLicense domainId={recording.unit.domainId} />
           )}
           {rows.some((r) => !r.readOnly) && <div className="bk-hint">{t("rec.retentionHint")}</div>}
         </>
@@ -92,7 +92,7 @@ export function Storages({ recording, rules, editing }: Props) {
   );
 }
 
-function NoLicense() {
+function NoLicense({ domainId }: { domainId: string | null | undefined }) {
   const t = useT();
   const { apps } = useSystem();
   const go = useNav((s) => s.go);
@@ -100,7 +100,11 @@ function NoLicense() {
     <div className="bk-hint">
       {t("rec.noLicense")}{" "}
       {apps.some((a) => a.id === "sys") && (
-        <button type="button" className="lk lk-act" onClick={() => go({ app: "sys", option: "lic" }, { link: true })}>
+        <button
+          type="button"
+          className="lk lk-act"
+          onClick={() => go({ app: "sys", option: "lic" }, { link: true, domain: domainId })}
+        >
           {t("rec.openLicenses")}
         </button>
       )}

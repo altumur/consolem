@@ -258,9 +258,10 @@ describe("изменения для сервера", () => {
       edit.setFolderLevel("grd", "f1", "cam", ""),
       edit.setFolderLevel("grd", "f2", "cam", "FULL"),
     )(state);
+    // Последняя правка — первой, как в старой
     expect(cellHistoryOf(state, s)).toEqual([
-      { roleId: "grd", key: "f1", field: "cam", from: "MON", to: null },
       { roleId: "grd", key: "f2", field: "cam", from: null, to: "FULL" },
+      { roleId: "grd", key: "f1", field: "cam", from: "MON", to: null },
     ]);
   });
 });

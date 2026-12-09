@@ -172,7 +172,7 @@ test("новое правило: расписание правят в окне, 
   await page.getByRole("button", { name: "Создать правило" }).click();
   await page.getByLabel("Название").fill("Въезд ночью");
   await page.getByRole("button", { name: "Добавить условие" }).click();
-  await page.getByLabel("Время", { exact: true }).selectOption({ label: "Рабочие дни" });
+  await page.getByLabel("Расписание условия 1", { exact: true }).selectOption({ label: "Рабочие дни" });
   await page.getByRole("button", { name: "Изменить…" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "сб: добавить интервал" }).click();
@@ -184,6 +184,9 @@ test("новое правило: расписание правят в окне, 
 });
 
 test("экспорт: повтор после обрыва — тот же ключ; пароль не переживает уход из раздела", async ({ page, openApp }) => {
+  // Записи стенда — по три часа из четырёх: в четвёртый выгружать нечего, и кнопка выключена
+  const cell = 4 * 3_600_000;
+  await page.clock.install({ time: Math.floor(Date.now() / cell) * cell - cell / 2 });
   await openApp();
   await page.getByRole("tab", { name: "Экспорт" }).click();
   await page.getByRole("button", { name: "Добавить камеры" }).click();

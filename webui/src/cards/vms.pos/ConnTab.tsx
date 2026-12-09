@@ -43,7 +43,13 @@ export function ConnTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
     ),
     default: DRIVER,
   };
-  const common = { unit, schema: { ...schema, properties: { ...schema.properties, vendor: driverField } } };
+  // Касса работает на сервере своего домена
+  const ownServer = schema.properties?.["serverId"];
+  const serverField: FieldSchema = { ...ownServer, "x-ref": { ...ownServer?.["x-ref"], scope: "domain" } };
+  const common = {
+    unit,
+    schema: { ...schema, properties: { ...schema.properties, vendor: driverField, serverId: serverField } },
+  };
   return (
     <>
       <UnitCard

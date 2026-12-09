@@ -19,10 +19,14 @@ export function Constant({ device, replication, rules }: Props) {
   const t = useT();
   const { value, editable, targets, set } = replication;
   const { all, archiveId, speedLimitMbps } = value;
+  const save = (next: Parameters<typeof set>[0]) => {
+    set(next);
+    toast(t("edge.planned"));
+  };
   const pick = (on: boolean) => {
     const to = archiveId ?? targets[0]?.uid ?? null;
     if (on && to === null) toast(t("edge.noTarget"));
-    else set({ all: on, ...(on && { archiveId: to }) });
+    else save({ all: on, ...(on && { archiveId: to }) });
   };
   const options = targets.map((a) => ({ id: a.uid, label: a.name }));
   if (archiveId !== null && !targets.some((a) => a.uid === archiveId))
@@ -64,7 +68,7 @@ export function Constant({ device, replication, rules }: Props) {
               label="edge.target"
               value={archiveId ?? ""}
               options={options}
-              onChange={(id) => set({ archiveId: id })}
+              onChange={(id) => save({ archiveId: id })}
             />
           </div>
           {!all && <p className="bk-hint">{t("edge.off.note")}</p>}
@@ -75,7 +79,7 @@ export function Constant({ device, replication, rules }: Props) {
                 label="edge.speed"
                 type="number"
                 value={speedLimitMbps}
-                onChange={(v) => set({ speedLimitMbps: Math.min(1000, Math.max(0, Math.round(Number(v)))) })}
+                onChange={(v) => save({ speedLimitMbps: Math.min(1000, Math.max(0, Math.round(Number(v)))) })}
               />
               <div className="bk-hint er-wide">{t("edge.speed.hint")}</div>
             </div>
@@ -140,11 +144,12 @@ function RecorderCameras({ device: { cameras }, replication }: Omit<Props, "rule
                   aria-label={name}
                   checked={!excluded.includes(uid)}
                   disabled={!all || !replication.editable}
-                  onChange={(e) =>
+                  onChange={(e) => {
                     replication.set({
                       excluded: e.target.checked ? excluded.filter((id) => id !== uid) : [...excluded, uid],
-                    })
-                  }
+                    });
+                    toast(t("edge.planned"));
+                  }}
                 />
               </td>
               <td>

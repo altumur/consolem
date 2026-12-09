@@ -56,7 +56,8 @@ test("найдено много — список с путями, «Искать
   await expect.poll(async () => Number(/\d+$/.exec(await hint.innerText())?.[0])).toBeGreaterThanOrEqual(before + 200);
   await row.click();
   await page.getByRole("combobox", { name: "Поиск" }).fill("вход 1");
-  await expect(hint).toContainText(/Найдено: \d+/);
+  // Стенд просматривает всю систему частями, запрос за запросом: на медленной машине это долго
+  await expect(hint).toContainText(/Найдено: \d+/, { timeout: 45_000 });
   await expect(page.locator("#tree .n-2l")).toHaveCount(0);
 });
 
@@ -70,4 +71,12 @@ test("крестик в поиске оставляет найденный об�
   await expect(page.locator("#filtHint")).toHaveCount(0);
   await expect(row).toHaveAttribute("aria-selected", "true");
   await expect(row).toBeInViewport();
+});
+
+test("поиск находит и то, что спрятал отбор по состоянию", async ({ page, openApp }) => {
+  await openApp();
+  await page.getByRole("button", { name: "Все статусы" }).click();
+  await page.getByRole("menuitemradio", { name: "Нет сигнала" }).click();
+  await page.getByRole("combobox", { name: "Поиск" }).fill("офис ангара");
+  await expect(page.getByRole("option", { name: /Офис ангара/ }).first()).toBeVisible();
 });

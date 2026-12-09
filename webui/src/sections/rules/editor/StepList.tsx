@@ -22,13 +22,36 @@ interface Asking {
   n: number;
   run: () => void;
 }
+/** Куда встаёт фокус: к новому пункту и за пунктом, который двигают. take новый на каждый раз. */
+interface Focus {
+  index: number;
+  part: "kind" | "up" | "down";
+  take: (el: HTMLElement | null) => void;
+}
 /** Шаги правила или ветки, по порядку. */
 export function StepList({ steps, prefix = "", depth = 0, onChange, ...ctx }: Props) {
   const t = useT();
   const options = useStepOptions(ctx.content, depth);
   const addStep = () => {
     const step = firstStep(options)?.make();
-    if (step) onChange([...steps, step]);
+    if (!step) return;
+    focusOn(steps.length, "kind");
+    onChange([...steps, step]);
+  };
+  const [focus, setFocus] = useState<Focus | null>(null);
+  const focusOn = (index: number, part: Focus["part"]) =>
+    setFocus({ index, part, take: (el) => el?.focus({ preventScroll: part !== "kind" }) });
+  const taker = (index: number, part: Focus["part"]) =>
+    focus?.index === index && focus.part === part ? focus.take : undefined;
+  // Куда встал пункт — для чтеца экрана, как в старой
+  const [said, setSaid] = useState("");
+  const move = (i: number, by: 1 | -1) => {
+    const to = i + by;
+    // Пункт встал с краю: на прежней кнопке фокусу места нет
+    const edge = to === 0 || to === steps.length - 1;
+    focusOn(to, by > 0 === edge ? "up" : "down");
+    setSaid(t("rules.stepMoved", { n: `${prefix}${to + 1}` }));
+    onChange(moved(steps, i, by));
   };
   // Шаг с ветками убирают или меняют с вопросом: вместе с ним пропадёт вложенное
   const [asking, setAsking] = useState<Asking | null>(null);
@@ -39,6 +62,9 @@ export function StepList({ steps, prefix = "", depth = 0, onChange, ...ctx }: Pr
   };
   return (
     <>
+      <div className="rl-sr" role="status" aria-live="polite">
+        {said}
+      </div>
       {steps.map((step, i) => {
         const num = `${prefix}${i + 1}`;
         const set = (next: RuleStep) => onChange(steps.with(i, next));
@@ -49,10 +75,11 @@ export function StepList({ steps, prefix = "", depth = 0, onChange, ...ctx }: Pr
               <div className="rl-n">{num}</div>
               <div className="rl-f">
                 <StepKind
-                  label={t("rules.stepKind", { n: num })}
+                  label={t("rules.aria.stepKind", { n: num })}
                   step={step}
                   words={ctx.words}
                   options={options}
+                  ref={taker(i, "kind")}
                   onChange={(next, keeps) => {
                     if (keeps) set(next);
                     else withQuestion("dropBranches", step, () => set(next));
@@ -70,14 +97,16 @@ export function StepList({ steps, prefix = "", depth = 0, onChange, ...ctx }: Pr
                 label={t("rules.stepUp", { n: num })}
                 tip={t("rules.up")}
                 disabled={i === 0}
-                onClick={() => onChange(moved(steps, i, -1))}
+                ref={taker(i, "up")}
+                onClick={() => move(i, -1)}
               />
               <IconButton
                 icon="arrow-down"
                 label={t("rules.stepDown", { n: num })}
                 tip={t("rules.down")}
                 disabled={i === steps.length - 1}
-                onClick={() => onChange(moved(steps, i, 1))}
+                ref={taker(i, "down")}
+                onClick={() => move(i, 1)}
               />
               <IconButton
                 icon="x"
@@ -116,6 +145,7 @@ export function StepList({ steps, prefix = "", depth = 0, onChange, ...ctx }: Pr
         <Confirm
           title={t(`rules.${asking.what}`)}
           action={t("rules.remove")}
+          cancel={t("common.cancel")}
           onConfirm={asking.run}
           onClose={() => setAsking(null)}
         >

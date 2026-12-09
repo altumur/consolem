@@ -11,8 +11,9 @@ import { useDomainKey, useLicenseText } from "../../core/licenses/useLicense";
 import { useServersReason } from "../../core/licenses/useServersReason";
 import { useNow } from "../../core/now";
 import { useNav } from "../../core/nav/nav";
+import { nodePlace } from "../../core/nav/usualTab";
 import { unallocId } from "../../core/units/group";
-import { NameField } from "../../form/SchemaCard";
+import { NameField } from "../../form/NameField";
 import { LinkBadge } from "../../form/LinkBadge";
 import { NewArchiveButton } from "../../form/storage/newArchive/NewArchiveButton";
 import { canAddFolder } from "../../tree/contents/NewFolderRow";
@@ -47,7 +48,8 @@ export function GenTab({ unit }: { unit: Unit }) {
   if (hasProfile(system.kinds, "vms.archive/1"))
     add("storages", t("domain.storages"), facts.storages?.length, tab("srvs"));
   // Папки и устройства — в дереве: срез «Оборудование» по папкам
-  const inTree = () => go({ ...place, app: "hw", slice: "cam", group: "folder", node: unit.uid }, { link: true });
+  // Вкладку выбирает карточка, как в старой: выбранная у доменов, иначе «Папки»
+  const inTree = () => go(nodePlace({ ...place, slice: "cam", group: "folder" }, unit.uid), { link: true });
   add("folders", t("domain.folders"), facts.folders?.length, inTree);
   const devices = summaryOf(unit)?.total;
   if (devices !== undefined) add("devices", t("domain.devices"), devices, inTree);

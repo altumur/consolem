@@ -63,7 +63,16 @@ export function useDate() {
 export function useMoment() {
   const { formatTime } = useIntl();
   const date = useDate();
-  return (at: string) => `${date(at)} ${formatTime(at, { hour: "2-digit", minute: "2-digit" })}`;
+  return (at: string) => {
+    // «2026-12-09T03:00» — по часам расписания: пояс его не двигает
+    const wall = /T\d\d:\d\d$/.test(at);
+    const time = formatTime(wall ? `${at}Z` : at, {
+      hour: "2-digit",
+      minute: "2-digit",
+      ...(wall && { timeZone: "UTC" }),
+    });
+    return `${date(wall ? at.slice(0, 10) : at)} ${time}`;
+  };
 }
 
 /** Слова раздела: классы, уровни, папки, сводка прав роли. */

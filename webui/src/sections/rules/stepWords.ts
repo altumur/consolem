@@ -2,13 +2,13 @@ import type { RuleContent } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
 import { useWord } from "../../core/i18n/useWord";
-import { useIntl } from "react-intl";
+import { localInput } from "../../core/zone";
 import { asFields } from "../../form/schema";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { actionFields, eventOf, systemKey, type EventOption } from "./catalog";
 import { isUnitStep, type SystemStep, type UnitStep } from "./model";
 import { useReference } from "./queries";
-import { isUntil, STEPS } from "./stepTable";
+import { isUntil, relayState, STEPS } from "./stepTable";
 
 type Values = Readonly<Record<string, unknown>>;
 export type Action = UnitStep | SystemStep;
@@ -28,11 +28,10 @@ export function useStepWords({ events, unit, role, rule }: Names) {
   const t = useT();
   const text = useText();
   const word = useWord();
-  const intl = useIntl();
   const { kinds } = useSystem();
   const reference = useReference();
 
-  /** Подпись значения поля: сначала схема, потом словарь */
+  /** Подпись значения поля: у шагов, которые консоль знает, — своя, иначе из схемы */
   const valueOf = (s: Action, name: string, v: string): string => {
     const own = isUnitStep(s)
       ? actionFields(kinds, s.action, undefined, {}).fields.find(([id]) => id === name)?.[1]
@@ -41,6 +40,9 @@ export function useStepWords({ events, unit, role, rule }: Names) {
             ?.schema ?? {},
         );
     const label = own?.["x-enum-labels"]?.[v];
+    const mine = STEPS[stepKey(s)]?.fields.some((f) => f.id === name && f.options);
+    const said = mine ? word(`rules.value.${name}.${v}`, "") : "";
+    if (said) return said;
     return label ? text(label) : word(`rules.value.${name}.${v}`, word(`rules.value.${v}`, v));
   };
 
@@ -88,7 +90,7 @@ export function useStepWords({ events, unit, role, rule }: Names) {
     return out;
   };
   const replicateFrom = (p: Values): string[] => {
-    const when = (v: unknown) => (v ? intl.formatDate(str(v), { dateStyle: "short", timeStyle: "short" }) : "…");
+    const when = (v: unknown) => (v ? localInput(Date.parse(str(v))).replace("T", " ") : "…");
     const cams = Array.isArray(p["cameraIds"]) ? p["cameraIds"].map(str) : null;
     return [
       ...(p["sourceId"] ? [t("rules.rest.from", { name: unit(str(p["sourceId"])) })] : []),
@@ -132,7 +134,10 @@ export function useStepWords({ events, unit, role, rule }: Names) {
       case "output":
         return [
           ...(p["port"] ? [t("rules.rest.output", { n: num(p["port"]) })] : []),
-          ...(p["pulseMs"] ? [t("rules.rest.pulse", { n: num(p["pulseMs"]) })] : []),
+          // Включить и выключить — без импульса: иначе две разные команды читаются одинаково
+          relayState(p) === "pulse"
+            ? t("rules.rest.pulse", { n: num(p["pulseMs"]) })
+            : t(`rules.value.state.${relayState(p)}`),
         ];
       case "preset":
         return p["preset"] ? [t("rules.rest.preset", { n: num(p["preset"]) })] : [];

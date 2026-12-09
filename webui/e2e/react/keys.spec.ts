@@ -31,6 +31,19 @@ test("клавиши дерева действуют сразу после за�
   await isOpen(page, "Домен 1");
 });
 
+test("стрелки дерева минуют строку, у которой нет карточки", async ({ page, openApp }) => {
+  await openApp();
+  await isOpen(page, "Домен 1");
+  await page
+    .locator(".ph")
+    .getByRole("button", { name: /^Хранилища/ })
+    .first()
+    .click();
+  await expect(row(page, "Сетевые хранилища")).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await isOpen(page, "Центр/Сервер — Офис");
+});
+
 test("в поле карточки клавиши дерева и F3 молчат", async ({ page, openApp }) => {
   await openApp(`#node=${SERVER}&tab=gen`);
   await page.locator("#gq").fill("вход");
@@ -127,7 +140,7 @@ test("выборка: Ctrl+щелчок берёт открытую папку, 
   await isOpen(page, "Входные группы");
   await row(page, "Видеоаналитика")
     .locator(".nm")
-    .click({ modifiers: ["Control"] });
+    .click({ modifiers: ["ControlOrMeta"] });
   await expect(page.locator("main")).toContainText("2 папки");
   await page.keyboard.press("Escape");
   await isOpen(page, "Видеоаналитика");

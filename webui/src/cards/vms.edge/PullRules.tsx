@@ -1,9 +1,9 @@
 import type { Rule } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
-import { useNav } from "../../core/nav/nav";
+import { nav, useNav } from "../../core/nav/nav";
 import type { FrameSkip } from "../../form/storage/edge";
-import { newRulePlace, rulePlace } from "../../form/storage/rulePlace";
+import { pullRule, rulePlace } from "../../form/storage/rulePlace";
 import { flatSteps } from "../../form/storage/rules";
 import type { EdgeDevice } from "../../form/storage/useEdgeDevices";
 import { Button } from "../../ui/Button";
@@ -111,7 +111,7 @@ export function PullRules({ device, frameSkip, rules }: Props) {
                   key={id}
                   type="button"
                   className="er-t er-t-rule"
-                  onClick={() => go(newRulePlace(id, cameras), { link: true })}
+                  onClick={() => pullRule(id, cameras, "rules.seed.edge", nav.getState().place)}
                 >
                   <b>{t(`edge.tpl.${id}`)}</b>
                   <DayStrip hours={hours} />

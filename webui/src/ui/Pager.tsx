@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useT } from "../core/i18n/I18n";
 import { Icon } from "./Icon";
 import { PAGE_SIZES, pageNumbers } from "./pages";
@@ -16,6 +16,7 @@ export function Pager({
   end,
   flat = false,
   emptied = false,
+  none,
   children,
 }: Omit<Pages<unknown>, "rows"> & {
   /** Что в списке: слово в числе total */
@@ -28,17 +29,22 @@ export function Pager({
   flat?: boolean;
   /** Список страницами, в котором сейчас ничего не нашли */
   emptied?: boolean;
+  /** Вместо «Нет записей» */
+  none?: string | undefined;
   children?: ReactNode;
 }) {
   const t = useT();
+  // Список был на несколько страниц: поиск сузил его до одной — листалка остаётся
+  const [held, setHeld] = useState(false);
+  if (last > 1 && !held) setHeld(true);
   const cls = flat ? "tfoot tfoot-flat" : "tfoot";
   if (!total)
-    return children || end || emptied ? (
+    return children || end || emptied || none ? (
       <div className={cls}>
-        {(end || emptied) && <span className="sub">{t("pager.none")}</span>}
+        {(end || emptied || none) && <span className="sub">{none ?? t("pager.none")}</span>}
         {children}
         <span className="tfoot-gap" />
-        {emptied && (
+        {(emptied || size !== PAGE_SIZES[0]) && (
           <div className="pg">
             <PageSize size={size} setPage={setPage} />
           </div>
@@ -52,7 +58,7 @@ export function Pager({
       <span className="sub">{shown?.(range) ?? `${t("pager.shown", range)} ${noun}`.trim()}</span>
       {children}
       <span className="tfoot-gap" />
-      {total > PAGE_SIZES[0] && (
+      {(total > PAGE_SIZES[0] || size !== PAGE_SIZES[0] || held) && (
         <div className="pg">
           {last > 1 && (
             <div className="pg-nav">

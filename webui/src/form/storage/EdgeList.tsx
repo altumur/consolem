@@ -11,7 +11,7 @@ import { toast } from "../../ui/toasts";
 import { draftValues } from "../useUnitSchema";
 import { edgeState, replicationOf, statusOf } from "./edge";
 import { EdgeChip } from "./EdgeChip";
-import { newRulePlace } from "./rulePlace";
+import { pullRule } from "./rulePlace";
 import { useEdgeVolume } from "./useEdgeVolume";
 import { useEdges } from "./useEdgeDevices";
 import { usePullRules } from "./usePullRules";
@@ -68,7 +68,12 @@ function OnServer({ archive, serverId }: { archive: Unit; serverId: string }) {
         mode,
         ...(mode === "all" && { archiveId: archive.uid }),
       });
-    toast(t("edge.planned"));
+    toast(
+      t("edge.list.planned", {
+        mode: t(mode === "all" ? "rec.edge.all" : "rec.edge.none").toLowerCase(),
+        n: picked.length,
+      }),
+    );
     setChecked(new Set());
   };
   return (
@@ -177,7 +182,7 @@ function OnServer({ archive, serverId }: { archive: Unit; serverId: string }) {
         <div className="nt er-rules-nt" style={{ marginBlockStart: 10 }}>
           {t("edge.rulesNote")}{" "}
           {can("createRule") && (
-            <button type="button" className="lk lk-act" onClick={() => go(newRulePlace("rsch"), { link: true })}>
+            <button type="button" className="lk lk-act" onClick={() => pullRule("rgap")}>
               {t("edge.newRule")}
             </button>
           )}

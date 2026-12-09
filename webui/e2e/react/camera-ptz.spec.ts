@@ -122,3 +122,50 @@ test("тур, вкладка и скорость: другая вкладка к
   await expect(page.getByRole("tab", { name: /Туры/ })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("slider", { name: /Скорость стрелок/ })).toHaveValue("8");
 });
+
+test("колесо при перетаскивании не обрывает поворот", async ({ page, openApp }) => {
+  await openApp(`#node=${CAMERA}&tab=ptz`);
+  const calls: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/ptz")) calls.push(r.method());
+  });
+  const box = await page.getByRole("application", { name: /Кадр камеры/ }).boundingBox();
+  if (!box) throw new Error("кадра нет");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.7, box.y + box.height / 2, { steps: 4 });
+  await expect.poll(() => calls.length).toBeGreaterThan(0);
+  await page.mouse.wheel(0, 100);
+  // Колесо остановило бы камеру через треть секунды
+  await page.waitForTimeout(800);
+  expect(calls).not.toContain("DELETE");
+  await page.mouse.up();
+  await expect.poll(() => calls.at(-1)).toBe("DELETE");
+});
+
+test("поворотное устройство: вернули прежнее — правок нет", async ({ page, openApp }) => {
+  await openApp(`#node=${CAMERA}&tab=ptz`);
+  const device = page.getByRole("region", { name: "Поворотное устройство" });
+  const plan = page.getByRole("button", { name: /^Показать план/ });
+  await device.getByRole("button", { name: "Изменить" }).click();
+  await device.getByRole("radio", { name: "Порт другого устройства" }).check();
+  const address = device.getByLabel("Адрес", { exact: true });
+  for (const [typed, kept] of [
+    ["300", "255"],
+    ["-5", "0"],
+    ["1", "1"],
+  ] as const) {
+    await address.fill(typed);
+    await address.press("Tab");
+    await expect(address).toHaveValue(kept);
+  }
+  await expect(plan).toBeVisible();
+  await device.getByRole("radio", { name: "Сама камера (ONVIF)" }).check();
+  await expect(plan).toBeHidden();
+  await device.getByRole("switch", { name: "Включить" }).click();
+  await plan.click();
+  await expect(page.getByRole("dialog")).toContainText("Включить PTZ");
+  await page.getByRole("dialog").getByRole("button", { name: "Назад" }).click();
+  await device.getByRole("switch", { name: "Включить" }).click();
+  await expect(plan).toBeHidden();
+});

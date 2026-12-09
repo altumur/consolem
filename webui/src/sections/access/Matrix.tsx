@@ -119,6 +119,8 @@ export function Matrix({ rows, first, inFolder = false }: { rows: MatrixRow[]; f
     e.preventDefault();
     run();
   };
+  const flash = useFlashKey();
+  const short = (cls: string) => note("classShort", cls) ?? words.cls(cls);
   const picked = at(menu);
   const asked = at(why);
   const hovered = at(tip.at);
@@ -167,12 +169,16 @@ export function Matrix({ rows, first, inFolder = false }: { rows: MatrixRow[]; f
             </tr>
             <tr>
               {columns.map((cls) => (
-                <th key={cls}>{note("classShort", cls) ?? words.cls(cls)}</th>
+                <th key={cls}>{short(cls)}</th>
               ))}
             </tr>
             {rows.map((row, r) => (
               <tr key={row.key}>
-                <th scope="row" className="rh" style={{ paddingInlineStart: 8 + row.depth * 16 }}>
+                <th
+                  scope="row"
+                  className={flash?.startsWith(`cell|${row.role.id}|${row.folder}|`) ? "rh acc-flash" : "rh"}
+                  style={{ paddingInlineStart: 8 + row.depth * 16 }}
+                >
                   {row.label}
                 </th>
                 {columns.map((cls, c) => (
@@ -180,6 +186,7 @@ export function Matrix({ rows, first, inFolder = false }: { rows: MatrixRow[]; f
                     key={cls}
                     row={row}
                     cls={cls}
+                    title={short(cls)}
                     locked={readOnly(row)}
                     focused={focus.row === r && focus.col === c}
                     cellRef={(el) => {
@@ -223,6 +230,7 @@ export function Matrix({ rows, first, inFolder = false }: { rows: MatrixRow[]; f
 interface CellProps {
   row: MatrixRow;
   cls: string;
+  title: string;
   locked: boolean;
   focused: boolean;
   cellRef: (el: HTMLElement | null) => void;
@@ -231,7 +239,7 @@ interface CellProps {
   onOpen: (el: Element) => void;
   onHover: (el: Element | null) => void;
 }
-function Cell({ row, cls, locked, focused, cellRef, onFocus, onKeyDown, onOpen, onHover }: CellProps) {
+function Cell({ row, cls, title, locked, focused, cellRef, onFocus, onKeyDown, onOpen, onHover }: CellProps) {
   const words = useWords();
   const flash = useFlashKey() === `cell|${row.role.id}|${row.folder}|${cls}`;
   const { server, world } = useAccess();
@@ -256,7 +264,7 @@ function Cell({ row, cls, locked, focused, cellRef, onFocus, onKeyDown, onOpen, 
       className={["c", kind, own !== was && "chg", locked && "ro", flash && "acc-flash"].filter(Boolean).join(" ")}
       role="gridcell"
       tabIndex={focused ? 0 : -1}
-      aria-label={`${row.label}, ${words.cls(cls)}: ${text}`}
+      aria-label={`${row.label}, ${title}: ${text}`}
       onMouseEnter={(e) => onHover(e.currentTarget)}
       onMouseLeave={() => onHover(null)}
       onFocus={onFocus}

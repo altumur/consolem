@@ -66,9 +66,10 @@ export function RunAtCard({ content: c, error, onChange }: Props) {
           <span className="rl-win">
             {t("rules.start.each")}{" "}
             <NumberInput
-              label={t("rules.start.repeat")}
+              label={t("rules.param.minutes")}
               min={1}
               max={10080}
+              clamp
               value={at.everyMin}
               onChange={(everyMin) => set({ everyMin })}
             />{" "}

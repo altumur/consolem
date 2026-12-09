@@ -5,7 +5,7 @@ import { editUnit, useDrafts } from "../../../core/draft/drafts";
 import { useT } from "../../../core/i18n/I18n";
 import { Switch } from "../../../form/Field";
 import type { FieldSchema } from "../../../form/schema";
-import { UnitField } from "../../../form/SchemaFields";
+import { NumberDone } from "../../../ui/NumberDone";
 import { asPort, portKey, portOf, usePorts } from "./usePorts";
 
 /** Поля раздела «Поворотное устройство». */
@@ -14,9 +14,13 @@ export function PtzDeviceFields({ unit, schema }: { unit: Unit; schema: FieldSch
   const id = useId();
   const draft = useDrafts((s) => s.drafts[unit.uid]);
   const get = (name: string) => shown(unit, draft, ["properties", name]);
+  const address = get("ptzAddress");
   const on = get("ptzEnabled") !== false;
   const byPort = get("ptzSource") === "port";
   const set = (name: string, value: unknown) => editUnit(unit, ["properties", name], value);
+  // Поля на сервере нет: вернуться к умолчанию — снять правку, а не записать его
+  const choose = (name: string, value: unknown, initial: unknown) =>
+    set(name, unit.properties[name] === undefined && value === initial ? undefined : value);
   const text = (name: string) => {
     const v = get(name);
     return typeof v === "string" ? v : "";
@@ -38,7 +42,7 @@ export function PtzDeviceFields({ unit, schema }: { unit: Unit; schema: FieldSch
   return (
     <>
       <div className="ptz-sw">
-        <Switch on={on} labelId={id} onChange={() => editUnit(unit, ["properties", "ptzEnabled"], !on)} />
+        <Switch on={on} labelId={id} onChange={() => choose("ptzEnabled", !on, true)} />
         <span id={id}>{t("cam.ptz.enable")}</span>
       </div>
       <div className="ptz-fld">
@@ -50,7 +54,7 @@ export function PtzDeviceFields({ unit, schema }: { unit: Unit; schema: FieldSch
                 type="radio"
                 name={`${id}s`}
                 checked={s.on}
-                onChange={() => editUnit(unit, ["properties", "ptzSource"], s.value)}
+                onChange={() => choose("ptzSource", s.value, "self")}
               />
               {s.label}
             </label>
@@ -80,13 +84,20 @@ export function PtzDeviceFields({ unit, schema }: { unit: Unit; schema: FieldSch
                 ))}
               </select>
             </div>
-            <UnitField
-              unit={unit}
-              parent={schema}
-              path={["properties", "ptzAddress"]}
-              schema={schema.properties["ptzAddress"] ?? {}}
-              locked={false}
-            />
+            <div>
+              <label htmlFor={`${id}a`}>{t("cam.ptz.address")}</label>
+              <NumberDone
+                id={`${id}a`}
+                min={0}
+                max={255}
+                value={typeof address === "number" ? address : 1}
+                onDone={(typed) => {
+                  const n = parseInt(typed, 10);
+                  // Пустое поле — без правки: 0 тоже адрес
+                  if (Number.isFinite(n)) choose("ptzAddress", Math.max(0, Math.min(255, n)), 1);
+                }}
+              />
+            </div>
           </div>
           <small className="sub cs-hint">{t("cam.ptz.addressHint")}</small>
         </>

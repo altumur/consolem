@@ -5,7 +5,7 @@ import { busyOf, queue } from "../core/ops/queue";
 import { useFreeKeys } from "../ui/useFreeKeys";
 import { useCutPaste } from "./cutPaste";
 import { setQuery, useTreeFilter } from "./filter";
-import { rowsInside } from "./marks";
+import { canOpen, rowsInside } from "./marks";
 import { useStarMarked } from "./rowMenu";
 import type { NodeRow, Row } from "./rows";
 import { clearSelection, useSelection } from "./selection";
@@ -38,8 +38,13 @@ export function useTreeKeys({ rows, current, at, area, move, flip, fold, mark, s
 
   const step = (from: number, by: 1 | -1) => {
     let i = from + by;
-    while (rows[i] && rows[i]?.type !== "node") i += by;
+    for (let row = rows[i]; row && !(row.type === "node" && canOpen(row)); row = rows[i]) i += by;
     move(i);
+  };
+  const above = (row: NodeRow): number => {
+    const i = rows.findIndex((r) => r.key === row.parentKey);
+    const parent = rows[i];
+    return parent?.type === "node" && !canOpen(parent) ? above(parent) : i;
   };
   const withCtrl = (code: string): (() => void) | undefined => {
     if (code === "KeyA") return mark.visible;
@@ -70,7 +75,7 @@ export function useTreeKeys({ rows, current, at, area, move, flip, fold, mark, s
     }
     if (e.key === "ArrowLeft") {
       if (current.open) return () => flip(current);
-      return () => move(rows.findIndex((r) => r.key === current.parentKey));
+      return () => move(above(current));
     }
     if (e.key === "*")
       return () => {

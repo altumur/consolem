@@ -1,12 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { loginPage } from "../core/api/loginPage";
 import { LANGUAGES } from "../core/i18n/languages";
-import { setLanguage, useLanguage } from "../core/i18n/language";
+import { languageNewsShown, setLanguage, useLanguage, useLanguageNews } from "../core/i18n/language";
 import { useT } from "../core/i18n/I18n";
 import { meQuery } from "../core/kinds/queries";
 import { ButtonChevron } from "../ui/Chevron";
 import { Icon } from "../ui/Icon";
 import { Popover } from "../ui/Popover";
+import { toast } from "../ui/toasts";
 
 export function UserMenu() {
   const t = useT();
@@ -14,6 +16,13 @@ export function UserMenu() {
   const lang = useLanguage();
   const login = useQuery(meQuery).data?.login ?? "";
   const exit = loginPage();
+  // Сменили язык — уведомление уже на новом языке, как в старой консоли
+  const news = useLanguageNews();
+  useEffect(() => {
+    if (!news) return;
+    languageNewsShown();
+    toast(t("rail.languageSet", { name: LANGUAGES.find((l) => l.code === lang)?.name ?? lang }));
+  }, [news, lang, t]);
   const face = (
     <span className="uav" aria-hidden="true">
       <Icon name="user" size={16} />

@@ -2,9 +2,13 @@ import { Fragment } from "react";
 import type { UnitPlan } from "../core/draft/apply";
 import type { PlanRow } from "../core/draft/draft";
 import { dropPaths, keepMine, type DraftStep } from "../core/draft/drafts";
+import type { MessageKey } from "../core/i18n/languages";
 import { useT } from "../core/i18n/I18n";
 import { Button } from "../ui/Button";
 import type { PlanLine } from "../core/kinds/card";
+import { useSystem } from "../core/kinds/SystemProvider";
+import { cardFor } from "./cardFor";
+import { CARDS } from "./cards";
 import { useFieldName, usePlanLines, useRowValues } from "./useRowText";
 
 interface Props {
@@ -21,10 +25,13 @@ interface Props {
 /** Строки плана: что изменится. */
 export function PlanTable({ units, steps, uid, clash, onOpen, onSettle }: Props) {
   const t = useT();
+  const system = useSystem();
   const linesOf = usePlanLines();
   const lists = units.map((u) => linesOf(u.unit, u.rows));
   // План карточки нумерует строки подряд, план вкладки — у каждого объекта с единицы
   const before = (i: number) => (uid === undefined ? 0 : lists.slice(0, i).reduce((n, l) => n + l.length, 0));
+  const owner = units.find((u) => u.unit.uid === uid)?.unit;
+  const ownerCard = owner && cardFor(system, owner, CARDS);
   const decide = clash && uid !== undefined;
   return (
     <table className="bk-table">
@@ -61,6 +68,7 @@ export function PlanTable({ units, steps, uid, clash, onOpen, onSettle }: Props)
                   own={own}
                   number={start + k + 1}
                   inner={uid !== undefined && u.unit.uid !== uid}
+                  note={(u.unit.uid !== uid && ownerCard?.planInner?.(u.unit, row.path)) || null}
                   clash={clash}
                   decide={decide}
                   onSettle={onSettle}
@@ -69,18 +77,21 @@ export function PlanTable({ units, steps, uid, clash, onOpen, onSettle }: Props)
             </Fragment>
           );
         })}
-        {steps.map(({ owner, step, label, result, was }, k) => (
-          <tr key={`${owner}${step}`}>
-            <td className="bk-num">{before(units.length) + k + 1}</td>
-            <td>{label}</td>
-            <td className="bk-note">{was ?? "—"}</td>
-            {clash && <td className="bk-note">{t("plan.sameThere")}</td>}
-            <td>
-              <b>{result}</b>
-            </td>
-            {decide && <td />}
-          </tr>
-        ))}
+        {steps.map(({ owner, step, label, result, was }, k) => {
+          const inner = units.find((u) => u.unit.uid === owner)?.unit.name;
+          return (
+            <tr key={`${owner}${step}`}>
+              <td className="bk-num">{before(units.length) + k + 1}</td>
+              <td>{inner === undefined || owner === uid ? label : t("plan.inner", { name: inner, field: label })}</td>
+              <td className="bk-note">{was ?? "—"}</td>
+              {clash && <td className="bk-note">{t("plan.sameThere")}</td>}
+              <td>
+                <b>{result}</b>
+              </td>
+              {decide && <td />}
+            </tr>
+          );
+        })}
       </tbody>
     </table>
   );
@@ -94,8 +105,9 @@ interface ChangeProps extends Pick<Props, "clash" | "onSettle"> {
   /** Объект внутри того, чей план */
   inner: boolean;
   decide: boolean;
+  note: MessageKey | null;
 }
-function Change({ plan: { unit }, row, own, number, inner, clash, decide, onSettle }: ChangeProps) {
+function Change({ plan: { unit }, row, own, number, inner, note, clash, decide, onSettle }: ChangeProps) {
   const t = useT();
   const fieldName = useFieldName();
   const name = own?.label ?? fieldName(unit, row.path);
@@ -108,7 +120,14 @@ function Change({ plan: { unit }, row, own, number, inner, clash, decide, onSett
   return (
     <tr className={theirs && "bk-conf"}>
       <td className="bk-num">{number}</td>
-      <td>{inner ? t("plan.inner", { name: unit.name, field: name }) : name}</td>
+      <td>
+        {!inner
+          ? name
+          : row.path[0] === "folders"
+            ? t("plan.innerFolders", { name: unit.name })
+            : t("plan.inner", { name: unit.name, field: name })}
+        {note && <div className="sub">{t(note)}</div>}
+      </td>
       <td className="bk-note">{own ? own.from : show(row.from)}</td>
       {clash &&
         (theirs ? (

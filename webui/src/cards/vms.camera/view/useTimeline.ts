@@ -99,7 +99,8 @@ export function useTimeline(uid: string, player: Player) {
   /** Смотреть с момента. */
   const go = (at: number) => {
     const t = Date.now();
-    if (!enabled || at >= t || covers(range, at, zoom, t)) {
+    // «Всё» прочитано от первой записи: раньше неё идти некуда
+    if (!enabled || at >= t || (window === "all" && at >= range.from) || covers(range, at, zoom, t)) {
       goes.current++;
       setAim(null);
       player.seek(at);
@@ -134,7 +135,17 @@ export function useTimeline(uid: string, player: Player) {
     go,
     setSource,
     /** Шкалу тянут; null — отпустили без перехода */
-    drag: setAim,
+    drag: (at: number | null) => {
+      setAim(at);
+      if (at !== null) player.scrub(at);
+    },
+    aim,
+    /** К живому. */
+    goLive: () => {
+      goes.current++;
+      setAim(null);
+      player.goLive();
+    },
     scale: (larger: boolean) => {
       setWindow(null);
       show(scaled(zoom, larger));
@@ -151,7 +162,7 @@ export function useTimeline(uid: string, player: Player) {
       const to = Date.now();
       void getUnitTimeline(uid, { limit: PAGE })
         .then((page) => {
-          const from = Math.min(to - HOUR, ...page.items.map((s) => Date.parse(s.start)));
+          const from = page.items.length ? Math.min(...page.items.map((s) => Date.parse(s.start))) : to - DAY;
           client.setQueryData(spansQuery(uid, { from, to }).queryKey, { pages: [page], pageParams: [""] });
           setRange({ from, to });
           setZoom((to - from) * 2);

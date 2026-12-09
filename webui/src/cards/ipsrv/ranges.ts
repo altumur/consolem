@@ -1,3 +1,5 @@
+import type { useT } from "../../core/i18n/I18n";
+
 /** Допуск показания: от и до. */
 export interface Range {
   min: number;
@@ -39,3 +41,13 @@ export function withRange(
   const all = own.temperature || own.humidity ? [...others, own] : others;
   return all.toSorted((a, b) => a.channel - b.channel);
 }
+
+/** Допуски словами плана: «Канал 1: 10…40 °C, 20…80 %». */
+export const rangesText = (value: unknown, t: ReturnType<typeof useT>): string =>
+  asRanges(value)
+    .map(({ channel, temperature, humidity }) => {
+      const span = ({ min, max }: Range) => `${min}…${max}`.replaceAll("-", "−");
+      const parts = [temperature && `${span(temperature)} °C`, humidity && `${span(humidity)} %`];
+      return t("ips.plan.channel", { n: channel, what: parts.filter(Boolean).join(", ") });
+    })
+    .join("; ") || t("ips.plan.none");

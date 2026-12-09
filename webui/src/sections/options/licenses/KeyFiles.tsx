@@ -14,7 +14,6 @@ type PartProps = Pick<Props, "source" | "busy" | "onChange">;
 /** Файл уходит на сервер сразу: активация потом называет его номер. */
 export function PickFile({ label, source, busy, onChange }: PartProps & { label: string }) {
   const t = useT();
-  const errorText = useErrorText();
   const upload = useMutation({
     mutationFn: async (file: File) => {
       const { id } = await uploadFile(
@@ -28,6 +27,7 @@ export function PickFile({ label, source, busy, onChange }: PartProps & { label:
       onChange({ file });
     },
   });
+  const uploadError = useErrorText(upload.error);
   const off = busy || upload.isPending;
   return (
     <>
@@ -54,9 +54,9 @@ export function PickFile({ label, source, busy, onChange }: PartProps & { label:
             : (source.file?.name ?? t("lic.wz.noFile"))}
         </span>
       </div>
-      {upload.error && (
+      {uploadError && (
         <p className="lw-err" role="alert">
-          {errorText(upload.error)}
+          {uploadError}
         </p>
       )}
     </>
@@ -66,7 +66,6 @@ export function PickFile({ label, source, busy, onChange }: PartProps & { label:
 /** Без интернета: файл запроса → сайт активации на другом компьютере → файл ключа. */
 export function Offline({ source, busy, domains, onChange }: PartProps & { domains: readonly Unit[] }) {
   const t = useT();
-  const errorText = useErrorText();
   const download = useDownload();
   const id = useId();
   const { domain, free, request } = source;
@@ -77,6 +76,7 @@ export function Offline({ source, busy, domains, onChange }: PartProps & { domai
       download(file.url, file.name);
     },
   });
+  const askError = useErrorText(ask.error);
   const off = busy || ask.isPending;
   return (
     <ol className="lw-off">
@@ -139,9 +139,9 @@ export function Offline({ source, busy, domains, onChange }: PartProps & { domai
             </Button>
           )}
         </div>
-        {ask.error && (
+        {askError && (
           <p className="lw-err" role="alert">
-            {errorText(ask.error)}
+            {askError}
           </p>
         )}
         <p className="sub">{t("lic.wz.requestHint")}</p>

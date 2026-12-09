@@ -2,7 +2,7 @@ import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { useNav } from "../../../core/nav/nav";
-import { pagePlace } from "../../../core/nav/rulesPage";
+import { askNewRule } from "../../../core/nav/newRule";
 import { rulePlace } from "../../../form/storage/rulePlace";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
@@ -25,7 +25,13 @@ function NewRule({ unit, detects }: Omit<Props, "rules">) {
   if (!can("createRule")) return null;
   const records = kind?.actions?.some((a) => a.id === "record" && a.ruleAction) === true;
   const moves = kind?.events?.some((e) => e.id === "motion" && e.rule !== false) === true;
-  const create = (from: string) => go(pagePlace({ type: "new", start: "event", from, unit: unit.uid }), { link: true });
+  const create = (from: string) =>
+    askNewRule({
+      start: "event",
+      from,
+      unit: unit.uid,
+      note: from === "mrec" ? "rules.seed.event" : "rules.seed.camera",
+    });
   return (
     <div className="er-rules-add">
       <span className="sub">{t("rec.rules.create")}</span>

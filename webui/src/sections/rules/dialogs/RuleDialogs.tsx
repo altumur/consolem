@@ -1,12 +1,63 @@
-import { openDialog, useView } from "../view";
+import { useEffect, useEffectEvent } from "react";
+import { useStore } from "zustand";
+import { useT } from "../../../core/i18n/I18n";
+import { newRule, seedTemplate, type RuleSeed } from "../../../core/nav/newRule";
+import { Confirm } from "../../../ui/Confirm";
+import { openDialog, useView, view } from "../view";
 import { CheckDialog } from "./CheckDialog";
 import { DeleteDialog } from "./DeleteDialog";
 import { MuteDialog } from "./MuteDialog";
+import { useNewRule } from "./NewDialog";
 import { StateDialog } from "./StateDialog";
 import { TurnOnDialog } from "./TurnOnDialog";
 
+const forget = () => newRule.setState({ seed: null });
+function startFrom(seed: RuleSeed) {
+  const template = seedTemplate(seed);
+  view.setState({
+    newRule: { step: template ? "template" : "start", start: seed.start, template, q: "", seed },
+  });
+  forget();
+  openDialog({ type: "new" });
+}
+
+/** Из карточки объекта пришли за новым правилом; есть незаконченное — сначала вопрос. */
+function Seeded() {
+  const t = useT();
+  const seed = useStore(newRule, (s) => s.seed);
+  const { now, started } = useNewRule();
+  const arrive = useEffectEvent(() => {
+    if (seed && !started) startFrom(seed);
+  });
+  useEffect(() => {
+    arrive();
+  }, [seed]);
+  if (!seed || !started) return null;
+  return (
+    <Confirm
+      title={t("det.wz.unfinished")}
+      action={t("det.wz.restart")}
+      cancel={t("anew.keep")}
+      warn={t("lic.wz.restartText")}
+      onConfirm={() => startFrom(seed)}
+      onClose={forget}
+    >
+      {`${t("rules.new")}: ${t(`rules.start.${now.start}`)}`}
+    </Confirm>
+  );
+}
+
 /** Окна раздела: их открывают список слева и карточка правила. */
 export function RuleDialogs() {
+  return (
+    <>
+      <Seeded />
+      <Opened />
+    </>
+  );
+}
+
+function Opened() {
   const dialog = useView((s) => s.dialog);
   const close = () => openDialog(null);
   switch (dialog?.type) {

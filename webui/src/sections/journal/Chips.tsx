@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { Button } from "../../ui/Button";
@@ -15,7 +15,18 @@ export function Chips({ names }: { names: Names }) {
   const t = useT();
   const time = useTime();
   const { feature } = useSystem();
-  const { conditions, typed, category } = useJournal((s) => s);
+  const { conditions, typed, category, asked } = useJournal((s) => s);
+  const box = useRef<HTMLDivElement>(null);
+  const shown = useRef(asked);
+  useEffect(() => {
+    if (asked === shown.current) return;
+    shown.current = asked;
+    box.current?.scrollIntoView({ block: "nearest" });
+    const chip = [...(box.current?.children ?? [])].find((x) => x.classList.contains("pj-chip"));
+    const first =
+      chip?.firstElementChild instanceof HTMLButtonElement ? chip.firstElementChild : chip?.lastElementChild;
+    if (first instanceof HTMLButtonElement) first.focus({ preventScroll: true });
+  }, [asked]);
   const examples = useExamples(names);
   if (!feature("journalSearch"))
     return (
@@ -32,7 +43,7 @@ export function Chips({ names }: { names: Names }) {
   const { span, levels, texts, range, service } = conditions;
   const any = conditionCount(conditions) > 0;
   return (
-    <div className="pja-conds" role="group" aria-label={t("log.conditions")}>
+    <div key={asked} ref={box} className="pja-conds" role="group" aria-label={t("log.conditions")}>
       <span className="pj-mu pja-conds-h">{any ? t("log.conditionsHead") : t("log.examplesHead")}</span>
       {!any &&
         examples.map((e) => (

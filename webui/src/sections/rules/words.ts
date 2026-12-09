@@ -76,9 +76,21 @@ function useUnitsRead(ids: readonly string[]): UnitsRead {
     placeholderData: (was) => was,
     queryFn: async (): Promise<UnitsRead> => {
       const found = new Map<string, UnitBrief>();
-      for (let i = 0; i < ids.length; i += limits.idsMax) {
-        const { items } = await listUnits({ ids: ids.slice(i, i + limits.idsMax).join(","), limit: limits.idsMax });
-        for (const { uid, name, kind, parentId, domainId } of items) found.set(uid, { name, kind, parentId, domainId });
+      const read = async (want: readonly string[]) => {
+        for (let i = 0; i < want.length; i += limits.idsMax) {
+          const { items } = await listUnits({ ids: want.slice(i, i + limits.idsMax).join(","), limit: limits.idsMax });
+          for (const u of items) {
+            const { name, kind, parentId, domainId } = u;
+            found.set(u.uid, { name, kind, parentId, domainId });
+          }
+        }
+      };
+      // Папку называют с путём: папки выше читаем тоже
+      let want = ids;
+      while (want.length) {
+        await read(want);
+        const above = [...found.values()].flatMap((u) => (u.kind === "folder" && u.parentId ? [u.parentId] : []));
+        want = [...new Set(above)].filter((id) => !found.has(id) && !want.includes(id));
       }
       return { found, missing: new Set(ids.filter((id) => !found.has(id))) };
     },
@@ -135,6 +147,10 @@ export function useRuleWords(
     const only = x?.include.length === 1 ? x.include[0] : undefined;
     return only && !only.area ? units.get(only.uid)?.kind : undefined;
   };
+  /** Цель годится и другому событию или команде: область — любому, отдельное устройство — только своему */
+  const suits = (x: RuleTarget | null, own: readonly string[]): boolean =>
+    !isEmptyTarget(x) &&
+    !!x?.include.every((i) => i.area !== undefined || own.includes(units.get(i.uid)?.kind ?? own[0] ?? ""));
   const joined = (parts: readonly (string | undefined)[]) => parts.filter(Boolean).join(" · ");
 
   const eventLabel = (x: Pick<RuleTrigger, "event">) => {
@@ -277,6 +293,7 @@ export function useRuleWords(
     units,
     missing,
     targetKind,
+    suits,
     eventKinds,
     actionKinds,
     conditionKinds,

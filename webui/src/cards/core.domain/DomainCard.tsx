@@ -13,7 +13,7 @@ import { ListsTab } from "./ListsTab";
 export function DomainCard({ unit, tab }: { unit: Unit; tab: string }) {
   return (
     <>
-      <Notes unit={unit} />
+      <DomainNotes unit={unit} />
       <Tab unit={unit} tab={tab} />
     </>
   );
@@ -40,7 +40,7 @@ function Tab({ unit, tab }: { unit: Unit; tab: string }) {
 }
 
 /** Связь с доменом и сколько в нём камер без сигнала. */
-function Notes({ unit }: { unit: Unit }) {
+export function DomainNotes({ unit }: { unit: Unit }) {
   const t = useT();
   const intl = useIntl();
   const sum = summaryOf(unit);

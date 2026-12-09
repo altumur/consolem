@@ -5,10 +5,11 @@ import type { Rule, Unit } from "../../core/api/gen/contract.schemas";
 import { ifMatch } from "../../core/api/request";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
+import { useWord } from "../../core/i18n/useWord";
 import { useText } from "../../core/i18n/useText";
 import { isOf } from "../../core/kinds/abilities";
 import { useSystem } from "../../core/kinds/SystemProvider";
-import { rulesQuery } from "../../core/rules";
+import { rulesQuery, undoNote } from "../../core/rules";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
 import { matches } from "../../ui/pages";
@@ -30,6 +31,7 @@ interface Props {
 export function AddToRule({ unit, rules, places, onCreate, onClose }: Props) {
   const t = useT();
   const text = useText();
+  const word = useWord();
   const { kinds } = useSystem();
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState("");
@@ -42,7 +44,7 @@ export function AddToRule({ unit, rules, places, onCreate, onClose }: Props) {
       const trigger = rule.triggers[index];
       if (rule.start !== "event" || !trigger || !matches(query, rule.name)) return [];
       const event = kinds.get(unit.kind)?.events?.find((e) => e.id === trigger.event);
-      const label = text(event?.label) || trigger.event;
+      const label = word(`cam.rules.ev.${trigger.event}`, text(event?.label) || trigger.event);
       return [{ rule, index, label, has: reaches(trigger.target, unit.uid, places) }];
     })
     .sort((a, b) => Number(a.has) - Number(b.has) || a.rule.name.localeCompare(b.rule.name));
@@ -112,7 +114,7 @@ function useAdd(unit: Unit) {
   const client = useQueryClient();
   const put = async (rule: Rule, next: Rule, done: (saved: Rule) => void, undo = false) => {
     try {
-      const note = undo && { historyNote: { code: "undo" as const } };
+      const note = undo && { historyNote: await undoNote(rule.id) };
       done(await putRule(rule.id, { ...writeOf(next), ...note }, ifMatch(rule.version)));
     } catch (e) {
       toast(problemText(e));

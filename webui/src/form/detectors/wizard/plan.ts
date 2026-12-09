@@ -19,6 +19,9 @@ export interface Choice {
   models: string[];
 }
 
+// Трекеры мастер не предлагает, как и старая консоль
+const TRACKERS: ReadonlySet<string> = new Set(["tracker", "neural"]);
+
 /** Всё, что предлагает мастер. Сначала серверные, потом то, что объявили камеры. */
 export function choicesOf(
   schema: FieldSchema,
@@ -49,9 +52,9 @@ export function choicesOf(
     ...codes("detectorKind")
       .filter((k) => k !== "other")
       .map((k) => server(`s:${k}`, "detectorKind", k, { detectorKind: k })),
-    ...codes("analyticsKind").map((k) =>
-      server(`a:${k}`, "analyticsKind", k, { detectorKind: "other", analyticsKind: k }),
-    ),
+    ...codes("analyticsKind")
+      .filter((k) => !TRACKERS.has(k))
+      .map((k) => server(`a:${k}`, "analyticsKind", k, { detectorKind: "other", analyticsKind: k })),
     ...byTemplate.values(),
   ];
 }

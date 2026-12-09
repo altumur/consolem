@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { getRelay, listRelays } from "../../core/api/gen/contract";
@@ -99,11 +99,17 @@ export function Topology({ unit }: { unit: Unit }) {
       <GraphView graph={graph} selected={unit.uid} onPick={pick} />
       <details className="g7-list">
         <summary>{t("topo.list")}</summary>
-        {graph.nodes.map((node) => (
-          <button key={node.id} type="button" className="lk lk-act" onClick={() => pick(node)}>
-            {node.name}
-          </button>
-        ))}
+        {/* Между именами — пробел, как в старой */}
+        <div>
+          {graph.nodes.map((node, i) => (
+            <Fragment key={node.id}>
+              {i > 0 && " "}
+              <button type="button" className="lk lk-act" onClick={() => pick(node)}>
+                {node.name}
+              </button>
+            </Fragment>
+          ))}
+        </div>
       </details>
     </div>
   );

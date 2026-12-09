@@ -3,6 +3,7 @@ import { useWord } from "../../core/i18n/useWord";
 import { isRecord } from "../../core/draft/draft";
 import type {
   RuleCondition,
+  RuleContent,
   RuleFire,
   RuleFireChecksItem,
   RuleFireStepsItem,
@@ -10,6 +11,10 @@ import type {
   RuleTrigger,
 } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
+import { wallDate } from "../../core/zone";
+
+type Dow = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+import { useTimeCondition } from "./useTimeCondition";
 import { useIssueText, type RuleWords } from "./words";
 
 type Params = Readonly<Record<string, unknown>>;
@@ -47,11 +52,12 @@ function idsOf(p: Params | undefined): string[] {
 }
 
 /** Трасса запуска словами: сервер шлёт коды и параметры. Текст кода — в словаре «rules.trace.…». */
-export function useTraceText(words: RuleWords, unitName: (uid: string) => string) {
+export function useTraceText(words: RuleWords, unitName: (uid: string) => string, content?: RuleContent) {
   const t = useT();
   const word = useWord();
   const intl = useIntl();
   const issueText = useIssueText();
+  const time = useTimeCondition(words);
 
   // Параметр кода → слово: имя объекта, правила, роли, время
   const say = (name: string, v: unknown): PrimitiveType => {
@@ -62,7 +68,10 @@ export function useTraceText(words: RuleWords, unitName: (uid: string) => string
     if (name === "condition") return conditionWord(v);
     if (name === "target") return "";
     if (name === "check") return isCheck(v) ? check(v) : "";
-    if (Array.isArray(v)) return v.map((x) => String(say(name === "roleIds" ? "roleId" : "item", x))).join(", ");
+    if (Array.isArray(v))
+      return v
+        .map((x) => String(say(name === "roleIds" ? "roleId" : "item", x)))
+        .join(name === "roleIds" ? " → " : ", ");
     if (isRecord(v)) return itemWord(v);
     if (typeof v !== "string") return "";
     if (name === "deviceId" || name === "viaId" || name === "item") return unitName(v);
@@ -75,7 +84,8 @@ export function useTraceText(words: RuleWords, unitName: (uid: string) => string
   };
   const eventWord = (v: unknown) => {
     const trigger = asTrigger(v);
-    return trigger ? words.event(trigger) : "";
+    if (!trigger) return "";
+    return trigger.target ? words.trigger(trigger) : words.event(trigger);
   };
   const conditionWord = (v: unknown) => {
     const c = asCondition(v);
@@ -90,6 +100,8 @@ export function useTraceText(words: RuleWords, unitName: (uid: string) => string
   const phrase = (code: string, params: Params): string => {
     const values: Record<string, PrimitiveType> = {};
     for (const [name, v] of Object.entries(params)) values[name] = say(name, v);
+    if (code === "branch")
+      values["branch"] = word(`rules.branch.${String(values["control"])}.${String(values["branch"])}`, "");
     return word(`rules.trace.${code}`, word(`rules.issue.${code}`, code), {
       more: 0,
       n: 0,
@@ -105,22 +117,45 @@ export function useTraceText(words: RuleWords, unitName: (uid: string) => string
   const message = (m: RuleMessage | null): string => {
     if (!m) return "";
     if (m.code === "chain.invalid") return issueText(m.code);
+    // «сейчас ср 08:28 — вне расписания»: день и время в поясе системы, как в старой консоли
+    if (m.code === "cond.time" && typeof m.params["at"] === "string") {
+      const at = wallDate(Date.parse(m.params["at"]));
+      const hm = `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
+      return t("rules.trace.cond.time", { at: `${t(`rules.dow.${(at.getDay() || 7) as Dow}`)} ${hm}` });
+    }
     return phrase(m.code, m.params);
   };
-  const check = (c: RuleFireChecksItem): string =>
-    isModeCheck(c) ? t("rules.trace.modeOff") : phrase(`check.${c.code}`, c.params);
+  const check = (c: RuleFireChecksItem): string => {
+    if (isModeCheck(c)) return t("rules.trace.modeOff");
+    const condition = asCondition(c.params["condition"]);
+    // Пришедшее событие — без своего устройства: устройство названо после точки
+    const trigger = asTrigger(c.params["trigger"]);
+    if (c.code === "event.came" && trigger)
+      return t("rules.trace.check.event.came", {
+        trigger: words.event(trigger),
+        deviceId: typeof c.params["deviceId"] === "string" ? unitName(c.params["deviceId"]) : t("rules.trace.noDevice"),
+      });
+    if (c.code === "cond" && condition?.kind === "time")
+      return t("rules.trace.check.time", { x: time(condition.scheduleId) });
+    return phrase(`check.${c.code}`, c.params);
+  };
   const step = (s: RuleFireStepsItem): string =>
-    s.action ? words.step(s.action, { deviceId: s.deviceId }) : message(s.label) || "—";
+    [
+      s.action ? words.stepBare(s.action, undefined, content) : message(s.label) || "—",
+      s.deviceId && unitName(s.deviceId),
+    ]
+      .filter(Boolean)
+      .join(" · ");
   /** Шаг без устройства: оно рядом ссылкой */
   const bare = (s: RuleFireStepsItem, fill: (text: string) => string): string =>
-    s.action ? words.stepBare(s.action, fill) : fill(message(s.label) || "—");
+    s.action ? words.stepBare(s.action, fill, content) : fill(message(s.label) || "—");
+  const eventsOf = (f: RuleFire): string =>
+    f.events.map((e) => [words.event(e), e.deviceId && unitName(e.deviceId)].filter(Boolean).join(" · ")).join(" + ");
   const started = (f: RuleFire): string => {
-    const events = f.events
-      .map((e) => [words.event(e), e.deviceId && unitName(e.deviceId)].filter(Boolean).join(" · "))
-      .join(" + ");
+    const events = eventsOf(f);
     const by = t(`rules.by.${f.by}`);
     return f.by === "event" && events ? events : [by, events].filter(Boolean).join(": ");
   };
-  return { message, check, step, bare, started };
+  return { message, check, step, bare, started, eventsOf };
 }
 export type TraceText = ReturnType<typeof useTraceText>;

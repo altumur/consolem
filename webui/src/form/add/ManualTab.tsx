@@ -23,9 +23,10 @@ import { parseGbt, sipOnServer } from "./gbt";
 import { useSipUsers } from "./GbtNote";
 import { lackIssues, typoIssues } from "./issues";
 import { HowMany, KindChoice, ManualFields } from "./ManualFields";
-import { editAdd, useAdd } from "./store";
+import { editAdd, useAdd, useAddKept } from "./store";
 import { TabFoot } from "./TabFoot";
 import type { Facts } from "./useFacts";
+import { useTakenId } from "./usePlanIssues";
 import { usePush } from "./usePush";
 
 const NONE: ReadonlySet<string> = new Set();
@@ -37,9 +38,9 @@ export function ManualTab({ facts }: { facts: Facts }) {
   const system = useSystem();
   const push = usePush();
   const { hand, server, config, template, send } = useAdd((s) => s);
-  const [many, setMany] = useState(false);
-  const [last, setLast] = useState("");
-  const [own, setOwn] = useState("");
+  const [many, setMany] = useAddKept("hand.many", false);
+  const [last, setLast] = useAddKept("hand.last", "");
+  const [own, setOwn] = useAddKept("hand.own", "");
   // Ошибку поля видно, когда из него ушли
   const [shown, setShown] = useState(NONE);
   const kinds = deviceKinds(system);
@@ -60,6 +61,7 @@ export function ManualTab({ facts }: { facts: Facts }) {
   const ranged = plainAddress(system, device) && camera;
   const range = many && ranged ? rangeState(device.ip, last) : null;
   const typos = typoIssues(system, device);
+  const takenId = useTakenId(range ? "" : device.identifier, facts.domainId);
   const visible = typos.filter(
     (x) => x.field === "identifier" || (x.field && shown.has(x.field) && !(gbt && x.field === "ip")),
   );
@@ -136,7 +138,7 @@ export function ManualTab({ facts }: { facts: Facts }) {
                 device={device}
                 facts={facts}
                 serverId={serverId}
-                issues={visible}
+                issues={[...visible, ...takenId]}
                 shown={shown}
                 sips={sips}
                 range={range && { ...range, last, setLast }}

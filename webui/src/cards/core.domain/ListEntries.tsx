@@ -93,7 +93,7 @@ export function ListEntries({ list, kind, users }: Props) {
             <p className="sub">{t(q ? "common.nothing" : "lists.noEntries")}</p>
           )}
         </div>
-        <Pager {...pages} noun={t(`lists.entries.${kind}`, { n: total })} />
+        <Pager {...pages} emptied={count > pages.size} noun={t(`lists.entries.${kind}`, { n: total })} />
       </div>
     </section>
   );

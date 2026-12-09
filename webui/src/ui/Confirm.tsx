@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useT } from "../core/i18n/I18n";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
@@ -20,6 +20,8 @@ interface Props {
   countText?: string;
   /** Красным под текстом: чем это грозит */
   warn?: string | undefined;
+  /** Куда встаёт фокус, если не на кнопку действия */
+  focus?: RefObject<HTMLElement | null>;
   onConfirm: () => void;
   onClose: () => void;
   children: ReactNode;
@@ -30,6 +32,7 @@ export function Confirm(props: Props) {
   const t = useT();
   const [typed, setTyped] = useState("");
   const cancel = useRef<HTMLButtonElement>(null);
+  const ok = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
   const ready = off === undefined && (count === undefined || typed.trim() === String(count));
@@ -46,14 +49,15 @@ export function Confirm(props: Props) {
           {title}
         </>
       }
-      {...(asker !== undefined ? { focus: cancel } : count !== undefined && { focus: input })}
+      focus={props.focus ?? (asker !== undefined ? cancel : count !== undefined ? input : ok)}
+      {...(asker === undefined && { onEnter: go })}
       onClose={onClose}
       foot={
         <>
           <Button ref={cancel} onClick={onClose}>
             {props.cancel ?? t("common.undo")}
           </Button>
-          <Button primary title={off} disabled={!ready} onClick={go}>
+          <Button ref={ok} primary title={off} disabled={!ready} onClick={go}>
             {action}
           </Button>
         </>
@@ -78,7 +82,7 @@ export function Confirm(props: Props) {
               setTyped(e.target.value);
             }}
             onKeyDown={(e) => {
-              if (e.key === "Enter") go();
+              if (e.key === "Enter" && asker !== undefined) go();
             }}
           />
         </div>

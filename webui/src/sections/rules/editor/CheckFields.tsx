@@ -90,6 +90,7 @@ export function CheckFields({ step, onChange, content, words }: Props) {
             label={t("rules.seconds")}
             min={1}
             max={86400}
+            free
             value={step.depthSec ?? DEPTH}
             onChange={(depthSec) => onChange({ ...step, depthSec })}
           />{" "}

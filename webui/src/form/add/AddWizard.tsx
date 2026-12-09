@@ -1,9 +1,12 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import type { MessageKey } from "../../core/i18n/languages";
 import { hasProfile } from "../../core/kinds/system";
 import { useSystem } from "../../core/kinds/SystemProvider";
+import { useNav } from "../../core/nav/nav";
+import { unitsQuery } from "../../core/units/lists";
 import { Button } from "../../ui/Button";
 import { Confirm } from "../../ui/Confirm";
 import { Dock } from "../../ui/Dock";
@@ -172,6 +175,7 @@ function What({ facts }: { facts: Facts }) {
               </button>
             ))}
           </div>
+          {tab !== "system" && <NoArchives />}
           {tab === "net" && <FoundTab facts={facts} />}
           {tab === "hand" && <ManualTab facts={facts} />}
           {tab === "file" && <FileTab facts={facts} />}
@@ -179,6 +183,32 @@ function What({ facts }: { facts: Facts }) {
         </div>
       </div>
     </>
+  );
+}
+
+/** В системе нет хранилищ: камерам некуда писать. */
+function NoArchives() {
+  const t = useT();
+  const { kinds } = useSystem();
+  const place = useNav((s) => s.place);
+  const go = useNav((s) => s.go);
+  const known = hasProfile(kinds, "vms.archive/1");
+  const archives = useQuery({ ...unitsQuery({ implements: "vms.archive/1" }), enabled: known }).data;
+  if (archives?.length !== 0) return null;
+  return (
+    <div className="archive-warning">
+      <span>{t("add.noArchives")}</span>
+      <button
+        type="button"
+        className="lk lk-act"
+        onClick={() => {
+          closeAdd();
+          go({ ...place, app: "hw", slice: "arch" });
+        }}
+      >
+        {t("add.toArchives")}
+      </button>
+    </div>
   );
 }
 

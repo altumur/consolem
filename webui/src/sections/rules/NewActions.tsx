@@ -1,21 +1,29 @@
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
-import { nav } from "../../core/nav/nav";
+import { Confirm } from "../../ui/Confirm";
+import { scheduleDelete } from "../../core/deletion/deletion";
+import { useState } from "react";
 import { Button } from "../../ui/Button";
 import { ButtonChevron } from "../../ui/Chevron";
 import { Menu } from "../../ui/Menu";
 import { MenuLabel } from "./RuleRow";
 
+/** Номера у нового правила ещё нет */
+const NEW = "rule:new";
+
 interface Props {
+  name: string;
+  operatorMenu: boolean;
   /** В правиле ошибка */
   broken: boolean;
   onTest: () => void;
   onDelete: () => void;
 }
 /** Кнопки нового правила: те же, что у сохранённого. Запускать, приглушать и копировать ещё нечего. */
-export function NewActions({ broken, onTest, onDelete }: Props) {
+export function NewActions({ name, operatorMenu, broken, onTest, onDelete }: Props) {
   const t = useT();
   const { can } = useSystem();
+  const [asking, setAsking] = useState(false);
   const item = (id: string, label: string, onPick?: () => void) => ({
     id,
     label: <MenuLabel>{label}</MenuLabel>,
@@ -40,7 +48,7 @@ export function NewActions({ broken, onTest, onDelete }: Props) {
           item("mute", t("rules.mute")),
           item("copy", t("rules.duplicate")),
           { id: "gap", gap: true as const },
-          item("delete", t("rules.delete"), () => nav.setState({ held: onDelete })),
+          item("delete", t("rules.delete"), () => setAsking(true)),
         ]}
         button={
           <button type="button" className="btn s">
@@ -49,6 +57,22 @@ export function NewActions({ broken, onTest, onDelete }: Props) {
           </button>
         }
       />
+      {asking && (
+        <Confirm
+          title={t("rules.deleteTitle", { n: 1 })}
+          action={t("rules.deleteDo")}
+          count={1}
+          onConfirm={() => scheduleDelete([NEW], `«${name}»`, onDelete)}
+          onClose={() => setAsking(false)}
+        >
+          <p>{t("rules.deleteLoss")}</p>
+          <ul className="bk-del">
+            <li>{`«${name}»`}</li>
+            {operatorMenu && <li>{t("rules.deleteButtons", { n: 1 })}</li>}
+          </ul>
+          <p>{t("rules.deleteStays")}</p>
+        </Confirm>
+      )}
     </>
   );
 }

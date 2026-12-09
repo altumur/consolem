@@ -121,6 +121,12 @@ export function NewRulePage({ start, template, copy, unit }: Props) {
     dropDraft();
     nav.getState().go(pagePlace(last ? { type: "rule", id: last.id } : { type: "overview" }));
   };
+  // Отсчёт кончился: правило могли уже применить или уйти со страницы
+  const dropLater = () => {
+    if (view.getState().kept?.option !== option) return;
+    if (nav.getState().place.option === option) drop();
+    else dropDraft();
+  };
   return (
     <>
       <PageHead
@@ -130,7 +136,15 @@ export function NewRulePage({ start, template, copy, unit }: Props) {
           </span>
         }
         sub={<Summary text={words.summary(content)} full={words.summary(content, true)} />}
-        actions={<NewActions broken={problems.length > 0} onTest={() => setTesting(true)} onDelete={drop} />}
+        actions={
+          <NewActions
+            name={content.name}
+            operatorMenu={content.operatorMenu}
+            broken={problems.length > 0}
+            onTest={() => setTesting(true)}
+            onDelete={dropLater}
+          />
+        }
       >
         <div className="tabs" role="tablist">
           {TABS.map((id) => (

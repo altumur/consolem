@@ -26,8 +26,9 @@ async function drag(page: Page, from: readonly [number, number], to: readonly [n
 test("мастер на одну камеру: движение с зоной и правилом", async ({ page, openApp, stand }) => {
   await openApp(`#node=${CAMERA}&tab=det`);
   await page.getByRole("button", { name: "Детектор", exact: true }).click();
-  // Уже стоит на этой камере
-  await expect(page.getByRole("radio", { name: "Трекер объектов" })).toBeDisabled();
+  // Трекеры мастер не предлагает, как старая консоль
+  await expect(page.getByRole("radio", { name: "Трекер объектов" })).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "Нейросетевой трекер" })).toHaveCount(0);
   await page.getByRole("radio", { name: "Движение", exact: true }).check();
   await next(page);
   await drag(page, [0.2, 0.2], [0.6, 0.6]);
@@ -81,7 +82,7 @@ test("мастер: многоугольник и правило, настрое
   await page.getByRole("button", { name: "Создать 1 детектор и правило" }).click();
   await expect(page.getByText("Правило создано")).toBeVisible();
   const { items } = await read<{ items: { name: string; logOnly: boolean }[] }>(`${stand.url}/rules`);
-  expect(items.find((i) => i.name === "Движение — своё правило")?.logOnly).toBe(true);
+  expect(items.find((i) => i.name.startsWith("Движение — ") && i.logOnly)?.logOnly).toBe(true);
 });
 
 test("мастер на много камер: черновик переживает перезагрузку, зона — всем, камеры — в правило", async ({
@@ -125,7 +126,7 @@ test("мастер на много камер: черновик пережива
 
 test("мастер: сервер отказал — черновик остаётся, отмена спрашивает", async ({ page, openApp }) => {
   await openApp(`#node=${CAMERA}&tab=det`);
-  await page.route("**/operations", (route) =>
+  await page.route("**/operations*", (route) =>
     route.request().method() === "POST"
       ? route.fulfill({
           status: 403,
@@ -177,10 +178,41 @@ test("мастер на большой системе: камеры читает
   const far = items.at(-1)?.name ?? "";
   await expect(page.getByText(far)).toHaveCount(0);
   await page.getByPlaceholder("Имя, IP, модель, сервер…").fill(far);
-  await page.getByRole("checkbox", { name: far }).first().check();
+  // Стенд просматривает всю систему частями, запрос за запросом: на медленной машине это долго
+  await page.getByRole("checkbox", { name: far }).first().check({ timeout: 45_000 });
   await page.getByPlaceholder("Имя, IP, модель, сервер…").fill("");
   await next(page);
   await expect(page.getByText("1 детектор").first()).toBeVisible();
   const whole = asked.filter((u) => u.searchParams.get("implements") === "vms.camera/1" && !u.searchParams.has("q"));
   expect(whole).toHaveLength(1);
+});
+
+test("мастер: одноимённые папки разных доменов — разные чипы; созданное сразу в таблице, тост называет правило", async ({
+  page,
+  openApp,
+}) => {
+  await openApp();
+  await page
+    .locator(".ph")
+    .getByRole("button", { name: /^Детекторы/ })
+    .click();
+  const all = page.locator("main .bk-scope-h .stchip").first();
+  await expect(all).toHaveText(/31/);
+  await page.locator("main").getByRole("button", { name: "Добавить детекторы" }).click();
+  await page.getByRole("radio", { name: "Пересечение линии", exact: true }).check();
+  await next(page);
+  const folders = page.locator(".bk-facet").filter({ hasText: "папки" });
+  await folders.getByRole("button", { name: /^ещё/ }).click();
+  await expect(folders.getByRole("button", { name: /^Входные группы/ })).toHaveCount(2);
+  await page.getByPlaceholder("Имя, IP, модель, сервер…").fill("Аудитория");
+  await page.getByText(/^Выбрать подходящие/).click();
+  await next(page);
+  await drag(page, [0.2, 0.5], [0.8, 0.5]);
+  await page.getByRole("button", { name: /^Такую же остальным/ }).click();
+  await next(page);
+  const create = page.getByRole("button", { name: /^Создать \d+ детектор/ });
+  const n = Number(/\d+/.exec((await create.textContent()) ?? "")?.[0]);
+  await create.click();
+  await expect(page.getByText("Правило создано: «Пересечение линии — записывать»")).toBeVisible();
+  await expect(all).toHaveText(new RegExp(String(31 + n)));
 });

@@ -6,11 +6,11 @@ import { canGlue, formatOf } from "./order";
 import { Periods } from "./Periods";
 import type { Ordering } from "./useOrder";
 
-export function MainTab({ ordering, onLeave }: { ordering: Ordering; onLeave?: (() => void) | undefined }) {
+export function MainTab({ ordering }: { ordering: Ordering }) {
   const { order, grant, errorsAt } = ordering;
   return (
     <>
-      <Cameras ordering={ordering} onLeave={onLeave} />
+      <Cameras ordering={ordering} />
       {!order.live && <Periods ordering={ordering} />}
       <FileCard ordering={ordering} />
       <Areas ordering={ordering} />

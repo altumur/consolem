@@ -7,6 +7,7 @@ import { usePending } from "../../core/deletion/deletion";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { pageOption } from "../../core/nav/rulesPage";
+import { undoNote } from "../../core/rules";
 import { Button } from "../../ui/Button";
 import { ButtonChevron } from "../../ui/Chevron";
 import { Menu } from "../../ui/Menu";
@@ -17,6 +18,7 @@ import { ConfigTab } from "./editor/ConfigTab";
 import { RuleFoot } from "./editor/RuleFoot";
 import { FiresTab } from "./FiresTab";
 import { HistoryTab } from "./HistoryTab";
+import { differs } from "./changes";
 import { contentOf } from "./model";
 import { PageHead } from "./parts";
 import { PassportTab } from "./PassportTab";
@@ -49,7 +51,7 @@ export function RulePage({ rule }: { rule: Rule }) {
   // Правка ложится на свежее правило: чужие поля не теряются, а версия для сервера верна
   const was = contentOf(rule);
   const content = draft?.base ? rebase(contentOf(draft.base), draft.content, was) : was;
-  const dirty = JSON.stringify(content) !== JSON.stringify(was);
+  const dirty = differs(was, content);
   useEffect(() => {
     if (dirty) view.setState({ draft: { id: rule.id, option } });
     else if (view.getState().draft?.option === option) dropDraft();
@@ -79,9 +81,8 @@ export function RulePage({ rule }: { rule: Rule }) {
     setPlan(true);
   };
   const undo = async (saved: Rule, to: RuleContent) => {
-    const res = await act(["rules"], () =>
-      putRule(rule.id, { ...to, historyNote: { code: "undo", params: {} } }, ifMatch(saved.version)),
-    );
+    const historyNote = await undoNote(rule.id);
+    const res = await act(["rules"], () => putRule(rule.id, { ...to, historyNote }, ifMatch(saved.version)));
     if (res) toast(t("rules.undone"));
   };
   const submit = async () => {
@@ -120,8 +121,8 @@ export function RulePage({ rule }: { rule: Rule }) {
     <>
       <PageHead
         title={
-          <span className="rl-h1" title={rule.name}>
-            <RuleIcon rule={rule} issues={problems} size={14} /> {rule.name}
+          <span className="rl-h1" title={content.name}>
+            <RuleIcon rule={rule} issues={problems} size={14} /> {content.name}
           </span>
         }
         sub={<Summary text={words.summary(content)} full={words.summary(content, true)} />}
@@ -162,7 +163,20 @@ export function RulePage({ rule }: { rule: Rule }) {
           </>
         }
       >
-        <div className="tabs" role="tablist">
+        <div
+          className="tabs"
+          role="tablist"
+          onKeyDown={(e) => {
+            const by = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+            if (!by || !(e.target instanceof HTMLElement)) return;
+            e.preventDefault();
+            const tabs = [...e.currentTarget.children];
+            const next = tabs.at((tabs.findIndex((x) => x === e.target) + by) % tabs.length);
+            if (!(next instanceof HTMLElement)) return;
+            next.focus();
+            next.click();
+          }}
+        >
           {TABS.filter((x) => x !== "runs" || can("listRuleFires"))
             .filter((x) => x !== "hist" || can("listRuleVersions"))
             .map((id) => (

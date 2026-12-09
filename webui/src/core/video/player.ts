@@ -105,6 +105,11 @@ export class Player {
     if (isPlaying(this.#now) && !this.#now.archive) this.watch();
   }
 
+  /** Поток по умолчанию, пока его не выбрали: вкладки «Видео» и «PTZ» смотрят первый поток камеры, как в старой. */
+  preferStream(streamId: string, codecs: readonly string[]) {
+    if (!this.#options.streamId) this.#options = { ...this.#options, streamId, codecs: [...codecs] };
+  }
+
   /** Живое. */
   watch() {
     const video = this.#video;
@@ -142,6 +147,18 @@ export class Player {
     );
     this.#live = session;
     void session.start();
+  }
+  /** К живому; оно уже идёт — не подключаться заново. */
+  goLive() {
+    const { archive, paused } = this.#now;
+    if (archive || paused || !isPlaying(this.#now)) this.watch();
+  }
+  /** Шкалу тянут: показать момент, если он в этом же куске записи. */
+  scrub(at: number) {
+    const { piece } = this.#now;
+    const video = this.#video;
+    if (piece && video && at >= piece.from && at < piece.to && (at - piece.from) / 1000 < video.duration)
+      video.currentTime = (at - piece.from) / 1000;
   }
   stop() {
     this.#drop();

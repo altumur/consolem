@@ -1,26 +1,50 @@
+import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import type { Unit } from "../core/api/gen/contract.schemas";
+import type { Unit, UnitKind } from "../core/api/gen/contract.schemas";
 import type { Path, PlanRow } from "../core/draft/draft";
 import { useT } from "../core/i18n/I18n";
+import { useText } from "../core/i18n/useText";
 import type { PlanLine } from "../core/kinds/card";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNames } from "../form/RefField";
-import { asFields, refOf, type FieldSchema } from "../form/schema";
+import { asFields, refOf, solve, type FieldSchema } from "../form/schema";
 import { useFieldText } from "../form/useFieldText";
 import { useValueText } from "../form/useValueText";
-import { cardFor } from "./cardFor";
+import { FoldersValue } from "../tree/FoldersValue";
+import { planCardFor } from "./cardFor";
 import { CARDS } from "./cards";
+
+const ON_OFF: ReadonlySet<string> = new Set(["enabled", "ssl", "encrypted", "writeStopped"]);
 
 /** Схема поля, подписи — словами карточки. */
 function useSchemaAt() {
+  const t = useT();
+  const text = useText();
   const system = useSystem();
+  const client = useQueryClient();
+  // Параметры драйвера есть только в схеме объекта: карточка её уже прочитала
+  const schemaAt = (kind: UnitKind | undefined, unit: Unit, path: Path): FieldSchema => {
+    const own = kind?.schemaPerUnit
+      ? client
+          .getQueriesData<{ [key: string]: unknown }>({ queryKey: ["unit", unit.uid, "schema"] })
+          .findLast(([, data]) => data)?.[1]
+      : undefined;
+    const common = fieldAt(solve(asFields(kind?.schema), unit.properties), path);
+    if (!own) return common;
+    const { "x-ui-group": group, ...field } = fieldAt(asFields(own), path);
+    return {
+      ...common,
+      ...field,
+      ...(group && field["x-ui-tab"] && { "x-ui-group": group }),
+    };
+  };
   return (unit: Unit, path: Path): FieldSchema => {
     const kind = system.kinds.get(unit.kind);
-    const words = cardFor(system, unit, CARDS)?.planText?.(path, kind);
+    const words = planCardFor(system, unit, CARDS)?.planText?.(path, kind, t, text);
     return {
+      ...schemaAt(kind, unit, path),
       ...(words?.label && { "x-label": words.label }),
       ...(words?.values && { "x-enum-labels": words.values }),
-      ...fieldAt(asFields(kind?.schema), path),
     };
   };
 }
@@ -28,10 +52,20 @@ function useSchemaAt() {
 /** Что правят: «Имя». */
 export function useFieldName() {
   const t = useT();
+  const system = useSystem();
+  const text = useText();
   const { label } = useFieldText();
   const schemaAt = useSchemaAt();
-  return (unit: Unit, path: Path) =>
-    path[0] === "name" ? t("card.name") : label(path.at(-1) ?? "", schemaAt(unit, path));
+  return (unit: Unit, path: Path) => {
+    if (path[0] === "name") return t("card.name");
+    if (path[0] === "folders") return t("plan.folders");
+    const named = path.length === 2 && planCardFor(system, unit, CARDS)?.planNames?.[path[1] ?? ""];
+    if (named) return t(named);
+    const schema = schemaAt(unit, path);
+    const group = schema["x-ui-group"];
+    const name = label(path.at(-1) ?? "", schema);
+    return group ? `${text(group)}: ${name}` : name;
+  };
 }
 
 interface Line {
@@ -44,7 +78,7 @@ export function usePlanLines() {
   const t = useT();
   const system = useSystem();
   return (unit: Unit, rows: readonly PlanRow[]): Line[] => {
-    const lines = rows.some((r) => r.theirs) ? null : cardFor(system, unit, CARDS)?.planLines?.(unit, rows, t);
+    const lines = rows.some((r) => r.theirs) ? null : planCardFor(system, unit, CARDS)?.planLines?.(unit, rows, t);
     return rows.flatMap((row) => (lines?.get(row.path[1] ?? "") ?? [undefined]).map((own) => ({ row, own })));
   };
 }
@@ -53,25 +87,37 @@ export function usePlanLines() {
 export function useRowValues(unit: Unit, row: PlanRow) {
   const system = useSystem();
   const valueText = useValueText();
+  const fieldText = useFieldText();
   const schema = useSchemaAt()(unit, row.path);
   const t = useT();
-  const card = cardFor(system, unit, CARDS);
-  const Value = card?.planValues?.[row.path[1] ?? ""];
-  const words = card?.planWords?.[row.path[1] ?? ""];
+  const card = planCardFor(system, unit, CARDS);
+  const name = row.path[1] ?? "";
+  const Value = row.path[0] === "folders" ? FoldersValue : card?.planValues?.[name];
+  const words = card?.planWords?.[name];
   const values = [row.from, row.to, row.theirs?.value];
   const names = useNames(
     refOf(schema) ? (values.flat().filter((v) => typeof v === "string" && v !== "") as string[]) : [],
   );
   const named = (v: unknown): unknown =>
     Array.isArray(v) ? v.map(named) : typeof v === "string" ? (names.get(v) ?? v) : v;
-  const show = (v: unknown): ReactNode =>
-    Value ? (
-      <Value value={v} />
+  const show = (raw: unknown): ReactNode => {
+    // Параметр драйвера или поле внутри свойства не заданы — действует умолчание
+    const usual = row.path.length > 2 || (schema["x-ui-group"] && schema["x-ui-tab"]);
+    const v = usual ? (raw ?? schema.default) : raw;
+    return Value ? (
+      <Value unit={unit} value={v} {...(v === row.to && { was: { value: row.from } })} />
     ) : words ? (
       words(v, t)
+    ) : typeof v === "boolean" && schema["x-enum-labels"]?.[String(v)] ? (
+      fieldText.value(schema, String(v))
+    ) : typeof v === "boolean" && card && (ON_OFF.has(name) || card.planOnOff) ? (
+      t(v ? "plan.on" : "plan.off")
+    ) : typeof v === "boolean" && schema["x-ui-group"] ? (
+      t(v ? "common.on" : "common.off")
     ) : (
       valueText(schema, named(v), unit.secrets?.[row.path.at(-1) ?? ""])
     );
+  };
   // Список масок или туров: снаружи то же самое, изменилось внутри
   const inside = !Value && show(row.to) === show(row.from) && !schema.writeOnly;
   return { show, inside };

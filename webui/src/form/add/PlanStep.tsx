@@ -12,7 +12,7 @@ import type { Issue } from "./issues";
 import { AddedList } from "./PlanAdded";
 import { PlanBulk, type BulkStart } from "./PlanBulk";
 import { PlanRowView } from "./PlanRowView";
-import { clearPlan, editAdd, useAdd, type PlanRow } from "./store";
+import { clearPlan, editAdd, useAdd, useAddKept, type PlanRow } from "./store";
 import type { Facts } from "./useFacts";
 
 interface Props {
@@ -22,12 +22,14 @@ interface Props {
 }
 type Line = { type: "group"; key: string; n: number } | { type: "row"; key: string; row: PlanRow };
 
+const NONE: ReadonlySet<string> = new Set();
+
 /** Шаг «План»: что и на какой сервер добавить. */
 export function PlanStep({ facts, issues, busy }: Props) {
   const t = useT();
   const system = useSystem();
   const { rows, links, added, lastDone } = useAdd((s) => s);
-  const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
+  const [marked, setMarked] = useAddKept<ReadonlySet<string>>("plan.marked", NONE);
   const [open, setOpen] = useState<readonly string[]>([]);
   const [bulk, setBulk] = useState<{ start: BulkStart | null } | null>(null);
   const [hit, setHit] = useState<ReadonlySet<string>>(new Set());

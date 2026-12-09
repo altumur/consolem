@@ -32,10 +32,22 @@ function PlanOverlays({ value }: { value: unknown }) {
     })
     .join("; ");
 }
-const PlanWords = ({ value }: { value: unknown }) =>
-  asWords(value)
-    .map((w) => w.msg)
-    .join(", ") || "—";
+function PlanWords({ value }: { value: unknown }) {
+  const t = useT();
+  return (
+    asWords(value)
+      .map((w) =>
+        [
+          `${w.msg} ${w.color ?? ""}/${w.bgEnabled === false ? t("pos.plan.noBg") : (w.bg ?? "")}`,
+          w.caseSensitive && t("pos.plan.case"),
+          w.wholeLine && t("pos.plan.line"),
+        ]
+          .filter(Boolean)
+          .join(", "),
+      )
+      .join("; ") || "—"
+  );
+}
 
 export const posCard: ProfileCard = {
   for: "vms.pos/1",
@@ -45,5 +57,16 @@ export const posCard: ProfileCard = {
   ],
   Card: PosCard,
   planValues: { overlays: PlanOverlays, words: PlanWords },
+  planWords: { overlayFontHeight: (v) => (typeof v === "number" ? `${Math.round(v * 100)} %` : "—") },
+  planNames: {
+    overlays: "pos.plan.overlays",
+    overlayFont: "pos.plan.font",
+    overlayFontSize: "pos.plan.fontSize",
+    overlayFontHeight: "pos.plan.fontHeight",
+    overlayFontStyle: "pos.plan.fontStyle",
+    overlayColor: "pos.plan.color",
+    overlayBg: "pos.plan.bg",
+    overlayBgTransparency: "pos.plan.bgClear",
+  },
   planText: ([, name = ""]) => fieldText(name),
 };

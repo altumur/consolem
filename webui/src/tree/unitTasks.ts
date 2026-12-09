@@ -10,8 +10,13 @@ type UnitTask =
   | { do: "folder"; task: FolderTask }
   /** kinds null — всё, что бывает под объектом */
   | { do: "add"; parent: Unit; kinds: readonly string[] | null }
+  /** Плагин на сервере или в домене */
+  | { do: "plugin"; at: Unit }
+  | { do: "volume"; archive: Unit }
   /** К другой камере */
   | { do: "camera"; unit: Unit }
+  /** Принять в домен все нераспределённые серверы */
+  | { do: "accept"; domainId: string; at: number }
   | { do: "clear"; folder: { uid: string; name: string } };
 /** Имя, которое правят в строке дерева. */
 interface Renaming {

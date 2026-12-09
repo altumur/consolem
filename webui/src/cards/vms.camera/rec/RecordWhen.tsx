@@ -9,14 +9,14 @@ import { blankSchedule } from "../../../core/schedules";
 import { flatSteps } from "../../../form/storage/rules";
 import type { ScheduleWrite, Unit } from "../../../core/api/gen/contract.schemas";
 import { ifMatch } from "../../../core/api/request";
+import { useDrafts } from "../../../core/draft/drafts";
 import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
-import { isOf } from "../../../core/kinds/abilities";
 import type { System } from "../../../core/kinds/system";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { unitKey } from "../../../core/units/queries";
 import { useNav } from "../../../core/nav/nav";
-import { asFields } from "../../../form/schema";
+import { motionDetectors, newMotionDetector, plannedDetector } from "../../../form/storage/motionDetector";
 import { rulePlace } from "../../../form/storage/rulePlace";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
@@ -137,10 +137,9 @@ function Motion({ recording: { unit, props, detectors }, rules, editing }: Omit<
   const client = useQueryClient();
   const problemText = useProblemText();
   const [busy, setBusy] = useState(false);
-  const only = props["recordDetectorIds"];
-  const used = detectors.filter((d) =>
-    Array.isArray(only) ? only.includes(d.uid) : d.properties["detectorKind"] === "motion",
-  );
+  const draft = useDrafts((s) => s.drafts[unit.uid]);
+  const used = motionDetectors(props, detectors);
+  const planned = plannedDetector(system, draft, detectors, t("rec.motion.detector"));
   const rule = rules.find((r) => r.motion)?.rule;
   const automatic = system.feature("autoRules");
   // Правило сервер заводит, когда применяют режим; режим уже применён, а правила нет — просят отдельно
@@ -162,6 +161,14 @@ function Motion({ recording: { unit, props, detectors }, rules, editing }: Omit<
     const failed = await createDetector(system, unit, t("rec.motion.detector"));
     if (failed) toast(problemText(failed));
   };
+  if (planned)
+    return (
+      <div className="ca-when-ok">
+        {t("rec.motion.detectors", { n: 1 })} «{planned.name}» (
+        {t("builtin" in planned.properties ? "rec.motion.builtin" : "rec.motion.server")}).{" "}
+        {!rule && automatic && t("rec.motion.willCreate", { name: unit.name })}
+      </div>
+    );
   if (!used.length)
     return (
       <>
@@ -214,7 +221,7 @@ function Motion({ recording: { unit, props, detectors }, rules, editing }: Omit<
             </button>
           </>
         )}
-        {!rule && automatic && !applied && t("rec.motion.willCreate")}
+        {!rule && automatic && !applied && t("rec.motion.willCreate", { name: unit.name })}
         {!rule && !system.can("listRules") && t("rec.motion.noRead")}
       </div>
       {!rule && system.can("listRules") && (!automatic || applied) && (
@@ -238,38 +245,13 @@ function Motion({ recording: { unit, props, detectors }, rules, editing }: Omit<
   );
 }
 
-interface DetectorOption {
-  kind: string;
-  name: string;
-  template: string;
-  sensitivityMin?: number;
-}
-/** Детектор движения: в самой камере, если она умеет, иначе на сервере. */
+/** Детектор движения сразу, без плана. */
 async function createDetector(system: System, unit: Unit, name: string) {
-  const kind = [...system.kinds.values()].find(
-    (k) =>
-      isOf(system, k.kind, "vms.detector/1") &&
-      asFields(k.schema).properties?.["detectorKind"]?.enum?.includes("motion"),
-  );
-  if (!kind) return;
-  const options = (unit.properties["detectorOptions"] ?? []) as DetectorOption[];
-  const own = options.find((o) => o.kind === "motion");
+  const made = newMotionDetector(system, unit, name);
+  if (!made) return undefined;
   const { failed } = await createUnits({
     idempotencyKey: crypto.randomUUID(),
-    items: [
-      {
-        kind: kind.kind,
-        parentId: unit.uid,
-        name: own?.name ?? name,
-        properties: {
-          detectorKind: "motion",
-          builtin: own !== undefined,
-          ...(own && { template: own.template }),
-          ...(own?.sensitivityMin !== undefined && { sensitivity: own.sensitivityMin }),
-        },
-        ...(unit.domainId && { domainId: unit.domainId }),
-      },
-    ],
+    items: [{ ...made, ...(unit.domainId && { domainId: unit.domainId }) }],
   });
   return failed[0];
 }

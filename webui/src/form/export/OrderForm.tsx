@@ -48,7 +48,7 @@ export function OrderTabs({ ordering }: Props) {
   );
 }
 
-export function OrderBody({ ordering, onLeave }: Props & { onLeave?: () => void }) {
+export function OrderBody({ ordering }: Props) {
   const t = useT();
   const tabs = useTabs(ordering);
   const { tab, grant } = ordering;
@@ -62,7 +62,7 @@ export function OrderBody({ ordering, onLeave }: Props & { onLeave?: () => void 
       ) : (
         grant?.refusal && <div className="nt bk-warn">{grant.refusal}</div>
       )}
-      {open === "main" && <MainTab ordering={ordering} onLeave={onLeave} />}
+      {open === "main" && <MainTab ordering={ordering} />}
       {open === "quality" && <QualityTab ordering={ordering} />}
       {open === "special" && <SpecialTab ordering={ordering} />}
       {open === "highlight" && <HighlightTab ordering={ordering} />}

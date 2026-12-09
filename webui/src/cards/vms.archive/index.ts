@@ -15,5 +15,6 @@ export const archiveCard: ProfileCard = {
     ] as const;
     return list.filter((x) => x.on);
   },
+  planNames: { retentionDays: "arc.days" },
   Card: lazyPart(async () => (await import("./ArchiveCard")).ArchiveCard),
 };

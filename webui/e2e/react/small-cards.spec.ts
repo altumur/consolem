@@ -108,6 +108,10 @@ test("регистратор: замена устройства", async ({ page,
   await page.keyboard.press("Tab");
   await page.getByRole("button", { name: "Добавить в план" }).click();
   await expect(page.getByText("192.168.1.101:80")).toBeVisible();
+  await page.getByRole("button", { name: /^Показать план/ }).click();
+  await expect(page.getByRole("dialog")).toContainText("«Отменить» после применения нет");
+  await expect(page.getByRole("dialog")).not.toContainText("можно нажать «Отменить»");
+  await page.keyboard.press("Escape");
   await apply(page);
   await expect.poll(async () => (await read(stand.url, RECORDER)).properties["ip"]).toBe("192.168.1.101");
   await expect.poll(async () => (await read(stand.url, RECORDER)).properties["model"]).toBe("NVR5232");
@@ -173,6 +177,7 @@ test("касса: титры", async ({ page, openApp, stand }) => {
   const pos = id(30000082);
   await openApp(`#node=${pos}&tab=overlay`);
   await page.getByLabel("Высота текста, % кадра").fill("5");
+  await page.getByLabel("Высота текста, % кадра").press("Enter");
   await apply(page);
   await expect.poll(async () => (await read(stand.url, pos)).properties["overlayFontHeight"]).toBe(0.05);
 });
@@ -185,4 +190,88 @@ test("СКУД: подобъекты контроллера", async ({ page, ope
 test("над карточкой — плашка сбоя", async ({ page, openApp }) => {
   await openApp(`#node=${id(30000071)}&tab=gen`);
   await expect(page.getByText("Нет сигнала: Внутренняя ошибка драйвера.")).toBeVisible();
+});
+
+test("регистратор: «По движению» — с детекторами", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${RECORDER}&tab=rec`);
+  await edit(page, "Запись камер регистратора");
+  await page.getByLabel("Режим", { exact: true }).selectOption({ label: "По движению" });
+  await apply(page);
+  await expect
+    .poll(
+      async () => {
+        const cameras = (await kids(stand.url, RECORDER)).filter((u) => u.kind === "camera");
+        const inside = await Promise.all(cameras.map((c) => kids(stand.url, c.uid)));
+        return inside.filter((all) => all.some((u) => u.properties["detectorKind"] === "motion")).length;
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(10);
+});
+
+test("регистратор: новый вход с числом вне пределов остаётся", async ({ page, openApp, stand }) => {
+  await openApp(`#node=${RECORDER}&tab=chan`);
+  const inputs = page.getByRole("region", { name: "Входы" });
+  await inputs.getByRole("button", { name: "Добавить вход" }).click();
+  await inputs.getByLabel("Сброс тревоги, с Вход 1").fill("999999");
+  await apply(page);
+  await expect
+    .poll(async () => (await kids(stand.url, RECORDER)).filter((u) => u.kind === "sensor"))
+    .toMatchObject([{ name: "Вход 1", properties: { alarmResetSec: 0 } }]);
+});
+
+test("реле: окно нового правила", async ({ page, openApp }) => {
+  await openApp(`#node=${id(30000031)}`);
+  await page.getByRole("button", { name: /Создать правило с этим реле/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Новое правило" });
+  await expect(dialog).toContainText("действие «Реле · Реле замка · выход 1 · импульс 1000 мс» добавлено как 1-е");
+  await dialog.getByRole("button", { name: "Далее" }).click();
+  await dialog.getByRole("button", { name: "Создать правило" }).click();
+  await expect(page.locator("main").getByRole("textbox", { name: "Название" })).toBeVisible();
+});
+
+test("новое правило из карточки: незаконченное ждёт внизу, второе сначала спрашивает", async ({ page, openApp }) => {
+  const dialog = page.getByRole("dialog", { name: "Новое правило" });
+  const dock = page.getByRole("status").filter({ hasText: "Новое правило" });
+  const from = async (hash: string) => {
+    await openApp(hash);
+    await page.getByRole("button", { name: /Создать правило с этим реле/ }).click();
+  };
+  await from(`#node=${id(30000031)}`);
+  await dialog.getByRole("radio", { name: /По расписанию/ }).check();
+  await dialog.getByRole("button", { name: /^Закрыть/ }).click();
+  await expect(dock).toContainText("По расписанию");
+
+  await from(`?more#node=${id(30000032)}`);
+  const ask = page.getByRole("dialog", { name: "Есть незавершённое создание" });
+  await expect(ask).toContainText("Новое правило: По расписанию");
+  await ask.getByRole("button", { name: "Оставить" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(dock).toContainText("По расписанию");
+
+  await from(`?again#node=${id(30000032)}`);
+  await ask.getByRole("button", { name: "Начать заново" }).click();
+  await expect(dialog.getByRole("radio", { name: /По событию/ })).toBeChecked();
+  await dialog.getByRole("button", { name: "Отмена" }).click();
+  await page.getByRole("button", { name: "Не создавать" }).click();
+  await expect(dock).toHaveCount(0);
+});
+
+test("датчик: время сброса вне пределов — ошибка вместо подсказки, черновика нет", async ({ page, openApp }) => {
+  await openApp(`#node=${id(30000015)}`);
+  const field = page.getByRole("main").getByLabel(/Время сброса тревоги/);
+  await field.fill("999999");
+  await expect(page.getByRole("main").getByText("Ввести число от 0 до 100.")).toBeVisible();
+  await expect(page.getByRole("main").getByText(/^Через это время после тревоги/)).toHaveCount(0);
+  // Неверное число в черновик не идёт
+  await expect(page.getByRole("button", { name: /^Показать план/ })).toHaveCount(0);
+  await field.fill("30");
+  await expect(page.getByRole("main").getByText(/^Через это время после тревоги/)).toBeVisible();
+});
+
+test("смена языка — уведомление на новом языке", async ({ page, openApp }) => {
+  await openApp();
+  await page.locator("#ubtn").click();
+  await page.getByLabel("Язык").selectOption("en");
+  await expect(page.getByText("Language: English")).toBeVisible();
 });

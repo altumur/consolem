@@ -1,4 +1,10 @@
-import { useInfiniteQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useIsFetching,
+  useQueryClient,
+  type InfiniteData,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getTreePaths, listUnits } from "../core/api/gen/contract";
 import type { GetTreeChildren200, TreeNode, TreePathStep, Unit } from "../core/api/gen/contract.schemas";
@@ -23,11 +29,11 @@ interface Page {
 }
 
 /** Страница отбора; у готового списка cursor — номер первого объекта. */
-async function readPicked({ ids, filter }: Picked, cursor: string | null) {
-  if (!ids) return listUnits({ ...filter, limit: PAGE, ...(cursor !== null && { cursor }) });
+async function readPicked({ ids, filter }: Picked, cursor: string | null, signal: AbortSignal) {
+  if (!ids) return listUnits({ ...filter, limit: PAGE, ...(cursor !== null && { cursor }) }, { signal });
   const from = Number(cursor ?? 0);
   const part = ids.slice(from, from + PAGE);
-  const { items } = part.length ? await listUnits({ ids: part.join(","), limit: PAGE }) : { items: [] };
+  const { items } = part.length ? await listUnits({ ids: part.join(","), limit: PAGE }, { signal }) : { items: [] };
   return { items, ...(from + PAGE < ids.length && { nextCursor: String(from + PAGE) }) };
 }
 
@@ -35,6 +41,19 @@ async function readPicked({ ids, filter }: Picked, cursor: string | null) {
 function treeOrder(client: QueryClient, layout: string): Map<string, TreeNode> {
   const branches = client.getQueriesData<InfiniteData<GetTreeChildren200>>({ queryKey: ["tree", layout] });
   return new Map(branches.flatMap(([, b]) => b?.pages.flatMap((p) => p.items) ?? []).map((n) => [n.id, n]));
+}
+
+/** Места, под которыми дерево показывает найденное: их строки уже видны. */
+export function useFoundPlaces(slice: string): string[] {
+  const client = useQueryClient();
+  const q = useTreeFilter((s) => s.q);
+  // Поиск закончился — места прочитаны
+  useIsFetching({ queryKey: ["units", "found"] });
+  return client
+    .getQueriesData<InfiniteData<Page>>({ queryKey: ["units", "found", slice] })
+    .filter(([key]) => (key.at(-1) as { q: string }).q === q)
+    .flatMap(([, data]) => data?.pages ?? [])
+    .flatMap((p) => p.chains.flatMap(([, chains]) => chains.flat().map((s) => s.id)));
 }
 
 /** Найденное в срезе. null — дерево не сужено. */
@@ -61,7 +80,7 @@ export function useFound({ slice, group }: ReturnType<typeof useTreeView>) {
     getNextPageParam: (page: Page) => page.next,
     // Пока ищется новый текст, на месте прежнее найденное
     placeholderData: (before) => before,
-    queryFn: async ({ pageParam }): Promise<Page> => {
+    queryFn: async ({ pageParam, signal }): Promise<Page> => {
       const own = status ? statusKinds(kinds, slice) : searchKinds(kinds, slice);
       const kind = [...new Set(status && slice === "cam" ? [...own, ...detectorKinds] : own)].join(",");
       if (!kind && !picked) return { nodes: [], chains: [], next: null };
@@ -70,16 +89,19 @@ export function useFound({ slice, group }: ReturnType<typeof useTreeView>) {
         return { ...unitNode(u), ...(profiles && { implements: profiles }) };
       };
       const read = async (cursor: string | null) => {
-        if (picked) return readPicked(picked, cursor);
-        const { items, ...rest } = await listUnits({
-          kind,
-          limit: PAGE,
-          ...(q && { q }),
-          ...(exactNumber && { fields: "short" }),
-          ...(status && { status: status.split(":")[0] ?? status }),
-          ...(domainId !== null && { domainId }),
-          ...(cursor !== null && { cursor }),
-        });
+        if (picked) return readPicked(picked, cursor, signal);
+        const { items, ...rest } = await listUnits(
+          {
+            kind,
+            limit: PAGE,
+            ...(q && { q }),
+            ...(exactNumber && { fields: "short" }),
+            ...(status && { status: status.split(":")[0] ?? status }),
+            ...(domainId !== null && { domainId }),
+            ...(cursor !== null && { cursor }),
+          },
+          { signal },
+        );
         const fits = (u: Unit) =>
           (!ownDetectors || u.properties["builtin"] === true || !detectorKinds.has(u.kind)) &&
           hasStatus(asNode(u), status ?? "");
@@ -88,7 +110,7 @@ export function useFound({ slice, group }: ReturnType<typeof useTreeView>) {
       let page = await read(pageParam);
       while (!page.items.length && page.nextCursor) page = await read(page.nextCursor);
       const ids = page.items.map((u) => u.uid).join(",");
-      const paths = ids && can("getTreePaths") ? (await getTreePaths({ layout, ids })).items : [];
+      const paths = ids && can("getTreePaths") ? (await getTreePaths({ layout, ids }, { signal })).items : [];
       // Что стоит под СКУД, в «Оборудовании» и «Камерах» не показывают
       const acs = new Set(
         ownDetectors ? paths.filter((p) => p.chains.some((c) => c.some(isAcs))).map((p) => p.id) : [],

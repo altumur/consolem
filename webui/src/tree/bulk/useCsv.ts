@@ -3,6 +3,7 @@ import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { csv, saveCsv } from "../../ui/csv";
+import { toast } from "../../ui/toasts";
 import { useArchives, type Selected } from "./useSelected";
 
 /** Выборка файлом CSV. */
@@ -39,6 +40,7 @@ export function useCsv({ units, items }: Selected) {
         t(p["enabled"] === false ? "common.no" : "common.yes"),
       ];
     });
-    saveCsv(`${t("bulk.csv.file")}-${units.length}.csv`, csv([head, ...rows]));
+    saveCsv(`${t("bulk.csv.file")}-${units.length}.csv`, csv([head, ...rows], ";"));
+    toast(t("bulk.csv.done", { n: units.length }));
   };
 }

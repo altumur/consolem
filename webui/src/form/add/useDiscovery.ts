@@ -4,6 +4,7 @@ import { getDiscovery, startDiscovery, stopDiscovery } from "../../core/api/gen/
 import type { Discovery, DiscoveryStart } from "../../core/api/gen/contract.schemas";
 import { ApiError } from "../../core/api/problem";
 import { useStreamMessages } from "../../core/units/Live";
+import { useAddKept } from "./store";
 
 const key = (domainId: string) => ["add", "discovery", domainId] as const;
 const POLL_MS = 2000;
@@ -26,6 +27,11 @@ const discoveryQuery = (domainId: string) =>
     },
   });
 
+/** Тело запуска: категория ip — умолчание контракта, её не шлём, как старая. */
+function bodyOf({ category, ...rest }: DiscoveryStart): DiscoveryStart {
+  return category && category !== "ip" ? { ...rest, category } : rest;
+}
+
 /** Найденное в сети и ход поиска. where — где искать: новое место — новый поиск. */
 export function useDiscovery(domainId: string, where: DiscoveryStart) {
   const client = useQueryClient();
@@ -38,10 +44,13 @@ export function useDiscovery(domainId: string, where: DiscoveryStart) {
   useStreamMessages((m) => {
     if (m.type.startsWith("discovery.")) void again();
   });
+  // «Остановить» до ответа на запуск ждёт его: раньше останавливать нечего
+  const scope = { id: `discovery ${domainId}` };
   const start = useMutation({
+    scope,
     mutationFn: async () => {
       try {
-        await startDiscovery(domainId, where);
+        await startDiscovery(domainId, bodyOf(where));
       } catch (e) {
         if (!(e instanceof ApiError) || e.problem?.code !== "BUSY") throw e;
         // Поиск уже идёт. В другом месте — остановить; тот же — подхватить
@@ -50,14 +59,21 @@ export function useDiscovery(domainId: string, where: DiscoveryStart) {
           (now.serverId ?? undefined) === where.serverId && (now.category ?? "ip") === (where.category ?? "ip");
         if (same) return;
         await stopDiscovery(domainId);
-        await startDiscovery(domainId, where);
+        await startDiscovery(domainId, bodyOf(where));
       }
     },
     onSettled: again,
   });
-  const stop = useMutation({ mutationFn: () => stopDiscovery(domainId), onSettled: again });
-  const begin = useEffectEvent(() => start.mutate());
+  const stop = useMutation({ scope, mutationFn: () => stopDiscovery(domainId), onSettled: again });
   const { serverId, category } = where;
+  // Вернулись на вкладку мастера: найденное на месте, снова не ищем
+  const [sought, setSought] = useAddKept("net.sought", "");
+  const begin = useEffectEvent(() => {
+    const place = [domainId, serverId, category].join();
+    if (category && place === sought && read.data) return;
+    setSought(place);
+    start.mutate();
+  });
   useEffect(() => {
     begin();
   }, [domainId, serverId, category]);

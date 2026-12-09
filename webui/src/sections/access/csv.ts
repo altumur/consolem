@@ -108,10 +108,10 @@ export function decode(bytes: Uint8Array): { encoding: string; text: string } {
     encoding,
     text: new TextDecoder(encoding, { fatal }).decode(bytes),
   });
-  if (bytes[0] === 0xff && bytes[1] === 0xfe) return as("utf-16le");
-  if (bytes[0] === 0xfe && bytes[1] === 0xff) return as("utf-16be");
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return as("UTF-16LE");
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return as("UTF-16BE");
   try {
-    return as("utf-8", true);
+    return as("UTF-8", true);
   } catch {
     return as("windows-1251");
   }

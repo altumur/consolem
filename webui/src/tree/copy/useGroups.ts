@@ -39,6 +39,13 @@ export function useGroups({ kind, properties, folders = [] }: Unit, root: boolea
   const valueText = useValueText();
   const schema = asFields(system.kinds.get(kind)?.schema).properties ?? {};
   const names = useNames(folders);
+  // Слова старой консоли: пустой SMTP-сервер и SSL
+  const word = (f: string, value: unknown) =>
+    f === "smtp" && value === ""
+      ? t("copyUnit.noSmtp")
+      : f === "ssl"
+        ? t(value ? "copyUnit.ssl" : "copyUnit.noSsl")
+        : null;
   const own = (FIELDS[kind] ?? []).map(({ label, fields }): Group => {
     const known = fields.flatMap((f) => {
       const field = schema[f];
@@ -48,7 +55,7 @@ export function useGroups({ kind, properties, folders = [] }: Unit, root: boolea
     return {
       id: label,
       label: t(label),
-      value: known.map(({ field, value }) => valueText(field, value)).join(" · ") || "—",
+      value: known.map(({ f, field, value }) => word(f, value) ?? valueText(field, value)).join(" · ") || "—",
       empty: !known.length,
       values: Object.fromEntries(known.map(({ f, value }) => [f, value])),
     };

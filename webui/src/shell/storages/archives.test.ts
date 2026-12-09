@@ -11,10 +11,10 @@ const lines = [line("а", null, 10), line("б", "Сервер 2", 90, "error"), 
 const names = (list: readonly ArchiveLine[]) => list.map((l) => l.archive.name).join("");
 
 test("владелец: сначала серверы, потом сетевые", () => {
-  expect(names(sortArchives(lines, "owner", false))).toBe("вба");
+  expect(names(sortArchives(lines, "owner", false, "ru"))).toBe("вба");
 });
 test("числа — как числа", () => {
-  expect(names(sortArchives(lines, "used", true))).toBe("бва");
+  expect(names(sortArchives(lines, "used", true, "ru"))).toBe("бва");
 });
 test("отбор", () => {
   expect(names(lines.filter((l) => fits(l, "network")))).toBe("а");

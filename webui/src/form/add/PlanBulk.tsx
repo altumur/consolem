@@ -105,7 +105,7 @@ export function PlanBulk({ rows, facts, start, onDone, onClose }: Props) {
   const select = (
     key: "server" | "record" | "schedule" | "name",
     none: string,
-    options: readonly (readonly [string, string])[],
+    options: readonly (readonly [value: string, label: string, off?: boolean])[],
     disabled = false,
   ) =>
     field(
@@ -118,8 +118,8 @@ export function PlanBulk({ rows, facts, start, onDone, onClose }: Props) {
         onChange={(e) => put({ [key]: e.target.value })}
       >
         <option value="">{none}</option>
-        {options.map(([value, label]) => (
-          <option key={value} value={value}>
+        {options.map(([value, label, off]) => (
+          <option key={value} value={value} disabled={off}>
             {label}
           </option>
         ))}
@@ -182,7 +182,10 @@ export function PlanBulk({ rows, facts, start, onDone, onClose }: Props) {
           {select(
             "server",
             t("add.bulkKeep"),
-            facts.servers.map((s) => [s.uid, s.name] as const),
+            facts.servers.map(({ uid, name }) => {
+              const off = facts.offline.has(uid);
+              return [uid, off ? t("add.serverOff", { name }) : name, off] as const;
+            }),
           )}
         </Group>
         <Group title="add.bulk.name">

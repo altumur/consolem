@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { useT } from "../../core/i18n/I18n";
 import type { MessageKey } from "../../core/i18n/languages";
+import { NumberDone } from "../../ui/NumberDone";
 
 interface InputProps {
   label: MessageKey;
@@ -14,17 +15,22 @@ interface InputProps {
 export function Input({ label, hint, type = "text", placeholder, value, onChange }: InputProps) {
   const t = useT();
   const id = useId();
+  const shown = typeof value === "string" || typeof value === "number" ? value : "";
   return (
     <div>
       <label htmlFor={id}>{t(label)}</label>
-      <input
-        id={id}
-        type={type}
-        placeholder={placeholder}
-        autoComplete={type === "password" ? "new-password" : "off"}
-        value={typeof value === "string" || typeof value === "number" ? value : ""}
-        onChange={(e) => onChange(e.target.value)}
-      />
+      {type === "number" ? (
+        <NumberDone id={id} placeholder={placeholder} autoComplete="off" value={shown} onDone={onChange} />
+      ) : (
+        <input
+          id={id}
+          type={type}
+          placeholder={placeholder}
+          autoComplete={type === "password" ? "new-password" : "off"}
+          value={shown}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
       {hint && <div className="bk-hint">{t(hint)}</div>}
     </div>
   );

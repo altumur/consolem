@@ -6,10 +6,11 @@ import { useSystem } from "../../../core/kinds/SystemProvider";
 import { unitQuery } from "../../../core/units/queries";
 import type { RuleTarget } from "../../../core/api/gen/contract.schemas";
 import { asFields } from "../../../form/schema";
+import { takesRecords } from "../../../form/storage/archive";
 import { actionFields, eventOf, systemKey } from "../catalog";
 import { isUnitStep, without } from "../model";
 import { useLists, useReference } from "../queries";
-import { NUMBERS, relayState, STEPS, withRelayState, type RelayState, type StepField } from "../stepTable";
+import { isUntil, NUMBERS, relayState, STEPS, withRelayState, type RelayState, type StepField } from "../stepTable";
 import { stepKey, type Action } from "../stepWords";
 import { useUnitsOf } from "../useUnitsOf";
 import type { StepContext } from "./context";
@@ -55,9 +56,12 @@ function StepInput({ field, step, values, onChange, ...ctx }: Props & { field: S
   const value = values[id];
   const name = word(`rules.param.${key}.${id}`, word(`rules.param.${id}`, id));
   const label = field.optional ? t("rules.optional", { label: name }) : name;
+  // Пустой импульс — всё ещё импульс: проверка скажет «не заполнено», как в старой, а не включит реле насовсем
+  const keepsEmpty = id === "pulseMs";
   const set = (v: unknown) => {
     const rest = without(values, id);
-    onChange(v === undefined || v === "" ? rest : { ...rest, [id]: v });
+    const gone = v === undefined || (v === "" && !keepsEmpty);
+    onChange(tidy(key, id, gone ? rest : { ...rest, [id]: v }));
   };
   const choice = (options: readonly Option[], pickFirst = !field.optional && !value) => (
     <Choice
@@ -78,7 +82,7 @@ function StepInput({ field, step, values, onChange, ...ctx }: Props & { field: S
         false,
       );
     case "archive":
-      return <ArchiveSelect step={key} value={str(value)} label={name} onChange={set} />;
+      return <ArchiveSelect step={key} value={str(value)} label={label} onChange={set} />;
     case "preset":
     case "operation": {
       const target = isUnitStep(step) ? step.target : null;
@@ -127,6 +131,19 @@ function StepInput({ field, step, values, onChange, ...ctx }: Props & { field: S
   }
 }
 
+/** Поля, которых у выбранного вида записи или репликации нет, на сервер не уходят. */
+function tidy(key: string, id: string, v: Values): Record<string, unknown> {
+  if (key === "record" && !isUntil(v["duration"])) return without(v, "endEvents");
+  if (key !== "replicate" || id !== "period") return { ...v };
+  const { period } = v;
+  const rest = without(
+    v,
+    ...(period === "last" ? [] : ["minutes"]),
+    ...(period === "event" ? [] : ["beforeSec", "afterSec"]),
+  );
+  return period === "last" && rest["minutes"] === undefined ? { ...rest, minutes: 10 } : rest;
+}
+
 type Option = readonly [id: string, label: ReactNode, disabled?: boolean];
 interface ChoiceProps {
   label: string;
@@ -151,7 +168,10 @@ function Choice({ label, value, options, onChange }: ChoiceProps) {
 /** Архив: у записи — свой архив камеры, у проверки — основная запись. */
 function ArchiveSelect({ step, ...props }: Omit<ChoiceProps, "options"> & { step: string }) {
   const t = useT();
-  const { units } = useUnitsOf({ implements: ["vms.archive/1"] });
+  const system = useSystem();
+  const units = useUnitsOf({ implements: ["vms.archive/1"] }).units.filter(
+    (a) => takesRecords(system, a) || a.uid === props.value,
+  );
   const own = t(step === "scan" ? "rules.arch.main" : step === "replicate" ? "rules.arch.replica" : "rules.arch.own");
   const unknown: Option[] =
     props.value && !units.some((u) => u.uid === props.value) ? [[props.value, props.value]] : [];

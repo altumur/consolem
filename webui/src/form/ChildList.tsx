@@ -92,7 +92,7 @@ export function ChildRows({ list, empty, find, noun = "kids.noun" }: RowsProps) 
             })}
             {!found.length && <p className="sub">{t("common.nothing")}</p>}
           </div>
-          <Pager {...pages} noun={t(noun, { n: found.length })} />
+          <Pager {...pages} emptied={list.length > pages.size} noun={t(noun, { n: found.length })} />
         </>
       )}
     </>

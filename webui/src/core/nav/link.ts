@@ -9,6 +9,8 @@ export interface Place {
   form?: string;
   /** Страница «Опций» */
   option?: string;
+  /** Ключ на странице «Лицензии» */
+  licenseKey?: string;
   /** Событие журнала */
   event?: string;
   /** Задание «Экспорта» */

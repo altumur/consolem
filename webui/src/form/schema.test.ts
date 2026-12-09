@@ -4,6 +4,8 @@ import { defaults, entries, isReadOnly, tabsOf, widgetOf } from "./schema";
 test("виджет: объявленный, иначе по типу; незнакомый — только чтение", () => {
   expect(widgetOf({ type: "string" })).toBe("text");
   expect(widgetOf({ type: ["integer", "null"] })).toBe("number");
+  expect(widgetOf({ type: ["string", "null"], "x-ui-widget": "schedule" })).toBe("schedule");
+  expect(isReadOnly({ type: "string", "x-ui-widget": "file" })).toBe(false);
   expect(widgetOf({ type: "string", writeOnly: true })).toBe("password");
   expect(widgetOf({ type: "array", items: { "x-ref": { implements: ["a/1"] } } })).toBe("refs");
   expect(widgetOf({ type: "object", properties: { a: { type: "string" } } })).toBe("group");

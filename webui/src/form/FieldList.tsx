@@ -6,7 +6,7 @@ import { useT } from "../core/i18n/I18n";
 import { useNames } from "./RefField";
 import { entries, isReadOnly, refOf, typeOf, widgetOf, type Entry, type FieldSchema } from "./schema";
 import { UnitField } from "./SchemaFields";
-import { NameField } from "./SchemaCard";
+import { NameField } from "./NameField";
 import { useFieldText } from "./useFieldText";
 import { useValueText } from "./useValueText";
 

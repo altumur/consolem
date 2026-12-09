@@ -27,5 +27,9 @@ export function sizeProblem(bytes: unknown, free: number | null): SizeProblem | 
   return bytes > BIG ? "big" : null;
 }
 
-/** Байты → число для поля: не больше двух знаков после запятой. */
-export const inUnit = (bytes: number, unit: number) => Math.round((bytes / unit) * 100) / 100;
+/** Байты → число для поля: один знак после запятой, у малых терабайт — два. */
+export function inUnit(bytes: number, unit: number) {
+  const n = bytes / unit;
+  const digits = unit === TB && n < 0.1 ? 100 : 10;
+  return Math.round(n * digits) / digits;
+}

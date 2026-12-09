@@ -2,8 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import type { RuleCreate } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
+import { useSystem } from "../../../core/kinds/SystemProvider";
 import { unitsQuery } from "../../../core/units/lists";
 import { Confirm } from "../../../ui/Confirm";
+import { takesRecords } from "../../storage/archive";
 import { editWizard, type RuleChoice, type WizardDraft } from "./draft";
 import { plannedRules, useRuleParts } from "./ruleParts";
 import type { WizardPlan } from "./usePlan";
@@ -130,7 +132,9 @@ function Simple({ draft, plan, first }: { draft: WizardDraft; plan: WizardPlan; 
 /** Сколько записывать и куда. */
 function RecordFields({ rule, plan: { events, toArchive } }: { rule: RuleChoice; plan: WizardPlan }) {
   const t = useT();
-  const archives = useQuery({ ...unitsQuery({ implements: "vms.archive/1" }), enabled: toArchive }).data ?? [];
+  const system = useSystem();
+  const all = useQuery({ ...unitsQuery({ implements: "vms.archive/1" }), enabled: toArchive }).data ?? [];
+  const archives = all.filter((a) => takesRecords(system, a) || a.uid === rule.archive);
   return (
     <div className="dc-sub dc-rec">
       <select

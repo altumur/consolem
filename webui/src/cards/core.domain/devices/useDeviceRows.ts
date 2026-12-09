@@ -66,14 +66,39 @@ export function useDeviceRows(domainId: string, candidates: readonly DiscoveryCa
     const uid = typeof serverId === "string" ? serverId : root === u ? "" : serverOf(root);
     return byId.get(uid)?.name ?? (isOf(system, root.kind, "vms.server/1") ? root.name : uid);
   };
+  // Папки по порядку дерева: корни, у каждой — её вложенные. Из папок устройства берём первую, как старая
+  const kids = new Map<string, Unit[]>();
+  for (const f of folders) {
+    const up = f.parentId && byId.get(f.parentId)?.kind === f.kind ? f.parentId : "";
+    const list = kids.get(up);
+    if (list) list.push(f);
+    else kids.set(up, [f]);
+  }
+  const folderOrder = new Map<string, number>();
+  const visit = (parent: string) => {
+    for (const f of kids.get(parent) ?? []) {
+      folderOrder.set(f.uid, folderOrder.size);
+      visit(f.uid);
+    }
+  };
+  visit("");
+  const order = (uid: string) => folderOrder.get(uid) ?? Number.MAX_SAFE_INTEGER;
+  // Устройство лежит и в папках своего родителя; камера регистратора — только в своих
+  const foldersOf = (u: Unit): string[] => {
+    const up = u.parentId ? byId.get(u.parentId) : undefined;
+    const own = u.folders ?? [];
+    return !up || (isOf(system, u.kind, "vms.camera/1") && up.kind === "ipsrv") ? own : [...own, ...foldersOf(up)];
+  };
   const typeOf = (u: Unit) =>
     u.kind === "ipsrv" && u.properties["subtype"] === "nvr"
       ? t("domain.nvr")
       : text(system.kinds.get(u.kind)?.label) || u.kind;
   const rowOf = (u: Unit): DeviceRow => {
     const isServer = isOf(system, u.kind, "vms.server/1");
-    const paths = (u.folders ?? []).map(pathOf).filter(Boolean);
-    const [where] = paths.toSorted((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    const [first] = foldersOf(u)
+      .filter((uid) => byId.has(uid))
+      .toSorted((a, b) => order(a) - order(b));
+    const where = first === undefined ? undefined : pathOf(first) || undefined;
     const onServer = !isServer && isOf(system, rootOf(u).kind, "vms.server/1");
     return {
       ...textsOf(u.properties),

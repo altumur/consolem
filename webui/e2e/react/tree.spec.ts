@@ -66,15 +66,18 @@ test("дерево: ссылка на объект не из папок выкл
 
   await openApp("?again#node=20000001-0000-4000-8000-000000000000");
   await expect(row).toContainText("Центр/Сервер — Офис");
-  // Общее хранилище домена — в срезе «Хранилища»
+  // Общее хранилище домена — в том же срезе, под доменом
   await openApp("?more#node=50000013-0000-4000-8000-000000000000");
+  await expect(page.locator("main")).toContainText("Сетевое хранилище — Тревоги");
+  await expect(page.getByRole("button", { name: /^Хранилища/ })).toHaveAttribute("aria-pressed", "false");
   await expect(row).toContainText("Сетевое хранилище — Тревоги");
-  await expect(page.getByRole("button", { name: /^Хранилища/ })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("избранное: закрыто при загрузке, раскрывается после добавления", async ({ page, openApp }) => {
   await openApp();
   const head = page.getByRole("button", { name: /^Избранное/ });
+  // Числа срезов переносят кнопки на другую строку и сдвигают дерево
+  await expect(page.locator(".ph").getByRole("button", { name: /^Детекторы \d/ })).toBeVisible();
   await page.getByRole("treeitem", { name: "Домен 1" }).first().hover();
   await page.getByRole("button", { name: "В избранное", exact: true }).first().click();
   await expect(page.getByText("«Домен 1» — в избранном")).toBeVisible();

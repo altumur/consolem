@@ -56,7 +56,7 @@ export function SelectedBar({ selected, of, onRemove }: Props) {
             small
             disabled={!ids.length}
             title={ids.length ? undefined : why}
-            onClick={() => setTask({ ids, how: "add" })}
+            onClick={() => setTask({ ids, how: of === "nofolder" ? "put" : "add" })}
           >
             {many(t(of === "nofolder" ? "contents.put" : "contents.addMore"), ids.length)}
           </Button>

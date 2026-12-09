@@ -2,7 +2,9 @@ import type { ComponentType } from "react";
 import type { Text, Unit, UnitKind } from "../api/gen/contract.schemas";
 import type { QueryClient } from "@tanstack/react-query";
 import type { Draft, Path, PlanRow } from "../draft/draft";
+import type { DraftStep } from "../draft/drafts";
 import type { useT } from "../i18n/I18n";
+import type { useText } from "../i18n/useText";
 import type { MessageKey } from "../i18n/languages";
 import type { System } from "./system";
 
@@ -24,6 +26,13 @@ export interface PlanLine {
   to: string;
 }
 
+/** Значение свойства в плане. was — чем оно было, в столбце «Станет». */
+export interface PlanValueProps {
+  unit: Unit;
+  value: unknown;
+  was?: { value: unknown };
+}
+
 /** Карточка профиля: своя вёрстка вместо формы по схеме. */
 export interface ProfileCard {
   /** Профиль vms.camera/1 или код вида kind:ipsrv */
@@ -40,7 +49,11 @@ export interface ProfileCard {
   /** Свои пункты меню объекта */
   menu?: (kind: UnitKind, system: System) => readonly CardMenuItem[];
   /** Значения свойств в плане, которые по схеме не прочитать */
-  planValues?: Readonly<Record<string, ComponentType<{ value: unknown }>>>;
+  planValues?: Readonly<Record<string, ComponentType<PlanValueProps>>>;
+  /** Названия свойств в плане: главнее подписи схемы */
+  planNames?: Readonly<Record<string, MessageKey>>;
+  /** Все «да» и «нет» в плане — «вкл» и «выкл» */
+  planOnOff?: true;
   /** То же, когда хватает текста */
   planWords?: Readonly<Record<string, (value: unknown, t: ReturnType<typeof useT>) => string>>;
   /** Свойство → его строки плана: несколько, одна или ни одной. Свойства нет в ответе — обычная строка */
@@ -51,8 +64,24 @@ export interface ProfileCard {
   ) => ReadonlyMap<string, readonly PlanLine[]>;
   /** Почему правки в план не пускать */
   planBlock?: (draft: Draft, system: System, client: QueryClient) => Promise<MessageKey | null>;
+  /** Шаги, которых требуют правки объекта, и что сказать о них под планом */
+  planSteps?: (
+    draft: Draft,
+    system: System,
+    client: QueryClient,
+    t: ReturnType<typeof useT>,
+  ) => Promise<{ steps: DraftStep[]; note?: MessageKey }>;
+  /** Пометка строки объекта под этим в его плане */
+  planInner?: (unit: Unit, path: Path) => MessageKey | null;
+  /** Как консоль применит план объекта, если не обычными словами */
+  planFoot?: MessageKey;
   /** Под таблицей плана: чем грозят правки объекта */
   PlanNote?: ComponentType<{ unit: Unit; rows: readonly PlanRow[] }>;
   /** Слова плана о месте правки и его значениях, если схема их не даёт */
-  planText?: (path: Path, kind: UnitKind | undefined) => { label?: Text; values?: Record<string, Text> };
+  planText?: (
+    path: Path,
+    kind: UnitKind | undefined,
+    t: ReturnType<typeof useT>,
+    text: ReturnType<typeof useText>,
+  ) => { label?: Text; values?: Record<string, Text> };
 }

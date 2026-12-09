@@ -17,13 +17,13 @@ export function EscalateFields({ step, onChange }: { step: RuleEscalate; onChang
         <div className="rl-lvr" key={i} role="group" aria-label={t("rules.esc.level", { n: i + 1 })}>
           <span className="rl-n">{i + 1}</span>
           <RoleSelect
-            label={t("rules.role")}
+            label={t("rules.aria.escRole", { n: i + 1 })}
             value={level.roleId}
             onChange={(roleId) => set(levels.with(i, { ...level, roleId }))}
           />
           <div className="rl-f">
             <select
-              aria-label={t("rules.esc.via")}
+              aria-label={t("rules.aria.escVia", { n: i + 1 })}
               value={level.via}
               onChange={(e) => set(levels.with(i, { ...level, via: e.target.value as typeof level.via }))}
             >
@@ -41,6 +41,7 @@ export function EscalateFields({ step, onChange }: { step: RuleEscalate; onChang
                 label={t("rules.esc.waitMin")}
                 min={1}
                 max={120}
+                free
                 value={level.waitMin}
                 onChange={(waitMin) => set(levels.with(i, { ...level, waitMin }))}
               />{" "}
@@ -66,7 +67,7 @@ export function EscalateFields({ step, onChange }: { step: RuleEscalate; onChang
         </Button>
         <div className="rl-f rl-dflt">
           <select
-            aria-label={t("rules.esc.stop")}
+            aria-label={t("rules.aria.escStop")}
             value={step.stop}
             onChange={(e) => onChange({ ...step, stop: e.target.value === "reset" ? "reset" : "ack" })}
           >

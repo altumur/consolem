@@ -5,9 +5,12 @@ import { createOperation, createRule, getRule, putRule } from "../../../core/api
 import type { Operation, OperationRequest } from "../../../core/api/gen/contract.schemas";
 import { ifMatch } from "../../../core/api/request";
 import { useT } from "../../../core/i18n/I18n";
+import { useText } from "../../../core/i18n/useText";
 import { useProblemText } from "../../../core/i18n/useProblemText";
+import { useSystem } from "../../../core/kinds/SystemProvider";
 import { meQuery } from "../../../core/kinds/queries";
 import { useNav } from "../../../core/nav/nav";
+import { pagePlace } from "../../../core/nav/rulesPage";
 import { track } from "../../../core/ops/queue";
 import { toast } from "../../../ui/toasts";
 import { dropWizard, type WizardDraft } from "./draft";
@@ -23,10 +26,14 @@ export function useCreate() {
   const problemText = useProblemText();
   const go = useNav((s) => s.go);
   const [busy, setBusy] = useState(false);
-  const [start] = useState(() => createAction<OperationRequest, Operation>((body) => createOperation(body)));
+  const { kinds, feature } = useSystem();
+  const text = useText();
+  const rules = feature("autoRules") ? { autoRules: true } : undefined;
+  const [start] = useState(() => createAction<OperationRequest, Operation>((body) => createOperation(body, rules)));
   const openRules = { label: t("det.wz.openRules"), run: () => go({ app: "rules" }, { link: true }) };
 
-  const makeRules = async ({ rule }: WizardDraft, { choice, events, fit, withRules }: WizardPlan) => {
+  const makeRules = async ({ rule }: WizardDraft, plan: WizardPlan) => {
+    const { choice, events, fit, withRules } = plan;
     if (!choice || !withRules || rule.mode === "none") return;
     const cameras = fit.map((c) => c.uid);
     if (rule.mode === "add") {
@@ -42,15 +49,29 @@ export function useCreate() {
       return;
     }
     const { login } = await client.query({ ...meQuery, staleTime: "static" });
-    const word = t(RULE_WORD[rule.mode]);
+    const steps = rule.mode === "custom" ? (rule.own?.steps ?? []) : [];
+    const [first, second] = steps.map((s) => ("action" in s ? s.action : ""));
+    const label = plan.fit[0] && kinds.get(plan.fit[0].kind)?.actions?.find((a) => a.id === first)?.label;
+    const own = first === "record" ? (second === "alarm" ? "alarm" : "record") : "custom";
+    const word =
+      rule.mode === "custom" && own === "custom" && label
+        ? text(label).toLowerCase()
+        : t(RULE_WORD[rule.mode === "custom" ? own : rule.mode]);
+    const made = [];
     for (const { event, match, label } of events) {
       // Событий несколько — в имени ещё и событие, иначе правила не различить
       const what = events.length > 1 ? `${choice.name}: ${label}` : choice.name;
       const name = t("det.wz.ruleName", { what, word });
       const kind = fit[0]?.kind ?? "";
-      await createRule(ruleOf({ name, owner: login, kind, event: { event, match }, cameras }, rule));
+      made.push(await createRule(ruleOf({ name, owner: login, kind, event: { event, match }, cameras }, rule)));
     }
-    toast(t("det.wz.rulesMade", { n: events.length }), openRules);
+    const [one] = made;
+    if (!one) return;
+    // Как в старой: одно правило — по имени, и «Открыть» ведёт к нему
+    toast(made.length > 1 ? t("det.wz.rulesMade", { n: made.length }) : t("rules.created", { name: one.name }), {
+      label: t("det.wz.openRules"),
+      run: () => go(pagePlace({ type: "rule", id: one.id }), { link: true }),
+    });
   };
 
   const create = async (draft: WizardDraft, plan: WizardPlan) => {

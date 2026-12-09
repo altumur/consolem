@@ -106,7 +106,11 @@ function Window({ draft, onDrop }: { draft: ArchiveDraft; onDrop: () => void }) 
   const client = useQueryClient();
   const go = useNav((s) => s.go);
   const [busy, setBusy] = useState(false);
-  const [send] = useState(() => createAction<UnitsCreateRequest, UnitsCreateResult>((body) => createUnits(body)));
+  const [send] = useState(() =>
+    createAction<UnitsCreateRequest, UnitsCreateResult>((body) =>
+      createUnits(body, system.feature("autoRules") ? { autoRules: true } : undefined),
+    ),
+  );
   const archive = useArchiveForm(draft);
   const { spec, problem, serverId, domainId } = archive;
   const { kind: kindName } = useArchiveWords();

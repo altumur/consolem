@@ -7,6 +7,7 @@ interface Wanted {
   /** Только под этим объектом */
   parent?: string | undefined;
   q?: string;
+  limit?: number;
 }
 const FOUND = 100;
 
@@ -19,7 +20,7 @@ export function useUnitsOf(wanted: Wanted | null) {
     placeholderData: keepPreviousData,
     queryFn: () =>
       listUnits({
-        limit: FOUND,
+        limit: wanted?.limit ?? FOUND,
         ...(wanted?.implements && { implements: wanted.implements.join(",") }),
         ...(wanted?.kinds && { kind: wanted.kinds.join(",") }),
         ...(wanted?.parent && { parentId: wanted.parent }),

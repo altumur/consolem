@@ -1,7 +1,10 @@
+import { useId } from "react";
 import { useT } from "../../../core/i18n/I18n";
+import { useText } from "../../../core/i18n/useText";
 import { Field } from "../../../form/Field";
+import { BrowseAnyServer } from "../../../form/files/AskServer";
 import type { RuleWords } from "../words";
-import type { Entry } from "../../../form/schema";
+import type { Entry, FieldSchema } from "../../../form/schema";
 import { useNamed } from "../words";
 import { ScheduleSelect } from "../schedule/ScheduleSelect";
 import { EndEvents } from "./EndEvents";
@@ -41,6 +44,8 @@ export function ParamGrid({ fields, required, values, words, onChange }: GridPro
             );
           if (name === "endEvents")
             return <EndEvents key={name} value={values[name]} words={words} until onChange={(v) => set(name, v)} />;
+          if (schema.format === "server-file" || schema.format === "server-folder")
+            return <PathField key={name} schema={schema} value={text(values[name])} onChange={(v) => set(name, v)} />;
           return (
             <Field
               key={name}
@@ -53,6 +58,25 @@ export function ParamGrid({ fields, required, values, words, onChange }: GridPro
             />
           );
         })}
+      </div>
+    </div>
+  );
+}
+/** Путь на сервере: чьи папки показать, спрашивает само окно. */
+function PathField(props: { schema: FieldSchema; value: string; onChange: (v: string | undefined) => void }) {
+  const id = useId();
+  const text = useText();
+  const { schema, value, onChange } = props;
+  return (
+    <div>
+      <label htmlFor={id}>{text(schema["x-label"])}</label>
+      <div className="gb-in">
+        <input id={id} value={value} onChange={(e) => onChange(e.target.value || undefined)} />
+        <BrowseAnyServer
+          mode={schema.format === "server-file" ? "file" : "folder"}
+          start={value}
+          onPick={(picked) => onChange(picked)}
+        />
       </div>
     </div>
   );

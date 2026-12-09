@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { useT } from "../../core/i18n/I18n";
 import { UnitFields } from "../../form/UnitCard";
 import { Card } from "../../ui/Card";
+import { NumberDone } from "../../ui/NumberDone";
 import { toast } from "../../ui/toasts";
 import { bounds } from "./receiptText";
 import type { Pos } from "./usePos";
@@ -137,14 +138,13 @@ export function ShowTime({ pos }: { pos: Pos }) {
         <label className="pos-opt">
           <input type="radio" checked={sec > 0} onChange={() => set(name, was || START_SEC)} />
           <span>{t("pos.hideAfter")}</span>
-          <input
-            type="number"
+          <NumberDone
             min={1}
             className="pos-dur-n"
             aria-label={t("pos.f.overlayDurationSec")}
             value={sec || was || START_SEC}
             disabled={sec === 0}
-            onChange={(e) => set(name, Math.max(1, Number(e.target.value)))}
+            onDone={(v) => set(name, Math.max(1, Number(v)))}
           />
           <span>{t("pos.hideSec")}</span>
         </label>

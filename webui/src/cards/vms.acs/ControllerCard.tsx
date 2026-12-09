@@ -1,13 +1,12 @@
-import { useState } from "react";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
 import { inFolders } from "../../core/kinds/abilities";
 import { useSystem } from "../../core/kinds/SystemProvider";
-import { useNav } from "../../core/nav/nav";
-import { AddDialog, canAddUnder } from "../../form/AddDialog";
+import { canAddUnder } from "../../form/AddDialog";
 import { ChildList } from "../../form/ChildList";
 import { useNames } from "../../form/RefField";
+import { openAddAcs } from "../../form/service/wizard";
 import { ReadOnly, UnitCard } from "../../form/UnitCard";
 import { useChildren } from "../../form/useChildren";
 import { useUnitSchema } from "../../form/useUnitSchema";
@@ -74,8 +73,6 @@ function Elements({ unit }: { unit: Unit }) {
   const t = useT();
   const text = useText();
   const system = useSystem();
-  const go = useNav((s) => s.go);
-  const [adding, setAdding] = useState(false);
   const { kinds } = system;
   const children = useChildren(unit.uid);
   const label = (code: string) => {
@@ -104,7 +101,7 @@ function Elements({ unit }: { unit: Unit }) {
                 className="btn-icon"
                 aria-label={t("acs.add")}
                 title={t("acs.add")}
-                onClick={() => setAdding(true)}
+                onClick={() => openAddAcs(unit.uid, unit.domainId ?? "")}
               >
                 <Icon name="plus" />
               </Button>
@@ -112,13 +109,6 @@ function Elements({ unit }: { unit: Unit }) {
           }
         />
       ))}
-      {adding && (
-        <AddDialog
-          parent={unit}
-          onClose={() => setAdding(false)}
-          onCreated={({ uid }) => go({ app: "hw", node: uid, tab: "gen" }, { link: true })}
-        />
-      )}
       <p className="sub">{t("acs.about")}</p>
     </>
   );

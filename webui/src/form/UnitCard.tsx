@@ -8,7 +8,7 @@ import { EnabledLine } from "./EnabledLine";
 import { pick } from "./FieldList";
 import { Labelled } from "../ui/Labelled";
 import type { FieldSchema } from "./schema";
-import { NameField } from "./SchemaCard";
+import { NameField } from "./NameField";
 import { UnitField } from "./SchemaFields";
 
 /** Вид объекта — поле только для чтения */
@@ -25,6 +25,8 @@ interface FieldsProps {
   hints?: Readonly<Record<string, ReactNode>>;
   /** Свой вид полей */
   own?: Readonly<Record<string, ReactNode>>;
+  /** Числа, которые вне пределов схемы в черновик не идут */
+  ranged?: readonly string[];
   /** После полей, в той же сетке */
   more?: ReactNode;
   /** До полей, в той же сетке */
@@ -60,6 +62,7 @@ export function UnitFields({
   labels = {},
   hints = {},
   own = {},
+  ranged = [],
   more,
   lead,
   grid = "g",
@@ -91,6 +94,7 @@ export function UnitFields({
             locked={locked || isName}
             label={isName ? t("card.name") : labels[name]}
             hint={hints[name]}
+            keepRange={ranged.includes(name)}
             unitAfter
           />
         ));

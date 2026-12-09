@@ -14,10 +14,11 @@ export function groupPlan(from: AccessState, to: AccessState, w: Words): PlanLin
       ids.map((id) => userOf(to, id)?.login ?? userOf(from, id)?.login ?? id),
       w,
     );
-  const line = (g: UserGroup, text: string, people: PlanLine["people"] = []): PlanLine => ({
+  // Роли, названные в строке, — как в старой: история роли тоже их видит
+  const line = (g: UserGroup, text: string, people: PlanLine["people"] = [], roleIds: string[] = []): PlanLine => ({
     text,
     groupId: g.id,
-    roleIds: [],
+    roleIds,
     people,
   });
   return [
@@ -26,14 +27,22 @@ export function groupPlan(from: AccessState, to: AccessState, w: Words): PlanLin
       const term = g.roleIds.length && g.rolesUntil ? ` ${until(g.rolesUntil, w)}` : "";
       const values = { name, roles: roles(g), until: term, n: g.memberIds.length };
       if (!g.source)
-        return line(g, t("access.plan.newGroup", values), [
-          { ids: g.memberIds, text: t("access.plan.joined", { name }) },
-        ]);
+        return line(
+          g,
+          t("access.plan.newGroup", values),
+          [{ ids: g.memberIds, text: t("access.plan.joined", { name }) }],
+          [...g.roleIds],
+        );
       const made = g.memberIds.filter((id) => !userOf(from, id));
-      return line(g, t("access.plan.connected", { ...values, dn: g.source.dn, made: made.length }), [
-        { ids: made, text: t("access.plan.madeBySync", { name: catalogOf(to, g.source.catalogId)?.name ?? "" }) },
-        { ids: g.memberIds.filter((id) => userOf(from, id)), text: t("access.plan.joinedByCatalog", { name }) },
-      ]);
+      return line(
+        g,
+        t("access.plan.connected", { ...values, dn: g.source.dn, made: made.length }),
+        [
+          { ids: made, text: t("access.plan.madeBySync", { name: catalogOf(to, g.source.catalogId)?.name ?? "" }) },
+          { ids: g.memberIds.filter((id) => userOf(from, id)), text: t("access.plan.joinedByCatalog", { name }) },
+        ],
+        [...g.roleIds],
+      );
     }),
     ...groups.changed.flatMap(({ from: a, to: b }) => {
       const { name } = b;
@@ -58,12 +67,15 @@ export function groupPlan(from: AccessState, to: AccessState, w: Words): PlanLin
             { ids: left, text: t("access.plan.left", { name }) },
           ]),
         );
+      const added = b.roleIds.filter((id) => !a.roleIds.includes(id));
+      const dropped = a.roleIds.filter((id) => !b.roleIds.includes(id));
       const edits = [
-        ...b.roleIds.filter((id) => !a.roleIds.includes(id)).map((id) => `+ ${quoted(id)}`),
-        ...a.roleIds.filter((id) => !b.roleIds.includes(id)).map((id) => `− ${quoted(id)}`),
+        ...added.map((id) => `+ ${quoted(id)}`),
+        ...dropped.map((id) => `− ${quoted(id)}`),
         ...(a.rolesUntil === b.rolesUntil ? [] : [t("access.plan.term", { when: until(b.rolesUntil, w) })]),
       ];
-      if (edits.length) lines.push(line(b, t("access.plan.groupRoles", { name, edits: edits.join(", ") })));
+      if (edits.length)
+        lines.push(line(b, t("access.plan.groupRoles", { name, edits: edits.join(", ") }), [], [...added, ...dropped]));
       return lines;
     }),
     ...groups.removed.map((g) => {

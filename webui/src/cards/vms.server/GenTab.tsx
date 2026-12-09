@@ -7,13 +7,13 @@ import { useT } from "../../core/i18n/I18n";
 import { isOf } from "../../core/kinds/abilities";
 import { hasProfile } from "../../core/kinds/system";
 import { useSystem } from "../../core/kinds/SystemProvider";
-import { useNav } from "../../core/nav/nav";
+import { nav, useNav } from "../../core/nav/nav";
 import { unitsQuery } from "../../core/units/lists";
 import { Chips } from "../../form/Chips";
 import { LinkBadge } from "../../form/LinkBadge";
 import { useNames } from "../../form/RefField";
 import { asFields } from "../../form/schema";
-import { NameField } from "../../form/SchemaCard";
+import { NameField } from "../../form/NameField";
 import { Sections } from "../../ui/Sections";
 import { Tiles, type Tile } from "../../ui/Tiles";
 import { hasLogs, Logs } from "./Logs";
@@ -79,7 +79,7 @@ function General({ unit }: { unit: Unit }) {
       </p>
       <p className="sub">
         {t("server.devicesWhere")}{" "}
-        <button type="button" className="lk" onClick={() => go({ app: "hw" }, { link: true })}>
+        <button type="button" className="lk" onClick={() => go(nav.getState().place, { link: true })}>
           {t("server.devices")}
         </button>
         . {t("server.devicesHow")}

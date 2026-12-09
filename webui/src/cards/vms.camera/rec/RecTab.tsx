@@ -1,11 +1,13 @@
 import { isOf } from "../../../core/kinds/abilities";
 import { useChildList } from "../useChildren";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
+import { useDrafts } from "../../../core/draft/drafts";
 import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { EditSections, type EditSection } from "../../../form/EditSections";
 import { isReadOnly, type FieldSchema } from "../../../form/schema";
 import { useCameraSections } from "../useCameraSections";
+import { plannedDetector } from "../../../form/storage/motionDetector";
 import { EdgeStorage } from "../../../form/storage/EdgeStorage";
 import { RECORD_PROPS } from "./recording";
 import { RecordingRules } from "./RecordingRules";
@@ -26,7 +28,11 @@ export function RecTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
   const { can } = system;
   const siblings = useChildList(unit.parentId).filter((c) => isOf(system, c.kind, "vms.camera/1")).length;
   const recording = useRecording(unit);
-  const rules = useRecordingRules(unit, recording.detectors.length > 0);
+  const draft = useDrafts((d) => d.drafts[unit.uid]);
+  const { detectors } = recording;
+  // Детектор из плана движения уже считается
+  const detects = detectors.length > 0 || plannedDetector(system, draft, detectors, "") !== null;
+  const rules = useRecordingRules(unit, detects);
   const driver = useCameraSections(unit, schema, "rec");
   const { edge, rows } = recording;
   const serverField = schema.properties?.["serverId"];
@@ -80,7 +86,7 @@ export function RecTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
       title: t("rec.rules"),
       sum: String(rules.length),
       mark: <span className="sub">{rules.length}</span>,
-      body: <RecordingRules unit={unit} rules={rules} detects={recording.detectors.length > 0} />,
+      body: <RecordingRules unit={unit} rules={rules} detects={detects} />,
     });
   if (!jobs) items.push({ id: "jobs", title: t("rec.jobs"), body: <p className="sub">{t("rec.jobs.off")}</p> });
   if (jobs && can("listArchiveWatches") && edge)

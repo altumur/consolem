@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
@@ -37,7 +37,7 @@ export function ViewTab({ unit }: { unit: Unit }) {
   const [network, setNetwork] = useState<"local" | "outside">("local");
   const [tab, setTab] = useKept<PanelTab>("view.panel", "events");
   const box = useRef<HTMLDivElement>(null);
-  const [maximized, toggleFull] = useFullscreen(box);
+  const { maximized, isFull, toggleFull } = useFullscreen(box);
   const kids = useChildList(uid);
   const streams = useStreams(kids);
   const relays = kids.filter((k) => system.kinds.get(k.kind)?.actions?.some((a) => a.id === "output"));
@@ -55,13 +55,14 @@ export function ViewTab({ unit }: { unit: Unit }) {
     event: (dir) => {
       const at = player.moment;
       const all = (timeline.events.data?.items ?? []).map((e) => eventMs(e) - PREROLL).sort((a, b) => a - b);
-      const to = dir > 0 ? all.find((x) => x > at + 500) : all.findLast((x) => x < at - 1000);
+      const to = dir > 0 ? all.find((x) => x > at + 500) : all.findLast((x) => x < at - 1500);
       if (to === undefined) toast(t(dir > 0 ? "view.noLaterEvents" : "view.noEarlierEvents"));
       else timeline.go(to);
     },
     frame: (dir) => player.step(dir, typeof fps === "number" && fps > 0 ? fps : 25),
     help: () => setHelpOpen(!helpOpen),
     full: toggleFull,
+    isFull,
   };
   return (
     <div className="cs-cq">
@@ -90,19 +91,21 @@ export function ViewTab({ unit }: { unit: Unit }) {
             onMark={() => setTab("marks")}
             onExport={exporting.start}
           />
-          {system.can("getUnitTimeline") && <TimelinePanel unit={unit} player={player} timeline={timeline} />}
+          {system.can("getUnitTimeline") && (
+            <TimelinePanel unit={unit} player={player} timeline={timeline} onHelp={actions.help} />
+          )}
         </div>
         <ViewPanel unit={unit} player={player} timeline={timeline} relays={relays} tab={tab} onTab={setTab} />
       </div>
       <RulesCard unit={unit} />
-      {exporting.dialog}
     </div>
   );
 }
 
 /** На весь экран; браузер не дал — на всё окно. */
-function useFullscreen(box: React.RefObject<HTMLDivElement | null>): [maximized: boolean, toggle: () => void] {
+function useFullscreen(box: React.RefObject<HTMLDivElement | null>) {
   const [maximized, setMaximized] = useState(false);
+  const full = useSyncExternalStore(watchFullscreen, () => document.fullscreenElement);
   useEffect(() => {
     if (!maximized) return;
     const onKey = (e: KeyboardEvent) => {
@@ -113,10 +116,14 @@ function useFullscreen(box: React.RefObject<HTMLDivElement | null>): [maximized:
       document.removeEventListener("keydown", onKey);
     };
   }, [maximized]);
-  const toggle = () => {
+  const toggleFull = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
     else if (maximized) setMaximized(false);
     else box.current?.requestFullscreen().catch(() => setMaximized(true));
   };
-  return [maximized, toggle];
+  return { maximized, isFull: maximized || full !== null, toggleFull };
+}
+function watchFullscreen(onChange: () => void) {
+  document.addEventListener("fullscreenchange", onChange);
+  return () => document.removeEventListener("fullscreenchange", onChange);
 }

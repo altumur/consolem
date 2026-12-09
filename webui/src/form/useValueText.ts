@@ -1,6 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useIntl } from "react-intl";
 import { useT } from "../core/i18n/I18n";
+import { schedulesQuery } from "../core/schedules";
 import type { FieldSchema } from "./schema";
 import { useFieldText } from "./useFieldText";
 
@@ -9,6 +11,8 @@ export function useValueText() {
   const t = useT();
   const fieldText = useFieldText();
   const intl = useIntl();
+  // Имена расписаний прочло само поле
+  const schedules = useQuery({ ...schedulesQuery, enabled: false }).data;
   return useCallback(
     (p: FieldSchema, value: unknown, isSet = false): string => {
       if (p.writeOnly) return value ? "••••••••" : isSet ? t("field.secretSet") : "—";
@@ -20,10 +24,11 @@ export function useValueText() {
       }
       if (typeof value === "boolean") return value ? t("common.yes") : t("common.no");
       if (typeof value !== "string" && typeof value !== "number") return t("field.complex");
+      if (p["x-ui-widget"] === "schedule") return schedules?.find((s) => s.id === value)?.name ?? String(value);
       const shown = fieldText.value(p, value);
       return p["x-ui-unit"] ? `${shown} ${unitLabel(intl.messages, p["x-ui-unit"])}` : shown;
     },
-    [t, fieldText, intl],
+    [t, fieldText, intl, schedules],
   );
 }
 /** Список сложных значений: сколько и имена, если они есть. */

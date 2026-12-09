@@ -10,6 +10,8 @@ import { pick } from "../../form/FieldList";
 import { asFields, type FieldSchema } from "../../form/schema";
 import { UnitBadge } from "../../form/UnitBadge";
 import { useFieldText } from "../../form/useFieldText";
+import { SEND_PATH } from "./sendMode";
+import { useSendSwitch } from "./useSendSwitch";
 import { useChildList } from "./useChildren";
 
 const at = (name: string): Path => ["properties", name];
@@ -37,6 +39,8 @@ interface Props {
 export function MainSwitches({ unit, schema, editing }: Props) {
   const { kinds } = useSystem();
   const { mic, speaker } = useSound(unit);
+  const draft = useDrafts((s) => s.drafts[unit.uid]);
+  const send = useSendSwitch(unit, schema, shown(unit, draft, SEND_PATH) === "console");
   const has = (name: string) => pick(schema, [name]).length > 0;
   const edge = schema.properties?.["edgeStorage"];
   const row2 = mic ? "mic" : speaker ? "speaker" : "edge";
@@ -57,6 +61,7 @@ export function MainSwitches({ unit, schema, editing }: Props) {
             start={schema.properties?.["streamsMode"]?.default ?? "device"}
             editing={editing}
             className="cm-2"
+            onToggle={send.toggle}
           />
         )}
         {mic && (
@@ -86,6 +91,7 @@ export function MainSwitches({ unit, schema, editing }: Props) {
           />
         )}
       </div>
+      {send.question}
       <hr className="cm-hr" />
     </>
   );
@@ -102,8 +108,21 @@ interface CellProps {
   start: unknown;
   editing: boolean;
   className?: string;
+  /** Переключить не сразу: сначала вопрос */
+  onToggle?: () => void;
 }
-function Cell({ unit, name, label, hint, on = true, off = false, start, editing, className = "" }: CellProps) {
+function Cell({
+  unit,
+  name,
+  label,
+  hint,
+  on = true,
+  off = false,
+  start,
+  editing,
+  className = "",
+  onToggle,
+}: CellProps) {
   const t = useT();
   const id = useId();
   const draft = useDrafts((s) => s.drafts[unit.uid]);
@@ -116,7 +135,7 @@ function Cell({ unit, name, label, hint, on = true, off = false, start, editing,
         labelId={id}
         disabled={!editing}
         title={editing ? hint && t(hint) : first}
-        onChange={() => editUnit(unit, at(name), value === on ? off : on)}
+        onChange={onToggle ?? (() => editUnit(unit, at(name), value === on ? off : on))}
       />
       <span id={id}>{t(label)}</span>
     </div>

@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState, type ReactNode } from "react";
 import type { ScheduleWrite } from "../../../core/api/gen/contract.schemas";
+import { useDrafts } from "../../../core/draft/drafts";
 import { useT } from "../../../core/i18n/I18n";
+import { useSystem } from "../../../core/kinds/SystemProvider";
 import { useNav } from "../../../core/nav/nav";
 import { pagePlace } from "../../../core/nav/rulesPage";
 import { useScheduleParts } from "../../../core/scheduleParts";
@@ -11,6 +13,7 @@ import { wallNow } from "../../../core/zone";
 import { Icon } from "../../../ui/Icon";
 import type { CameraLine } from "../archiveCameras";
 import { rulePlace } from "../rulePlace";
+import { motionDetectors, plannedDetector } from "../motionDetector";
 import { UnitLink } from "../UnitLink";
 import type { RecordingRule } from "../useRulesOf";
 import { useScheduleBase } from "../useScheduleBase";
@@ -185,10 +188,13 @@ function Motion({ line, rules }: { line: CameraLine; rules: readonly RecordingRu
   const t = useT();
   const children = useQuery(childrenQuery(line.unit.uid)).data;
   const kinds = line.unit.status?.observed?.["detectorKinds"];
-  const only = line.props["recordDetectorIds"];
-  const used = (children ?? []).filter((d) =>
-    Array.isArray(only) ? only.includes(d.uid) : d.properties["detectorKind"] === "motion",
-  );
+  const system = useSystem();
+  const draft = useDrafts((s) => s.drafts[line.unit.uid]);
+  const used = motionDetectors(line.props, children ?? []);
+  if (children && plannedDetector(system, draft, children, "")) {
+    const key = rules.length || !system.feature("autoRules") ? "acam.motion.detectorSoon" : "acam.motion.bothSoon";
+    return <div className="lan-why lan-why-plan">{t(key, { name: line.unit.name })}</div>;
+  }
   if (children ? !used.length : Array.isArray(kinds) && !(kinds as unknown[]).includes("motion"))
     return (
       <>

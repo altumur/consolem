@@ -2,6 +2,12 @@ import { useEffect } from "react";
 
 const PAUSE = 400;
 
+/** Обрезанная ячейка таблицы: подсказка — её полный текст. */
+function cutCell(from: Element | null): Element | null {
+  const cell = from?.closest("table:is(.lan-tbl-cams, .fl-tbl) :is(td, th)");
+  return cell && cell.scrollWidth > cell.clientWidth + 1 ? cell : null;
+}
+
 /** Подсказка своего вида вместо системной: показывает title элемента под курсором или в фокусе. */
 export function Tips() {
   useEffect(() => {
@@ -13,16 +19,16 @@ export function Tips() {
     const off = new AbortController();
     let timer = 0;
     /** Чей title снят, чтобы браузер не показал свою подсказку поверх */
-    let owner: { el: Element; title: string; describedBy: string | null } | null = null;
+    let owner: { el: Element; title: string; describedBy: string | null; isCut: boolean } | null = null;
 
     const hide = () => {
       clearTimeout(timer);
       tip.removeAttribute("data-open");
       if (!owner) return;
-      const { el, title, describedBy } = owner;
+      const { el, title, describedBy, isCut } = owner;
       owner = null;
       // React мог поставить новую подсказку
-      if (!el.hasAttribute("title")) el.setAttribute("title", title);
+      if (!isCut && !el.hasAttribute("title")) el.setAttribute("title", title);
       if (describedBy === null) el.removeAttribute("aria-describedby");
       else el.setAttribute("aria-describedby", describedBy);
     };
@@ -51,10 +57,12 @@ export function Tips() {
       const from = target instanceof Element ? target : null;
       if (owner && from && owner.el.contains(from) && !closer(from, owner.el)) return;
       hide();
-      const el = from?.closest("[title]:not([title=''])");
+      const titled = from?.closest("[title]:not([title=''])");
+      const el = titled ?? cutCell(from);
       if (!el || el.tagName === "IFRAME") return;
-      const title = el.getAttribute("title") ?? "";
-      owner = { el, title, describedBy: el.getAttribute("aria-describedby") };
+      const title = titled ? (el.getAttribute("title") ?? "") : el.textContent.replace(/\s+/g, " ").trim();
+      if (!title) return;
+      owner = { el, title, isCut: !titled, describedBy: el.getAttribute("aria-describedby") };
       el.removeAttribute("title");
       if (wait) timer = window.setTimeout(show, wait);
       else show();

@@ -1,3 +1,5 @@
+import type { Ref } from "react";
+
 interface Option {
   id: string;
   label: string;
@@ -12,13 +14,14 @@ interface Props {
   /** Чем назвать значение, которого нет в списке */
   unknown: string;
   options: readonly Option[];
+  ref?: Ref<HTMLSelectElement> | undefined;
   onChange: (id: string) => void;
 }
 /** Список с группами. Значение, которого система больше не объявляет, остаётся видно. */
-export function GroupedSelect({ label, className, value, unknown, options, onChange }: Props) {
+export function GroupedSelect({ label, className, value, unknown, options, ref, onChange }: Props) {
   const groups = [...new Set(options.map((o) => o.group))];
   return (
-    <select aria-label={label} className={className} value={value} onChange={(e) => onChange(e.target.value)}>
+    <select ref={ref} aria-label={label} className={className} value={value} onChange={(e) => onChange(e.target.value)}>
       {!options.some((o) => o.id === value) && <option value={value}>{unknown}</option>}
       {groups.map((group) => (
         <optgroup key={group} label={group}>

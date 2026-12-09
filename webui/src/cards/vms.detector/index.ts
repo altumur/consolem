@@ -8,8 +8,17 @@ const tabs: ProfileCard["tabs"] = () => [{ id: "gen", label: "card.main" }];
 export const detectorCard: ProfileCard = {
   for: "vms.detector/1",
   tabs,
+  planOnOff: true,
   planWords,
   planLines,
+  planFoot: "det.plan.foot",
+  planText: ([, name, field], _, t) => {
+    if (name !== "neuralFilter" && name !== "neuralNet") return {};
+    if (field === "processor") return { label: { text: t("det.plan.processor") } };
+    if (name === "neuralNet") return {};
+    if (field === "enabled") return { label: { text: t("det.neuralFilter") } };
+    return field === "file" ? { label: { text: t("det.nn.filterFile") } } : {};
+  },
   Card: lazyPart(async () => (await import("./DetectorCard")).DetectorCard),
 };
 /** Поддетектор открывает окно своего детектора. */

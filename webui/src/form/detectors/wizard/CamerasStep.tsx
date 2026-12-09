@@ -20,7 +20,8 @@ const toggle = (uids: readonly string[], on: boolean) =>
 export function CamerasStep({ draft, plan }: { draft: WizardDraft; plan: WizardPlan }) {
   const t = useT();
   const domains = useDomains().data ?? [];
-  const [picked, setPicked] = useState<Picked>({});
+  const picked = draft.facets ?? {};
+  const setPicked = (facets: Picked) => editWizard(() => ({ facets }));
   const { cameras, choice, names, why, query } = plan;
   const serverOf = (c: Unit) => names.servers.get(c.properties["serverId"]) ?? "";
   const chosen = new Set(draft.cameras);
@@ -32,12 +33,15 @@ export function CamerasStep({ draft, plan }: { draft: WizardDraft; plan: WizardP
     {
       id: "folder",
       label: t("det.wz.dim.folder"),
-      of: (c) => (c.folders ?? []).map((uid) => names.folders.get(uid) ?? ""),
+      // Одноимённые папки разных доменов — разные чипы
+      of: (c) => (c.folders ?? []).filter((uid) => names.folders.has(uid)),
+      name: (uid) => names.folders.get(uid) ?? uid,
     },
     {
       id: "domain",
       label: t("det.wz.dim.domain"),
-      of: (c) => domains.flatMap((d) => (d.uid === c.domainId ? d.name : [])),
+      of: (c) => (c.domainId ? [c.domainId] : []),
+      name: (uid) => domains.find((d) => d.uid === uid)?.name ?? uid,
     },
   ];
   const words = query.trim().toLocaleLowerCase();
@@ -155,7 +159,7 @@ function Facet({ dim, values, on, onPick }: FacetProps) {
           aria-pressed={value === on}
           onClick={() => onPick(value)}
         >
-          <span className="stchip-lab">{value}</span>
+          <span className="stchip-lab">{dim.name?.(value) ?? value}</span>
           <span className="stchip-cnt">{n}</span>
         </button>
       ))}

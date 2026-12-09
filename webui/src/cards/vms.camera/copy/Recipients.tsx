@@ -164,9 +164,15 @@ function Row({ unit, icon, on, onPick, children }: RowProps) {
     <label className="cp-row cp-pick">
       <input type="checkbox" checked={on} onChange={(e) => onPick(e.target.checked, e.nativeEvent)} />
       <span className="cp-name">
-        {icon} {unit.name}
+        {icon} {titleOf(unit)}
       </span>
       {children}
     </label>
   );
+}
+
+/** «2a. Запасной вход»: короткий номер перед именем, как в старой. */
+function titleOf({ name, properties: { short } }: Unit): string {
+  const text = typeof short === "string" || typeof short === "number" ? String(short).trim() : "";
+  return text ? `${text}. ${name}` : name;
 }
