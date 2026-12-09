@@ -49,7 +49,7 @@ export function useTemplate(domain: Unit) {
           code: item.code ?? "VALIDATION_FAILED",
           message: "",
           ...(item.params && { params: item.params }),
-          ...(item.params?.field !== undefined && { field: String(item.params.field) }),
+          ...(item.params?.field !== undefined && { field: item.params.field }),
         });
       return getUnit(domain.uid);
     },
