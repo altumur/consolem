@@ -124,3 +124,17 @@ test("контроллер, «Применить к другим»: распол
     .click();
   await expect(page.getByRole("dialog")).toContainText("Офис на Тверской / Главное здание / Входная группа");
 });
+
+test("ACFA: путь над карточкой — «Без папки», когда убрали из последней папки; через добавленную папку", async ({
+  page,
+  openApp,
+}) => {
+  await openApp(`#node=${id(30000083)}&tab=gen`);
+  const path = page.getByRole("navigation", { name: "Путь к объекту" });
+  await expect(path).toContainText("Инженерные системы");
+  await page.getByRole("button", { name: "Убрать", exact: true }).first().click();
+  await expect(path).toContainText("Без папки");
+  await page.locator("main select.lst-add").first().selectOption({ label: "Периметр — все площадки" });
+  await expect(path).toContainText("Периметр — все площадки");
+  await expect(path).not.toContainText("Без папки");
+});
