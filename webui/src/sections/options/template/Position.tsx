@@ -45,13 +45,14 @@ export function Position({
               min={0}
               max={100}
               value={String(box[side])}
-              onDone={(v, back) => {
-                const next = { ...box, [side]: Number(v) };
-                if (v !== "" && isBox(next)) editing.set(withBox(editing.now, selected, next));
-                else {
-                  back();
-                  toast(t("tpl.badBox"));
-                }
+              onDone={(v) => {
+                const n = Number(v);
+                const next = { ...box, [side]: n };
+                // Набранное остаётся в поле, как в старой; причина — своя
+                if (v === "" || !Number.isInteger(n) || n < 0 || n > 100)
+                  toast(t("tpl.enterRange", { min: 0, max: 100 }));
+                else if (!isBox(next)) toast(t("tpl.badOrder"));
+                else editing.set(withBox(editing.now, selected, next));
               }}
             />
           </label>

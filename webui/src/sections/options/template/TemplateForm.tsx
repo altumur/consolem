@@ -170,13 +170,11 @@ function NumberField({
           max={max}
           value={String(editing.now[field])}
           disabled={readOnly}
-          onDone={(v, back) => {
+          onDone={(v) => {
             const n = Number(v);
             if (v !== "" && Number.isInteger(n) && n >= min && n <= max) editing.set({ ...editing.now, [field]: n });
-            else {
-              back();
-              toast(range);
-            }
+            // Набранное остаётся в поле, как в старой
+            else toast(t("tpl.enterRange", { min, max }));
           }}
         />
         <span>{unit}</span>

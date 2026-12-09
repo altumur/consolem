@@ -241,6 +241,7 @@ function Duration({ min, max, value, onChange, ...common }: DurationProps) {
 }
 
 function Events({ label, value, readOnly, onChange }: Omit<Props, "setting"> & { label: string }) {
+  const t = useT();
   const text = useText();
   const { kinds } = useSystem();
   const chosen = Array.isArray(value) ? value.map(String) : [];
@@ -251,6 +252,7 @@ function Events({ label, value, readOnly, onChange }: Omit<Props, "setting"> & {
       .map((e) => [e.id, text(e.label) || e.id]),
   );
   const options = [...all].map(([id, name]) => ({ id, label: name }));
-  if (readOnly) return <span className="sub">{chosen.map((id) => all.get(id) ?? id).join(", ")}</span>;
+  if (readOnly)
+    return <span className="sub">{chosen.map((id) => all.get(id) ?? id).join(", ") || t("copy.nothing")}</span>;
   return <Chips label={label} options={options} value={chosen} onChange={onChange} />;
 }
