@@ -116,7 +116,8 @@ function userPlan(from: AccessState, to: AccessState, w: Words): PlanLine[] {
         line(
           b,
           t("access.plan.userRoles", { login, roles: roles(b) }),
-          left.map((e) => e.roleId),
+          // Как в старой: роли строки — названные в ней, по порядку; снятая — следом, чтобы её история не молчала
+          [...new Set([...b.roleIds, ...left.map((e) => e.roleId)])],
         ),
       );
     return lines;
