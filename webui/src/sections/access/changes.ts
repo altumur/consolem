@@ -135,13 +135,16 @@ export function cellHistoryOf(from: AccessState, to: AccessState): AccessCellWri
     ...added.map((r) => ({ was: {}, now: r })),
     ...changed.map((c) => ({ was: c.from.folderAccess, now: c.to })),
   ];
-  return all.flatMap(({ was, now }) =>
-    cellsOf(was, now.folderAccess).map(({ key, cls, from: f, to: t }) => ({
-      roleId: now.id,
-      key,
-      field: cls,
-      from: f,
-      to: t,
-    })),
-  );
+  // Как в старой: последняя ячейка — первой, как и записи истории
+  return all
+    .flatMap(({ was, now }) =>
+      cellsOf(was, now.folderAccess).map(({ key, cls, from: f, to: t }) => ({
+        roleId: now.id,
+        key,
+        field: cls,
+        from: f,
+        to: t,
+      })),
+    )
+    .reverse();
 }
