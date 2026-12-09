@@ -17,10 +17,12 @@ interface FieldProps {
   error?: string | null;
   /** Ошибку показать сразу, а не после правки */
   tried?: boolean;
+  /** Ошибку — только после попытки сохранить: окно «Пароль пользователя» в старой */
+  onlyTried?: boolean;
   onChange: (v: string) => void;
 }
 /** Поле пароля: показать, придумать, правила политики. */
-export function PasswordField({ login, value, error, tried = false, onChange }: FieldProps) {
+export function PasswordField({ login, value, error, tried = false, onlyTried = false, onChange }: FieldProps) {
   const t = useT();
   const { passwordPolicy } = useAccessReference();
   const [shown, setShown] = useState(false);
@@ -64,7 +66,7 @@ export function PasswordField({ login, value, error, tried = false, onChange }: 
           </span>
         ))}
       </div>
-      <div className="fld-err">{(touched || tried) && error}</div>
+      <div className="fld-err">{((touched && !onlyTried) || tried) && error}</div>
       <p className="acc-hint" style={{ marginBlockStart: 8 }}>
         {t("access.password.note")}
       </p>
@@ -101,10 +103,8 @@ export function PasswordDialog({ user, onClose }: { user: User; onClose: () => v
         value={password}
         error={why && t(why)}
         tried={tried}
-        onChange={(v) => {
-          setTried(false);
-          setPassword(v);
-        }}
+        onlyTried
+        onChange={setPassword}
       />
     </Dialog>
   );
