@@ -50,7 +50,8 @@ test("камера, «Просмотр»: клавиша «?» открывае�
   const calendar = page.getByRole("dialog", { name: "Календарь записи" });
   await calendar.getByRole("button", { name: "Сегодня" }).click();
   await expect(calendar).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Сутки", exact: true })).toHaveAttribute("aria-pressed", "true");
+  // День из календаря масштаб не меняет, как в старой
+  await expect(page.getByRole("button", { name: "Час", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(frame.getByText("Архив ·")).toBeVisible();
 });
 

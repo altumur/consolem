@@ -283,6 +283,17 @@ test("мастер детектора: шаг, которого у вида не
   await expect(wizard.getByRole("button", { name: /Правило\s*Не поддерживается/ })).toBeVisible();
 });
 
+for (const [uid, name] of [
+  [id(30000334), "FaceCube+ — пост охраны"],
+  [id(30000335), "Трекер здания"],
+] as const)
+  test(`ссылка на «${name}»: дерево — «Детекторы» по видам, строка выбрана`, async ({ page, openApp }) => {
+    await openApp(`#node=${uid}&tab=gen`);
+    const tree = page.getByRole("tree");
+    await expect(tree.getByRole("treeitem", { name: /Все детекторы$/ })).toBeVisible();
+    await expect(tree.getByRole("treeitem", { selected: true })).toContainText(name);
+  });
+
 test("камера, «Архив»: другое хранилище — состояние записи и порядок списка прежние", async ({ page, openApp }) => {
   await openApp(`#node=${CAMERA}&tab=rec`);
   const block = main(page).getByRole("region", { name: "Хранилища и запись" });
