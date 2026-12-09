@@ -188,7 +188,7 @@ export function Tree({ note }: { note?: ReactNode }) {
       else if (e.ctrlKey || e.metaKey) toggle(row);
       else if (checking) void check(row);
       else if (row.key === current?.key && row.expandable) flip(row);
-      else if (canOpen(row)) pick(row);
+      else if (canOpen(row) || NETWORK_GROUP.test(row.node.id)) pick(row);
       else flip(row);
     },
     [flip, pick, check, toggle, range, checking, current, tree.slice, star],
