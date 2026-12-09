@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import { useT } from "../core/i18n/I18n";
 import { isOf } from "../core/kinds/abilities";
@@ -20,9 +20,25 @@ export function useStorageDelete(unit: Unit | undefined) {
   }).data;
   const owner = useQuery({ ...unitQuery(volume?.parentId ?? ""), enabled: volume?.parentId != null }).data;
   const folder = unit && isOf(system, unit.kind, "core.folder/1") ? unit : null;
-  const inside = useQuery({ ...unitsQuery({ folderId: folder?.uid ?? "" }), enabled: folder !== null }).data;
+  // Устройства папки и всех вложенных, как в старой
+  const all = useQuery({
+    ...unitsQuery({ implements: "core.folder/1", domainId: folder?.domainId ?? "" }),
+    enabled: folder?.domainId != null,
+  }).data;
+  const nested = folder ? below(folder.uid, all ?? []) : [];
+  const inside = useQueries({
+    queries: (folder ? [folder.uid, ...nested] : []).map((id) => unitsQuery({ folderId: id })),
+  });
   if (folder) {
-    const kept = inside?.filter((u) => !isOf(system, u.kind, "core.folder/1")).length;
+    const read = all !== undefined && inside.every((q) => q.data !== undefined);
+    const kept = read
+      ? new Set(
+          inside
+            .flatMap((q) => q.data ?? [])
+            .filter((u) => !isOf(system, u.kind, "core.folder/1"))
+            .map((u) => u.uid),
+        ).size
+      : undefined;
     return {
       title: t("delete.folder"),
       text: t("delete.folder.text", { name: folder.name }),
@@ -48,4 +64,10 @@ export function useStorageDelete(unit: Unit | undefined) {
     warn: null,
     done: t("delete.volume.done"),
   };
+}
+
+/** Вложенные папки на любую глубину. */
+function below(uid: string, folders: readonly Unit[]): string[] {
+  const kids = folders.filter((f) => f.parentId === uid).map((f) => f.uid);
+  return [...kids, ...kids.flatMap((k) => below(k, folders))];
 }

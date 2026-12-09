@@ -27,6 +27,8 @@ interface Props<T> {
   max?: number;
   /** И без значений: одно «все» */
   always?: boolean;
+  /** «Показано N из M»: M — сколько до поиска словами; нет — сколько в list */
+  of?: number;
 }
 /** «Показать: все или уточните» — значения признаков со счётчиками. */
 export function Facets<T>({
@@ -37,6 +39,7 @@ export function Facets<T>({
   className = "pf-scope",
   max = Infinity,
   always = false,
+  of,
 }: Props<T>) {
   const t = useT();
   const [open, setOpen] = useState<readonly string[]>([]);
@@ -92,7 +95,7 @@ export function Facets<T>({
             id="cam.io.shown"
             values={{
               n: list.filter((u) => fits(u, facets, filter)).length,
-              total: list.length,
+              total: of ?? list.length,
               what: chosen.join(" · "),
               b: (x) => <b>{x}</b>,
             }}

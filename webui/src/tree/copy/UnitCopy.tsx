@@ -238,7 +238,15 @@ function Recipients({ others, icon, model, server, value, onChange }: Recipients
       <div className="sq lan-sq cp-sq">
         <input value={q} placeholder={t("copyUnit.search")} onChange={(e) => setQ(e.target.value)} />
       </div>
-      <Facets className="cp-scope" max={4} list={found} facets={facets} filter={filter} onChange={setFilter} />
+      <Facets
+        className="cp-scope"
+        max={4}
+        list={found}
+        of={others.length}
+        facets={facets}
+        filter={filter}
+        onChange={setFilter}
+      />
       <div className="cp-tools">
         <label className="cp-all">
           <input type="checkbox" checked={every} disabled={!list.length} onChange={() => pick(list, !every)} />
