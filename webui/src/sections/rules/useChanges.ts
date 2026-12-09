@@ -12,7 +12,8 @@ export function useChanges(words: RuleWords) {
   const t = useT();
   const word = useWord();
   const time = useTimeCondition(words);
-  const yesNo = (v: boolean) => t(v ? "common.yes" : "common.no");
+  // В плане правила — с прописной, как в старой
+  const yesNo = (v: boolean) => t(v ? "rules.change.yes" : "rules.change.no");
   // Область живая: сегодняшний её состав — не навсегда
   const noted = (text: string, target: RuleTarget | null | undefined, kinds: readonly string[]) => {
     const notes = (target?.include ?? []).flatMap((i) =>

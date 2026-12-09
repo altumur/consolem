@@ -43,11 +43,14 @@ export function StepList({ steps, prefix = "", depth = 0, onChange, ...ctx }: Pr
     setFocus({ index, part, take: (el) => el?.focus({ preventScroll: part !== "kind" }) });
   const taker = (index: number, part: Focus["part"]) =>
     focus?.index === index && focus.part === part ? focus.take : undefined;
+  // Куда встал пункт — для чтеца экрана, как в старой
+  const [said, setSaid] = useState("");
   const move = (i: number, by: 1 | -1) => {
     const to = i + by;
     // Пункт встал с краю: на прежней кнопке фокусу места нет
     const edge = to === 0 || to === steps.length - 1;
     focusOn(to, by > 0 === edge ? "up" : "down");
+    setSaid(t("rules.stepMoved", { n: `${prefix}${to + 1}` }));
     onChange(moved(steps, i, by));
   };
   // Шаг с ветками убирают или меняют с вопросом: вместе с ним пропадёт вложенное
@@ -59,6 +62,9 @@ export function StepList({ steps, prefix = "", depth = 0, onChange, ...ctx }: Pr
   };
   return (
     <>
+      <div className="rl-sr" role="status" aria-live="polite">
+        {said}
+      </div>
       {steps.map((step, i) => {
         const num = `${prefix}${i + 1}`;
         const set = (next: RuleStep) => onChange(steps.with(i, next));

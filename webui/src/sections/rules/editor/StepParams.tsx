@@ -56,9 +56,12 @@ function StepInput({ field, step, values, onChange, ...ctx }: Props & { field: S
   const value = values[id];
   const name = word(`rules.param.${key}.${id}`, word(`rules.param.${id}`, id));
   const label = field.optional ? t("rules.optional", { label: name }) : name;
+  // Пустой импульс — всё ещё импульс: проверка скажет «не заполнено», как в старой, а не включит реле насовсем
+  const keepsEmpty = id === "pulseMs";
   const set = (v: unknown) => {
     const rest = without(values, id);
-    onChange(tidy(key, id, v === undefined || v === "" ? rest : { ...rest, [id]: v }));
+    const gone = v === undefined || (v === "" && !keepsEmpty);
+    onChange(tidy(key, id, gone ? rest : { ...rest, [id]: v }));
   };
   const choice = (options: readonly Option[], pickFirst = !field.optional && !value) => (
     <Choice

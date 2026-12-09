@@ -62,7 +62,12 @@ export function ConditionRows({ content: c, rule, words, onChange }: Omit<Props,
             <select
               aria-label={t("rules.aria.condKind", { n: i + 1 })}
               value={x.kind}
-              onChange={(e) => set(c.conditions.with(i, fresh(e.target.value)))}
+              onChange={(e) => {
+                const next = fresh(e.target.value);
+                // Устройство подходит и новому условию — остаётся, как в старой
+                const keep = "target" in next && words.suits(x.target ?? null, words.conditionKinds(next.kind));
+                set(c.conditions.with(i, keep ? { ...next, target: x.target ?? null } : next));
+              }}
             >
               {!catalog.some((k) => k.kind === x.kind) && (
                 <option value={x.kind}>{t("rules.absent", { name: word(`rules.cond.${x.kind}`, x.kind) })}</option>

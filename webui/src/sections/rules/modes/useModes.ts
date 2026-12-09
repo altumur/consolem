@@ -63,10 +63,15 @@ export function useModes() {
   const put = async (edit: (was: ObjectMode[]) => ObjectMode[], text?: string): Promise<boolean> => {
     const was = client.getQueryData(modesQuery.queryKey);
     if (!was) return false;
-    const res = await act(KEYS, () => putModes({ items: edit(was.items) }, ifMatch(was.version)), overlaps);
+    const res = await act(
+      KEYS,
+      () => putModes({ items: edit(was.items).map(writable) }, ifMatch(was.version)),
+      overlaps,
+    );
     if (!res) return false;
     const undo = async () => {
-      if (await act(KEYS, () => putModes({ items: was.items }, ifMatch(res.value.version)))) toast(t("rules.undone"));
+      if (await act(KEYS, () => putModes({ items: was.items.map(writable) }, ifMatch(res.value.version))))
+        toast(t("rules.undone"));
     };
     if (text !== undefined) toast(text, { label: t("common.undo"), run: () => void undo() });
     return true;
@@ -91,4 +96,11 @@ export function useModes() {
       });
   };
   return { name, bySchedule, offRules, until, nowText, save, change, turnOn, toSchedule };
+}
+
+/** Режим в теле записи: builtin ведёт сервер, клиент его не шлёт, как старая. */
+function writable(mode: ObjectMode): ObjectMode {
+  const body = { ...mode };
+  delete body.builtin;
+  return body;
 }

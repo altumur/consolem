@@ -57,7 +57,7 @@ export function OrderList({ rule, content }: { rule: Rule; content: RuleContent 
         {list.map((r) =>
           r.id === rule.id ? (
             <li key={r.id} className="cur">
-              <b>{r.name}</b> <span className="sub">{t("rules.order.thisOne")}</span>{" "}
+              <b>{content.name}</b> <span className="sub">{t("rules.order.thisOne")}</span>{" "}
               {can("reorderRules") && (
                 <>
                   {arrow(-1)}
