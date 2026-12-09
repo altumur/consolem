@@ -221,7 +221,7 @@ export function CamerasTable({ place, targets, found, bar }: Props) {
                     onServer={onServer}
                     rules={rules(row.id)}
                     days={days(line.archiveId)}
-                    onOpen={() => go({ app: "hw", node: row.id, tab: "rec" }, { link: true })}
+                    onOpen={() => go({ app: "hw", node: row.id }, { link: true })}
                     {...checkOf([row.id])}
                   />
                 </Fragment>

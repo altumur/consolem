@@ -24,12 +24,15 @@ export function useNewVolume(place: VolumePlace, siblings: readonly VolumeProps[
   if (draft.source === "new") {
     const owner = ownerOf(str(value?.["disk"]));
     const problem: MessageKey | null = volumeProblem(place, value, disks) ?? (owner ? "stor.block.nasTaken" : null);
-    return { value, properties: value, problem };
+    // Места мало — сколько свободно на каком диске, как под полем размера
+    const disk = disks.find((d) => d.disk === value?.["disk"]);
+    const room = problem === "stor.block.noRoom" && disk ? { disk: disk.disk, free: disk.free } : null;
+    return { value, properties: value, problem, room };
   }
   const problem: MessageKey | null =
     (nas && nasProblem(nas)) ??
     (byPath && !draft.path.trim() ? "stor.block.path" : draft.found ? null : "stor.block.found");
-  return { value, properties: draft.found && foundProps(draft.found, nas), problem };
+  return { value, properties: draft.found && foundProps(draft.found, nas), problem, room: null };
 }
 
 interface Props {

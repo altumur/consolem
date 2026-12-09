@@ -9,7 +9,7 @@ import { unitsByIds, unitsQuery } from "../../../core/units/lists";
 import { useFirstUnits } from "../../useFirstUnits";
 import { draftValues } from "../../useUnitSchema";
 import { archiveSpec } from "../archive";
-import { lineOf, type CameraLine, type Recorder } from "../archiveCameras";
+import { bindingOf, lineOf, type CameraLine, type Recorder } from "../archiveCameras";
 import {
   changeRow,
   dropRow,
@@ -103,6 +103,8 @@ export function useCameraTable(place: Unit, targets: readonly string[], q: strin
     recorder: ({ unit }: CameraLine) => (unit.parentId === null ? undefined : recorders.get(unit.parentId)),
     canNewSchedule: can("createSchedule"),
     planned: (line: CameraLine) => drafts[line.unit.uid] !== undefined,
+    /** Куда камера пишет с правками: «Не пишет сюда» — у той, что пишет в другое хранилище */
+    bindingNow: ({ rows }: CameraLine) => bindingOf(rows, targets),
     /** Режимы, которые бывают у этой камеры в хранилище строки */
     modes: (line: CameraLine): RecordMode[] => contextOf(line).modes(line.archiveId),
     /** Почему сюда нельзя писать этой камере; null — можно */

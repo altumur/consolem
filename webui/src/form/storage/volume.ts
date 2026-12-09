@@ -55,6 +55,7 @@ export function volumeName({ address, provider }: Pick<VolumePlace, "address" | 
   return p["mode"] === "file" ? `${dir || disk}\\${file}` : disk;
 }
 
+const DEFAULT_SIZE = 500 * GB;
 /** Новый том: место, которое подходит первым. null — свободного диска нет. */
 export function defaultVolume(
   place: VolumePlace,
@@ -83,7 +84,7 @@ export function defaultVolume(
   }
   const disk = disks.toSorted((a, b) => Number(a.system) - Number(b.system)).find((d) => !d.taken);
   if (!disk) return null;
-  const size = { sizeBytes: 500 * GB };
+  const size = { sizeBytes: DEFAULT_SIZE };
   if (object) return { disk: disk.disk, mode: "dir", dir: `${disk.disk}\\AxxonArchive\\${name}`, ...size };
   if (!disk.others && !disk.system) return { disk: disk.disk, mode: "part", sizeBytes: disk.sizeBytes };
   return { disk: disk.disk, mode: "file", dir: `${disk.disk}\\Axxon`, file: `${name}.afs`, ...size };
@@ -95,6 +96,8 @@ export function changeVolume(
   now: VolumeProps,
   change: VolumeProps,
   disks: readonly Disk[],
+  /** Том ещё не создан: из раздела в файл или папку он уходит с размером по умолчанию */
+  fresh = false,
 ): VolumeProps {
   if (place.address !== "disk") return change;
   const next = { ...now, ...change };
@@ -105,6 +108,7 @@ export function changeVolume(
     const size = disks.find((d) => d.disk === disk)?.sizeBytes;
     if (size) more["sizeBytes"] = size;
   }
+  if (fresh && "mode" in change && next["mode"] !== "part") more["sizeBytes"] = DEFAULT_SIZE;
   if (change["mode"] === "file") {
     more["dir"] = str(next["dir"]) || `${disk}\\Axxon`;
     more["file"] = str(next["file"]) || `${place.name.replace(/[\\/:*?"<>|]/g, "")}.afs`;
