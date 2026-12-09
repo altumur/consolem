@@ -52,7 +52,7 @@ export function ConfigDialog({ unit, mode, command, reported, onClose }: Props) 
   };
   // Значения потоков — словами плана потока, как в старой: «12 к/с», «постоянный»
   const shownValue = ({ unit: of, path, field }: ConfigRow, value: unknown) =>
-    (of !== unit && streamValueText(String(path[1] ?? ""), value, t)) || valueText(field, value);
+    (of !== unit && streamValueText(path[1] ?? "", value, t)) || valueText(field, value);
   const get = (name: string) => valueText({}, shown(unit, drafts[unit.uid], ["properties", name]) ?? "");
   return (
     <Dialog

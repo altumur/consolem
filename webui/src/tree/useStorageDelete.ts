@@ -48,7 +48,12 @@ export function useStorageDelete(unit: Unit | undefined) {
   }
   if (unit && isOf(system, unit.kind, "vms.detector/1")) {
     // Как в старой: «Удалить детектор?», «Будет удалён «…».»
-    return { title: t("delete.detector"), text: t("delete.detector.text", { name: unit.name }), warn: null, done: null };
+    return {
+      title: t("delete.detector"),
+      text: t("delete.detector.text", { name: unit.name }),
+      warn: null,
+      done: null,
+    };
   }
   if (archive) {
     const n = volumes.filter((v) => v.parentId === archive.uid).length;

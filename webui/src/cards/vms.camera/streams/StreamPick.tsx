@@ -46,7 +46,8 @@ export function StreamPick({ camera, streams, player }: { camera: Unit; streams:
       {streams.map((s, i) => {
         const on = s === picked;
         const own: Get = (name) => shown(s, drafts[s.uid], ["properties", name]);
-        const name = String(shown(s, drafts[s.uid], ["name"]) ?? s.name);
+        const edited = shown(s, drafts[s.uid], ["name"]);
+        const name = typeof edited === "string" ? edited : s.name;
         const defaults = streamDefaults(camera, i === 0, own);
         const words = text.short((name) => own(name) ?? defaults[name]);
         const off = !alive.includes(s);
