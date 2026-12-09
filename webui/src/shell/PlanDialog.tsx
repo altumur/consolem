@@ -214,7 +214,7 @@ export function PlanDialog({ uid, onClose }: { uid?: string; onClose: () => void
           {unit && <ServerOff unit={unit} />}
           <p className="sub" style={{ marginBlock: "10px 0" }}>
             {t(
-              !units.length && steps.every((s) => s.alone)
+              !units.length && steps.every((s) => s.alone || s.noUndo)
                 ? "plan.noUndo"
                 : uid === undefined
                   ? "plan.noteAll"

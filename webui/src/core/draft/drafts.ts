@@ -20,6 +20,8 @@ export interface DraftStep {
   was?: string;
   /** Отдельным запросом до операции: в параметрах секрет, операция их не хранит, или у контракта для этого свой запрос */
   alone?: boolean;
+  /** «Отменить» операции шаг не вернёт: команда, у которой нет обратной */
+  noUndo?: true;
 }
 interface Drafts {
   drafts: Readonly<Record<string, Draft>>;

@@ -114,7 +114,7 @@ function Rtsp({ unit }: { unit: Unit }) {
           <>
             {" "}
             {t("web.rtspKeys")}{" "}
-            <button type="button" className="lk" onClick={() => go({ app: "acc" }, { link: true })}>
+            <button type="button" className="lk" onClick={() => go({ app: "acc", node: "keys" }, { link: true })}>
               {t("web.keys")}
             </button>
           </>

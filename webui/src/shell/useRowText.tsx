@@ -87,6 +87,7 @@ export function usePlanLines() {
 export function useRowValues(unit: Unit, row: PlanRow) {
   const system = useSystem();
   const valueText = useValueText();
+  const fieldText = useFieldText();
   const schema = useSchemaAt()(unit, row.path);
   const t = useT();
   const card = planCardFor(system, unit, CARDS);
@@ -107,6 +108,8 @@ export function useRowValues(unit: Unit, row: PlanRow) {
       <Value unit={unit} value={v} {...(v === row.to && { was: { value: row.from } })} />
     ) : words ? (
       words(v, t)
+    ) : typeof v === "boolean" && schema["x-enum-labels"]?.[String(v)] ? (
+      fieldText.value(schema, String(v))
     ) : typeof v === "boolean" && card && (ON_OFF.has(name) || card.planOnOff) ? (
       t(v ? "plan.on" : "plan.off")
     ) : typeof v === "boolean" && schema["x-ui-group"] ? (
