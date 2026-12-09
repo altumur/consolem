@@ -87,7 +87,9 @@ export function FoundBar({ found: { rows, hits, found }, slice, onStep, onShow }
             {q ? (
               <>
                 <span className="filt-hint-t">
-                  {at >= 0 && !found.isPlaceholderData ? t("tree.found.at", { i: at + 1, n: list.length }) : text}
+                  {at >= 0 && !found.isPlaceholderData
+                    ? t(found.hasNextPage ? "tree.found.atMore" : "tree.found.at", { i: at + 1, n: list.length })
+                    : text}
                 </span>
                 <span className="filt-steps">
                   {button(-1)}

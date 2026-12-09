@@ -8469,6 +8469,7 @@
   "tree.folders": "Папки",
   "tree.found.all": "Найдено: {n}",
   "tree.found.at": "Результат {i} из {n}",
+  "tree.found.atMore": "Результат {i} из {n}, ищем дальше",
   "tree.found.busy": "Ищем…",
   "tree.found.go": "Искать дальше",
   "tree.found.load": "Загружаем…",
