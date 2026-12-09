@@ -1,3 +1,4 @@
+import { compareText } from "../../../core/i18n/compare";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
@@ -19,7 +20,7 @@ interface Args {
 }
 const NAMED = 3;
 const shortServer = (name: string) => name.replace(/^(Сервер|Server)\s*[—–-]\s*/i, "");
-const byName = (a: Unit, b: Unit) => a.name.localeCompare(b.name, undefined, { numeric: true });
+const byName = (a: Unit, b: Unit) => compareText(a.name, b.name, true);
 interface Branch {
   unit: Unit;
   kids: Map<string, Branch>;

@@ -1,3 +1,4 @@
+import { compareText } from "../../core/i18n/compare";
 import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 import { listUnits } from "../../core/api/gen/contract";
@@ -38,7 +39,7 @@ export function RecTab({ unit, parts: { cameras, storage } }: TabProps) {
         listUnits({ implements: "vms.archive/1", limit: limits.pageMax, ...(domainId !== null && { domainId }) }),
     }).data?.items ?? [];
   const all = [...cameras]
-    .sort((a, b) => a.name.localeCompare(b.name))
+    .sort((a, b) => compareText(a.name, b.name))
     .map((camera) => ({ camera, rec: recordOf(camera, drafts[camera.uid]) }));
   const open = archives.filter((a) => {
     const spec = kinds.get(a.kind)?.["x-archive"];

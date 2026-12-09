@@ -1,3 +1,4 @@
+import { compareText } from "../core/i18n/compare";
 import type { ListUnitsParams, TreeNode, Unit } from "../core/api/gen/contract.schemas";
 import { layoutOf, type Grouping, type SliceId, type System } from "../core/kinds/system";
 import { gpuId, unallocId } from "../core/units/group";
@@ -160,7 +161,7 @@ export function treeShape(
     takes: (node, parent) => !isRecorder(parent) || isCamera(node.kind),
     noteOf: (node) => (isDomain(node) && offline(node) && slice !== "arch" && !detectors ? "domainOffline" : null),
     sort(nodes, parent) {
-      if (!parent) return nodes.toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      if (!parent) return nodes.toSorted((a, b) => compareText(a.name, b.name, true));
       const list = isDomain(parent) ? servers : isServer(parent) ? archives?.map((a) => a.uid) : undefined;
       if (!list) return nodes;
       const order = new Map(list.map((uid, i) => [uid, i]));

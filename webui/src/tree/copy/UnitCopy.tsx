@@ -1,3 +1,4 @@
+import { compareText } from "../../core/i18n/compare";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { Unit } from "../../core/api/gen/contract.schemas";
@@ -76,7 +77,7 @@ function UnitCopyDialog({ source, others: all, onClose }: Props) {
   const deleting = useDeletions().flatMap((p) => p.ids);
   const others = all
     .filter((u) => !world.busy.has(u.uid) && !deleting.includes(u.uid))
-    .toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    .toSorted((a, b) => compareText(a.name, b.name, true));
   const [what, setWhat] = useState(NONE);
   const [picked, setPicked] = useState(NONE);
   const [plan, setPlan] = useState<Change | null>(null);

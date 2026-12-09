@@ -1,3 +1,4 @@
+import { compareText } from "../core/i18n/compare";
 import { useState } from "react";
 import { FormattedMessage } from "react-intl";
 import type { Unit } from "../core/api/gen/contract.schemas";
@@ -115,5 +116,5 @@ function Chip({ text, n, on, onPick }: { text: string; n: number; on: boolean; o
 function countBy<T>(list: T[], of: Facet<T>["of"], text: (value: string) => string): [string, number][] {
   const counts = new Map<string, number>();
   for (const value of list.flatMap(of)) if (value) counts.set(value, (counts.get(value) ?? 0) + 1);
-  return [...counts].sort((a, b) => b[1] - a[1] || text(a[0]).localeCompare(text(b[0]), undefined, { numeric: true }));
+  return [...counts].sort((a, b) => b[1] - a[1] || compareText(text(a[0]), text(b[0]), true));
 }

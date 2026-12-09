@@ -1,3 +1,4 @@
+import { compareText } from "../../../core/i18n/compare";
 import { useQuery } from "@tanstack/react-query";
 import type { DiscoveryCandidate, TreeNode, Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
@@ -73,7 +74,7 @@ export function useDeviceRows(domainId: string, candidates: readonly DiscoveryCa
   const rowOf = (u: Unit): DeviceRow => {
     const isServer = isOf(system, u.kind, "vms.server/1");
     const paths = (u.folders ?? []).map(pathOf).filter(Boolean);
-    const [where] = paths.toSorted((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    const [where] = paths.toSorted((a, b) => compareText(a, b, true));
     const onServer = !isServer && isOf(system, rootOf(u).kind, "vms.server/1");
     return {
       ...textsOf(u.properties),

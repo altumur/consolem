@@ -1,3 +1,4 @@
+import { compareText } from "../../core/i18n/compare";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { putRule } from "../../core/api/gen/contract";
@@ -47,7 +48,7 @@ export function AddToRule({ unit, rules, places, onCreate, onClose }: Props) {
       const label = word(`cam.rules.ev.${trigger.event}`, text(event?.label) || trigger.event);
       return [{ rule, index, label, has: reaches(trigger.target, unit.uid, places) }];
     })
-    .sort((a, b) => Number(a.has) - Number(b.has) || a.rule.name.localeCompare(b.rule.name));
+    .sort((a, b) => Number(a.has) - Number(b.has) || compareText(a.rule.name, b.rule.name));
   const hit = list.find((x) => x.rule.id === picked && !x.has);
   return (
     <Dialog

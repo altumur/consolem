@@ -1,3 +1,4 @@
+import { compareText } from "../../../core/i18n/compare";
 import { useQuery } from "@tanstack/react-query";
 import { useId, type ReactNode } from "react";
 import { listUnits } from "../../../core/api/gen/contract";
@@ -22,7 +23,7 @@ interface Props {
 const DEPTH = 600;
 const DAY = 86_400_000;
 const str = (v: unknown) => (typeof v === "string" ? v : "");
-const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+const byName = (a: { name: string }, b: { name: string }) => compareText(a.name, b.name);
 
 /** «Забрать записи из другого хранилища»: откуда, куда, какие камеры и что проверять. */
 export function ReplicateFrom({ step, words, onChange, onAdd }: Props) {

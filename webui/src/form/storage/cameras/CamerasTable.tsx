@@ -1,3 +1,4 @@
+import { compareText } from "../../../core/i18n/compare";
 import { useKept } from "../../../core/kept";
 import { Fragment, useState, type ReactNode } from "react";
 import type { DiscoveryCandidate, Unit } from "../../../core/api/gen/contract.schemas";
@@ -67,7 +68,7 @@ export function CamerasTable({ place, targets, found, bar }: Props) {
   const candidates = filter === "all" || filter === "none" ? (found?.list ?? []) : [];
   const net = candidates
     .filter((c) => matches(q, c.name, c.ip, c.mac, c.vendor, c.model))
-    .toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    .toSorted((a, b) => compareText(a.name, b.name, true));
   const rows: Row[] = [
     ...lines.map((line) => ({ id: line.unit.uid, line })),
     ...net.map((candidate) => ({ id: candidate.id, candidate })),
