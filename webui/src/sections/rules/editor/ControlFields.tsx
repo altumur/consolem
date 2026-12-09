@@ -36,7 +36,6 @@ export function ControlFields({ step, onChange, ...ctx }: Props) {
             label={t("rules.waitedEvent")}
             trigger={step.event}
             words={ctx.words}
-            fromEvent={ctx.content.start === "event"}
             onChange={(event) => onChange({ ...step, event })}
           />
           {sec(step.sec, (n) => onChange({ ...step, sec: n }))}
