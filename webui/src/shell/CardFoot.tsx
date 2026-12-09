@@ -1,11 +1,14 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { FormattedMessage } from "react-intl";
 import type { ReactNode } from "react";
 import { draftRows, type Draft } from "../core/draft/draft";
 import { cardUids, dropDraft, useDrafts } from "../core/draft/drafts";
+import { closeEdits } from "../form/openEdits";
 import { useT } from "../core/i18n/I18n";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
+import { unitQuery } from "../core/units/queries";
 import { nodePlace } from "../core/nav/usualTab";
 import { busyOf, hush, isDone, useQueue } from "../core/ops/queue";
 import { usePageInvalid } from "../subsystem/openPage";
@@ -25,6 +28,8 @@ export function CardFoot({ uid }: { uid: string }) {
   const t = useT();
   const { drafts, steps } = useDrafts((s) => s);
   const system = useSystem();
+  // Слова сброса — карточки страницы, даже если правки только у вложенных (поддетекторы у детектора)
+  const page = useQuery(unitQuery(uid)).data;
   const fieldName = useFieldName();
   const linesOf = usePlanLines();
   const labelsOf = (d: Draft) =>
@@ -74,9 +79,13 @@ export function CardFoot({ uid }: { uid: string }) {
           <Button
             small
             onClick={() => {
-              for (const id of [uid, ...own]) dropDraft(id);
+              // Открытые блоки верны только для этого черновика: закрываются, как в старой
+              for (const id of [uid, ...own]) {
+                dropDraft(id);
+                closeEdits(id);
+              }
               hush(uid);
-              const base = drafts[uid]?.base;
+              const base = page ?? drafts[uid]?.base;
               toast(t((base && planCardFor(system, base, CARDS)?.planDropped) || "card.dropped"));
             }}
           >

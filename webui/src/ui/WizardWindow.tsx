@@ -1,5 +1,6 @@
 import { Dialog as Base } from "@base-ui/react/dialog";
 import { Fragment, useEffect, type ReactNode } from "react";
+import { useT } from "../core/i18n/I18n";
 import { openDialogs } from "./Dialog";
 import { Icon } from "./Icon";
 
@@ -32,6 +33,7 @@ export function StepBar({
   onStep,
   note,
 }: Pick<Props, "steps" | "current" | "onStep"> & { note?: string }) {
+  const t = useT();
   const at = steps.findIndex((s) => s.id === current);
   return (
     <div className="dc-steps">
@@ -48,6 +50,7 @@ export function StepBar({
           >
             <span className="cp-step">{off ? "–" : i < at ? <Icon name="check" size={11} /> : i + 1}</span>
             {label}
+            {off !== undefined && <span className="dc-st-off">{t("wizard.stepOff")}</span>}
           </button>
         </Fragment>
       ))}

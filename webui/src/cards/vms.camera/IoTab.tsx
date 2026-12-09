@@ -7,6 +7,7 @@ import { isOf } from "../../core/kinds/abilities";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useKept } from "../../core/kept";
 import { useNav } from "../../core/nav/nav";
+import { nodePlace } from "../../core/nav/usualTab";
 import { EditSections } from "../../form/EditSections";
 import { canSwitch, ENABLED, isOn as isUnitOn } from "../../form/enabled";
 import { Facets, fits, type Facet, type Filter } from "../../form/Facets";
@@ -72,6 +73,8 @@ function Periphery({ camera, list, editing }: { camera: Unit; list: Unit[]; edit
   const drafts = useDrafts((s) => s.drafts);
   const [filter, setFilter] = useKept(`cam.io.${camera.uid}`, ALL);
   const mark = useMark();
+  const place = useNav((s) => s.place);
+  const go = useNav((s) => s.go);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const isOn = (u: Unit) => isUnitOn(u, drafts[u.uid]);
   const stateOf = (u: Unit): State => (!isOn(u) ? "off" : u.status?.link === "offline" ? "bad" : "ok");
@@ -110,13 +113,15 @@ function Periphery({ camera, list, editing }: { camera: Unit; list: Unit[]; edit
             </Button>
             <Button
               small
-              onClick={() =>
+              onClick={() => {
                 mark(
                   chosen.map((u) => u.uid),
                   true,
                   { fresh: true },
-                )
-              }
+                );
+                // Отмечен один — его карточка, как в старой; несколько — выборка
+                if (chosen.length === 1 && chosen[0]) go(nodePlace(place, chosen[0].uid));
+              }}
             >
               {t("cam.io.inTree")}
             </Button>
