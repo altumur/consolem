@@ -153,58 +153,62 @@ export function Discovery({ unit, kind, action }: { unit: Unit; kind: UnitKind; 
             {query.trim() && (
               <p className="sub disc-cnt">{t("disc.shown", { n: rows.length, m: found.items.length })}</p>
             )}
-            <table className="disc-tbl">
-              <colgroup>
-                {[40, undefined, undefined, 176, 152].map((width, i) => (
-                  <col key={i} style={{ width }} />
-                ))}
-              </colgroup>
-              <thead>
-                <tr>
-                  <th>
-                    <input
-                      type="checkbox"
-                      aria-label={t("disc.all")}
-                      checked={addable.length > 0 && chosen.length === addable.length}
-                      onChange={(e) => pick(addable, e.target.checked)}
-                    />
-                  </th>
-                  <th>{t("disc.vendor")}</th>
-                  <th>{t("disc.model")}</th>
-                  <th>{t("disc.ip")}</th>
-                  <th>{"MAC"}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pages.rows.map((it) => {
-                  const key = keyOf(it);
-                  const have = found.have.has(key);
-                  return (
-                    <tr key={key}>
-                      <td>
-                        {!have && (
-                          <input
-                            type="checkbox"
-                            aria-label={`${t("disc.pick")} ${key}`}
-                            checked={picked.has(key)}
-                            onChange={(e) => pick([it], e.target.checked)}
-                          />
-                        )}
-                      </td>
-                      <td>{text(it["vendor"]) || "—"}</td>
-                      <td>
-                        <div className="disc-m">
-                          <span>{text(it["model"]) || "—"}</span>
-                          {have && <span className="tag">{t("disc.have")}</span>}
-                        </div>
-                      </td>
-                      <td className="tnum">{text(it["port"]) ? key : text(it["ip"]) || "—"}</td>
-                      <td>{text(it["mac"]) || "—"}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            {rows.length === 0 ? (
+              <p className="sub">{t("common.nothing")}</p>
+            ) : (
+              <table className="disc-tbl">
+                <colgroup>
+                  {[40, undefined, undefined, 176, 152].map((width, i) => (
+                    <col key={i} style={{ width }} />
+                  ))}
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th>
+                      <input
+                        type="checkbox"
+                        aria-label={t("disc.all")}
+                        checked={addable.length > 0 && chosen.length === addable.length}
+                        onChange={(e) => pick(addable, e.target.checked)}
+                      />
+                    </th>
+                    <th>{t("disc.vendor")}</th>
+                    <th>{t("disc.model")}</th>
+                    <th>{t("disc.ip")}</th>
+                    <th>{"MAC"}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pages.rows.map((it) => {
+                    const key = keyOf(it);
+                    const have = found.have.has(key);
+                    return (
+                      <tr key={key}>
+                        <td>
+                          {!have && (
+                            <input
+                              type="checkbox"
+                              aria-label={`${t("disc.pick")} ${key}`}
+                              checked={picked.has(key)}
+                              onChange={(e) => pick([it], e.target.checked)}
+                            />
+                          )}
+                        </td>
+                        <td>{text(it["vendor"]) || "—"}</td>
+                        <td>
+                          <div className="disc-m">
+                            <span>{text(it["model"]) || "—"}</span>
+                            {have && <span className="tag">{t("disc.have")}</span>}
+                          </div>
+                        </td>
+                        <td className="tnum">{text(it["port"]) ? key : text(it["ip"]) || "—"}</td>
+                        <td>{text(it["mac"]) || "—"}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
             <Pager {...pages} noun={t("kids.noun", { n: rows.length })} />
             <div className="disc-add">
               <Button

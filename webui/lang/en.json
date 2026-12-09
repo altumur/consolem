@@ -3229,6 +3229,7 @@
   "delete.objects.gone": "The console deleted the objects in the bucket folder too.",
   "delete.objects.kept": "The console kept the objects in the bucket folder.",
   "delete.one": "{kind} “{name}”",
+  "delete.oneOrphans": "{kind} “{name}”: its cameras stay without a parent",
   "delete.ownDetectors": "detectors: {n} — with their zones and settings. Cameras and their recordings stay",
   "delete.placed": "folders that lose objects: {n}",
   "delete.row": "deleting · {n}",

@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { Unit } from "../../core/api/gen/contract.schemas";
+import { shown } from "../../core/draft/draft";
+import { useDrafts } from "../../core/draft/drafts";
 import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
 import type { ProfileCard } from "../../core/kinds/card";
@@ -36,8 +38,10 @@ function Top({ unit }: { unit: Unit }) {
   const { kinds } = useSystem();
   const go = useNav((s) => s.go);
   const server = useQuery({ ...unitQuery(unit.parentId ?? ""), enabled: unit.parentId !== null }).data;
+  // Переключатель сразу меняет состояние, как в старой
+  const enabled = useDrafts((s) => shown(unit, s.drafts[unit.uid], ["properties", "enabled"]));
   const [dot, state] =
-    unit.properties["enabled"] === false
+    enabled === false
       ? (["st-off", "kbd.state.off"] as const)
       : unit.status?.link === "offline"
         ? (["st-nosignal", "kbd.state.lost"] as const)
@@ -76,4 +80,6 @@ export const inputCard: ProfileCard = {
     const action = catalogOf(kind).find((a) => property === "bindings" && a.id === id);
     return action ? { label: { text: t("kbd.plan.button", { name: text(actionText(action)) }) } } : {};
   },
+  // Кнопку убрали — «нет», как в старой
+  planWords: { bindings: (v, t) => (typeof v === "string" && v !== "" ? v : t("common.no")) },
 };

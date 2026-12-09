@@ -75,7 +75,12 @@ function ForeignAdd({ unit }: { unit: Unit }) {
   if (!deviceKinds(system).length) return null;
   return (
     <Plus
-      label={t(isAcsUnit(unit.kind) ? "add.acfa" : "add.title")}
+      // Реле с шаблоном — часть контроллера СКУД, как его замок
+      label={t(
+        isAcsUnit(unit.kind) || (unit.kind === "relay" && unit.properties["model"] !== undefined)
+          ? "add.acfa"
+          : "add.title",
+      )}
       onClick={() =>
         void homeServer(client, system, unit).then((serverId) =>
           openAddWizard({ domainId, ...(serverId && { serverId }) }),
