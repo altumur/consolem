@@ -21,6 +21,8 @@ function purpose(name: string): string {
   if (name === "learn-catalog.json") return "каталог учебных глав для бэкенда VMS";
   if (name === "assets/load-guard.js") return "сообщение, если модули интерфейса не загрузились";
   if (name === "assets/client.js") return "клиент API";
+  if (name === "assets/whep-stub.js")
+    return "подставной WHEP стенда: отвечает только на адрес stub://, настоящий бэкенд такого адреса не выдаёт";
   if (name === EXAMPLE) return "образец config.json — настройки места (webui/INSTALL.md); консоль его не читает";
   if (name.startsWith("demo/"))
     return "встроенный сервер: только в учебном режиме «Обучения» или с demo: true в config.json";

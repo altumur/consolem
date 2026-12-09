@@ -5,10 +5,12 @@ import type { Plugin } from "vite";
 import { siteFile } from "./site-files.ts";
 
 // Файлы api/*.js подключаем как есть, обычными скриптами, в том же порядке, что и нынешняя консоль.
-// Сборка одна (docs/react-plan.md, Д1): страница сразу грузит только клиент API, а встроенный сервер лежит в demo/
-// и грузится, когда он нужен: учебный режим «Обучения» или demo: true в config.json (src/core/place/server.ts).
-const CLIENT = "client";
-const SERVER = ["openapi", "fixture", "contract", "rule-engine", "kinds", "units", "profiles", "server", "whep-stub"];
+// Сборка одна (docs/react-plan.md, Д1): страница сразу грузит клиент API и подставной WHEP стенда, а встроенный
+// сервер лежит в demo/ и грузится, когда он нужен: учебный режим «Обучения» или demo: true в config.json
+// (src/core/place/server.ts). Подставной WHEP отвечает только на адрес stub://: его выдаёт и стенд сценариев, а
+// настоящий бэкенд такого адреса не выдаёт; так он лежит и в сборке старой консоли (tools/build_webui.py).
+const HEAD = ["client", "whep-stub"];
+const SERVER = ["openapi", "fixture", "contract", "rule-engine", "kinds", "units", "profiles", "server"];
 
 // Модули не загрузились (сбой, обновление консоли) — сообщение вместо пустой страницы; ждёт window.appReady (src/main.tsx)
 const GUARD = "assets/load-guard.js";
@@ -39,7 +41,7 @@ export function apiFiles(repo: string): Plugin {
         if (url === "/config.json") reply("application/json", `${JSON.stringify({ demo: true })}\n`);
         else if (url === `/${GUARD}`) reply("text/javascript; charset=utf-8", guard());
         else if (extra) reply(extra.type, extra.data);
-        else if (name && (name === CLIENT || SERVER.includes(name)))
+        else if (name && (HEAD.includes(name) || SERVER.includes(name)))
           reply("text/javascript; charset=utf-8", read(repo, name));
         else next();
       });
@@ -48,13 +50,18 @@ export function apiFiles(repo: string): Plugin {
       order: "post",
       handler: () => [
         { tag: "script", attrs: { src: `./${GUARD}?v=${hash(guard())}` }, injectTo: "head" },
-        { tag: "script", attrs: { src: `./assets/${CLIENT}.js?v=${hash(read(repo, CLIENT))}` }, injectTo: "head" },
+        ...HEAD.map((name) => ({
+          tag: "script",
+          attrs: { src: `./assets/${name}.js?v=${hash(read(repo, name))}` },
+          injectTo: "head" as const,
+        })),
       ],
     },
     generateBundle() {
       this.emitFile({ type: "asset", fileName: GUARD, source: guard() });
       // Под api/ у консоли отвечает сервер, поэтому свои файлы там не лежат
-      this.emitFile({ type: "asset", fileName: `assets/${CLIENT}.js`, source: read(repo, CLIENT) });
+      for (const name of HEAD)
+        this.emitFile({ type: "asset", fileName: `assets/${name}.js`, source: read(repo, name) });
       for (const name of SERVER)
         this.emitFile({ type: "asset", fileName: `demo/${name}.js`, source: read(repo, name) });
     },
