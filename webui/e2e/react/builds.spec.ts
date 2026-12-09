@@ -56,8 +56,11 @@ test("нет config.json — умолчания: API под api/, разделы
       await page.getByRole("tab", { name, exact: true }).click();
       await expect(page.locator("#main")).not.toBeEmpty();
     }
-    await page.goto(`${stand.url}/backend/?demo&tour=tree&ch=tree.ways#`);
+    // Глава из каталога: незнакомую консоль не показывает, а учебный режим включает и для неё
+    await page.goto(`${stand.url}/backend/?demo&tour=tree&ch=tree.slices#`);
     await expect(page.locator(".tour-on")).toBeVisible();
+    await expect(page.getByText("Срезы и папки")).toBeVisible();
+    await expect(page.getByText("Глава не найдена")).toHaveCount(0);
     expect(failed).toEqual([]);
     expect(stand.log()).not.toMatch(/CSP-VIOLATION|STAND-ERROR/);
   } finally {
