@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
+import { shown } from "../../../core/draft/draft";
+import { useDrafts } from "../../../core/draft/drafts";
 import { useT } from "../../../core/i18n/I18n";
 import type { Player } from "../../../core/video/player";
 import { streamDefaults, type Get } from "./useStream";
@@ -11,6 +13,8 @@ const STEPS: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1
 export function StreamPick({ camera, streams, player }: { camera: Unit; streams: Unit[]; player: Player }) {
   const t = useT();
   const text = useStreamText();
+  // Как в старой: имя и параметры — с правками, ещё до «Применить»
+  const drafts = useDrafts((d) => d.drafts);
   const [chosen, setChosen] = useState("");
   const alive = streams.filter((s) => s.status?.link !== "offline");
   const picked = alive.find((s) => s.uid === chosen) ?? alive[0] ?? streams[0];
@@ -41,7 +45,8 @@ export function StreamPick({ camera, streams, player }: { camera: Unit; streams:
       <div className="cv-sps-h">{t("cam.vid.stream")}</div>
       {streams.map((s, i) => {
         const on = s === picked;
-        const own: Get = (name) => s.properties[name];
+        const own: Get = (name) => shown(s, drafts[s.uid], ["properties", name]);
+        const name = String(shown(s, drafts[s.uid], ["name"]) ?? s.name);
         const defaults = streamDefaults(camera, i === 0, own);
         const words = text.short((name) => own(name) ?? defaults[name]);
         const off = !alive.includes(s);
@@ -55,11 +60,11 @@ export function StreamPick({ camera, streams, player }: { camera: Unit; streams:
             aria-checked={on}
             tabIndex={on ? 0 : -1}
             disabled={off}
-            title={`${s.name}: ${words}${off ? `. ${t("view.offline")}` : ""}`}
+            title={`${name}: ${words}${off ? `. ${t("view.offline")}` : ""}`}
             onClick={() => pick(s)}
           >
             <span className="cv-sp-r" aria-hidden="true" />
-            <b>{s.name}</b>
+            <b>{name}</b>
             <span className="cv-sp-t">{words}</span>
             {off && <span className="pf-st bad">{t("view.stream.off")}</span>}
           </button>
