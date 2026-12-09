@@ -1,4 +1,10 @@
-import { useInfiniteQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useIsFetching,
+  useQueryClient,
+  type InfiniteData,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getTreePaths, listUnits } from "../core/api/gen/contract";
 import type { GetTreeChildren200, TreeNode, TreePathStep, Unit } from "../core/api/gen/contract.schemas";
@@ -35,6 +41,19 @@ async function readPicked({ ids, filter }: Picked, cursor: string | null, signal
 function treeOrder(client: QueryClient, layout: string): Map<string, TreeNode> {
   const branches = client.getQueriesData<InfiniteData<GetTreeChildren200>>({ queryKey: ["tree", layout] });
   return new Map(branches.flatMap(([, b]) => b?.pages.flatMap((p) => p.items) ?? []).map((n) => [n.id, n]));
+}
+
+/** Места, под которыми дерево показывает найденное: их строки уже видны. */
+export function useFoundPlaces(slice: string): string[] {
+  const client = useQueryClient();
+  const q = useTreeFilter((s) => s.q);
+  // Поиск закончился — места прочитаны
+  useIsFetching({ queryKey: ["units", "found"] });
+  return client
+    .getQueriesData<InfiniteData<Page>>({ queryKey: ["units", "found", slice] })
+    .filter(([key]) => (key.at(-1) as { q: string }).q === q)
+    .flatMap(([, data]) => data?.pages ?? [])
+    .flatMap((p) => p.chains.flatMap(([, chains]) => chains.flat().map((s) => s.id)));
 }
 
 /** Найденное в срезе. null — дерево не сужено. */

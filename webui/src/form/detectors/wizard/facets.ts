@@ -3,6 +3,8 @@ export interface Dimension<T> {
   id: string;
   label: string;
   of: (item: T) => readonly string[];
+  /** Подпись значения, если значение — код или uid */
+  name?: (value: string) => string;
 }
 /** Что выбрано: измерение → значение. */
 export type Picked = Readonly<Record<string, string>>;
@@ -19,5 +21,5 @@ export function count<T>(dims: readonly Dimension<T>[], items: readonly T[], pic
   for (const item of items)
     if (matches(dims, item, picked, dim))
       for (const value of dim.of(item)) if (value) n.set(value, (n.get(value) ?? 0) + 1);
-  return [...n].sort(([a, x], [b, y]) => y - x || a.localeCompare(b, undefined, { numeric: true }));
+  return [...n].sort(([a, x], [b, y]) => y - x || a.localeCompare(b, "ru", { numeric: true }));
 }

@@ -60,6 +60,8 @@ export interface DeviceFieldProps {
   /** Подпись, если не обычная */
   label?: string | undefined;
   issues?: readonly Issue[];
+  /** Текст ошибки ID под полем; в плане ошибка названа над строкой */
+  idNote?: boolean;
   disabled?: boolean | undefined;
   /** Малое поле: в карточке, а не в форме */
   small?: boolean;
@@ -111,7 +113,7 @@ export function DeviceField(props: DeviceFieldProps) {
       )}
       {below}
       {name === "identifier" ? (
-        issue && <p className="dev-id-note err">{t(issue.key, issue.values)}</p>
+        issue && props.idNote !== false && <p className="dev-id-note err">{t(issue.key, issue.values)}</p>
       ) : (
         <p className="dev-err" aria-live="polite" hidden={!issue}>
           {issue && t(issue.key, issue.values)}
@@ -127,7 +129,9 @@ function Control(props: ControlProps) {
   const t = useT();
   const system = useSystem();
   const put = (value: string) => onChange({ ...device, [name]: value });
-  const cls = [small && "dev-inline-input", invalid && (small ? "dev-id-bad" : "dev-bad")].filter(Boolean).join(" ");
+  // У ID рамка ошибки своя и вне карточки, как в старой
+  const bad = small || name === "identifier" ? "dev-id-bad" : "dev-bad";
+  const cls = [small && "dev-inline-input", invalid && bad].filter(Boolean).join(" ");
   const combo = { id, disabled, invalid, className: cls };
   switch (name) {
     case "vendor":
@@ -141,7 +145,9 @@ function Control(props: ControlProps) {
             ))}
           </select>
         );
-      const change = name === "vendor" ? withVendor : withModel;
+      // Модель найденного устройства остаётся, у вводимого вручную — пустая
+      const change = (v: string) =>
+        name === "vendor" ? withVendor(system, device, v, small ? device.model : "") : withModel(system, device, v);
       const options = name === "vendor" ? list.sort((a, b) => a.localeCompare(b)) : list;
       return (
         <Combo
@@ -151,7 +157,7 @@ function Control(props: ControlProps) {
           placeholder={props.placeholder}
           value={device[name]}
           options={options.map((v) => ({ value: v, label: v }))}
-          onChange={(v) => onChange(change(system, device, v))}
+          onChange={(v) => onChange(change(v))}
         />
       );
     }

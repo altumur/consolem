@@ -1,7 +1,7 @@
 import { useMark, useSelection } from "../selection";
 
 /** Галочка всех строк на экране; отмечена часть — черта. */
-export function MarkBox({ ids, label }: { ids: readonly string[]; label: string }) {
+export function MarkBox({ ids, label, title = label }: { ids: readonly string[]; label: string; title?: string }) {
   const mark = useMark();
   const marked = useSelection((s) => s.ids);
   const n = ids.filter((id) => marked.has(id)).length;
@@ -10,7 +10,7 @@ export function MarkBox({ ids, label }: { ids: readonly string[]; label: string 
     <input
       type="checkbox"
       className="ts-chk"
-      title={label}
+      title={title}
       aria-label={label}
       disabled={!ids.length}
       checked={full}

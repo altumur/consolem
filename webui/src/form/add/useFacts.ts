@@ -79,7 +79,8 @@ export function useFacts(domainId: string): Facts {
         ...(named?.length ? named : (["always", "motion", "sched"] as const)).filter((m) => m !== "none"),
       ];
     },
-    schedules: schedules ?? [],
+    // Расписание, которое живёт внутри правила или камеры, другим не предлагают
+    schedules: schedules?.filter((s) => !s.owner) ?? [],
   };
 }
 

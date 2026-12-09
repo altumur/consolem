@@ -10,6 +10,7 @@ import { useProblemText } from "../../../core/i18n/useProblemText";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { meQuery } from "../../../core/kinds/queries";
 import { useNav } from "../../../core/nav/nav";
+import { pagePlace } from "../../../core/nav/rulesPage";
 import { track } from "../../../core/ops/queue";
 import { toast } from "../../../ui/toasts";
 import { dropWizard, type WizardDraft } from "./draft";
@@ -56,14 +57,21 @@ export function useCreate() {
       rule.mode === "custom" && own === "custom" && label
         ? text(label).toLowerCase()
         : t(RULE_WORD[rule.mode === "custom" ? own : rule.mode]);
+    const made = [];
     for (const { event, match, label } of events) {
       // Событий несколько — в имени ещё и событие, иначе правила не различить
       const what = events.length > 1 ? `${choice.name}: ${label}` : choice.name;
       const name = t("det.wz.ruleName", { what, word });
       const kind = fit[0]?.kind ?? "";
-      await createRule(ruleOf({ name, owner: login, kind, event: { event, match }, cameras }, rule));
+      made.push(await createRule(ruleOf({ name, owner: login, kind, event: { event, match }, cameras }, rule)));
     }
-    toast(t("det.wz.rulesMade", { n: events.length }), openRules);
+    const [one] = made;
+    if (!one) return;
+    // Как в старой: одно правило — по имени, и «Открыть» ведёт к нему
+    toast(made.length > 1 ? t("det.wz.rulesMade", { n: made.length }) : t("rules.created", { name: one.name }), {
+      label: t("det.wz.openRules"),
+      run: () => go(pagePlace({ type: "rule", id: one.id }), { link: true }),
+    });
   };
 
   const create = async (draft: WizardDraft, plan: WizardPlan) => {

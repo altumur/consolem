@@ -1,5 +1,8 @@
 import { useNav } from "../core/nav/nav";
+import { useSystem } from "../core/kinds/SystemProvider";
 import { AddDialog } from "../form/AddDialog";
+import { AddService } from "../form/service/AddService";
+import { serverDetectors } from "../form/service/kinds";
 import { CameraDialog } from "./CameraDialog";
 import { ClearFolder } from "./ClearFolder";
 import { FolderDialog } from "./FolderDialog";
@@ -12,6 +15,7 @@ export function UnitDialogs() {
   const task = useTasks((s) => s.task);
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
+  const system = useSystem();
   const close = () => openTask(null);
   switch (task?.do) {
     case "remove":
@@ -24,6 +28,8 @@ export function UnitDialogs() {
       return <ClearFolder {...task.folder} onClose={close} />;
     case "accept":
       return <AcceptAll key={task.at} domainId={task.domainId} />;
+    case "toServer":
+      return <AddService server={task.server} kinds={serverDetectors(system)} onClose={close} />;
     case "add":
       return (
         <AddDialog

@@ -31,10 +31,10 @@ interface Props {
 export function SetupStep({ draft, plan: { fit, choice, schema }, onNext }: Props) {
   const t = useT();
   const text = useText();
-  const [picked, setPicked] = useState<string | null>(null);
+  const setPicked = (at: string) => editWizard(() => ({ at }));
   const [look, setLook] = useState<Look>({ frozen: false, hidden: false });
   const { columns, put, style } = useColumns();
-  const camera = fit.find((c) => c.uid === picked) ?? fit[0];
+  const camera = fit.find((c) => c.uid === draft.at) ?? fit[0];
   if (!choice || !camera) return null;
   const values = { ...choice.values, ...draft.values, ...draft.zones[camera.uid]?.values };
   const fields = solve(schema, values).properties ?? {};
@@ -44,6 +44,7 @@ export function SetupStep({ draft, plan: { fit, choice, schema }, onNext }: Prop
     builtin: values["builtin"] === true,
     option: choice.option,
     domainId: camera.domainId ?? null,
+    fresh: true,
     streams: [],
     locked: false,
     // Калибровку скорости рисуют в окне готового детектора

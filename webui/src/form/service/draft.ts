@@ -17,8 +17,10 @@ const store = createStore<{ draft: ServiceDraft | null }>(() => ({ draft: null }
 export const useServiceDraft = (): ServiceDraft | null => useStore(store, (s) => s.draft);
 export const editService = (change: Partial<ServiceDraft>) =>
   store.setState(({ draft }) => (draft ? { draft: { ...draft, ...change } } : {}));
-export const startService = (from: string) =>
+export const startService = (from: string, kinds: readonly string[]) =>
   store.setState(({ draft }) =>
-    draft?.from === from ? {} : { draft: { from, step: "what", kind: "", serverId: from, name: null, values: {} } },
+    draft?.from === from && (!draft.kind || kinds.includes(draft.kind))
+      ? {}
+      : { draft: { from, step: "what", kind: "", serverId: from, name: null, values: {} } },
   );
 export const dropService = () => store.setState({ draft: null });

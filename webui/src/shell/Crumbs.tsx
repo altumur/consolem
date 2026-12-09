@@ -4,7 +4,7 @@ import { isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
 import { nodePlace } from "../core/nav/usualTab";
-import { showSelection, useSelection, useSelectionShown } from "../tree/selection";
+import { usePeek } from "../tree/usePeek";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { kindIcon } from "../ui/kindIcon";
@@ -53,23 +53,6 @@ function useOpenCrumb() {
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
   return ({ id, tab }: Crumb) => go({ ...nodePlace(place, id), ...(tab && { tab }) }, { link: true });
-}
-
-/** Объект открыт поверх выборки: дорога назад к ней. */
-function usePeek() {
-  const t = useT();
-  const n = useSelection((s) => s.ids.size);
-  const shown = useSelectionShown();
-  if (n < 2 || shown) return null;
-  return (
-    <span className="cr-it cr-sel-it">
-      <button type="button" className="cr-link cr-sel" title={t("bulk.crumbHint")} onClick={showSelection}>
-        <Icon name="square-check" size={13} />
-        {t("bulk.crumb", { n })}
-      </button>
-      <span className="cr-sep">/</span>
-    </span>
-  );
 }
 
 /** «Вверх» у папки; из верхней папки — к папкам домена. */
