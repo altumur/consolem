@@ -1,16 +1,16 @@
 import { expect, test } from "vitest";
+import { DEFAULT_PLACE } from "../core/place/place";
 import { serviceUrl } from "./service";
 
-const meta = (known: Record<string, string>) => (name: string) => known[name] ?? null;
-const open = { "consolem-assist-public": "https://pub.example" };
+const demo = { ...DEFAULT_PLACE, demo: true };
 
 test("адрес службы", () => {
-  expect(serviceUrl("", "altumur.github.io", meta(open))).toBe("https://pub.example");
-  expect(serviceUrl("", "localhost", meta(open))).toBe("");
-  expect(serviceUrl("?assist=http://x:1/", "localhost", meta({}))).toBe("http://x:1");
-  expect(serviceUrl("?assist=javascript:1", "localhost", meta({}))).toBe("");
+  expect(serviceUrl("", { ...demo, assist: "https://pub.example/" })).toBe("https://pub.example");
+  expect(serviceUrl("", demo)).toBe("");
+  expect(serviceUrl("?assist=http://x:1/", demo)).toBe("http://x:1");
+  expect(serviceUrl("?assist=javascript:1", demo)).toBe("");
 });
 test("со своим бэкендом службы нет", () => {
-  expect(serviceUrl("?assist=http://x", "h", meta({ "consolem-api": "api" }))).toBe("");
-  expect(serviceUrl("?assist=http://x&api=/api", "h", meta({}))).toBe("");
+  expect(serviceUrl("?assist=http://x", { ...DEFAULT_PLACE, assist: "http://y" })).toBe("");
+  expect(serviceUrl("?assist=http://x&api=/api", demo)).toBe("");
 });

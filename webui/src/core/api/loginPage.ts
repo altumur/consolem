@@ -1,7 +1,8 @@
-/** Страница входа консоли: <meta name="consolem-login">. Нет её — стенд. */
+import { embedded, place } from "../place/place";
+
+/** Страница входа консоли: login из config.json. null — входа нет: встроенный сервер или стенд с login: null. */
 export function loginPage(): string | null {
-  // eslint-disable-next-line no-restricted-syntax -- адрес входа страница отдаёт только тегом meta
-  for (const { name, content } of document.head.getElementsByTagName("meta"))
-    if (name === "consolem-login" && content) return new URL(content, location.href).href;
-  return null;
+  const { login } = place();
+  if (embedded() || login === null) return null;
+  return new URL(login, location.href).href;
 }

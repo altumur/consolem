@@ -1,4 +1,4 @@
-import { pageMeta } from "../api/connection";
+import { loadServer } from "../place/server";
 import { learnCatalog } from "./catalog";
 import { learning } from "./mode";
 
@@ -38,31 +38,11 @@ function isolate(): boolean {
 }
 const isolated = !learning || isolate();
 
-/** Можно ли показывать. Сервер показа сборка для консоли грузит только здесь (tools/vite-api-files.ts). */
+/** Можно ли показывать. Сервер показа грузит loadServer (place/server.ts). */
 export async function prepareLearning(): Promise<Refusal | null> {
   if (!learning) return null;
   if (!learnCatalog.available) return "nolearn";
   if (!isolated) return "storage";
   if (fail === "server") return "server";
-  try {
-    const files = pageMeta("consolem-demo-files")?.split(",") ?? [];
-    for (const src of files) await loadScript(src);
-  } catch {
-    return "server";
-  }
-  return window.ConsolemServer ? null : "server";
-}
-
-function loadScript(src: string): Promise<void> {
-  return new Promise((ok, no) => {
-    const script = document.createElement("script");
-    script.src = src;
-    script.onload = () => {
-      ok();
-    };
-    script.onerror = () => {
-      no(new Error(src));
-    };
-    document.head.append(script);
-  });
+  return (await loadServer()) ? null : "server";
 }

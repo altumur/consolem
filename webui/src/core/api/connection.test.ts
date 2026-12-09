@@ -1,19 +1,21 @@
 import { describe, expect, test } from "vitest";
+import { DEFAULT_PLACE } from "../place/place";
 import { apiAddress } from "./connection";
 
-const meta = [
-  { name: "viewport", content: "width=device-width" },
-  { name: "consolem-api", content: "api" },
-];
+const other = { ...DEFAULT_PLACE, api: "https://vms.example/backend/api" };
 
 describe("адрес API", () => {
-  test("?api= главнее meta", () => {
-    expect(apiAddress("?api=http://host:1", meta)).toBe("http://host:1");
+  test("?api= главнее config.json", () => {
+    expect(apiAddress("?api=http://host:1", other)).toBe("http://host:1");
   });
-  test("без ?api= — из meta", () => {
-    expect(apiAddress("", meta)).toBe("api");
+  test("без ?api= — из config.json", () => {
+    expect(apiAddress("", other)).toBe("https://vms.example/backend/api");
   });
-  test("ничего нет — встроенный сервер", () => {
-    expect(apiAddress("", [])).toBeNull();
+  test("нет config.json — api/ от страницы", () => {
+    expect(apiAddress("", DEFAULT_PLACE)).toBe("api");
+  });
+  test("demo: true — встроенный сервер, но ?api= главнее", () => {
+    expect(apiAddress("", { ...DEFAULT_PLACE, demo: true })).toBeNull();
+    expect(apiAddress("?api=/", { ...DEFAULT_PLACE, demo: true })).toBe("/");
   });
 });

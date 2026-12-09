@@ -1,21 +1,17 @@
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
-import { pageMeta } from "../core/api/connection";
 import { learning } from "../core/learn/mode";
+import { embedded, place, type Place } from "../core/place/place";
 import type { Service } from "../core/api/assistTurn";
 import type { Chat } from "./chat";
 
 // Демо-страница статическая: её сервер живёт в браузере и отвечает заглушкой, а модель — за отдельной службой.
 // Служба открыта всем; ответила 401 — её закрыли, тогда нужен код. Паролей служба не получает.
 
-/** Адрес службы: ?assist=…, метка страницы, а на публичной странице — её метка. Со своим бэкендом службы нет. */
-export function serviceUrl(search: string, host: string, meta: (name: string) => string | null): string {
-  const params = new URLSearchParams(search);
-  const raw =
-    params.get("assist") ??
-    meta("consolem-assist") ??
-    (host === "altumur.github.io" ? meta("consolem-assist-public") : null);
-  if (!raw || params.get("api") || meta("consolem-api")) return "";
+/** Адрес службы: ?assist=…, затем assist из config.json (его ставит сайт, tools/site.mjs). Со своим бэкендом службы нет. */
+export function serviceUrl(search: string, p: Place): string {
+  const raw = new URLSearchParams(search).get("assist") ?? p.assist;
+  if (!raw || !embedded(p, search)) return "";
   const url = URL.canParse(raw) ? new URL(raw) : null;
   return url && /^https?:$/.test(url.protocol) ? url.href.replace(/\/+$/, "") : "";
 }
@@ -52,7 +48,7 @@ export function wantCode() {
 }
 
 // Показ «Обучения» идёт на заглушке
-const address = () => (learning ? "" : serviceUrl(location.search, location.hostname, pageMeta));
+const address = () => (learning ? "" : serviceUrl(location.search, place()));
 export function service(): Service {
   const url = address();
   const { saved } = access.getState();
