@@ -31,6 +31,19 @@ test("клавиши дерева действуют сразу после за�
   await isOpen(page, "Домен 1");
 });
 
+test("стрелки дерева минуют строку, у которой нет карточки", async ({ page, openApp }) => {
+  await openApp();
+  await isOpen(page, "Домен 1");
+  await page
+    .locator(".ph")
+    .getByRole("button", { name: /^Хранилища/ })
+    .first()
+    .click();
+  await expect(row(page, "Сетевые хранилища")).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await isOpen(page, "Центр/Сервер — Офис");
+});
+
 test("в поле карточки клавиши дерева и F3 молчат", async ({ page, openApp }) => {
   await openApp(`#node=${SERVER}&tab=gen`);
   await page.locator("#gq").fill("вход");

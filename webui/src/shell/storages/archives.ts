@@ -37,11 +37,11 @@ function valueOf({ archive, facts, owner, cameras }: ArchiveLine, by: Column): s
       return STATES.indexOf(facts.state);
   }
 }
-export function sortArchives(lines: readonly ArchiveLine[], by: Column, desc: boolean): ArchiveLine[] {
+export function sortArchives(lines: readonly ArchiveLine[], by: Column, desc: boolean, lang: string): ArchiveLine[] {
   const sign = desc ? -1 : 1;
   return lines.toSorted((x, y) => {
     const a = valueOf(x, by);
     const b = valueOf(y, by);
-    return sign * (typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b)));
+    return sign * (typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), lang));
   });
 }

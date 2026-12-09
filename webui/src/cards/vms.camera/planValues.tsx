@@ -1,7 +1,9 @@
+import { useQuery } from "@tanstack/react-query";
 import { useIntl } from "react-intl";
 import { isRecord, same } from "../../core/draft/draft";
 import { useT } from "../../core/i18n/I18n";
 import type { PlanValueProps } from "../../core/kinds/card";
+import { schedulesQuery } from "../../core/schedules";
 import { useNames } from "../../form/RefField";
 import { look, type Caption } from "./frame/caption";
 import { asPort } from "./ptz/usePorts";
@@ -11,6 +13,12 @@ import { useTourText } from "./ptz/useTourText";
 import { useChildren } from "./useChildren";
 
 const records = (v: unknown) => (Array.isArray(v) ? v.filter(isRecord) : []);
+
+/** Расписание записи — имя. */
+export function ScheduleValue({ value }: PlanValueProps) {
+  const { data } = useQuery(schedulesQuery);
+  return typeof value === "string" && value ? (data?.find((s) => s.id === value)?.name ?? value) : "—";
+}
 
 /** Туры PTZ: было — сколько, станет — что изменилось. */
 export function ToursValue({ value, was }: PlanValueProps) {

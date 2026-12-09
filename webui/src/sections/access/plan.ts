@@ -18,7 +18,7 @@ function rolePlan(from: AccessState, to: AccessState, w: Words): PlanLine[] {
   const { t } = w;
   const { added, changed, removed } = pairs(from.roles, to.roles);
   const cells = (was: AccessRole["folderAccess"], now: AccessRole["folderAccess"], none: string) => {
-    const list = cellsOf(was, now).map((c) =>
+    const list = cellsOf(was, now, true).map((c) =>
       t("access.plan.cell", {
         place: w.place(c.key),
         cls: w.cls(c.cls).toLowerCase(),
@@ -66,8 +66,9 @@ export function cardText(r: AccessRole, state: AccessState, w: Words): string {
     ...(w.supervised ? [supervision(r, boss, w)] : []),
   ].join("; ");
 }
+export const isSupervised = ({ supervision: s }: AccessRole) => s.login || s.export;
 export function supervision({ supervision: s }: AccessRole, boss: string | undefined, { t }: Words): string {
-  if (!boss || (!s.login && !s.export)) return t("access.noSupervision");
+  if (!boss || !(s.login || s.export)) return t("access.noSupervision");
   return t("access.supervisedBy", { what: s.login && s.export ? "both" : s.login ? "login" : "export", name: boss });
 }
 
@@ -115,7 +116,8 @@ function userPlan(from: AccessState, to: AccessState, w: Words): PlanLine[] {
         line(
           b,
           t("access.plan.userRoles", { login, roles: roles(b) }),
-          left.map((e) => e.roleId),
+          // Как в старой: роли строки — названные в ней, по порядку; снятая — следом, чтобы её история не молчала
+          [...new Set([...b.roleIds, ...left.map((e) => e.roleId)])],
         ),
       );
     return lines;

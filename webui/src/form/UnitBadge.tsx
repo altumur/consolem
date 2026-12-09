@@ -1,10 +1,14 @@
+import { shown } from "../core/draft/draft";
+import { useDrafts } from "../core/draft/drafts";
+import { ENABLED } from "./enabled";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import { useT } from "../core/i18n/I18n";
 
 /** Плашка состояния: «Включён · есть сигнал». */
 export function UnitBadge({ unit }: { unit: Unit }) {
   const t = useT();
-  const enabled = unit.properties["enabled"];
+  // Выключатель виден сразу, до применения
+  const enabled = useDrafts((s) => shown(unit, s.drafts[unit.uid], ENABLED));
   const { link, observed } = unit.status ?? {};
   const { fault, licenseExceeded, disabledByRuleId } = observed ?? {};
   const license = licenseExceeded === true;

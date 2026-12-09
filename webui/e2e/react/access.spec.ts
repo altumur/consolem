@@ -250,6 +250,7 @@ test("чужая правка: то же поле — консоль преду�
   await openApp();
   await openUser(page, "guard3");
   await page.getByLabel("Имя", { exact: true }).fill("Моё имя");
+  await page.getByLabel("Имя", { exact: true }).press("Enter");
   await otherEdits(stand.url, "guard3", { name: "Чужое имя", email: "other@example.com" });
   await expect(page.getByText("другой пользователь изменил то же самое")).toBeVisible();
   await expect(page.getByLabel("E-mail")).toHaveValue("other@example.com");
@@ -265,6 +266,7 @@ test("другой сделал то же самое: черновика бол�
   await openApp();
   await openUser(page, "guard3");
   await page.getByLabel("E-mail").fill("same@example.com");
+  await page.getByLabel("E-mail").press("Enter");
   await otherEdits(stand.url, "guard3", { email: "same@example.com" });
   await noDraft(page);
   await otherEdits(stand.url, "guard3", { email: "next@example.com" });
@@ -276,6 +278,7 @@ test("правка, сделанная во время «Применить», �
   await openApp();
   await openUser(page, "guard3");
   await page.getByLabel("E-mail").fill("first@example.com");
+  await page.getByLabel("E-mail").press("Enter");
   let held = true;
   await page.route("**/access/apply", async (route) => {
     await expect.poll(() => held).toBe(false);
@@ -284,6 +287,7 @@ test("правка, сделанная во время «Применить», �
   await apply(page);
   await page.getByRole("dialog").getByRole("button", { name: "Закрыть" }).click();
   await page.getByLabel("Имя", { exact: true }).fill("Позже");
+  await page.getByLabel("Имя", { exact: true }).press("Enter");
   held = false;
   await expect.poll(async () => (await users(stand.url, "guard3"))?.email).toBe("first@example.com");
   await expect(page.getByText("Изменения применены")).toBeVisible();

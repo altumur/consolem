@@ -80,7 +80,10 @@ export function Members({ role, locked }: Props) {
                     <Button
                       small
                       title={t("access.allOfRole", { n: people.length })}
-                      onClick={() => saveCsv(fileName("role", role.name), usersCsv(state, people))}
+                      onClick={() => {
+                        saveCsv(fileName("role", role.name), usersCsv(state, people));
+                        toast(t("access.exported", { n: people.length }));
+                      }}
                     >
                       {t("access.exportCsv")}
                     </Button>

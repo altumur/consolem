@@ -254,6 +254,7 @@ export function CamerasTable({ place, targets, found, bar }: Props) {
       </div>
       <Pager
         {...pages}
+        emptied={table.lines.length > pages.size}
         noun={t(onServer ? "acam.noun.cameras" : "acam.noun.devices", { n: pages.total })}
         end={
           <>

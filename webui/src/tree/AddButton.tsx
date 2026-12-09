@@ -1,22 +1,21 @@
 import { useQueryClient } from "@tanstack/react-query";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import { useT } from "../core/i18n/I18n";
-import { useProblemText } from "../core/i18n/useProblemText";
 import { hasAbility, isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import type { System } from "../core/kinds/system";
 import { useServersReason } from "../core/licenses/useServersReason";
-import { unitQuery } from "../core/units/queries";
 import { deviceKinds } from "../form/add/device";
-import { otherGroups, placeFor } from "../form/add/entries";
+import { homeServer, otherGroups, placeFor } from "../form/add/entries";
 import { openAddWizard } from "../form/add/store";
 import { canAddUnder } from "../form/AddDialog";
+import { serviceKinds } from "../form/service/kinds";
+import { openAddAcs, openAddService } from "../form/service/wizard";
 import { archiveKinds, openNewArchive } from "../form/storage/newArchive/openNewArchive";
 import { Button } from "../ui/Button";
 import { ButtonChevron } from "../ui/Chevron";
 import { Icon } from "../ui/Icon";
 import { Menu, type MenuEntry } from "../ui/Menu";
-import { toast } from "../ui/toasts";
 import { isAcsUnit, isHand, SERVICES } from "./handKinds";
 import { canAddServers, openAddServers } from "./servers/openAddServers";
 import { isAllocated } from "./servers/useServerMove";
@@ -65,26 +64,25 @@ function ForeignAdd({ unit }: { unit: Unit }) {
   const t = useT();
   const system = useSystem();
   const client = useQueryClient();
-  const problemText = useProblemText();
   const { domainId } = unit;
   if (!domainId) return null;
-  /** Окно создания под сервером или доменом */
-  const addAt = (uid: string, group: "service" | "acs") =>
-    void client.query(unitQuery(uid)).then(
-      (parent) => {
-        const kinds = otherGroups(system, parent).find((g) => g.id === group)?.kinds ?? [];
-        openTask({ do: "add", parent, kinds });
-      },
-      (e: unknown) => toast(problemText(e)),
+  if (SERVICES.has(unit.kind))
+    return (
+      serviceKinds(system).length > 0 && (
+        <Plus label={t("tree.menu.addService")} onClick={() => openAddService(unit, false)} />
+      )
     );
-  if (SERVICES.has(unit.kind)) {
-    const server = unit.parentId ?? unit.properties["serverId"];
-    const at = typeof server === "string" ? server : domainId;
-    return <Plus label={t("tree.menu.addService")} onClick={() => addAt(at, "service")} />;
-  }
-  if (isAcsUnit(unit.kind)) return <Plus label={t("add.acfa")} onClick={() => addAt(domainId, "acs")} />;
   if (!deviceKinds(system).length) return null;
-  return <Plus label={t("add.title")} onClick={() => openAddWizard({ domainId })} />;
+  return (
+    <Plus
+      label={t(isAcsUnit(unit.kind) ? "add.acfa" : "add.title")}
+      onClick={() =>
+        void homeServer(client, system, unit).then((serverId) =>
+          openAddWizard({ domainId, ...(serverId && { serverId }) }),
+        )
+      }
+    />
+  );
 }
 
 /** Видеокарта сервера: только устройства. */
@@ -119,7 +117,13 @@ function SplitAdd({ unit }: { unit: Unit }) {
       .map(({ id, kinds }) => ({
         id,
         label: t(`addto.${id}`),
-        onPick: () => (id === "archive" ? openNewArchive(system, unit) : openTask({ do: "add", parent: unit, kinds })),
+        onPick: () => {
+          if (id === "archive") openNewArchive(system, unit);
+          else if (id === "service") openAddService(unit, true);
+          else if (id === "acs") openAddAcs(unit.uid, unit.domainId ?? unit.uid);
+          else if (id === "plugin") openTask({ do: "plugin", at: unit });
+          else openTask({ do: "add", parent: unit, kinds });
+        },
       })),
   ];
   return (

@@ -1,13 +1,14 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { chooseDomain, useDomains } from "../../../core/domain/domain";
 import { useT } from "../../../core/i18n/I18n";
 import { useProblemText } from "../../../core/i18n/useProblemText";
 import { useSystem } from "../../../core/kinds/SystemProvider";
+import { useNav } from "../../../core/nav/nav";
 import { Button } from "../../../ui/Button";
 import { Confirm } from "../../../ui/Confirm";
 import { Icon } from "../../../ui/Icon";
 import { useShownDomains } from "../useSettings";
-import { beginWizard, hasWork, isStale, resumeWizard, useKeyWizard, type Target } from "./draft";
+import { beginWizard, forgetLanded, hasWork, isStale, landOn, resumeWizard, useKeyWizard, type Target } from "./draft";
 import { KeyCardView } from "./KeyCardView";
 import { cardsOf, issuesOf } from "./model";
 import { useLicenses } from "./useLicenses";
@@ -37,7 +38,19 @@ export function Licenses() {
   const places = useRef(new Map<string, HTMLElement>());
   const cards = keys && all ? cardsOf(keys, all, shown) : [];
   const issues = issuesOf(cards);
-  const { draft } = useKeyWizard();
+  const linked = useNav((s) => s.place.licenseKey);
+  const flash = useNav((s) => s.flash);
+  // К ключу ведут строка «Требует внимания» и сохранённый мастер: прокрутить и мигнуть, как в старой
+  const { draft, landed } = useKeyWizard();
+  useEffect(() => {
+    if (landed.id) places.current.get(landed.id)?.scrollIntoView({ behavior: "smooth" });
+  }, [landed]);
+  useEffect(() => forgetLanded, []);
+  // Пришли по ссылке на ключ: прокрутить к нему, когда он прочитан
+  const ready = cards.length > 0;
+  useEffect(() => {
+    if (linked !== undefined && ready) places.current.get(linked)?.scrollIntoView({ behavior: "smooth" });
+  }, [linked, flash, ready]);
   const begin = (target: Target) => beginWizard(target, all ?? [], can("uploadFile") ? "file" : "serial");
   // Есть незавершённое: то же место — продолжаем, другое — спрашиваем
   const start = (target: Target) => {
@@ -101,11 +114,7 @@ export function Licenses() {
                     const text = words.issue(issue);
                     return (
                       <li key={text} className={`lic-l${String(issue.level)}`}>
-                        <button
-                          type="button"
-                          className="lk"
-                          onClick={() => places.current.get(issue.card.id)?.scrollIntoView({ behavior: "smooth" })}
-                        >
+                        <button type="button" className="lk" onClick={() => landOn(issue.card.id)}>
                           {text}
                         </button>
                       </li>
@@ -126,6 +135,7 @@ export function Licenses() {
               }}
               card={card}
               words={words}
+              flash={landed.id === card.id ? landed.n : landed.n === 0 && linked === card.id ? flash : 0}
               onEdit={() => {
                 start(card.key ? { key: card.key } : { domain: card.domains[0]?.uid });
               }}

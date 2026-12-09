@@ -91,7 +91,7 @@ export function AudioFiles({ unit, schema }: { unit: Unit; schema: FieldSchema }
         </div>
       ))}
       {files.length > 0 && !found.length && <p className="sub">{t("common.nothing")}</p>}
-      <Pager {...pages} noun={t("spk.noun", { n: found.length })} />
+      <Pager {...pages} emptied={files.length > pages.size} noun={t("spk.noun", { n: found.length })} />
     </Card>
   );
 }

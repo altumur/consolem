@@ -5,6 +5,7 @@ import { Button } from "../../ui/Button";
 import { useAccess } from "./AccessProvider";
 import { DeleteGroup, DeleteRole } from "./Delete";
 import { patchUsers, unassign } from "./edits";
+import { flashAt } from "./flash";
 import type { Issue } from "./issues";
 import { groupOf, roleOf } from "./model";
 import { Card, ListPage } from "./Page";
@@ -75,7 +76,14 @@ function IssueRow({ row }: { row: Row }) {
   return (
     <div className={`acc-issue sev${row.severity}${row.done ? " done" : ""}`}>
       <span className="acc-issue-dot" />
-      <button type="button" className="lk" onClick={() => go(row.node, row.tab)}>
+      <button
+        type="button"
+        className="lk"
+        onClick={() => {
+          go(row.node, row.tab);
+          if (row.flash) flashAt(row.flash);
+        }}
+      >
         {t(row.text, said)}
       </button>
       {row.done && <span className="acc-chip sm">{t("access.solved")}</span>}

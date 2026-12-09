@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { modelOf } from "../../core/units/modelOf";
 import { unitQuery } from "../../core/units/queries";
 import { serverDetectors } from "../../form/service/kinds";
-import { openTask } from "../unitTasks";
+import { openToServer } from "../../form/service/wizard";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
@@ -29,7 +29,7 @@ function AddToServer({ uid }: { uid: string }) {
   const server = useQuery(unitQuery(uid)).data;
   return (
     server && (
-      <Button onClick={() => openTask({ do: "toServer", server })}>
+      <Button onClick={() => openToServer(server)}>
         <Icon name="plus" />
         {t("svc.toServer")}
       </Button>

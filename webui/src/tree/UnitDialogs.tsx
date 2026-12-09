@@ -1,8 +1,7 @@
 import { useNav } from "../core/nav/nav";
-import { useSystem } from "../core/kinds/SystemProvider";
 import { AddDialog } from "../form/AddDialog";
-import { AddService } from "../form/service/AddService";
-import { serverDetectors } from "../form/service/kinds";
+import { AddPlugin } from "../form/AddPlugin";
+import { VolumeDialog } from "../form/storage/VolumeDialog";
 import { CameraDialog } from "./CameraDialog";
 import { ClearFolder } from "./ClearFolder";
 import { FolderDialog } from "./FolderDialog";
@@ -15,8 +14,8 @@ export function UnitDialogs() {
   const task = useTasks((s) => s.task);
   const place = useNav((s) => s.place);
   const go = useNav((s) => s.go);
-  const system = useSystem();
   const close = () => openTask(null);
+  const open = (uid: string) => go({ ...place, app: "hw", node: uid, tab: "gen" }, { link: true });
   switch (task?.do) {
     case "remove":
       return <RemoveDialog ids={task.ids} onClose={close} />;
@@ -28,17 +27,19 @@ export function UnitDialogs() {
       return <ClearFolder {...task.folder} onClose={close} />;
     case "accept":
       return <AcceptAll key={task.at} domainId={task.domainId} />;
-    case "toServer":
-      return <AddService server={task.server} kinds={serverDetectors(system)} onClose={close} />;
     case "add":
       return (
         <AddDialog
           parent={task.parent}
           {...(task.kinds && { kinds: task.kinds })}
           onClose={close}
-          onCreated={({ uid }) => go({ ...place, app: "hw", node: uid, tab: "gen" }, { link: true })}
+          onCreated={({ uid }) => open(uid)}
         />
       );
+    case "plugin":
+      return <AddPlugin at={task.at} onClose={close} onCreated={({ uid }) => open(uid)} />;
+    case "volume":
+      return <VolumeDialog archive={task.archive} onClose={close} />;
     case undefined:
       return null;
   }

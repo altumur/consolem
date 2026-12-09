@@ -22,6 +22,8 @@ interface State {
   open: boolean;
   /** Только что свернули */
   flash: boolean;
+  /** Ключ, к которому привели: прокрутить и мигнуть; n растёт с каждым разом */
+  landed: { id: string; n: number };
 }
 const KEY = "cfg.wz.license";
 function saved(): KeyDraft | null {
@@ -31,7 +33,12 @@ function saved(): KeyDraft | null {
     return null;
   }
 }
-export const keyWizard = createStore<State>(() => ({ draft: saved(), open: false, flash: false }));
+export const keyWizard = createStore<State>(() => ({
+  draft: saved(),
+  open: false,
+  flash: false,
+  landed: { id: "", n: 0 },
+}));
 export const useKeyWizard = () => useStore(keyWizard);
 keyWizard.subscribe(({ draft }) => {
   try {
@@ -42,6 +49,8 @@ keyWizard.subscribe(({ draft }) => {
   }
 });
 
+export const landOn = (id: string) => keyWizard.setState(({ landed }) => ({ landed: { id, n: landed.n + 1 } }));
+export const forgetLanded = () => keyWizard.setState({ landed: { id: "", n: 0 } });
 export const dropWizard = () => keyWizard.setState({ draft: null, open: false, flash: false });
 export const resumeWizard = () => keyWizard.setState({ open: true, flash: false });
 export const hideWizard = () => keyWizard.setState({ open: false, flash: true });

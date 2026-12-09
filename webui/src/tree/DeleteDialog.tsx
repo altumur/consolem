@@ -9,7 +9,7 @@ import { scheduleDelete } from "../core/deletion/deletion";
 import { drafts, dropDraft } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
 import { useProblemText } from "../core/i18n/useProblemText";
-import { canDelete } from "../core/kinds/abilities";
+import { canDelete, isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
 import { nav } from "../core/nav/nav";
 import { unitsByIds } from "../core/units/lists";
@@ -81,16 +81,23 @@ export function DeleteDialog({ ids, words, onClose }: Props) {
     }
     const ok = units.length - failed.length;
     if (failed.length) toast(t("delete.failed", { n: failed.length, reason: failed[0] ?? "" }));
-    else
-      toast(
-        [t("delete.done", { label }), withFiles.length > 0 && t(keepFiles ? "delete.files.kept" : "delete.files.gone")]
-          .filter(Boolean)
-          .join(" "),
-      );
+    else {
+      const files =
+        withFiles.length > 0 &&
+        (inBucket
+          ? t(keepFiles ? "delete.objects.kept" : "delete.objects.gone")
+          : t(keepFiles ? "delete.files.kept" : "delete.files.gone"));
+      // Как в старой: «Том удалён. Консоль оставила файлы записей.»
+      const done = storage?.done ?? t("delete.done", { label });
+      toast(files ? `${done}. ${files}` : done);
+    }
     if (ok > 0) for (const u of units) dropDraft(u.uid);
     const { place, go } = nav.getState();
     const opened = units.find((u) => u.uid === place.node);
-    if (opened && !failed.length) go({ app: "hw", ...(opened.parentId !== null && { node: opened.parentId }) });
+    // Удалили открытый том — назад к списку томов хранилища, как в старой
+    const volume = opened !== undefined && isOf(system, opened.kind, "vms.volume/1");
+    if (opened && !failed.length)
+      go({ app: "hw", ...(opened.parentId !== null && { node: opened.parentId }), ...(volume && { tab: "arch" }) });
     void client.invalidateQueries({ queryKey: ["tree"] });
     void client.invalidateQueries({ queryKey: ["units"] });
   };

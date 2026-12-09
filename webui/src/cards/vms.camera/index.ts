@@ -2,7 +2,7 @@ import type { ProfileCard } from "../../core/kinds/card";
 import { motionSteps } from "../../form/storage/motionDetector";
 import { lazyPart } from "../../ui/lazyPart";
 import { deviceItems } from "./config/command";
-import { CaptionsValue, CirclesValue, PortValue, ToursValue, TrackValue } from "./planValues";
+import { CaptionsValue, CirclesValue, PortValue, ScheduleValue, ToursValue, TrackValue } from "./planValues";
 import { PlanNote } from "./PlanNote";
 import { ExtraArchivesValue } from "./rec/ExtraArchivesValue";
 
@@ -43,6 +43,7 @@ export const cameraCard: ProfileCard = {
     fisheyeCircles: CirclesValue,
     overlayTexts: CaptionsValue,
     ptzPort: PortValue,
+    recordScheduleId: ScheduleValue,
     tagTrack: TrackValue,
     tours: ToursValue,
   },

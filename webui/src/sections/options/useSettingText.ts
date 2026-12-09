@@ -14,7 +14,7 @@ export function useSettingText() {
   return ({ control }: Setting, value: unknown, empty = t("opt.none")): string => {
     if (control.type === "device" && value === "" && control.none) return t(control.none);
     if (value === undefined || value === null || value === "") return empty;
-    if (Array.isArray(value)) return value.join(", ") || empty;
+    if (Array.isArray(value)) return value.join(", ") || t("copy.nothing");
     switch (control.type) {
       case "bool":
         return t(value === true ? "common.on" : "common.off");

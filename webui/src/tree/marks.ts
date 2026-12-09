@@ -1,5 +1,12 @@
+import { groupPlace } from "../core/units/group";
+import { kindOfRow } from "./detectors/kindRows";
 import type { NodeRow, Row } from "./rows";
 
+/** Строка «Сетевые хранилища» сервера: щелчок открывает его хранилища, стрелки её минуют, как в старой. */
+export const NETWORK_GROUP = /^asnet:(.+)$/;
+/** Открывает карточку. Остальные строки-группы только раскрываются. */
+export const canOpen = ({ node }: NodeRow) =>
+  !node.group || groupPlace(node.id) !== null || kindOfRow(node.id) !== undefined;
 export const canPick = (row: Row): row is NodeRow => row.type === "node" && !row.node.group;
 
 /** Отмеченные вместе с новыми, не больше предела. */

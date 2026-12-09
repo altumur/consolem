@@ -233,11 +233,12 @@ test("под стрелкой сервера — служба", async ({ page, o
   await openApp(`#node=${SERVER}&tab=gen`);
   await page.getByRole("button", { name: "Добавить другое" }).click();
   await page.getByRole("menuitem", { name: "Службу…" }).click();
-  const box = page.getByRole("dialog");
-  // Email-оповещатель — корневой объект: сервер у него в свойстве
-  await box.getByLabel("Вид").selectOption("email");
+  // Мастер, как в старой: вид карточкой, затем имя. Email-оповещатель — корневой объект: сервер у него в свойстве
+  const box = page.getByRole("dialog", { name: "Добавить службу" });
+  await box.getByRole("button", { name: /^Email-оповещатель/ }).click();
+  await box.getByRole("button", { name: "Далее" }).click();
   await box.getByLabel("Имя", { exact: true }).fill("Почта охраны");
-  await box.getByRole("button", { name: "Создать" }).click();
+  await box.getByRole("button", { name: "Добавить", exact: true }).click();
   await expect(box).toHaveCount(0);
   await expect
     .poll(async () => (await units(stand.url, "kind=email")).find((u) => u.name === "Почта охраны")?.properties)

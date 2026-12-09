@@ -3,7 +3,7 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 
 import { useAccess } from "./AccessProvider";
 import { emailProblem } from "./checks";
-import { EndDate, Labeled, SwitchLine, TextField } from "./Controls";
+import { EditField, EndDate, Labeled, SwitchLine, TextField } from "./Controls";
 import { patchUsers } from "./edits";
 import { catalogOf, roleOf, type User } from "./model";
 import { Card } from "./Page";
@@ -73,21 +73,21 @@ function Account({ user }: { user: User }) {
   const me = user.id === myId;
   const catalog = user.catalogId ? (catalogOf(state, user.catalogId)?.name ?? user.catalogId) : null;
   const patch = (fields: Partial<User>) => change(patchUsers(user.id, () => fields));
-  const badEmail = emailProblem(user.email);
   return (
     <Card title={t("access.account")}>
       <div className="g acc-g3">
         <ReadOnly label={t("access.login")} value={user.login} />
-        <TextField
+        <EditField
           label={t("access.name")}
           value={user.name}
+          check={(name) => (name.trim() ? null : "access.fillIn")}
           disabled={!write || !!catalog}
           onChange={(name) => patch({ name })}
         />
-        <TextField
+        <EditField
           label={t("access.email")}
           value={user.email}
-          error={badEmail && t(badEmail)}
+          check={emailProblem}
           disabled={!write || !!catalog}
           onChange={(email) => patch({ email })}
         />
