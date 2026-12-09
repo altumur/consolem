@@ -9,6 +9,16 @@ export const detectorCard: ProfileCard = {
   for: "vms.detector/1",
   tabs,
   planOnOff: true,
+  // Как в старой: названия строк плана — без группы, свои у условий срабатывания
+  planGroups: false,
+  planNames: {
+    minDurationSec: "det.plan.minDuration",
+    confidence: "det.confidence",
+    crowdMin: "det.crowdMin",
+    crowdHoldSec: "det.plan.crowdHold",
+    stillSec: "det.plan.still",
+  },
+  planDropped: "det.dropped",
   planWords,
   planLines,
   planFoot: "det.plan.foot",

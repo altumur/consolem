@@ -11,6 +11,7 @@ import { Dialog } from "../../../ui/Dialog";
 import { Icon } from "../../../ui/Icon";
 import { toast } from "../../../ui/toasts";
 import { SEND_PATH, type SendMode } from "../sendMode";
+import { streamValueText } from "../streams/plan";
 import { useCameraParts } from "../useChildren";
 import { configRows, type ConfigRow, type Reported } from "./configRows";
 import type { Command } from "./command";
@@ -49,6 +50,9 @@ export function ConfigDialog({ unit, mode, command, reported, onClose }: Props) 
     toast(t(reset ? "cam.cfg.resetAdded" : "cam.cfg.loadAdded"));
     onClose();
   };
+  // Значения потоков — словами плана потока, как в старой: «12 к/с», «постоянный»
+  const shownValue = ({ unit: of, path, field }: ConfigRow, value: unknown) =>
+    (of !== unit && streamValueText(String(path[1] ?? ""), value, t)) || valueText(field, value);
   const get = (name: string) => valueText({}, shown(unit, drafts[unit.uid], ["properties", name]) ?? "");
   return (
     <Dialog
@@ -88,8 +92,8 @@ export function ConfigDialog({ unit, mode, command, reported, onClose }: Props) 
                 key={`${r.unit.uid}${r.path.join("/")}`}
                 no={i + (turnOn ? 2 : 1)}
                 label={label(r)}
-                from={valueText(r.field, r.from ?? r.field.default)}
-                to={valueText(r.field, r.to)}
+                from={shownValue(r, r.from ?? r.field.default)}
+                to={shownValue(r, r.to)}
               />
             ))}
           </tbody>

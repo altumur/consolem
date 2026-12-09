@@ -229,6 +229,7 @@ function Overviews({ unit, overviews, locked, onRemove }: OverviewsProps) {
         <Confirm
           danger
           count={1}
+          countText={t("cam.track.unbindCount")}
           title={t("cam.track.unbindAsk")}
           action={t("cam.track.unbind")}
           onConfirm={() => onRemove(asked.uid)}
@@ -238,6 +239,7 @@ function Overviews({ unit, overviews, locked, onRemove }: OverviewsProps) {
             <li>{t("cam.track.unbind1", { name: nameOf(asked) })}</li>
             <li>{t("cam.track.unbind2", { n: asked.points.length })}</li>
             <li>{t("cam.track.unbind3", { name: nameOf(asked) })}</li>
+            <li>{t("cam.track.unbind4")}</li>
           </ul>
         </Confirm>
       )}

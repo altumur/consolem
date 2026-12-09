@@ -52,6 +52,10 @@ export interface ProfileCard {
   planValues?: Readonly<Record<string, ComponentType<PlanValueProps>>>;
   /** Названия свойств в плане: главнее подписи схемы */
   planNames?: Readonly<Record<string, MessageKey>>;
+  /** Без группы перед названием свойства в плане: «Включено», а не «Основные: Включено» */
+  planGroups?: false;
+  /** Уведомление после «Сбросить» внизу карточки, если не обычное */
+  planDropped?: MessageKey;
   /** Все «да» и «нет» в плане — «вкл» и «выкл» */
   planOnOff?: true;
   /** То же, когда хватает текста */

@@ -59,10 +59,11 @@ export function useFieldName() {
   return (unit: Unit, path: Path) => {
     if (path[0] === "name") return t("card.name");
     if (path[0] === "folders") return t("plan.folders");
-    const named = path.length === 2 && planCardFor(system, unit, CARDS)?.planNames?.[path[1] ?? ""];
+    const card = planCardFor(system, unit, CARDS);
+    const named = path.length === 2 && card?.planNames?.[path[1] ?? ""];
     if (named) return t(named);
     const schema = schemaAt(unit, path);
-    const group = schema["x-ui-group"];
+    const group = card?.planGroups === false ? undefined : schema["x-ui-group"];
     const name = label(path.at(-1) ?? "", schema);
     return group ? `${text(group)}: ${name}` : name;
   };

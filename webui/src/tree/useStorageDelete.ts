@@ -7,7 +7,7 @@ import { unitsQuery } from "../core/units/lists";
 import { unitQuery } from "../core/units/queries";
 import { useStorages } from "../form/storage/useVolumes";
 
-/** Удаление хранилища, тома или папки словами; другой объект — null. */
+/** Удаление хранилища, тома, папки или детектора словами; другой объект — null. */
 export function useStorageDelete(unit: Unit | undefined) {
   const t = useT();
   const system = useSystem();
@@ -45,6 +45,10 @@ export function useStorageDelete(unit: Unit | undefined) {
       warn: kept ? t("delete.folder.stay", { n: kept }) : null,
       done: null,
     };
+  }
+  if (unit && isOf(system, unit.kind, "vms.detector/1")) {
+    // Как в старой: «Удалить детектор?», «Будет удалён «…».»
+    return { title: t("delete.detector"), text: t("delete.detector.text", { name: unit.name }), warn: null, done: null };
   }
   if (archive) {
     const n = volumes.filter((v) => v.parentId === archive.uid).length;

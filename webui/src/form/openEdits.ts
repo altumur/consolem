@@ -24,6 +24,9 @@ export function setOpenEdit(uid: string, page: string, section: string, start: S
     return { open: new Map(open).set(keyOf(uid, page), sections) };
   });
 }
+/** Есть ли у объекта раздел в правке на любой вкладке. */
+export const hasOpenEdits = (uid: string) =>
+  [...edits.getState().open].some(([key, list]) => key.startsWith(`${uid}|`) && list.size > 0);
 /** Ушли с объекта. */
 export const closeEdits = (uid: string) =>
   edits.setState(({ open }) => ({ open: new Map([...open].filter(([key]) => !key.startsWith(`${uid}|`))) }));
