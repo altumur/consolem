@@ -74,15 +74,18 @@ export function FoldersSection({ unit, note, onAdd }: Props) {
           <option value="" hidden>
             {t("folder.addPlus")}
           </option>
-          {groups.map(({ domain, folders }) => (
-            <optgroup key={domain.uid} label={domain.name}>
-              {folders.map((f) => (
-                <option key={f.uid} value={f.uid}>
-                  {f.name}
-                </option>
-              ))}
-            </optgroup>
-          ))}
+          {/* Папки только своего домена: чужую сервер не примет (старая предлагает все и падает при «Применить») */}
+          {groups
+            .filter(({ domain }) => domain.uid === unit.domainId)
+            .map(({ domain, folders }) => (
+              <optgroup key={domain.uid} label={domain.name}>
+                {folders.map((f) => (
+                  <option key={f.uid} value={f.uid}>
+                    {f.name}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
         </select>
       </div>
       {rows?.length === 0 && <p className="sub">{t("folder.none")}</p>}

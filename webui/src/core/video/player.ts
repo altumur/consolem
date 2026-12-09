@@ -105,6 +105,11 @@ export class Player {
     if (isPlaying(this.#now) && !this.#now.archive) this.watch();
   }
 
+  /** Поток по умолчанию, пока его не выбрали: вкладки «Видео» и «PTZ» смотрят первый поток камеры, как в старой. */
+  preferStream(streamId: string, codecs: readonly string[]) {
+    if (!this.#options.streamId) this.#options = { ...this.#options, streamId, codecs: [...codecs] };
+  }
+
   /** Живое. */
   watch() {
     const video = this.#video;

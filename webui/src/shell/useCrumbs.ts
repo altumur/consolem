@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { getTreePaths } from "../core/api/gen/contract";
 import { useStore } from "zustand";
 import type { Unit } from "../core/api/gen/contract.schemas";
+import { shown } from "../core/draft/draft";
+import { useDrafts } from "../core/draft/drafts";
 import { useT } from "../core/i18n/I18n";
 import { isOf } from "../core/kinds/abilities";
 import { useSystem } from "../core/kinds/SystemProvider";
@@ -23,20 +25,29 @@ interface Step {
   name: string;
 }
 
-/** Путь в раскладке. Цепочек несколько — та, по которой объект открыли в дереве, иначе самая короткая. */
-function useChain(uid: string, layout: string, on: boolean): Step[] {
-  const { layouts, can } = useSystem();
+/** Путь в раскладке. Цепочек несколько — та, по которой объект открыли в дереве, иначе самая короткая.
+ *  inside — папки объекта с черновиком: из папки, откуда его убрали, путь не идёт, как в старой. */
+function useChain(uid: string, layout: string, on: boolean, inside?: readonly string[]): Step[] {
+  const system = useSystem();
+  const { layouts, can } = system;
   const known = layouts.some((l) => l.id === layout);
   const picked = useStore(treeState, (s) => s.picked);
-  const chains =
+  const read =
     useQuery({
       queryKey: ["path", layout, uid],
       enabled: on && known && can("getTreePaths"),
       staleTime: 60_000,
       queryFn: () => getTreePaths({ layout, ids: uid }),
     }).data?.items[0]?.chains ?? [];
+  const chains = inside ? read.filter((c) => !outOf(system, c, inside)) : read;
   const own = picked === null ? undefined : chains.find((c) => picked.endsWith(c.map((s) => s.id).join("/")));
   return own ?? chains.reduce<Step[] | null>((a, b) => (a && a.length <= b.length ? a : b), null) ?? [];
+}
+
+/** Цепочка идёт через папку, которой у объекта уже нет: она стоит прямо перед ним. */
+function outOf(system: System, chain: readonly Step[], inside: readonly string[]): boolean {
+  const holder = chain.at(-2);
+  return !!holder && isOf(system, holder.kind, "core.folder/1") && !inside.includes(holder.id);
 }
 
 const uidOf = (value: unknown) => (typeof value === "string" ? value : "");
@@ -50,7 +61,9 @@ export function useCrumbs(unit: Unit): Crumb[] {
   const detector = is("vms.detector/1");
   const service = SERVICES.has(unit.kind);
   const archiveId = camera ? uidOf(unit.properties["archiveId"]) : "";
-  const folders = useChain(unit.uid, system.layouts[0]?.id ?? "", true);
+  const draft = useDrafts((s) => s.drafts[unit.uid]);
+  const inside = draft ? (shown(unit, draft, ["folders"]) as string[] | undefined) : undefined;
+  const folders = useChain(unit.uid, system.layouts[0]?.id ?? "", true, inside);
   const servers = useChain(unit.uid, "servers", camera || detector || service);
   const archive = useQuery({ ...unitQuery(archiveId), enabled: archiveId !== "" }).data;
   const server = servers.find((s) => isOf(system, s.kind, "vms.server/1"));

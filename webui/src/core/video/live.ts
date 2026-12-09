@@ -154,7 +154,8 @@ export class LiveSession {
   // Дверь шлюза; null — сервер не ответил, спросить позже
   async #askDoor(): Promise<Door | null> {
     const { width, height, network, streamId } = this.#options;
-    const body = { width, height, ...(network && { network }), ...(streamId && { streamId }) };
+    // Сеть — всегда, как в старой: local — и умолчание контракта
+    const body = { width, height, network: network ?? "local", ...(streamId && { streamId }) };
     try {
       const { whepUrl, gateway = "", ...door } = await startUnitLive(this.#uid, body);
       if (!this.#closed) this.#on.onDoor(gateway, isStub(whepUrl));

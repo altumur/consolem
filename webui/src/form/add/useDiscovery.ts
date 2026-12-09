@@ -27,6 +27,11 @@ const discoveryQuery = (domainId: string) =>
     },
   });
 
+/** Тело запуска: категория ip — умолчание контракта, её не шлём, как старая. */
+function bodyOf({ category, ...rest }: DiscoveryStart): DiscoveryStart {
+  return category && category !== "ip" ? { ...rest, category } : rest;
+}
+
 /** Найденное в сети и ход поиска. where — где искать: новое место — новый поиск. */
 export function useDiscovery(domainId: string, where: DiscoveryStart) {
   const client = useQueryClient();
@@ -45,7 +50,7 @@ export function useDiscovery(domainId: string, where: DiscoveryStart) {
     scope,
     mutationFn: async () => {
       try {
-        await startDiscovery(domainId, where);
+        await startDiscovery(domainId, bodyOf(where));
       } catch (e) {
         if (!(e instanceof ApiError) || e.problem?.code !== "BUSY") throw e;
         // Поиск уже идёт. В другом месте — остановить; тот же — подхватить
@@ -54,7 +59,7 @@ export function useDiscovery(domainId: string, where: DiscoveryStart) {
           (now.serverId ?? undefined) === where.serverId && (now.category ?? "ip") === (where.category ?? "ip");
         if (same) return;
         await stopDiscovery(domainId);
-        await startDiscovery(domainId, where);
+        await startDiscovery(domainId, bodyOf(where));
       }
     },
     onSettled: again,
