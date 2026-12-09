@@ -29,6 +29,7 @@ import { keepAll, showsAll } from "../form/allParams";
 import { openDetectorWizard } from "../form/detectors/wizard/draft";
 import { takesDetectors } from "../form/detectors/wizard/usePlan";
 import { asFields, entries } from "../form/schema";
+import { serverDetectors } from "../form/service/kinds";
 import type { Unit } from "../core/api/gen/contract.schemas";
 import type { MenuEntry } from "../ui/Menu";
 import { toast } from "../ui/toasts";
@@ -225,7 +226,16 @@ export function useUnitMenu() {
         canDelete(system, kind) ? [remove(t("tree.menu.delete"))] : [],
       );
     if (slice === "det" && camera) return menuGroups(links, [addDetectors], params);
-    if (slice === "det" && (domain || server || folder)) return menuGroups(links, [addDetectors], params);
+    if (slice === "det" && (domain || server || folder)) {
+      const toServer = menuItem(
+        "toServer",
+        t("tree.menu.toServer"),
+        act(() => read((unit) => openTask({ do: "toServer", server: unit }))),
+        plus,
+      );
+      const own = server && serverDetectors(system).length > 0;
+      return menuGroups(links, [addDetectors, ...(own ? [toServer] : [])], params);
+    }
     if (slice === "arch" && (domain || server)) {
       const own = server ? (archives?.filter((a) => a.parentId === id) ?? []) : [];
       const [only] = own;

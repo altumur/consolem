@@ -204,9 +204,9 @@ export function ownAddress(system: Kinds, d: Device): FieldSchema | null {
   return ip?.examples?.length && !ip["x-hidden"] ? ip : null;
 }
 
-/** Новый производитель: модель и её параметры прежнего не годятся, порт — какой принят у нового. */
-export function withVendor(system: Kinds, d: Device, vendor: string): Device {
-  return withModel(system, d, modelsOf(system, d.kind, vendor)[0] ?? "", vendor);
+/** Новый производитель: модель — первая из его списка, порт — какой принят у нового. Списка нет — модель unlisted. */
+export function withVendor(system: Kinds, d: Device, vendor: string, unlisted = ""): Device {
+  return withModel(system, d, modelsOf(system, d.kind, vendor)[0] ?? unlisted, vendor);
 }
 export function withModel(system: Kinds, d: Device, model: string, vendor = d.vendor): Device {
   const next = { ...d, vendor, model, values: {}, channelUrls: {} };

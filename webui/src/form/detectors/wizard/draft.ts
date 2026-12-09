@@ -45,6 +45,8 @@ export interface WizardDraft {
   /** Настройки вида, общие для всех камер */
   values: Values;
   zones: Readonly<Record<string, Drawn>>;
+  /** Камера на шаге «Настройка» */
+  at?: string;
   rule: RuleChoice;
   /** С новым правилом что-то не так: «Далее» ждёт */
   ruleBroken?: boolean;

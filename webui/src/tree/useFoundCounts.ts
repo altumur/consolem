@@ -31,7 +31,7 @@ export function useFoundCounts() {
       let cursor: string | undefined;
       for (let i = 0; i < PAGES; i++) {
         const page = await listUnits({
-          kind: searchKinds(system.kinds, "all").join(","),
+          kind: searchKinds(system.kinds, "any").join(","),
           ...(q && { q }),
           ...(status && { status: status.split(":")[0] ?? status }),
           limit: PAGE,

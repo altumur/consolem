@@ -26,7 +26,9 @@ export function CardFoot({ uid }: { uid: string }) {
   const labelsOf = (d: Draft) =>
     linesOf(d.base, draftRows(d)).map(({ row, own }) => {
       const field = own?.label ?? fieldName(d.base, row.path);
-      return d.base.uid === uid ? field : t("plan.inner", { name: d.base.name, field });
+      const { name } = d.base;
+      if (d.base.uid === uid) return field;
+      return row.path[0] === "folders" ? t("plan.innerFolders", { name }) : t("plan.inner", { name, field });
     });
   const invalid = usePageInvalid();
   const job = useQueue((s) => s.job);

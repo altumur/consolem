@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useEffectEvent, useId, useState } from "react";
 import { createAction } from "../../core/api/action";
 import { createUnits } from "../../core/api/gen/contract";
 import type { ProblemError, Unit, UnitsCreateRequest, UnitsCreateResult } from "../../core/api/gen/contract.schemas";
@@ -14,7 +14,7 @@ import { toast } from "../../ui/toasts";
 import { WizWindow } from "../../ui/WizWindow";
 import { ParamsForm } from "../ParamsForm";
 import { dropService, editService, startService, useServiceDraft, type ServiceDraft } from "./draft";
-import { isKeyboard, onePerServer, useServiceKinds } from "./kinds";
+import { isKeyboard, onePerServer, serverDetectors, useServiceKinds } from "./kinds";
 
 const create = createAction<UnitsCreateRequest, UnitsCreateResult>((body) => createUnits(body));
 
@@ -27,7 +27,8 @@ interface Props {
 export function AddService(props: Props) {
   const draft = useServiceDraft();
   const { uid } = props.server;
-  useEffect(() => startService(uid), [uid]);
+  const start = useEffectEvent(() => startService(uid, props.kinds));
+  useEffect(() => start(), [uid]);
   return draft?.from === uid && <Window {...props} draft={draft} />;
 }
 
@@ -37,6 +38,7 @@ function Window({ server, kinds, onClose, draft }: Props & { draft: ServiceDraft
   const client = useQueryClient();
   const system = useSystem();
   const go = useNav((s) => s.go);
+  const place = useNav((s) => s.place);
   const { label, schemaOf } = useServiceKinds();
   const [errors, setErrors] = useState<readonly ProblemError[]>([]);
   const [busy, setBusy] = useState(false);
@@ -49,6 +51,7 @@ function Window({ server, kinds, onClose, draft }: Props & { draft: ServiceDraft
   ).filter((s) => s.properties["allocated"] !== false);
   const free = servers.filter((s) => !taken.has(s.uid));
   const at = (free.find((s) => s.uid === draft.serverId) ?? free[0])?.uid;
+  const toServer = kinds.length > 0 && kinds.every((k) => serverDetectors(system).includes(k));
   const keyboard = isKeyboard(kind);
   const byDefault = keyboard
     ? `${label(kind)} ${of.length + 1}`
@@ -94,7 +97,11 @@ function Window({ server, kinds, onClose, draft }: Props & { draft: ServiceDraft
       void client.invalidateQueries({ queryKey: ["units"] });
       if (unit) {
         toast(t(keyboard ? "svc.keyboardAdded" : "card.added", { name: unit.name }));
-        go({ app: "hw", node: unit.uid, tab: keyboard ? "btn" : "gen" }, { link: true });
+        // Детектор сервера открывают, не уходя из среза «Детекторы», как в старой
+        const keep = toServer
+          ? { ...(place.slice && { slice: place.slice }), ...(place.group && { group: place.group }) }
+          : {};
+        go({ app: "hw", ...keep, node: unit.uid, tab: keyboard ? "btn" : "gen" }, { link: true });
       }
       cancel();
     } catch (e) {
@@ -107,7 +114,7 @@ function Window({ server, kinds, onClose, draft }: Props & { draft: ServiceDraft
   const full = step === "where" && servers.length > 0 && !free.length;
   return (
     <WizWindow
-      title={t("server.addService")}
+      title={t(toServer ? "svc.toServer" : "server.addService")}
       steps={[
         { id: "what", label: t("svc.step.what"), reach: true },
         { id: "where", label: t("svc.step.where"), reach: kind !== "" },

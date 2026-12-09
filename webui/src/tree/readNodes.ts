@@ -10,7 +10,7 @@ const isUnit = (x: unknown): x is Unit => isObject(x) && "uid" in x && "properti
 
 /** Объекты среза, которые консоль уже прочитала. */
 export function readNodes(client: QueryClient, system: System, slice: SliceId): TreeNode[] {
-  const kinds = new Set(searchKinds(system.kinds, slice));
+  const kinds = new Set(searchKinds(system.kinds, slice === "all" ? "any" : slice));
   const places = ["core.domain/1", "core.folder/1", "vms.volume/1", "vms.stream/1"];
   if (slice === "all") places.push("vms.archive/1", "vms.detector/1", "vms.edge/1");
   const found = new Map<string, TreeNode>();

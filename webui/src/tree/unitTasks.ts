@@ -10,6 +10,8 @@ type UnitTask =
   | { do: "folder"; task: FolderTask }
   /** kinds null — всё, что бывает под объектом */
   | { do: "add"; parent: Unit; kinds: readonly string[] | null }
+  /** Детектор сервера */
+  | { do: "toServer"; server: Unit }
   /** К другой камере */
   | { do: "camera"; unit: Unit }
   /** Принять в домен все нераспределённые серверы */

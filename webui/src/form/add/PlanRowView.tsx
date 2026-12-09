@@ -24,7 +24,8 @@ function useTitle(d: Device) {
   const t = useT();
   const system = useSystem();
   const channels = channelsOf(system, d);
-  const address = d.ip && (d.port && d.port !== "80" ? `${d.ip}:${d.port}` : d.ip);
+  const ip = isRtsp(system, d) ? "" : d.ip;
+  const address = ip && (d.port && d.port !== "80" ? `${ip}:${d.port}` : ip);
   const model = [`${d.vendor} ${d.model}`.trim(), channels > 1 && t("add.channelsN", { n: channels })]
     .filter(Boolean)
     .join(" · ");

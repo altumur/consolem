@@ -8,6 +8,7 @@ import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
 import { findUnits, unitsByIds, unitsQuery } from "../core/units/lists";
 import { searchKinds, setPicked, setStatus, useTreeFilter } from "../tree/filter";
+import { useFoundPlaces } from "../tree/useFound";
 import { useTreeView } from "../tree/useTree";
 import { kindIcon } from "../ui/kindIcon";
 import { matches } from "../ui/pages";
@@ -47,7 +48,7 @@ export function useObjectTargets(q: string, open: boolean): { recent: Target[]; 
   const inTree = (hardware ? searchKinds(kinds, slice) : []).filter(
     (k) => group !== "folder" || !NOT_IN_FOLDERS.some((p) => isOf(system, k, p)),
   );
-  const elsewhere = searchKinds(kinds, "all").filter((k) => !inTree.includes(k));
+  const elsewhere = searchKinds(kinds, "any").filter((k) => !inTree.includes(k));
   const found = useQuery({
     queryKey: ["units", "elsewhere", hardware && slice, group, q],
     enabled: open && q.length > 1 && elsewhere.length > 0,
@@ -68,7 +69,11 @@ export function useObjectTargets(q: string, open: boolean): { recent: Target[]; 
     queryFn: () => unitsByIds(ids, limits.idsMax),
   }).data;
 
-  const units = (q ? found && [...found, ...byPath(q, folders ?? [], found)] : recent) ?? [];
+  const inRows = useFoundPlaces(slice);
+  const units =
+    (q
+      ? found && [...found, ...byPath(q, folders ?? [], found)].filter((u) => !hardware || !inRows.includes(u.uid))
+      : recent) ?? [];
   const placeOf = usePlaceOf(units);
   const markOf = (u: Unit) =>
     isOf(system, u.kind, "vms.archive/1")

@@ -167,7 +167,12 @@ function Node({
       >
         {expandable && <Chevron open={open} />}
       </span>
-      {node.kind !== "svcs" && <Check row={row} mark={mark} onPart={onPart} />}
+      {node.kind === "svcs" ? null : hollow ? (
+        // Как в старой: внутри нечего отмечать — место галочки пустое
+        <span className="n-chk n-chk-ph" aria-hidden="true" />
+      ) : (
+        <Check row={row} mark={mark} onPart={onPart} />
+      )}
       {node.kind !== "detkind" && <KindMark row={row} lost={status.lost} ruleOff={ruleOff} />}
       <span className="nm" style={strong ? STRONG : undefined} title={label || onRename ? undefined : rowTip(row, t)}>
         {onRename ? (
