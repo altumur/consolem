@@ -23,11 +23,12 @@ window.appReady = true; // assets/load-guard.js: модули загрузили
 theme.restore();
 const root = document.getElementById("root");
 if (!root) throw new Error("Нет #root в index.html");
-// Сначала настройка места (config.json), затем учебный режим или учебные данные: оба — на встроенном сервере
+// Учебный режим места не читает: показ идёт на встроенном сервере и к серверу места не обращается.
+// Иначе — настройка места (config.json), затем учебные данные, если они включены
 async function start(): Promise<{ problem: PlaceProblem | null; refusal: Refusal | null }> {
+  if (learning) return { problem: null, refusal: await prepareLearning() };
   const problem = await loadPlace();
   if (problem) return { problem, refusal: null };
-  if (learning) return { problem: null, refusal: await prepareLearning() };
   if (embedded() && !(await loadServer())) return { problem: { why: "server", detail: "" }, refusal: null };
   return { problem: null, refusal: null };
 }
