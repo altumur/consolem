@@ -1,4 +1,3 @@
-import { useId } from "react";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { shown } from "../../core/draft/draft";
 import { useDrafts } from "../../core/draft/drafts";
@@ -8,6 +7,7 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { useTypeText } from "../../form/detectors/useTypeText";
 import { useFieldText } from "../../form/useFieldText";
 import { useUnitSchema } from "../../form/useUnitSchema";
+import { BaseName } from "../../form/BaseName";
 import { schemaTabs } from "../../form/SchemaCard";
 import { UnitField } from "../../form/SchemaFields";
 import { asFields, entries, type FieldSchema } from "../../form/schema";
@@ -101,19 +101,4 @@ export function DetectorAll({ unit, schema, tab, onBack }: Props) {
 export function DetectorAllCard({ unit, tab, onBack }: Omit<Props, "schema">) {
   const schema = useUnitSchema(unit);
   return schema ? <DetectorAll unit={unit} schema={schema} tab={tab} onBack={onBack} /> : null;
-}
-
-/** Имя пишут экраны по-разному, поэтому здесь его только показывают. */
-function BaseName({ unit }: { unit: Unit }) {
-  const t = useT();
-  const id = useId();
-  const draft = useDrafts((s) => s.drafts[unit.uid]);
-  const name = shown(unit, draft, ["name"]);
-  return (
-    <div>
-      <label htmlFor={id}>{t("card.name")}</label>
-      <input id={id} type="text" readOnly disabled value={typeof name === "string" ? name : unit.name} />
-      <small className="sub">{t("det.all.nameNote")}</small>
-    </div>
-  );
 }

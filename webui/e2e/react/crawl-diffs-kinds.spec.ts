@@ -139,6 +139,28 @@ test("ACFA: путь над карточкой — «Без папки», ког
   await expect(path).not.toContainText("Без папки");
 });
 
+test("«Все параметры» реле: имя только для просмотра, без команд и состояния, как в старой", async ({
+  page,
+  openApp,
+}) => {
+  await openApp(`#node=${id(30000088)}&tab=gen`);
+  const main = page.locator("main");
+  await page.getByRole("button", { name: "Ещё", exact: true }).click();
+  await page.getByText("Все параметры", { exact: true }).click();
+  await expect(main.getByText("Имя меняют в настройке")).toBeVisible();
+  await expect(main.getByLabel("Имя", { exact: true })).toBeDisabled();
+  await expect(main.getByText("Команды", { exact: true })).toHaveCount(0);
+  await expect(main.getByText(/^Вид:/)).toHaveCount(0);
+});
+
+test("том: новое место — новое имя тома в черновике, как в старой", async ({ page, openApp }) => {
+  await openApp(`#node=${id(60000014)}`);
+  await page.locator("main").getByText("Всё свободное").click();
+  await expect(page.getByText(/Не применено: 1 изменение — Имя/)).toBeVisible();
+  const rows = await planRows(page);
+  await expect(rows.filter({ hasText: "F:\\Axxon\\Склад.afs" })).toHaveCount(1);
+});
+
 test("пульт по ссылке: «Папки» и группа «Службы» со службами серверов, как в старой", async ({ page, openApp }) => {
   await openApp(`#node=${KEYPAD}&tab=gen`);
   const tree = page.getByRole("tree");
