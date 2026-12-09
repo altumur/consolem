@@ -84,7 +84,14 @@ export const posCard: ProfileCard = {
   ],
   Card: PosCard,
   planValues: { overlays: PlanOverlays, words: PlanWords },
-  planWords: { overlayFontHeight: (v) => (typeof v === "number" ? `${Math.round(v * 100)} %` : "—") },
+  planWords: {
+    overlayFontHeight: (v) => (typeof v === "number" ? `${Math.round(v * 100)} %` : "—"),
+    // Начертание словами, строчными, как в старой: «жирный, курсив»; пусто — «обычное»
+    overlayFontStyle: (v, t) =>
+      Array.isArray(v) && v.length
+        ? v.map((s) => t(`pos.v.overlayFontStyle.${String(s)}` as MessageKey).toLowerCase()).join(", ")
+        : t("pos.plan.plain"),
+  },
   planNames: {
     ip: "pos.address",
     overlays: "pos.plan.overlays",

@@ -13,6 +13,17 @@ const RECORDER = "ipsrv";
 /** Глубже и шире не читаем: на большой системе это тысячи запросов */
 const DEPTH = 4;
 const WIDTH = 100;
+/** Вид оповещателя: через него уходят письма правил */
+const NOTIFIER = "email";
+
+/** В правиле есть письмо без своего оповещателя: идёт через первый объект вида email. */
+function mailsWithout(rule: unknown): boolean {
+  if (Array.isArray(rule)) return rule.some(mailsWithout);
+  if (typeof rule !== "object" || rule === null) return false;
+  const step = rule as Record<string, unknown>;
+  if (step["source"] === "ntf" && step["action"] === "email" && !step["notifier"]) return true;
+  return Object.values(step).some(mailsWithout);
+}
 
 /** Что уходит вместе с объектами: их потомки, кроме камер регистратора. Камер регистратора — сколько остаётся. */
 async function goneWith(units: readonly Unit[], isCamera: (kind: string) => boolean, signal: AbortSignal) {
@@ -50,6 +61,10 @@ export function DeleteLines({ units, lost, skipped }: Props) {
     enabled: hasProfile(system.kinds, "vms.detector/1"),
   });
   const { data: rules = [] } = useQuery({ ...rulesQuery, enabled: system.can("listRules") });
+  // Письмо без notifier уходит через первый оповещатель: правило ломается, только когда уходят все (контракт, RuleAction.notifier)
+  const mailing = units.some((u) => u.kind === NOTIFIER);
+  const { data: notifiers = [] } = useQuery({ ...unitsQuery({ kind: NOTIFIER }), enabled: mailing });
+  const lastMail = mailing && notifiers.length > 0 && notifiers.every((n) => units.some((u) => u.uid === n.uid));
   const of = (profile: string) => units.filter((u) => isOf(system, u.kind, profile));
   const cameras = of("vms.camera/1");
   const uids = new Set(units.map((u) => u.uid));
@@ -68,6 +83,7 @@ export function DeleteLines({ units, lost, skipped }: Props) {
   const broken = rules
     .filter((r) => {
       const said = JSON.stringify(r);
+      if (lastMail && mailsWithout(r)) return true;
       return [...uids, ...inside, ...kids].some((uid) => said.includes(uid));
     })
     .map((r) => `«${r.name}»`);

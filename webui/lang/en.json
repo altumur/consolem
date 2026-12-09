@@ -5813,6 +5813,7 @@
   "pos.plan.line": "whole line",
   "pos.plan.noBg": "no background",
   "pos.plan.overlays": "Overlay cameras",
+  "pos.plan.plain": "regular",
   "pos.planArea": "{name} (left {x}, top {y}, {w}×{h} %)",
   "pos.plusCamera": "+ Camera",
   "pos.preset.bl": "Bottom left",

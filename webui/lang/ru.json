@@ -5813,6 +5813,7 @@
   "pos.plan.line": "вся строка",
   "pos.plan.noBg": "без фона",
   "pos.plan.overlays": "Камеры титров",
+  "pos.plan.plain": "обычное",
   "pos.planArea": "{name} (слева {x}, сверху {y}, {w}×{h} %)",
   "pos.plusCamera": "+ Камера",
   "pos.preset.bl": "Слева внизу",

@@ -96,6 +96,7 @@ export function VideoTable({ cameras }: { cameras: readonly Unit[] }) {
         <SearchBox placeholder={t("ips.findChannel")} value={query} onChange={setQuery} />
       </div>
       <Facets list={found} facets={facets} filter={filter} onChange={setFilter} className="" max={6} always />
+      {query.trim() && <p className="sub">{t("disc.shown", { n: rows.length, m: cameras.length })}</p>}
       {picked.length > 0 && (
         <div className="ips-sel">
           <span>
