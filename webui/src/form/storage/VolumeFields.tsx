@@ -73,16 +73,21 @@ function DiskFields({ place, value, disks, onChange }: FieldsProps & { disks: Di
   const picked = disks.find((d) => d.disk === value["disk"]);
   const part = value["mode"] === "part";
   const noPart = picked?.system ? "stor.part.system" : picked?.others ? "stor.part.others" : null;
+  // Почему диск занят — через тире, как в старой: «D: · 12 ТБ — уже том этого хранилища»
   const diskLabel = (d: Disk) =>
     [
-      d.disk,
-      sizeText(d.sizeBytes),
-      d.system && t("stor.disk.system"),
-      !d.taken && d.free !== null && t("stor.disk.free", { free: sizeText(d.free) }),
+      [
+        d.disk,
+        sizeText(d.sizeBytes),
+        d.system && t("stor.disk.system"),
+        !d.taken && d.free !== null && t("stor.disk.free", { free: sizeText(d.free) }),
+      ]
+        .filter(Boolean)
+        .join(" · "),
       d.taken && (d.taken.by === null ? t("stor.disk.mine") : t("stor.disk.part", { name: d.taken.by })),
     ]
       .filter(Boolean)
-      .join(" · ");
+      .join(" — ");
   return (
     <>
       <Choice

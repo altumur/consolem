@@ -118,7 +118,8 @@ function Node({
   const number = draftShort ?? (full ? shortOf(node, full) : "");
   const short = draftShort ?? shortOf(node);
   const ruleOff = isOf(system, node.kind, "vms.camera/1") && isRuleOff(full);
-  const edited = useDrafts((s) => node.id in s.drafts);
+  // Шаги плана карточки (новый том, удаление, команда) — тоже неприменённые правки
+  const edited = useDrafts((s) => node.id in s.drafts || Boolean(s.steps[node.id]?.length));
   const pending = usePending(node.id);
   const busy = useQueue((s) => busyOf(s.job).has(node.id));
   const cut = useCut().includes(node.id);

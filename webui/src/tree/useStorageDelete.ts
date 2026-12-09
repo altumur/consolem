@@ -27,6 +27,7 @@ export function useStorageDelete(unit: Unit | undefined) {
       title: t("delete.folder"),
       text: t("delete.folder.text", { name: folder.name }),
       warn: kept ? t("delete.folder.stay", { n: kept }) : null,
+      done: null,
     };
   }
   if (archive) {
@@ -35,6 +36,7 @@ export function useStorageDelete(unit: Unit | undefined) {
       title: t("delete.archive"),
       text: t("delete.archive.text", { name: archive.name, n }),
       warn: cameras?.length ? t("delete.archive.cameras", { n: cameras.length }) : null,
+      done: t("delete.archive.done"),
     };
   }
   if (!volume) return null;
@@ -44,5 +46,6 @@ export function useStorageDelete(unit: Unit | undefined) {
     title: t("delete.volume"),
     text: t("delete.volume.text", { name, archive: owner?.name ?? "" }),
     warn: null,
+    done: t("delete.volume.done"),
   };
 }
