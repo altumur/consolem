@@ -31,7 +31,7 @@ export function CardFoot({ uid }: { uid: string }) {
     linesOf(d.base, draftRows(d)).map(({ row, own }) => {
       const field = own?.label ?? fieldName(d.base, row.path);
       const { name } = d.base;
-      if (d.base.uid === uid) return field;
+      if (d.base.uid === uid || own?.whole) return field;
       return row.path[0] === "folders" ? t("plan.innerFolders", { name }) : t("plan.inner", { name, field });
     });
   const invalid = usePageInvalid();

@@ -1,7 +1,9 @@
 import { useState, type CSSProperties } from "react";
+import { useStore } from "zustand";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useKept } from "../../core/kept";
+import { endNewSubdetector, newSubdetector } from "../../core/nav/newSubdetector";
 import type { MessageKey } from "../../core/i18n/languages";
 import type { Settings } from "../../form/detectors/family";
 import { isWhole, sizeOf } from "../../form/detectors/size";
@@ -40,7 +42,10 @@ export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Pro
   const t = useT();
   const settings = useSettings(unit, schema, camera);
   const list = useSubs(unit);
-  const [tab, setTab] = useState<PanelTab>(opened ? "sub" : "det");
+  const [chosen, setTab] = useState<PanelTab>(opened ? "sub" : "det");
+  // «Создать поддетектор…» из меню: вкладка «Поддетекторы» с выбором типа
+  const asked = useStore(newSubdetector, (s) => s.uid === unit.uid);
+  const tab = asked ? "sub" : chosen;
   const [sub, setSub] = useState(opened);
   const [share, setShare] = useState(savedShare);
   const [zones, setZones] = useKept("det.zones", true);
@@ -69,6 +74,7 @@ export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Pro
   const current = open ?? list.subs.find((s) => s.id === picked) ?? null;
 
   const show = (next: PanelTab, id: string | null = null) => {
+    if (asked) endNewSubdetector();
     setTab(next);
     setSub(id);
     frame.select(null);

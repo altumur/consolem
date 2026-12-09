@@ -1,4 +1,4 @@
-import type { ProfileCard } from "../../core/kinds/card";
+import type { PlanLine, ProfileCard } from "../../core/kinds/card";
 import { planLines } from "./planLines";
 import { planWords } from "./planWords";
 import { lazyPart } from "../../ui/lazyPart";
@@ -31,9 +31,29 @@ export const detectorCard: ProfileCard = {
   },
   Card: lazyPart(async () => (await import("./DetectorCard")).DetectorCard),
 };
+
+type Lines = NonNullable<ProfileCard["planLines"]>;
+
+/** Как в старой: правки поддетектора — одной строкой «Поддетектор «имя»»: вкл/выкл или «другие настройки». */
+const subdetectorLines: Lines = (unit, rows, t) => {
+  const [first] = rows;
+  if (!first) return new Map();
+  const named = rows.find((r) => r.path[0] === "name")?.to;
+  const on = rows.find((r) => r.path[0] === "properties" && r.path[1] === "enabled");
+  const line = {
+    label: t("det.sub.plan", { name: typeof named === "string" ? named : unit.name }),
+    from: t(unit.properties["enabled"] === false ? "plan.off" : "plan.on"),
+    to: on ? t(on.to === false ? "plan.off" : "plan.on") : t("det.sub.planOther"),
+    whole: true as const,
+  };
+  const lines = new Map<string, PlanLine[]>(rows.map((r) => [r.path[1] ?? "", []]));
+  return lines.set(first.path[1] ?? "", [line]);
+};
+
 /** Поддетектор открывает окно своего детектора. */
 export const subdetectorCard: ProfileCard = {
   for: "vms.subdetector/1",
   tabs,
+  planLines: subdetectorLines,
   Card: lazyPart(async () => (await import("./DetectorCard")).SubdetectorCard),
 };

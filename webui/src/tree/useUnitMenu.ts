@@ -44,6 +44,7 @@ import { canAddServers, openAddServers } from "./servers/openAddServers";
 import { rowsInside } from "./marks";
 import { archiveKinds, openNewArchive } from "../form/storage/newArchive/openNewArchive";
 import { openTask, renameInTree, tasks } from "./unitTasks";
+import { askNewSubdetector } from "../core/nav/newSubdetector";
 import { useNewFolder } from "./useNewFolder";
 import { useOpened } from "./useOpened";
 import { useStar } from "./useStar";
@@ -215,7 +216,7 @@ export function useUnitMenu() {
                 menuItem(
                   "subdetector",
                   t("tree.menu.subdetector"),
-                  () => read((parent) => openTask({ do: "add", parent, kinds: null })),
+                  () => read((parent) => askNewSubdetector(parent.uid)),
                   plus,
                 ),
               ]
