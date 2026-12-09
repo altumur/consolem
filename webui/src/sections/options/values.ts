@@ -22,9 +22,8 @@ export function declared(setting: Setting, domain: FieldSchema, policy: AccessPo
     setting.item === undefined || !Array.isArray(schema.default)
       ? schema.default
       : schema.default.includes(setting.item);
-  // Ноль у числа с «без предела» — не предел, а его отсутствие
-  const off = setting.control.type === "number" && setting.control.off;
-  const min = off && schema.minimum === 0 ? 1 : schema.minimum;
+  // Ноль у числа с «без предела» — его отсутствие; предел «от 0», как в схеме и в старой консоли
+  const min = schema.minimum;
   return {
     ...setting,
     ...(min !== undefined && { min }),

@@ -1,13 +1,11 @@
-import { chooseDomain, useDomainChoice, useDomains } from "../../core/domain/domain";
+import { askDomain, chooseDomain, useDomains } from "../../core/domain/domain";
 import { useT } from "../../core/i18n/I18n";
 import { Icon } from "../../ui/Icon";
-import { Menu } from "../../ui/Menu";
 import { isOffline, useShownDomains } from "./useSettings";
 
 /** Где действуют значения страницы. */
 export function Where({ place = false }: { place?: boolean }) {
   const t = useT();
-  const choice = useDomainChoice();
   const all = useDomains().data ?? [];
   const shown = useShownDomains();
   if (place)
@@ -38,31 +36,17 @@ export function Where({ place = false }: { place?: boolean }) {
         </button>
       ) : (
         all.length > 1 && (
-          <Menu
-            button={
-              <button type="button" className="lk lk-act">
-                {t(one ? "opt.otherDomain" : "opt.pickDomain")}
-              </button>
-            }
-            items={[
-              {
-                id: "all",
-                label: t("rail.allDomains"),
-                checked: choice === null,
-                onPick: () => {
-                  chooseDomain(null);
-                },
-              },
-              ...all.map(({ uid, name }) => ({
-                id: uid,
-                label: name,
-                checked: uid === choice,
-                onPick: () => {
-                  chooseDomain(uid);
-                },
-              })),
-            ]}
-          />
+          // Открывает список доменов в рельсе, со счётчиками, как в старой
+          <button
+            type="button"
+            className="lk lk-act"
+            onClick={(e) => {
+              e.stopPropagation();
+              askDomain();
+            }}
+          >
+            {t(one ? "opt.otherDomain" : "opt.pickDomain")}
+          </button>
         )
       )}
     </div>

@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { useStore } from "zustand";
+import { createStore } from "zustand/vanilla";
 import { listUnits } from "../api/gen/contract";
 import { hasProfile } from "../kinds/system";
 import { useSystem } from "../kinds/SystemProvider";
@@ -10,6 +12,13 @@ export const useDomainChoice = () => useNav((s) => s.domain);
 export function chooseDomain(id: string | null) {
   nav.getState().chooseDomain(id);
 }
+
+const picker = createStore<{ open: boolean }>(() => ({ open: false }));
+/** Открыть или закрыть список доменов в рельсе: «Выбрать домен» на странице опций открывает его, как в старой. */
+export function askDomain(open = true) {
+  picker.setState({ open });
+}
+export const useDomainAsked = () => useStore(picker, (s) => s.open);
 
 /** Домены системы по имени. */
 export function useDomains() {

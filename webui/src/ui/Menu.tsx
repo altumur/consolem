@@ -42,11 +42,23 @@ interface Props {
   /** Функция — пункты собирают, когда меню открывают */
   items: MenuEntry[] | (() => MenuEntry[]);
 }
+interface Opened {
+  /** Открыто ли меню, если его открывают и не своей кнопкой */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}
 /** Меню кнопки. Стрелки, Home/End, первая буква и Esc — сами. */
-export function Menu({ button, ...rest }: Props) {
+export function Menu({ button, open, onOpenChange, ...rest }: Props & Opened) {
   const trigger = useRef<HTMLButtonElement>(null);
   return (
-    <Base.Root>
+    <Base.Root
+      {...(open !== undefined && { open })}
+      {...(onOpenChange && {
+        onOpenChange: (next: boolean) => {
+          onOpenChange(next);
+        },
+      })}
+    >
       <Base.Trigger ref={trigger} render={button} />
       <MenuPopup {...rest} anchor={trigger} />
     </Base.Root>
