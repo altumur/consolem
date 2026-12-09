@@ -37,9 +37,16 @@ export const useDrafts = <T>(pick: (s: Drafts) => T): T => useStore(drafts, pick
 const without = <T>(all: Readonly<Record<string, T>>, uid: string) =>
   Object.fromEntries(Object.entries(all).filter(([id]) => id !== uid));
 
-export function editUnit(unit: Unit, path: Path, value: unknown) {
+/** Правка поля. follows — правка вслед за другим объектом: её строка в плане его карточки. */
+export function editUnit(unit: Unit, path: Path, value: unknown, follows?: string) {
   drafts.setState((s) => {
-    const draft = edit(s.drafts[unit.uid], unit, path, value);
+    const was = s.drafts[unit.uid];
+    const draft = edit(
+      was ?? (follows === undefined ? undefined : { base: unit, edits: [], follows }),
+      unit,
+      path,
+      value,
+    );
     const left = (s.errors[unit.uid] ?? []).filter((e) => !covers(e, path));
     return {
       drafts: draft ? { ...s.drafts, [unit.uid]: draft } : without(s.drafts, unit.uid),
@@ -81,7 +88,7 @@ export function keepMine(uid: string, path: Path, server: unknown) {
     return was ? { drafts: { ...s.drafts, [uid]: { ...was, base: withValue(was.base, path, server) } } } : s;
   });
 }
-/** Правки карточки: её объекта и того, что внутри него; у хранилища и сервера — и их камер. */
+/** Правки карточки: её объекта и того, что внутри него; у хранилища и сервера — и их камер; правки вслед за ней. */
 export function cardUids(all: Drafts["drafts"], uid: string): string[] {
   const own = new Set(uid in all ? [uid] : []);
   const add = (of: string) => {
@@ -93,6 +100,7 @@ export function cardUids(all: Drafts["drafts"], uid: string): string[] {
     }
   };
   add(uid);
+  for (const { base, follows } of Object.values(all)) if (follows === uid) own.add(base.uid);
   return [...own];
 }
 export function addSteps(owner: string, steps: readonly DraftStep[]) {

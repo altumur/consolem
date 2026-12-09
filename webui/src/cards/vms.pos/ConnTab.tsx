@@ -32,9 +32,10 @@ export function ConnTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
   const byProtocol = { rs232: ["comPort", "baudRate", "parity"], udp: ["udpMaxPacket"] }[String(protocol)] ?? [];
   const { mac } = unit.properties;
   const [serverId, parserFile] = [value("serverId"), value("parserFile")];
-  // Драйвер — из перечня; свой, которого в нём нет, остаётся
+  // Драйвер — из перечня, в его порядке, как в старой; свой, которого в нём нет, остаётся первым
   const vendor = schema.properties?.["vendor"];
-  const drivers = [...new Set([typeof driver === "string" ? driver : DRIVER, ...(vendor?.examples ?? []).map(String)])];
+  const drivers = [...new Set([...(vendor?.examples ?? []).map(String), DRIVER])];
+  if (typeof driver === "string" && !drivers.includes(driver)) drivers.unshift(driver);
   const driverField: FieldSchema = {
     ...vendor,
     enum: drivers,

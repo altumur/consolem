@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import type { Text, Unit, UnitKind } from "../api/gen/contract.schemas";
+import type { ProblemError, Text, Unit, UnitKind } from "../api/gen/contract.schemas";
 import type { QueryClient } from "@tanstack/react-query";
 import type { Draft, Path, PlanRow } from "../draft/draft";
 import type { DraftStep } from "../draft/drafts";
@@ -62,6 +62,16 @@ export interface ProfileCard {
   planDropped?: MessageKey;
   /** Все «да» и «нет» в плане — «вкл» и «выкл» */
   planOnOff?: true;
+  /** Карточка — форма по схеме с дополнениями: в плане «да» и «нет», как у формы */
+  planYesNo?: true;
+  /** Значение свойства, которого нет в объекте (по описанию профиля): его показывают «Было» и поле */
+  planAbsent?: Readonly<Record<string, unknown>>;
+  /** Отказ проверки словами карточки: поле и причина. null — общими словами */
+  planError?: (
+    unit: Unit,
+    error: ProblemError,
+    words: { t: ReturnType<typeof useT>; text: ReturnType<typeof useText>; system: System },
+  ) => { field: string; why: string } | null;
   /** То же, когда хватает текста */
   planWords?: Readonly<Record<string, (value: unknown, t: ReturnType<typeof useT>) => string>>;
   /** Свойство → его строки плана: несколько, одна или ни одной. Свойства нет в ответе — обычная строка */

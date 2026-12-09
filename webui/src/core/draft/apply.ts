@@ -68,7 +68,14 @@ export async function makePlan(client: QueryClient, all: Draft[], steps: DraftSt
       }
     }),
   );
-  return { units: parentsFirst(units), gone, steps };
+  // Правки вслед за объектом (канал за входом) — сразу после него, как в старой
+  const leader = new Map(all.flatMap((d) => (d.follows === undefined ? [] : [[d.base.uid, d.follows] as const])));
+  const sorted = parentsFirst(units).filter((u) => !leader.has(u.unit.uid));
+  for (const u of units.filter((x) => leader.has(x.unit.uid))) {
+    const at = sorted.findIndex((x) => x.unit.uid === leader.get(u.unit.uid));
+    sorted.splice(at < 0 ? sorted.length : at + 1, 0, u);
+  }
+  return { units: sorted, gone, steps };
 }
 
 /** По имени, но объект — после своего родителя: правка камеры открывает поля её потоков, а сервер идёт по порядку. */

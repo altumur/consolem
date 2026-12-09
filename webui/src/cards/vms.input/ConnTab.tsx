@@ -7,7 +7,6 @@ import { useSystem } from "../../core/kinds/SystemProvider";
 import { unitQuery } from "../../core/units/queries";
 import { EnabledLine } from "../../form/EnabledLine";
 import { asFields, type FieldSchema } from "../../form/schema";
-import { RangeNote } from "../../form/RangeNote";
 import { UnitCard } from "../../form/UnitCard";
 import { DeleteDialog } from "../../tree/DeleteDialog";
 
@@ -44,8 +43,8 @@ export function ConnTab({ unit, schema }: { unit: Unit; schema: FieldSchema }) {
       hints={{
         model: <p className="sub">{t("kbd.model")}</p>,
         port: <p className="sub">{t("kbd.port")}</p>,
-        [JOY]: <RangeNote unit={unit} schema={schema} name={JOY} />,
       }}
+      ranged={[JOY]}
       grid="g g-form"
     >
       {canDelete(system, unit.kind) && (

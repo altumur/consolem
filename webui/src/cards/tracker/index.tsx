@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Unit } from "../../core/api/gen/contract.schemas";
-import { shown } from "../../core/draft/draft";
+import { shown, valueAt } from "../../core/draft/draft";
 import { editUnit, useDrafts } from "../../core/draft/drafts";
 import { useT } from "../../core/i18n/I18n";
 import type { ProfileCard } from "../../core/kinds/card";
@@ -54,7 +54,11 @@ function Sources({ unit }: { unit: Unit }) {
   const cameraOf = (d: Unit | undefined) => cameras.find((c) => c.uid === d?.parentId);
   const set = (next: string[]) => editUnit(unit, PATH, next);
   const editable = can("patchUnit") && (unit.writable?.includes(SOURCES) ?? true);
-  const choices = tracking.flatMap((d) => {
+  // Убранный источник встаёт в конец списка, выбор остаётся прежним, как в старой
+  const before = valueAt(unit, PATH);
+  const removed = new Set(Array.isArray(before) ? before.map(String).filter((x) => !uids.includes(x)) : []);
+  const offer = [...tracking.filter((d) => !removed.has(d.uid)), ...tracking.filter((d) => removed.has(d.uid))];
+  const choices = offer.flatMap((d) => {
     const camera = cameraOf(d);
     const server = d.properties["serverId"] ?? camera?.properties["serverId"];
     return camera && server === unit.parentId && !uids.includes(d.uid)
@@ -133,4 +137,5 @@ export const trackerCard: ProfileCard = {
   for: "kind:tracker.global",
   tabs: () => [{ id: "gen", label: "card.main" }],
   Card: TrackerCard,
+  planYesNo: true,
 };

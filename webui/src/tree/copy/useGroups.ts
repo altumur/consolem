@@ -5,6 +5,7 @@ import { hasAbility, inFolders } from "../../core/kinds/abilities";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNames } from "../../form/RefField";
 import { SERVICES } from "../handKinds";
+import { useAllFolders } from "../useAllFolders";
 import { asFields } from "../../form/schema";
 import { useValueText } from "../../form/useValueText";
 
@@ -39,6 +40,9 @@ export function useGroups({ kind, properties, folders = [] }: Unit, root: boolea
   const valueText = useValueText();
   const schema = asFields(system.kinds.get(kind)?.schema).properties ?? {};
   const names = useNames(folders);
+  // Папка — полным путём, как в старой: «Офис на Тверской / Главное здание / Входная группа»
+  const { all: paths } = useAllFolders();
+  const folderName = (uid: string) => paths?.find((f) => f.uid === uid)?.name ?? names.get(uid) ?? uid;
   // Слова старой консоли: пустой SMTP-сервер и SSL
   const word = (f: string, value: unknown) =>
     f === "smtp" && value === ""
@@ -80,7 +84,7 @@ export function useGroups({ kind, properties, folders = [] }: Unit, root: boolea
           {
             id: "folders",
             label: t("copy.group.folders"),
-            value: folders.map((f) => names.get(f) ?? f).join(", ") || t("copy.noFolders"),
+            value: folders.map(folderName).join(", ") || t("copy.noFolders"),
             empty: !folders.length,
             values: {},
             folders,

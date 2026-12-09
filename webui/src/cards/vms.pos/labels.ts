@@ -1,5 +1,5 @@
-import type { Text } from "../../core/api/gen/contract.schemas";
-import type { FieldSchema } from "../../form/schema";
+import type { JsonSchema, Text } from "../../core/api/gen/contract.schemas";
+import { asFields, type FieldSchema } from "../../form/schema";
 
 const ENUMS: Readonly<Record<string, readonly string[]>> = {
   protocol: ["tcp", "udp", "rs232"],
@@ -16,6 +16,19 @@ export function fieldText(name: string): { label: Text; values: Record<string, T
   return {
     label: own(`pos.f.${name}`, name),
     values: Object.fromEntries((ENUMS[name] ?? []).map((v) => [v, own(`pos.v.${name}.${v}`, v)])),
+  };
+}
+
+/** Слова плана: только то, чего нет в схеме вида. Подпись схемы главнее, как на экране */
+export function planText(
+  name: string,
+  schema: JsonSchema | undefined,
+): { label?: Text; values?: Record<string, Text> } {
+  const p = asFields(schema).properties?.[name];
+  const { label, values } = fieldText(name);
+  return {
+    ...(!p?.["x-label"] && { label }),
+    ...(!p?.["x-enum-labels"] && Object.keys(values).length > 0 && { values }),
   };
 }
 

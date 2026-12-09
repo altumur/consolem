@@ -61,7 +61,10 @@ export function ElementCard({ unit }: { unit: Unit }) {
         <Operations unit={unit} />
       </UnitCard>
       <ChildList title={t("kids.tab")} list={kids} empty={t("kids.none")} />
-      {kinds.get(unit.kind)?.events?.some((e) => e.id === "io.input") && <RulesCard unit={unit} />}
+      {/* Правила — у входа и у реле: его включает действие правила, как в старой */}
+      {(unit.kind === "relay" || kinds.get(unit.kind)?.events?.some((e) => e.id === "io.input")) && (
+        <RulesCard unit={unit} />
+      )}
     </>
   );
 }
