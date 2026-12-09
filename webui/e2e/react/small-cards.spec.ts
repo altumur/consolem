@@ -256,3 +256,20 @@ test("новое правило из карточки: незаконченно�
   await page.getByRole("button", { name: "Не создавать" }).click();
   await expect(dock).toHaveCount(0);
 });
+
+test("датчик: время сброса вне пределов — ошибка вместо подсказки", async ({ page, openApp }) => {
+  await openApp(`#node=${id(30000015)}`);
+  const field = page.getByRole("main").getByLabel(/Время сброса тревоги/);
+  await field.fill("999999");
+  await expect(page.getByRole("main").getByText("Ввести число от 0 до 100.")).toBeVisible();
+  await expect(page.getByRole("main").getByText(/^Через это время после тревоги/)).toHaveCount(0);
+  await field.fill("30");
+  await expect(page.getByRole("main").getByText(/^Через это время после тревоги/)).toBeVisible();
+});
+
+test("смена языка — уведомление на новом языке", async ({ page, openApp }) => {
+  await openApp();
+  await page.locator("#ubtn").click();
+  await page.getByLabel("Язык").selectOption("en");
+  await expect(page.getByText("Language: English")).toBeVisible();
+});
