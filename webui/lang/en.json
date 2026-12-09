@@ -8504,6 +8504,7 @@
   "tree.folders": "Folders",
   "tree.found.all": "Found: {n}",
   "tree.found.at": "Result {i} of {n}",
+  "tree.found.atMore": "Result {i} of {n}, searching further",
   "tree.found.busy": "Searching…",
   "tree.found.go": "Continue the search",
   "tree.found.load": "Loading…",

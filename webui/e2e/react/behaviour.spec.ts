@@ -134,8 +134,11 @@ test("поиск на большой системе: пока ищется но�
   const hint = page.locator("#filtHint");
   await field.fill("камера");
   await expect(hint).toContainText(/уже \d{3}/);
+  // Щелчок по найденному счёт не меняет, как в старой; шаг по результатам — F3
   await page.locator("#tree .n-2l").first().click();
-  await expect(hint).toContainText("Результат");
+  await expect(hint).toContainText(/уже \d{3}/);
+  await page.keyboard.press("F3");
+  await expect(hint).toContainText(/Результат 1 из \d{3}, ищем дальше/);
   let free: () => void = () => undefined;
   const gate = new Promise<void>((ok) => (free = ok));
   await page.route("**/units?*", async (route) => {

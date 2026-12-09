@@ -70,7 +70,7 @@ test("система без признаков шага move: флагов не�
   });
   const sent: object[] = [];
   page.on("request", (r) => {
-    if (r.method() === "POST" && r.url().endsWith("/operations"))
+    if (r.method() === "POST" && new URL(r.url()).pathname.endsWith("/operations"))
       sent.push(...(r.postDataJSON() as { items: object[] }).items);
   });
   await openApp(`#node=${DOMAIN}`);
