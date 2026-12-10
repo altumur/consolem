@@ -12344,6 +12344,24 @@
       "text": "Запись: нет записи в архив",
       "lang": "ru"
      },
+     "params": {
+      "type": "object",
+      "properties": {
+       "archiveId": {
+        "type": "string",
+        "x-ref": {
+         "implements": [
+          "vms.archive/1"
+         ]
+        },
+        "x-label": {
+         "key": "field.event.rec.archiveId",
+         "text": "Архив",
+         "lang": "ru"
+        }
+       }
+      }
+     },
      "right": {
       "level": "FULL"
      }
@@ -12354,6 +12372,24 @@
       "key": "event.rec.back",
       "text": "Запись: запись в архив восстановлена",
       "lang": "ru"
+     },
+     "params": {
+      "type": "object",
+      "properties": {
+       "archiveId": {
+        "type": "string",
+        "x-ref": {
+         "implements": [
+          "vms.archive/1"
+         ]
+        },
+        "x-label": {
+         "key": "field.event.rec.archiveId",
+         "text": "Архив",
+         "lang": "ru"
+        }
+       }
+      }
      },
      "right": {
       "level": "FULL"
@@ -26846,7 +26882,8 @@
    "areas": [
     "folder",
     "server",
-    "domain"
+    "domain",
+    "archive"
    ],
    "fromEvent": true,
    "areaRight": {
