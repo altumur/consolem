@@ -2392,7 +2392,7 @@ function rulesUI(){
   const fires=ruleFires[r.id]||[];
   const whenBody=`${r.when.map((t,i)=>triggerRowHtml(t,i,i===0?"Если":r.whenAny?"или":"и")).join("")}
     <div class="rl-foot">
-      <div class="rl-f rl-addev">${trigSelHtml(null,["addTriggerKind",onEv.value],"Добавить событие","Добавить событие…")}</div>
+      <div class="rl-f rl-addev">${trigSelHtml(null,["addTriggerKind",onEv.value],"Добавить событие","Добавить событие…")}${evpBtnHtml(r)}</div>
       ${r.when.length>1&&(ruleFeat("whenAny")||r.whenAny)?`${ruleLogicChips(r.whenAny?"any":"all","setWhenLogic","Правило запускается, если пришло любое событие","Правило запускается, если пришли все события")}`:""}
       ${r.when.length>1&&!r.whenAny?`<span class="rl-win">${i18n("в пределах")}
         <input type="number" min="1" max="3600" value="${r.within||30}" ${onEv("change",["setRuleField","within",onEv.value])}> ${i18n("с")}</span>`:""}
@@ -3614,6 +3614,7 @@ import {dcCustom,dcMin,renderDetCreate,wzBarHtml,wzClose,wzDrop,wzFootHtml,wzPai
 import {holdLocal} from "./video.js";
 import {rulePresetOpts} from "./camera-frame.js";
 import {EVENT_RU,lagText,lanTabOpen,listToggled,unitOpLabel,unitOption} from "./server-props.js";
+import {evpBtnHtml} from "./rule-ev-pick.js";
 import {ruleChainHtml,ruleFromDevice,ruleGoApp,ruleHist,ruleHistCard,ruleIdleNote,ruleLiveMsgSet,ruleLiveTake,
   ruleMenuHtml,ruleModesHtml,ruleModesUI,ruleOverviewUI,rulePassportBody,rulePendingIds,rulePresetFor,ruleRtVars,
   ruleRunAsName,ruleSchedBody,ruleSel,ruleServerName,ruleSrvStatusHtml,ruleStatusBand,ruleSumHtml,ruleTabsHtml,
