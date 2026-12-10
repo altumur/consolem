@@ -4,7 +4,8 @@ import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useQuery } from "@tanstack/react-query";
 import { referenceQuery } from "../../core/kinds/queries";
-import { actionOptions, eventOf, eventOptions, kindsWith, newTrigger } from "./catalog";
+import { actionOptions, eventOf, eventOptions, kindsWith, newTrigger, recordWhile } from "./catalog";
+import { paramsFit } from "../../form/rules/fit";
 import { FROM_EVENT, NO_TARGET, allSteps, isControl, isUnitStep, type UnitStep } from "./model";
 import { useLists } from "./queries";
 
@@ -58,6 +59,8 @@ type Make = (tools: {
   on: (event: string, match?: Record<string, unknown>) => RuleTrigger;
   mail: (key: Mail, shot?: boolean) => RuleStep;
   night: RuleContent["conditions"];
+  /** Запись пока идёт событие и afterSec после — или на минуты, если система записи «по событию» не объявила */
+  rec: (afterSec: number) => Record<string, unknown>;
 }) => Partial<RuleContent>;
 const act = (action: string, params: Record<string, unknown> = {}, fromEvent = false): UnitStep => ({
   type: "unitAction",
@@ -69,7 +72,7 @@ const pulse = (pulseMs: number) => act("output", { state: true, pulseMs });
 
 // Устройства пустые: их выбирают в карточке, где видно, что подходит
 const MAKE: Record<Id, Make> = {
-  mrec: ({ on }) => ({ triggers: [on("motion")], steps: [act("record", { duration: "event", afterSec: 10 }, true)] }),
+  mrec: ({ on, rec }) => ({ triggers: [on("motion")], steps: [act("record", rec(10), true)] }),
   door: ({ on, night }) => ({
     triggers: [on("io.input", { value: "active" })],
     conditions: night,
@@ -194,7 +197,7 @@ export function startWith(
     return {
       steps: [
         {
-          ...act("record", start === "event" ? { duration: "event", afterSec: 10 } : { duration: "min", minutes: 10 }),
+          ...act("record", start === "event" ? recordWhile(kinds, 10) : { duration: "min", minutes: 10 }),
           target,
         },
       ],
@@ -235,7 +238,7 @@ export function useTemplates(): Template[] {
     const dark = schedules.find((s) => !s.builtin && !s.owner && s.name === t("rules.tpl.nightSchedule"));
     const night = [{ kind: "time", scheduleId: dark?.id ?? "" }];
     return IDS.map((id): Template => {
-      const content = MAKE[id]({ on, mail, night });
+      const content = MAKE[id]({ on, mail, night, rec: (afterSec) => recordWhile(kinds, afterSec) });
       const start = content.start ?? (content.runAt ? "schedule" : "event");
       return {
         id,
@@ -256,10 +259,7 @@ function declared(c: Partial<RuleContent>, kinds: ReadonlyMap<string, UnitKind>,
     (!x.target?.fromEvent || ref.ruleTargets.fromEvent);
   const hasStep = (s: RuleStep): boolean => {
     if (isUnitStep(s))
-      return (
-        list.some((k) => k.actions?.some((a) => a.id === s.action && a.ruleAction)) &&
-        (!s.target?.fromEvent || ref.ruleTargets.fromEvent)
-      );
+      return paramsFit(kinds, s.action, s.params) && (!s.target?.fromEvent || ref.ruleTargets.fromEvent);
     if (!isControl(s)) return ref.ruleActions.some((a) => a.source === s.source && a.action === s.action);
     if (!ref.ruleControls.some((x) => x.control === s.control)) return false;
     if (s.control === "waitEvent") return hasEvent(s.event);

@@ -5,6 +5,7 @@ import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { unitsQuery } from "../../../core/units/lists";
 import { Confirm } from "../../../ui/Confirm";
+import { paramsFit } from "../../rules/fit";
 import { takesRecords } from "../../storage/archive";
 import { editWizard, type RuleChoice, type WizardDraft } from "./draft";
 import { plannedRules, useRuleParts } from "./ruleParts";
@@ -147,7 +148,9 @@ function RecordFields({ rule, plan: { events, toArchive } }: { rule: RuleChoice;
             {t("det.wz.minutes", { n })}
           </option>
         ))}
-        {events.every((e) => e.ends) && <option value="">{t("det.wz.whileEvent")}</option>}
+        {events.every((e) => e.ends) && paramsFit(system.kinds, "record", { duration: "event" }) && (
+          <option value="">{t("det.wz.whileEvent")}</option>
+        )}
       </select>
       {toArchive && (
         <select
