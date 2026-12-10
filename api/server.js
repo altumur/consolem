@@ -1698,6 +1698,14 @@
       if (!u) return [];
       return [...new Set([...u.roleIds.filter((r) => live(u.roleUntil[r])), ...a.groups.filter((g) => g.memberIds.includes(me) && live(g.rolesUntil)).flatMap((g) => g.roleIds)])];
     }
+    // Ручной запуск и повтор (с 0.79.0): право macro FULL на правило у одной из живых ролей человека — исключение
+    // macro:<id правила>, иначе умолчание роли (kindAccess.macro); «Администратор» может всё. Запуск по событию и расписанию
+    // права человека не проверяет: человека в нём нет
+    function ruleRunProblem(r) {
+      const lvl = (role) => (role.objectAccess[`macro:${r.id}`] || {}).macro || (role.kindAccess || {}).macro;
+      const ok = myRoleIds().some((id) => { const role = db.access.roles.find((x) => x.id === id); return !!role && (role.global.unr || lvl(role) === "FULL"); });
+      return ok ? null : problem(403, "PERMISSION_DENIED", "Нет права запускать это правило", { params: { right: { class: "macro", level: "FULL" } } });
+    }
     // Автор отвечает за всё, что правило называет: иначе правило стало бы способом командовать чужой камерой
     function ruleRightProblem(c) {
       const bad = engine.forbidden(c, myRoleIds(), db.reference);
@@ -5869,6 +5877,8 @@
         (p) => {
           const r = byId("rules", p.id);
           if (!r) return notFound("Правило");
+          const denied = ruleRunProblem(r);
+          if (denied) return denied;
           const out = engine.undeclared(r, db.reference);
           const why = !r.enabled ? { code: "off" } : out ? out.issue : engine.issue(r);
           if (why) return problem(409, "NOT_RUNNABLE", "Правило сейчас не запустить", { params: { reason: why } });
@@ -5902,6 +5912,8 @@
           const r = byId("rules", p.id);
           const f = db.ruleFires.find((x) => x.id === p.fireId && x.ruleId === p.id);
           if (!r || !f) return notFound(r ? "Запуск" : "Правило");
+          const denied = ruleRunProblem(r);
+          if (denied) return denied;
           const why = !r.enabled ? { code: "off" } : r.logOnly ? { code: "logOnly" } : engine.issue(r);
           if (why) return problem(409, "NOT_RUNNABLE", "Правило сейчас не запустить", { params: { reason: why } });
           if (!f.steps.some(engine.retryable)) return problem(409, "NOT_RUNNABLE", "В запуске нет невыполненных шагов", { params: { reason: { code: "nothing" } } });

@@ -434,7 +434,8 @@
   }, { needs: ["kind:camera", "patchUnit"] });
 
   test("Права: автор отвечает за всё, что называет правило; нет права — 403, ничего не записано", async () => {
-    const env = await makeEnv({ actAs: guard.login });
+    // Право на правила у роли есть (система вправе требовать macro FULL и для записи, 0.79.0): отказ — только по целям
+    const env = await makeEnv({ actAs: guard.login, fixturePatch: { access: { roles: runnable(FX.access.roles) } } });
     const before = (await env.list("/rules")).length;
     const bad = await env.call("POST", "/rules", blank());
     assert.status(bad, 403, "PERMISSION_DENIED");
@@ -452,7 +453,7 @@
     const own = roleOf((x) => x.id === guardRole);
     const id = Object.keys(own.objectAccess).find((k) => (own.objectAccess[k].cam === "FULL") && FX.devices.some((d) => d.id === k && d.type === "camera"));
     if (!id) return;
-    const env = await makeEnv({ actAs: guard.login });
+    const env = await makeEnv({ actAs: guard.login, fixturePatch: { access: { roles: runnable(FX.access.roles) } } });
     const res = await env.call("POST", "/rules", blank({ enabled: false, steps: [at_(step, dev(id))] }));
     assert.status(res, 201, null, "камера, где у роли FULL");
   }, { needs: ["kind:camera"] });
@@ -483,11 +484,30 @@
   const levels = (a, b) => [{ roleId: a, via: "client", waitMin: 5 }, { roleId: b, via: "client", waitMin: 10 }];
   const escalate = (over) => Object.assign({ control: "escalate", levels: levels(guardRole, other.roleIds[0]), stop: "ack" }, over || {});
   // Правило набора с нужными шагами: заводить его через API нельзя — автор и оператор разные люди
-  const patched = (over) => ({ rules: FX.rules.map((r) => (r.id === base.id ? Object.assign({}, r, { start: "manual", runMode: "manual", triggers: [], conditions: [], windowSec: 0, repeat: "skip", logOnly: false, logOnlySince: null, mute: null }, over) : r)) });
+  // Ручной запуск (с 0.79.0) требует права macro FULL на правило: роли «Охрана» (по набору FORBID) тесты хода дают его
+  // умолчанием роли, чтобы охранник и запускал, и отвечал. Точечных строк (folderAccess, objectAccess) это не добавляет
+  const runnable = (roles) => roles.map((r) => (r.id === guardRole ? Object.assign({}, r, { kindAccess: Object.assign({}, r.kindAccess, { macro: "FULL" }) }) : r));
+  const patched = (over) => ({ rules: FX.rules.map((r) => (r.id === base.id ? Object.assign({}, r, { start: "manual", runMode: "manual", triggers: [], conditions: [], windowSec: 0, repeat: "skip", logOnly: false, logOnlySince: null, mute: null }, over) : r)), access: { roles: runnable(FX.access.roles) } });
   const envWith = (over, who) => makeEnv({ fixturePatch: patched(over), actAs: (who || guard).login });
   const run = (env, id) => env.ok("POST", `/rules/${id || base.id}/run`, { idempotencyKey: ApiTest.key() });
   const fireOf = async (env, id) => (await env.list(`/rules/${base.id}/fires`)).find((f) => f.id === id);
   const PROMPTS = ["listRulePrompts", "answerRulePrompt"];
+
+  test("Права (0.79.0): ручной запуск — право macro FULL на правило: умолчание роли или исключение macro:<id>; нет — 403 PERMISSION_DENIED, params.right", async () => {
+    const steps = { steps: [rec(cam.id)] }, rules = patched(steps).rules;
+    const role = (over) => FX.access.roles.map((r) => (r.id === guardRole ? Object.assign({}, r, over(r)) : r));
+    const as = (roles) => makeEnv({ fixturePatch: { rules, access: { roles } }, actAs: guard.login });
+    const runOf = (env) => env.call("POST", `/rules/${base.id}/run`, { idempotencyKey: ApiTest.key() });
+    const forbid = role((r) => ({ kindAccess: Object.assign({}, r.kindAccess, { macro: "FORBID" }), objectAccess: {} }));
+    const no = await runOf(await as(forbid));
+    assert.status(no, 403, "PERMISSION_DENIED", "умолчание роли FORBID");
+    assert.eq(no.body.params.right, { class: "macro", level: "FULL" }, "нужное право");
+    const one = role((r) => ({ kindAccess: Object.assign({}, r.kindAccess, { macro: "FORBID" }), objectAccess: { [`macro:${base.id}`]: { macro: "FULL" } } }));
+    assert.status(await runOf(await as(one)), 201, null, "исключение FULL на это правило");
+    const all = role((r) => ({ kindAccess: Object.assign({}, r.kindAccess, { macro: "FULL" }), objectAccess: { [`macro:${base.id}`]: { macro: "FORBID" } } }));
+    assert.status(await runOf(await as(all)), 403, "PERMISSION_DENIED", "исключение FORBID сильнее умолчания");
+    assert.status(await runOf(await makeEnv({ fixturePatch: { rules, access: { roles: forbid } }, actAs: "root" })), 201, null, "администратор — всегда");
+  }, { needs: ["kind:camera", "runRule"] });
 
   test("Вопрос: запуск встаёт на шаге, вопрос виден со всеми полями, в потоке — prompt.opened", async () => {
     const env = await envWith({ steps: [ask()] });
@@ -619,7 +639,7 @@
   }, { needs: [...PROMPTS.concat("clock"), "kind:camera"] });
 
   test("Вопрос: роль без строк грантов не видна — canAnswer ложь, 403; закрытый вопрос после ухода из памяти — 404", async () => {
-    const roles = FX.access.roles.map((r) => (r.id === guardRole ? Object.assign({}, r, { folderAccess: {}, objectAccess: {} }) : r));
+    const roles = runnable(FX.access.roles).map((r) => (r.id === guardRole ? Object.assign({}, r, { folderAccess: {}, objectAccess: {} }) : r));
     const env = await makeEnv({ fixturePatch: Object.assign(patched({ steps: [ask()] }), { access: { roles } }), actAs: guard.login });
     await run(env);
     const [hidden] = await env.list("/rule-prompts");
