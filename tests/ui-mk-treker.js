@@ -61,7 +61,7 @@ UiCheck(async ({ ok, until, applyDraft }) => {
   click(planBox);
   ok(await until(() => !(find(TRK).n.props.mapIds || []).includes(PLAN)), "карта «План 1 этажа» снята в черновике");
   ok((find(TRK).n.props.sources || []).length === 0, "источники камер снятой карты ушли: " + JSON.stringify(find(TRK).n.props.sources));
-  ok(await until(() => /Консоль убрала источники камер этой карты: 3/.test(document.body.innerText)), "сообщение «Консоль убрала источники камер этой карты: 3»");
+  ok(await until(() => /Консоль убрала источники, камер которых нет на выбранных картах: 3/.test(document.body.innerText)), "сообщение «Консоль убрала источники, камер которых нет на выбранных картах: 3»");
   await applyDraft();
   const p = await srv(TRK);
   ok(JSON.stringify(p.mapIds) === JSON.stringify([PARK]) && p.sources.length === 0, "сервер: mapIds [Парковка], источников нет");

@@ -12,15 +12,25 @@ function trkDetProps(d){
   return n&&!n._row?{analyticsKind:n.analyticsKind,similarSearch:n.similarSearch,biometricData:n.biometricData}:d.p;
 }
 // Карты домена: читаются один раз за загрузку страницы, как списки лиц (вид без create, rename, delete)
-const trkMapStore={load:null,done:false,failed:false,items:[]};
+const trkMapStore={load:null,done:false,failed:false,none:false,items:[]};
+// Вида карты у системы нет (другой бэкенд, старый стенд): блока «Карты» нет, источники — строки «вне карт», их можно убрать
 function trkMapsEnsure(){
-  if(trkMapStore.load||!KINDS.has(TRK_MAP))return;
+  if(trkMapStore.load)return;
+  if(!KINDS.has(TRK_MAP)){Object.assign(trkMapStore,{done:true,none:true,items:[]});return}
   trkMapStore.load=unitsAll({kind:TRK_MAP}).then(r=>{trkMapStore.items=r;trkMapStore.done=true}).catch(()=>{trkMapStore.failed=true}).then(()=>{if(app==="hw")gear()});
 }
 function trkMapsOf(n){const dom=nodeDomainId(n);return trkMapStore.items.filter(m=>!dom||!m.domainId||m.domainId===dom).sort((a,b)=>locName(a).localeCompare(locName(b),"ru",{numeric:true}))}
 function trkMapCams(m){return m?.properties?.cameras||[]}
 // Камеры выбранных карт и их детекторы: запись камеры пачкой по uid, детекторы — по камере. uid → {name, dets} | "wait" | "fail"
 const trkCamStore=new Map();
+// Кэш карт, камер и детекторов живёт, пока открыта карточка одного трекера: открыли снова или другую — читаем заново
+// (детектор могли создать, изменить или удалить в другом окне)
+let trkCardId=null;
+function trkCacheFor(id){
+  if(trkCardId===id)return;
+  trkCardId=id;trkCamStore.clear();trkLoading.clear();trkGone.clear();
+  Object.assign(trkMapStore,{load:null,done:false,failed:false,none:false,items:[]});
+}
 function trkCamsEnsure(ids){
   const need=[...new Set(ids)].filter(id=>!trkCamStore.has(id));
   if(!need.length)return;
@@ -29,7 +39,9 @@ function trkCamsEnsure(ids){
     try{
       const cams=[];
       for(let i=0;i<need.length;i+=LIM.idsMax)cams.push(...(await API.get("/units",{ids:need.slice(i,i+LIM.idsMax).join(",")})).items);
-      const dets=await Promise.all(need.map(id=>unitsAll({implements:"vms.detector/1",parentId:id})));
+      // Детекторы — по камере, не больше 6 запросов сразу: на большой карте сотни камер
+      const dets=[];
+      for(let i=0;i<need.length;i+=6)dets.push(...await Promise.all(need.slice(i,i+6).map(id=>unitsAll({implements:"vms.detector/1",parentId:id}))));
       need.forEach((id,i)=>{const c=cams.find(x=>x.uid===id);trkCamStore.set(id,c?{name:c.name,dets:dets[i].map(u=>({uid:u.uid,name:u.name,p:u.properties||{}}))}:"fail")});
     }catch(e){need.forEach(id=>trkCamStore.set(id,"fail"))}
     if(app==="hw")gear();
@@ -40,11 +52,12 @@ function trkCamOfSrc(uid){
   return find(uid)?.p?.id;
 }
 // Источник не на выбранных картах (строка дерева короткая): читаем его и камеру, пока — «Загрузка…»
-const trkLoading=new Set();
+// Детектора нет на сервере (удалили) — строка «Детектор не найден», её можно только убрать
+const trkLoading=new Set(),trkGone=new Set();
 function trkSrcLoad(uid){
   if(trkLoading.has(uid))return;
   trkLoading.add(uid);
-  hwEnsure([uid]).then(()=>{const pid=find(uid)?.p?.id;return hwFullAll([uid,pid].filter(Boolean))}).catch(()=>{}).then(()=>{if(app==="hw")gear()});
+  hwEnsure([uid]).then(()=>{const pid=find(uid)?.p?.id;return hwFullAll([uid,pid].filter(Boolean))}).catch(()=>{}).then(()=>{if(!find(uid))trkGone.add(uid);if(app==="hw")gear()});
 }
 // Строки таблицы: st — ok, noCalibration, notSelected, noDetector, noCamera, wait, fail; внизу — источники вне карт
 // (offMap) и без распознавания (noRecog): их можно только убрать
@@ -64,6 +77,7 @@ function trkRows(n){
     });
   });
   [...src].filter(u=>!seen.has(u)).forEach(u=>{
+    if(trkGone.has(u)){rows.push({other:true,map:null,detId:u,on:true,st:"gone"});return}
     const f=find(u),d=f?.n,cam=f?.p,wait=!d||d._row||!cam||cam._row;
     if(wait)trkSrcLoad(u);
     const m=!wait&&maps.find(x=>trkMapCams(x).some(c=>c.camera===cam.id));
@@ -73,17 +87,20 @@ function trkRows(n){
 }
 const TRK_ST={ok:["Работает","st-run"],noCalibration:["Камера на карте не откалибрована","st-license"],notSelected:["Детектор не выбран","st-off"],
   noDetector:["Нет детекторов с распознаванием","st-off"],noCamera:["На карте нет камер","st-off"],offMap:["Камеры нет на выбранных картах","st-license"],
-  noRecog:["У детектора выключено распознавание","st-license"],wait:["Загрузка…","st-off"],fail:["Консоль не прочитала камеру","st-nosignal"]};
-const TRK_TIP={noCalibration:"Откалибровать камеру на карте в клиенте мониторинга. Без калибровки трекер не кладёт трек на карту.",
+  noRecog:["У детектора выключено распознавание","st-license"],gone:["Детектор не найден","st-nosignal"],wait:["Загрузка…","st-off"],fail:["Консоль не прочитала камеру","st-nosignal"]};
+const TRK_TIP={notSelected:"Отметить детектор, чтобы трекер взял его треки.",
+  noCamera:"Поставить камеры на карту в клиенте мониторинга.",fail:"Обновить страницу.",
+  gone:"Детектора нет на сервере. Снять галочку, чтобы убрать источник.",noCalibration:"Откалибровать камеру на карте в клиенте мониторинга. Без калибровки трекер не кладёт трек на карту.",
   noDetector:"Включить «Поиск похожих» у нейротрекера или «Биометрические данные» у детектора лиц этой камеры.",
   offMap:"Камеры этого детектора нет на выбранных картах. Трекер не покажет её треки. Снять галочку, чтобы убрать источник.",
   noRecog:"У детектора выключено распознавание. Трекер не получает от него треки. Снять галочку, чтобы убрать источник."};
 function trkMapsHtml(n){
   trkMapsEnsure();
   const ro=!canWrite(n,"mapIds"),ids=n.props?.mapIds||[],maps=trkMapsOf(n);
+  if(trkMapStore.none)return"";
   if(!trkMapStore.done)return card("Карты",`<p class="sub">${i18n(trkMapStore.failed?"Консоль не прочитала карты. Обновить страницу.":"Загрузка…")}</p>`);
   const camN=m=>{const k=trkMapCams(m).length;return k?`${k} ${i18n(plural(k,"камера|камеры|камер"))}`:i18n("нет камер")};
-  return listCard({key:"trkmaps:"+n.id,title:"Карты",items:maps,text:m=>[locName(m)],ph:"Имя карты…",unit:"карта|карты|карт",
+  return listCard({key:"trkmaps:"+n.id,title:"Карты",items:maps,text:m=>[locName(m)],ph:"Имя карты…",unit:"строка|строки|строк",
     head:maps.length?` <span class="sub" data-trk-mapsum>${i18n("Выбрано")}: ${ids.filter(x=>maps.some(m=>m.uid===x)).length} ${i18n("из")} ${maps.length}</span>`:"",
     empty:"В домене нет карт. Создать карту в клиенте мониторинга.",
     note:`<p class="sub">${i18n("Трекер показывает треки на выбранных картах. Карты рисуют в клиенте мониторинга.")}</p>`,
@@ -92,6 +109,7 @@ function trkMapsHtml(n){
       return`<tr data-trk-map="${escHtml(m.uid)}"><td class="lan-chk"><input type="checkbox" ${on?"checked":""} ${ro?"disabled":""} aria-label="${nm}" ${onEv("change",["trkMapToggle",`${n.id}`,`${m.uid}`])}></td><td>${nm}</td><td class="sub">${escHtml(camN(m))}</td></tr>`}});
 }
 function trkSourcesHtml(n){
+  trkCacheFor(n.id);
   const ro=!canWrite(n,"sources"),ids=n.props?.mapIds||[];
   const maps=trkMapsHtml(n);
   if(!trkMapStore.done)return maps;
@@ -104,6 +122,14 @@ function trkSourcesHtml(n){
     wrap:rs=>`<table class="acc-tbl" data-trk-src-tbl><colgroup><col style="width:22%"><col style="width:22%"><col><col style="width:30%"></colgroup><thead><tr><th>${i18n("Карта")}</th><th>${i18n("Камера")}</th><th>${i18n("Детектор")}</th><th>${i18n("Состояние")}</th></tr></thead><tbody>${rs}</tbody></table>`,
     row:r=>`<tr data-trk-row="${escHtml(r.st)}"${r.detId?` data-trk-src="${escHtml(r.detId)}"`:""}><td>${r.map?escHtml(locName(r.map)):`<span class="sub">${i18n("Не на выбранных картах")}</span>`}</td><td>${dash(r.cam)}</td><td><span style="display:flex;gap:8px;align-items:center">${chk(r)}${dash(r.det)}</span></td><td>${stH(r)}</td></tr>`});
   return maps+card("Источники",`<p class="sub">${i18n("Источник — детектор с включённым распознаванием: «Поиск похожих» у нейротрекера или «Биометрические данные» у детектора лиц. Отметить детекторы, чьи треки трекер покажет на карте.")}</p>`+body,` <span class="sub" data-trk-srcsum>${i18n("Выбрано")}: ${nSrc}</span>`);
+}
+// Детектор или карта создан, изменён или удалён (здесь или другим клиентом): кэш трекера читается заново
+function trkEvent(m){
+  const det=handScreen(m.kind)==="det",map=m.kind===TRK_MAP;
+  if(!det&&!map)return;
+  if(map)Object.assign(trkMapStore,{load:null,done:false,failed:false,none:false,items:[]});
+  trkCamStore.clear();trkGone.clear();trkLoading.clear();
+  if(app==="hw"&&nodeKind(find(sel)?.n||{})===TRK_KIND)gear();
 }
 function trkMapText(v){
   const l=Array.isArray(v)?v:[];
@@ -132,7 +158,7 @@ function trkMapToggle(id,uid){
     if(left.length<src.length){
       n.props.sources=left;sfChanged("card",id,"sources");
       const k=src.length-left.length;
-      toast(`${i18n("Консоль убрала источники камер этой карты:")} ${k}`);
+      toast(`${i18n("Консоль убрала источники, камер которых нет на выбранных картах:")} ${k}`);
     }
   }
   gear();
@@ -146,7 +172,7 @@ function schemaDiff(live,snap,owner,out){
     const sv=live===owner&&cardBase?.id===live.id?cardBase.srv?.["props."+f]:null;
     // Карты трекера — не в дереве: имя берём из списка карт, а не из кэша дерева (иначе план покажет uid)
     const tx=(v,sec)=>f==="mapIds"&&nodeKind(live)===TRK_KIND?trkMapText(v):sfText(p,v,sec);
-    out.push({node:live,key:"props",schemaProp:f,from,to,label:(live!==owner?`«${locName(live)}»: `:"")+propLabel(p,f),fromT:tx(from,!!live._sec?.[f]),toT:tx(to),...(sv?{srvId:"p:"+f,srvT:sfText(p,sv.v)}:{})});
+    out.push({node:live,key:"props",schemaProp:f,from,to,label:(live!==owner?`«${locName(live)}»: `:"")+propLabel(p,f),fromT:tx(from,!!live._sec?.[f]),toT:tx(to),...(sv?{srvId:"p:"+f,srvT:tx(sv.v)}:{})});
   });
 }
 // Проверка правки сервером до плана: ошибки — на поля формы, план не открывается
@@ -1471,6 +1497,7 @@ function apiOnEvent(m){
   if(m.kind==="access"&&!accApplying&&m.version!==accVer&&m.version!==accLast?.version){accRefresh().catch(()=>{});return}
   if(m.kind==="accessPolicy"&&m.version!==accPolicy?.version){accPolicyLoad();return}
   if(AUTO_KINDS.has(m.kind)){autoEvent(m);return}
+  trkEvent(m);
   if(!hwEventKind(m.kind))return;
   // Поддетектор или детектор изменился: открытое окно подхватит это в ближайший кадр (dwPaintObj)
   if(handScreen(m.kind)==="det"||isSubdetKind(m.kind))dw.shown=-1;
@@ -1681,8 +1708,8 @@ export {actd,actdSet,apiOnEvent,apiReload,apiReloadSet,archAdd,archServerTouched
   profileServerOlder,profileStatusProps,profileVer,profileVerCmp,profKnownMap,schemaAddBtn,schemaAddOpen,schemaCreate,
   schemaDiff,schemaDiffX,schemaKindsUnder,schemaRootBtn,schemaSearchText,schemaValidate,schemaWizardHtml,
   schemaWizKind,schemaWizName,schemaWizRepaint,screenCoverage,sfEmpty,swd,swdSchema,treeHidQ,treeHidQUp,treeKeepIds,
-  treeKeepQ,treeKeepSig,TRK_FACE,TRK_KIND,TRK_MAP,TRK_ST,TRK_TIP,trkCamOfSrc,trkCamsEnsure,trkCamStore,trkDetProps,
-  trkLoading,trkMapCams,trkMapsEnsure,trkMapsHtml,trkMapsOf,trkMapStore,trkMapText,trkMapToggle,trkRecog,trkRows,
-  trkSourcesHtml,trkSrcLoad,trkSrcSet,trkSrcToggle,unitAbsentMeta,unitAct,unitActConfirm,unitActDesc,unitActForm,
-  unitActFormHtml,unitActionsHtml,unitActRun,unitActStart,unitActWho,unitFieldAbsentOff,unitProps,volAdd,volFormatEnd,
-  volFormatting,xpropsEnsure,xpropsServer,xpropsVals};
+  treeKeepQ,treeKeepSig,TRK_FACE,TRK_KIND,TRK_MAP,TRK_ST,TRK_TIP,trkCacheFor,trkCamOfSrc,trkCamsEnsure,trkCamStore,
+  trkCardId,trkDetProps,trkEvent,trkGone,trkLoading,trkMapCams,trkMapsEnsure,trkMapsHtml,trkMapsOf,trkMapStore,
+  trkMapText,trkMapToggle,trkRecog,trkRows,trkSourcesHtml,trkSrcLoad,trkSrcSet,trkSrcToggle,unitAbsentMeta,unitAct,
+  unitActConfirm,unitActDesc,unitActForm,unitActFormHtml,unitActionsHtml,unitActRun,unitActStart,unitActWho,
+  unitFieldAbsentOff,unitProps,volAdd,volFormatEnd,volFormatting,xpropsEnsure,xpropsServer,xpropsVals};

@@ -13,9 +13,14 @@ Object.assign(window.I18N_EN,{
 "Камеры этого детектора нет на выбранных картах. Трекер не покажет её треки. Снять галочку, чтобы убрать источник.":"The camera of this detector is not on the selected maps. The tracker does not show its tracks. Clear the check box to remove the source.",
 "Карта, камера или детектор…":"Map, camera or detector…",
 "Карты":"Maps",
+"Отметить детектор, чтобы трекер взял его треки.":"Select the detector so that the tracker takes its tracks.",
+"Поставить камеры на карту в клиенте мониторинга.":"Put cameras on the map in the monitoring client.",
+"Обновить страницу.":"Refresh the page.",
+"Детектор не найден":"Detector is not found",
+"Детектора нет на сервере. Снять галочку, чтобы убрать источник.":"The detector is not on the server. Clear the check box to remove the source.",
 "Консоль не прочитала камеру":"The console did not read the camera",
 "Консоль не прочитала карты. Обновить страницу.":"The console did not read the maps. Refresh the page.",
-"Консоль убрала источники камер этой карты:":"The console removed the sources of this map's cameras:",
+"Консоль убрала источники, камер которых нет на выбранных картах:":"The console removed the sources whose cameras are not on the selected maps:",
 "На выбранных картах нет камер.":"The selected maps have no cameras.",
 "На карте нет камер":"The map has no cameras",
 "Не на выбранных картах":"Not on the selected maps",
@@ -24,7 +29,6 @@ Object.assign(window.I18N_EN,{
 "Трекер показывает треки на выбранных картах. Карты рисуют в клиенте мониторинга.":"The tracker shows tracks on the selected maps. Maps are drawn in the monitoring client.",
 "У детектора выключено распознавание":"Recognition is off on the detector",
 "У детектора выключено распознавание. Трекер не получает от него треки. Снять галочку, чтобы убрать источник.":"Recognition is off on the detector. The tracker gets no tracks from it. Clear the check box to remove the source.",
-"карта|карты|карт":"map|maps|maps",
-"строка|строки|строк":"row|rows|rows",
-"камера|камеры|камер":"camera|cameras|cameras"
+"строка":"row",
+"строки":"rows"
 });

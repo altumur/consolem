@@ -2010,12 +2010,15 @@ function treeDetKinds(){
 // Датчики камер и каналов, как узел «Датчики» в дереве детекторов Axxon One. Группа не вид детектора: строка группы
 // не открывает список детекторов, а только раскрывается; строка датчика открывает его карточку.
 // Датчики читает срез страницами по курсору, не больше LIM.selectMax, вместе с детекторами (detLoad)
+// Датчики не прочитались (права, сеть) — группы «Входы» нет, остальной срез работает
 async function detInputsLoad(){
   if(!KINDS.has("sensor"))return;
-  const rows=[];let cursor=null;
-  do{const r=await API.get("/units",{kind:"sensor",cursor,limit:LIM.pageMax});rows.push(...r.items);cursor=r.nextCursor||null}while(cursor&&rows.length<LIM.selectMax);
-  await hwEnsure(rows.map(r=>r.parentId));
-  rows.forEach(hwAddRow);
+  try{
+    const rows=[];let cursor=null;
+    do{const r=await API.get("/units",{kind:"sensor",cursor,limit:LIM.pageMax});rows.push(...r.items);cursor=r.nextCursor||null}while(cursor&&rows.length<LIM.selectMax);
+    await hwEnsure(rows.map(r=>r.parentId));
+    rows.forEach(hwAddRow);
+  }catch(e){console.warn("detInputsLoad",e)}
 }
 function detInputRows(q){
   const out=[],seen=new Set();
