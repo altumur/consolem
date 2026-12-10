@@ -5699,6 +5699,12 @@
             if (seen.has(k)) return problem(422, "VALIDATION_FAILED", `Диапазон ${k} повторяется`, { field: `clientIpAllow/${i}`, params: { reason: "duplicate" } });
             seen.add(k);
           }
+          // Требования к логину — по возможности accessLoginRules (с 0.76.0): без неё только умолчания
+          if (!db.reference.capabilities.features.includes("accessLoginRules")) {
+            const dflt = { loginMinLength: 0, loginMinDigits: 0, loginNotRoleName: false };
+            const off = Object.keys(dflt).find((k) => k in body && body[k] !== dflt[k]);
+            if (off) return problem(422, "NOT_SUPPORTED", "Система этого не поддерживает: требования к логину", { field: off });
+          }
           const loginWas = JSON.stringify([P.loginMinLength, P.loginMinDigits, P.loginNotRoleName]);
           Object.assign(P, clone(body));
           bump(P);

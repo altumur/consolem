@@ -599,6 +599,8 @@
     role.global.feat = role.global.feat.includes("WEB_UI_LOGIN") ? role.global.feat.filter((x) => x !== "WEB_UI_LOGIN") : role.global.feat.concat("WEB_UI_LOGIN");
     const res = await apply(env, d, { base: a });
     assert.status(res, 200);
+    // Система из одного кластера (у NGP домен — один кластер): расходиться правам некуда, проверка пропускается (запрос ngp 133501Z, п. 1)
+    if (!(res.body.clusters >= 2)) ApiTest.skip("в системе один кластер: расхождения прав между кластерами нет");
     const raw = await env.ok("GET", "/access");
     assert.eq(raw.roles.filter((r) => r.spread).map((r) => [r.id, r.spread.map((x) => [x.cluster, x.state])]), [[role.id, [["Кластер2", "refused"]]]], "расхождение у роли, один кластер");
     assert.eq(raw.roles.filter((r) => r.id === role.id).length, 1, "роль одна");
@@ -743,7 +745,18 @@
     const users = await env.pages("/access/users");
     assert.eq(users.find((u) => u.id === cat.id).loginInvalid, true, "пользователь каталога — признак, не отказ");
     assert.ok(!users.find((u) => u.id === meId).loginInvalid, "у пользователя не из каталога признака нет");
-  }, { needs: ["getAccessPolicy", "patchAccessPolicy", "kind:camera"] });
+  }, { needs: ["getAccessPolicy", "patchAccessPolicy", "kind:camera", "feature:accessLoginRules"] });
+
+  // Требования к логину — необязательная возможность accessLoginRules (0.76.0, запрос ngp 133501Z, п. 2)
+  test("Требования к логину без accessLoginRules (0.76.0): не умолчание — 422 NOT_SUPPORTED, field — имя поля; умолчания проходят", async () => {
+    const env = await makeEnv({ fixturePatch: { reference: { capabilities: { features: [] } } } });
+    for (const [field, value] of [["loginMinLength", 6], ["loginMinDigits", 2], ["loginNotRoleName", true]]) {
+      const res = await policyPatch(env, { [field]: value });
+      assert.status(res, 422, "NOT_SUPPORTED", field);
+      assert.eq(res.body.field, field, "поле");
+    }
+    assert.status(await policyPatch(env, { loginMinLength: 0, loginMinDigits: 0, loginNotRoleName: false, pwdHistory: 3 }), 200, undefined, "умолчания и прочие поля");
+  }, { needs: ["getAccessPolicy", "patchAccessPolicy"] });
 
   test("Блокировка (0.46.0, D23): lockedUntil у заблокированного; unlock — null, новая версия снимка, история и аудит; повтор — 200 без изменений; 404; управляющий с «Администратора» не снимает — 403", async () => {
     const until = new Date(Date.parse(FX.capturedAt) + 3600000).toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -763,7 +776,8 @@
     assert.eq((await env.pages("/access/users")).find((u) => u.id === target.id).lockedUntil, null, "в перечне — null");
     const h = (await env.pages("/access/history"))[0];
     assert.ok(h.userId === target.id && h.text.includes(target.login), "запись истории прав");
-    if (FX.reference.capabilities.features.includes("journalAudit") && FX.reference.capabilities.operations.includes("listJournal")) {
+    // Аудит — по возможностям системы, а не набора (запрос ngp 133501Z, п. 3)
+    if (ApiTest.can("feature:journalAudit") && ApiTest.can("listJournal")) {
       const j = await env.ok("GET", "/journal?kind=api.unlockAccessUser&limit=5");
       assert.ok(j.items.some((x) => x.fields && x.fields.path === `/access/users/${target.id}/unlock`), "запись аудита");
     }
