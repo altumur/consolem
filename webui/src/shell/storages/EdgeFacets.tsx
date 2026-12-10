@@ -1,3 +1,4 @@
+import { compareText } from "../../core/i18n/compare";
 import { useState, type ReactNode } from "react";
 import { FormattedMessage } from "react-intl";
 import { useT } from "../../core/i18n/I18n";
@@ -30,9 +31,7 @@ export function EdgeFacets({ lines, filter, searched, shown, total, onChange }: 
     for (const l of lines)
       if (DIMS.every((d) => d === dim || !filter[d] || l[d] === filter[d]))
         counts.set(l[dim], (counts.get(l[dim]) ?? 0) + 1);
-    const all = [...counts].toSorted(
-      ([a, n], [b, m]) => m - n || label(dim, a).localeCompare(label(dim, b), undefined, { numeric: true }),
-    );
+    const all = [...counts].toSorted(([a, n], [b, m]) => m - n || compareText(label(dim, a), label(dim, b), true));
     const values =
       more.includes(dim) || all.length <= MAX + 1 ? all : all.filter(([v], i) => i < MAX || filter[dim] === v);
     return { dim, values, rest: all.length - values.length };

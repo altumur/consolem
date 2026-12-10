@@ -4,7 +4,8 @@ import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
 import { useQuery } from "@tanstack/react-query";
 import { referenceQuery } from "../../core/kinds/queries";
-import { eventOptions, kindsWith, newTrigger } from "./catalog";
+import { actionOptions, eventOf, eventOptions, kindsWith, newTrigger, recordWhile } from "./catalog";
+import { paramsFit } from "../../form/rules/fit";
 import { FROM_EVENT, NO_TARGET, allSteps, isControl, isUnitStep, type UnitStep } from "./model";
 import { useLists } from "./queries";
 
@@ -58,6 +59,8 @@ type Make = (tools: {
   on: (event: string, match?: Record<string, unknown>) => RuleTrigger;
   mail: (key: Mail, shot?: boolean) => RuleStep;
   night: RuleContent["conditions"];
+  /** Запись пока идёт событие и afterSec после — или на минуты, если система записи «по событию» не объявила */
+  rec: (afterSec: number) => Record<string, unknown>;
 }) => Partial<RuleContent>;
 const act = (action: string, params: Record<string, unknown> = {}, fromEvent = false): UnitStep => ({
   type: "unitAction",
@@ -69,7 +72,7 @@ const pulse = (pulseMs: number) => act("output", { state: true, pulseMs });
 
 // Устройства пустые: их выбирают в карточке, где видно, что подходит
 const MAKE: Record<Id, Make> = {
-  mrec: ({ on }) => ({ triggers: [on("motion")], steps: [act("record", { duration: "event", afterSec: 10 }, true)] }),
+  mrec: ({ on, rec }) => ({ triggers: [on("motion")], steps: [act("record", rec(10), true)] }),
   door: ({ on, night }) => ({
     triggers: [on("io.input", { value: "active" })],
     conditions: night,
@@ -155,19 +158,59 @@ export const forUnit = (c: RuleContent, uid: string | undefined): RuleContent =>
         }),
       }
     : c;
+/** Пункт шаблона репликации со встроенного хранилища и камеры этого хранилища: событие у шаблона по событию, иначе шаг. Как в старой. */
+export function edgeSeed(source: Partial<RuleContent> | undefined, uids: string): Partial<RuleContent> {
+  const target = onlyUnit(uids);
+  const [trigger] = source?.triggers ?? [];
+  if (trigger) return { triggers: [{ ...trigger, target }] };
+  const step = source?.steps?.find((s) => isUnitStep(s) && s.action === "replicate");
+  return step && isUnitStep(step) ? { steps: [{ ...step, target }] } : {};
+}
+/** Шаблоны, которые забирают записи хранилища: из его карточки они приходят с источником. */
+export const COPIES: readonly string[] = GROUPS.copies;
+/** Шаг шаблона-источника в другом правиле: в свой шаг того же действия, а нет такого — последним, как в старой. */
+export function withSource(c: RuleContent, source: Partial<RuleContent> | undefined, uid: string): RuleContent {
+  const step = source?.steps?.find((s) => isUnitStep(s) && s.action === "replicateFrom");
+  if (!step || !isUnitStep(step)) return c;
+  const params = { ...step.params, sourceId: uid };
+  const own = (s: RuleStep) => isUnitStep(s) && s.action === "replicateFrom";
+  return {
+    ...c,
+    steps: c.steps.some(own)
+      ? c.steps.map((s) => (isUnitStep(s) && own(s) ? { ...s, params: { ...s.params, ...params } } : s))
+      : [...c.steps, { ...step, params }],
+  };
+}
 const onlyUnit = (uids: string) => ({ ...NO_TARGET, include: uids.split(",").map((uid) => ({ uid })) });
 
-/** Правило из карточки объекта без шаблона: запись камеры, её движение, сигнал входа, включение выхода. */
-export function startWith(from: string, kinds: ReadonlyMap<string, UnitKind>, uid: string): Partial<RuleContent> {
+/** Событие или действие объекта из его карточки: запись камеры, её движение или событие детектора, сигнал входа, включение выхода. */
+export function startWith(
+  from: string,
+  kinds: ReadonlyMap<string, UnitKind>,
+  uid: string,
+  start: RuleContent["start"] = "event",
+  match: Record<string, string> = {},
+): Partial<RuleContent> {
   const target = onlyUnit(uid);
-  if (from === "record") return { steps: [{ ...act("record", { duration: "event", afterSec: 10 }), target }] };
+  // Без события писать «пока идёт событие» нечего: запись на 10 минут
+  if (from === "record")
+    return {
+      steps: [
+        {
+          ...act("record", start === "event" ? recordWhile(kinds, 10) : { duration: "min", minutes: 10 }),
+          target,
+        },
+      ],
+    };
   if (from === "output") return { steps: [{ ...pulse(1000), target }] };
   if (from === "io.input") {
     const input = eventOptions(kinds).find((o) => o.event.id === from);
     return input ? { triggers: [{ ...newTrigger(input), target, match: { value: "active" } }] } : {};
   }
-  const motion = eventOptions(kinds).find((o) => o.event.id === "motion");
-  return motion ? { triggers: [{ ...newTrigger(motion), target }] } : {};
+  // Событие камеры: движение или событие детектора с уточнением
+  const options = eventOptions(kinds);
+  const event = options.find((o) => o.event.id === from) ?? options.find((o) => o.event.id === "motion");
+  return event ? { triggers: [{ ...newTrigger(event), target, match: { ...match } }] } : {};
 }
 
 /** Шаблоны нового правила: только те, чьи события и команды система объявила. */
@@ -195,7 +238,7 @@ export function useTemplates(): Template[] {
     const dark = schedules.find((s) => !s.builtin && !s.owner && s.name === t("rules.tpl.nightSchedule"));
     const night = [{ kind: "time", scheduleId: dark?.id ?? "" }];
     return IDS.map((id): Template => {
-      const content = MAKE[id]({ on, mail, night });
+      const content = MAKE[id]({ on, mail, night, rec: (afterSec) => recordWhile(kinds, afterSec) });
       const start = content.start ?? (content.runAt ? "schedule" : "event");
       return {
         id,
@@ -216,10 +259,7 @@ function declared(c: Partial<RuleContent>, kinds: ReadonlyMap<string, UnitKind>,
     (!x.target?.fromEvent || ref.ruleTargets.fromEvent);
   const hasStep = (s: RuleStep): boolean => {
     if (isUnitStep(s))
-      return (
-        list.some((k) => k.actions?.some((a) => a.id === s.action && a.ruleAction)) &&
-        (!s.target?.fromEvent || ref.ruleTargets.fromEvent)
-      );
+      return paramsFit(kinds, s.action, s.params) && (!s.target?.fromEvent || ref.ruleTargets.fromEvent);
     if (!isControl(s)) return ref.ruleActions.some((a) => a.source === s.source && a.action === s.action);
     if (!ref.ruleControls.some((x) => x.control === s.control)) return false;
     if (s.control === "waitEvent") return hasEvent(s.event);
@@ -233,4 +273,48 @@ function declared(c: Partial<RuleContent>, kinds: ReadonlyMap<string, UnitKind>,
     (c.conditions ?? []).every((x) => ref.ruleConditions.some((y) => y.kind === x.kind)) &&
     (!c.runAt?.everyMin || ref.ruleFeatures?.includes("every") === true)
   );
+}
+
+/** Что консоль сделала с событием или действием объекта: подставила объект в пункт шаблона или добавила пункт. */
+/** n — номер пункта, с 1; put — объект встал в пункт шаблона */
+export type SeedNote = { n: number; put: boolean } & (
+  { what: "event"; item: RuleTrigger } | { what: "action"; item: RuleStep }
+);
+
+/**
+ * Событие или действие объекта — в правило из шаблона: объект встаёт в первый пункт без объекта,
+ * который подходит тем же видам; такого нет — пункт добавляется в конец. Событие — только правилу по событию.
+ */
+export function seedInto(
+  c: RuleContent,
+  seed: Partial<RuleContent>,
+  kinds: ReadonlyMap<string, UnitKind>,
+): { content: RuleContent; notes: SeedNote[] } {
+  const events = eventOptions(kinds);
+  const actions = actionOptions(kinds);
+  const meets = (a: readonly string[] = [], b: readonly string[] = []) => a.some((k) => b.includes(k));
+  const notes: SeedNote[] = [];
+  const triggers = [...c.triggers];
+  if (c.start === "event")
+    for (const x of seed.triggers ?? []) {
+      const own = eventOf(events, x)?.kinds;
+      const i = triggers.findIndex((y) => !y.target && meets(eventOf(events, y)?.kinds, own));
+      const found = triggers[i];
+      if (found) triggers[i] = { ...found, target: x.target };
+      else triggers.push(x);
+      notes.push({ what: "event", n: found ? i + 1 : triggers.length, put: !!found, item: x });
+    }
+  const steps = [...c.steps];
+  const kindsOf = (id: string) => actions.find((a) => a.id === id)?.kinds;
+  for (const s of seed.steps ?? []) {
+    if (!isUnitStep(s)) continue;
+    const i = steps.findIndex((y) => isUnitStep(y) && !y.target && meets(kindsOf(y.action), kindsOf(s.action)));
+    const found = steps[i];
+    if (found && isUnitStep(found)) steps[i] = { ...found, target: s.target };
+    else steps.push(s);
+    notes.push({ what: "action", n: found ? i + 1 : steps.length, put: !!found, item: s });
+  }
+  // Два события и больше — в пределах 30 с друг от друга, как в старой
+  const within = triggers.length > 1 && !c.windowSec && { windowSec: 30 };
+  return { content: { ...c, triggers, steps, ...within }, notes };
 }

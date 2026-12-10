@@ -11,6 +11,7 @@ import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
 import { rememberTab, usualTab } from "../core/nav/usualTab";
 import { unitQuery } from "../core/units/queries";
+import { BaseCard } from "../form/BaseCard";
 import { SchemaCard, schemaTabs } from "../form/SchemaCard";
 import { asFields, entries } from "../form/schema";
 import { useChildList } from "../form/useChildren";
@@ -85,7 +86,10 @@ function UnitView({ unit }: { unit: Unit }) {
   const tabs = paged
     ? [{ id: "gen", label: t("page.tab") }, ...(card ? ownTabs : []).filter((x) => MECHANISM_TABS.has(x.id))]
     : ownTabs;
-  const shownTabs = NO_TABS.some((profile) => isOf(system, unit.kind, profile)) ? [] : tabs;
+  // «Все параметры» детектора и тома — со вкладками схемы, как в старой
+  const tabless = NO_TABS.some((profile) => isOf(system, unit.kind, profile));
+  const allTabs = all.on && ["vms.detector/1", "vms.volume/1"].some((profile) => isOf(system, unit.kind, profile));
+  const shownTabs = tabless && !allTabs ? [] : tabs;
   useShowTabs(unit, shownTabs);
   const unfinished = useUnfinished(unit.uid);
   useEffect(() => () => closeEdits(unit.uid), [unit.uid]);
@@ -104,6 +108,7 @@ function UnitView({ unit }: { unit: Unit }) {
   const host = isOf(system, unit.kind, "vms.subdetector/1") && unit.parentId ? unit.parentId : unit.uid;
   const onPage = paged && tab === "gen";
   const Card = card?.Card;
+  const AllCard = all.on ? ownCard?.AllCard : undefined;
   const HeadActions = card?.HeadActions;
   return (
     <>
@@ -166,10 +171,20 @@ function UnitView({ unit }: { unit: Unit }) {
         {page.open && (
           <PageTab key={page.key} unit={unit} hidden={!onPage} onFail={page.fail} onAll={() => all.set(true)} />
         )}
-        {all.on && <AllParams unit={unit} onBack={() => all.set(false)} />}
+        {all.on && !AllCard && (
+          <AllParams unit={unit} first={tab === tabs[0]?.id} base={ownCard !== null} onBack={() => all.set(false)} />
+        )}
         {!onPage && (
           <CardError key={`${unit.uid}|${tab}`}>
-            {Card ? <Card unit={unit} tab={tab} /> : schema && <SchemaCard unit={unit} schema={schema} tab={tab} />}
+            {AllCard ? (
+              <AllCard unit={unit} tab={tab} onBack={() => all.set(false)} />
+            ) : Card ? (
+              <Card unit={unit} tab={tab} />
+            ) : all.on && ownCard && schema ? (
+              <BaseCard unit={unit} schema={schema} tab={tab} />
+            ) : (
+              schema && <SchemaCard unit={unit} schema={schema} tab={tab} all={all.on} />
+            )}
           </CardError>
         )}
       </div>

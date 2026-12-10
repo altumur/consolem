@@ -1,3 +1,4 @@
+import { compareText } from "../../../core/i18n/compare";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
@@ -45,7 +46,7 @@ export function FoundDevices({ map, pick, hit, cameras }: FoundProps) {
     .map((u) => ({ u, path: pathOf(u) }))
     .filter(({ u, path }) => hit(u.name, kind(u), server(u), path) || cameras?.has(u.uid))
     .toSorted(
-      (a, b) => domainAt(a.u) - domainAt(b.u) || server(a.u).localeCompare(server(b.u)) || a.path.localeCompare(b.path),
+      (a, b) => domainAt(a.u) - domainAt(b.u) || compareText(server(a.u), server(b.u)) || compareText(a.path, b.path),
     );
   if (!found.length) return <p className="sub">{t("common.nothing")}</p>;
   return (

@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { useIntl } from "react-intl";
 import { LANGUAGES } from "../../core/i18n/languages";
 import { useT } from "../../core/i18n/I18n";
 import { useText } from "../../core/i18n/useText";
@@ -9,7 +8,7 @@ import { toast } from "../../ui/toasts";
 import { DeviceSelect } from "./DeviceSelect";
 import { Input } from "./Input";
 import type { Setting } from "./settings";
-import { parseList, parsePoint, unitOf, UNITS } from "./values";
+import { parsePoint, parseRanges, rangeText, unitOf, UNITS } from "./values";
 import { useSettingText, ZONES } from "./useSettingText";
 
 interface Props {
@@ -24,7 +23,6 @@ interface Props {
 /** Поле опции: пишет, когда правка закончена. */
 export function Control({ setting, value, readOnly, browse, onChange }: Props) {
   const t = useT();
-  const intl = useIntl();
   const textOf = useSettingText();
   const { control, min = 0, max } = setting;
   const label = t(setting.label);
@@ -116,9 +114,12 @@ export function Control({ setting, value, readOnly, browse, onChange }: Props) {
         <Input
           {...common}
           className="op-in op-txt"
-          value={textOf(setting, value, "")}
+          value={Array.isArray(value) ? value.map(rangeText).join(", ") : ""}
           onDone={(v) => {
-            onChange(parseList(v));
+            const ranges = parseRanges(v);
+            if (ranges) onChange(ranges);
+            // Набранное остаётся в поле, как у чисел: его можно поправить
+            else toast(t("opt.ipAllow.help"));
           }}
         />
       );
@@ -128,13 +129,11 @@ export function Control({ setting, value, readOnly, browse, onChange }: Props) {
           {...common}
           className="op-in op-txt"
           value={textOf(setting, value, "")}
-          onDone={(v, back) => {
+          onDone={(v) => {
             const point = v.trim() ? parsePoint(v) : null;
             if (point || !v.trim()) onChange(point);
-            else {
-              toast(t("opt.center.help"));
-              back();
-            }
+            // Набранное остаётся в поле, как у чисел: его можно поправить
+            else toast(t("opt.center.help"));
           }}
         />
       );
@@ -154,15 +153,22 @@ export function Control({ setting, value, readOnly, browse, onChange }: Props) {
               min={min}
               max={max}
               value={off || value === undefined || value === null ? "" : String(Number(value))}
-              onDone={(v, back) => {
+              onDone={(v) => {
                 const n = Number(v.replace(",", "."));
-                if (v !== "" && n >= min && n <= (max ?? Infinity)) onChange(Math.round(n));
-                else {
-                  back();
+                // Ноль у числа с «без предела» — снять предел, как в старой
+                if (v !== "" && ((control.off && n === 0) || (n >= min && n <= (max ?? Infinity))))
+                  onChange(Math.round(n));
+                // Набранное остаётся в поле: его можно поправить
+                else
                   toast(
-                    `${label}: ${max === undefined ? t("opt.atLeast", { min }) : t("opt.range", { min, max: intl.formatNumber(max) })}`,
+                    `${label}: ${
+                      max === undefined
+                        ? t("opt.atLeast", { min })
+                        : unit
+                          ? t("opt.rangeUnit", { min, max, unit })
+                          : t("opt.range", { min, max })
+                    }`,
                   );
-                }
               }}
             />
             {unit && <span className="op-unit">{unit}</span>}
@@ -197,11 +203,13 @@ interface DurationProps {
 function Duration({ min, max, value, onChange, ...common }: DurationProps) {
   const t = useT();
   const unit = unitOf(value);
+  const text = (sec: number) => `${String(sec / unitOf(sec))} ${t(`opt.unit.${unitOf(sec)}`)}`;
   const set = (n: number, u: number) => {
-    const sec = Math.round(n * u);
-    if (sec >= min && sec <= max) onChange(sec);
-    else toast(t("opt.range", { min, max }));
-    return sec >= min && sec <= max;
+    const sec = n * u;
+    const fits = Number.isInteger(sec) && sec >= min && sec <= max;
+    if (fits) onChange(sec);
+    // Набранное остаётся в поле: его можно поправить
+    else toast(t("opt.durRange", { lo: text(min), hi: text(max) }));
   };
   return (
     <span className="op-num">
@@ -210,8 +218,8 @@ function Duration({ min, max, value, onChange, ...common }: DurationProps) {
         type="number"
         className="op-in"
         value={String(value / unit)}
-        onDone={(v, back) => {
-          if (!set(Number(v), unit)) back();
+        onDone={(v) => {
+          set(v === "" ? NaN : Number(v.replace(",", ".")), unit);
         }}
       />
       <select
@@ -234,6 +242,7 @@ function Duration({ min, max, value, onChange, ...common }: DurationProps) {
 }
 
 function Events({ label, value, readOnly, onChange }: Omit<Props, "setting"> & { label: string }) {
+  const t = useT();
   const text = useText();
   const { kinds } = useSystem();
   const chosen = Array.isArray(value) ? value.map(String) : [];
@@ -244,6 +253,7 @@ function Events({ label, value, readOnly, onChange }: Omit<Props, "setting"> & {
       .map((e) => [e.id, text(e.label) || e.id]),
   );
   const options = [...all].map(([id, name]) => ({ id, label: name }));
-  if (readOnly) return <span className="sub">{chosen.map((id) => all.get(id) ?? id).join(", ")}</span>;
+  if (readOnly)
+    return <span className="sub">{chosen.map((id) => all.get(id) ?? id).join(", ") || t("copy.nothing")}</span>;
   return <Chips label={label} options={options} value={chosen} onChange={onChange} />;
 }

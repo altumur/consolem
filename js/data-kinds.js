@@ -499,6 +499,12 @@ function kindsRefApply(){
   const det=[...new Set([...KINDS.values()].filter(k=>(k.implements||[]).includes("vms.detector/1")).flatMap(k=>k.schema?.properties?.detectorKind?.enum||[]))];
   if(det.length)refDetKindsSet(det);
   // Виды серверных детекторов объявляет сервер. other — вид вне перечня: без шаблона камеры у него нет подписи
+  // Прототип 147 (C25, D5): значение, которого DET_KIND_RU не знает, получает подпись из x-enum-labels схемы вида, а не код
+  const kl=Object.assign({},...[...KINDS.values()].filter(k=>(k.implements||[]).includes("vms.detector/1")).map(k=>k.schema?.properties?.detectorKind?.["x-enum-labels"]||{}));
+  refDetKinds.forEach(k=>{
+    const l=kl[k],t=typeof l==="string"?l:l?.text;
+    if(!DET_KIND_RU[k]&&t){DET_KIND_RU[k]=t;DET_KIND_CODE[t]=k}
+  });
   DET_TYPESSet(refDetKinds.filter(k=>k!=="other").map(k=>DET_KIND_RU[k]||k));
   // Виды детекторов, у которых есть своё событие в правилах: событие с тем же кодом объявил вид (UnitKind.events) и не снял
   // с правил (rule:false). Остальные — событие other с уточнением detectorKind, как в базе
@@ -620,9 +626,11 @@ function detAkClash(ak,selfId,withOff,sid){
   const at=sid||detSrvOf(selfId&&find(selfId)?.n);if(!at)return[];
   return allNodes().filter(n=>handOf(n,"det")&&n.id!==selfId&&bad.includes(n.analyticsKind)&&(withOff||n.enabled!==false)&&detSrvOf(n)===at);
 }
+// Причина называет камеры мешающих детекторов: без них человек не знает, где их искать (проход за человека, 2026-12-10)
 function detAkClashText(ak,list){
-  const other=DET_AK[list[0].analyticsKind];
-  return`${i18n("Нельзя вместе с")} «${i18n(other)}»: ${i18n("на сервере уже работает")} ${list.length} ${i18n(plural(list.length,"детектор|детектора|детекторов"))}`;
+  const other=DET_AK[list[0].analyticsKind],cams=[...new Set(list.map(d=>find(d.id)?.p).filter(Boolean).map(locName))];
+  const at=cams.length?` ${i18n(cams.length===1?"Камера":"Камеры")}: «${cams.slice(0,2).join("», «")}»${cams.length>2?` +${cams.length-2}`:""}.`:"";
+  return`${i18n("Нельзя вместе с")} «${i18n(other)}»: ${i18n("на сервере уже работает")} ${list.length} ${i18n(plural(list.length,"детектор|детектора|детекторов"))}.${at}`;
 }
 const EMAIL_MODE_RU={axxonnet:"Облачный AxxonNet",smtp:"SMTP сервер"};
 const EMAIL_MODE_CODE={"AxxonNet":"axxonnet","Облачный AxxonNet":"axxonnet","SMTP сервер":"smtp"};
@@ -1100,7 +1108,8 @@ function canDeleteKind(kind){return can("deleteUnit")&&(!KINDS.size||kindsLike(k
 const SF_WIDGETS=new Set(["text","textarea","switch","select","multiselect","number","password","ref","schedule","file","polygon","line","point","mask"]);
 // Поля — геометрия и прочие массивы чисел: правятся текстом JSON
 const SF_JSON=new Set(["polygon","line","point"]);
-const SF_ATTR={card:"sf",xcard:"sf",wiz:"sw",act:"ap",rule:"rp",drv:"sd",mdl:"sm"};
+// Прототип 147: dcf — свойства вида в мастере «Добавить детекторы», dcr — настройки правила ONVIF Profile M там же
+const SF_ATTR={card:"sf",xcard:"sf",wiz:"sw",act:"ap",rule:"rp",drv:"sd",mdl:"sm",dcf:"sx",dcr:"sy",dwr:"sz"};
 const SF_MAIN="Основные",SF_GROUP="Параметры";
 // Ошибки проверки по объектам: uid → {поле: текст}; снимаются правкой поля
 const schemaErrs=new Map();
@@ -1270,6 +1279,8 @@ function sfTarget(scope,owner){
   if(scope==="xcard"){const n=find(owner)?.n;return n?{schema:KINDS.get(nodeKind(n))?.schema,vals:xpropsVals(n)}:null}
   if(scope==="drv")return drvTarget(owner);
   if(scope==="wiz")return swd?{schema:swdSchema(),vals:swd.props}:null;
+  if(scope==="dcf"||scope==="dcr")return dcFormTarget(scope,owner);
+  if(scope==="dwr")return dwRuleTarget(owner);
   // Поля модели в форме «По адресу»: значения — m.kp, пока поле не тронули, переключатель берёт умолчание схемы
   if(scope==="mdl"){
     const m=wizd?.manual;if(!m)return null;
@@ -1288,6 +1299,8 @@ function sfChanged(scope,owner,f){
   else if(scope==="wiz")delete swd.errs[f];
   else if(scope==="mdl")modelChanged(f);
   else if(scope==="act")delete actd.errs[f];
+  else if(scope==="dcf"||scope==="dcr")dcFormChanged(owner);
+  else if(scope==="dwr")dwSoon();
 }
 function sfInput(scope,owner,f,el){
   const tg=sfTarget(scope,owner);if(!tg)return;
@@ -1364,7 +1377,7 @@ function schemaFormHtml(n,tabId){
   const list=schema?sfEntries(schema):Object.keys(n.props||{}).sort().map(f=>[f,{}]);
   const groups=new Map();
   list.forEach(([f,p])=>{
-    if(p["x-transient"]||(kind===TRK_KIND&&f==="sources")||(schema&&sfTab(p)!==cur))return;
+    if(p["x-transient"]||(kind===TRK_KIND&&(f==="sources"||f==="mapIds"))||(schema&&sfTab(p)!==cur))return;
     const g=sfGroup(p);(groups.get(g)||groups.set(g,[]).get(g)).push([f,p]);
   });
   const err=schemaErrs.get(n.id)||{},req=new Set(schema?.required||[]);
@@ -1404,6 +1417,8 @@ import {archScope} from "./arch-table.js";
 import {gear} from "./card-tabs.js";
 import {plural} from "./pager.js";
 import {drvChanged,drvTarget} from "./devices.js";
+import {dwRuleTarget,dwSoon} from "./detectors.js";
+import {dcFormChanged,dcFormTarget} from "./detector-wizard.js";
 import {allNodes} from "./camera-frame.js";
 import {actionKind,curRule,ruleCatFromKinds,ruleParamSet} from "./rules.js";
 import {SCHEDS} from "./schedules-modes.js";

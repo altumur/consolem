@@ -11,9 +11,12 @@ import type {
   RuleTrigger,
 } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
+import { useText } from "../../core/i18n/useText";
+import { useSystem } from "../../core/kinds/SystemProvider";
 import { wallDate } from "../../core/zone";
 
 type Dow = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+import { useTill } from "./idle";
 import { useTimeCondition } from "./useTimeCondition";
 import { useIssueText, type RuleWords } from "./words";
 
@@ -57,6 +60,9 @@ export function useTraceText(words: RuleWords, unitName: (uid: string) => string
   const word = useWord();
   const intl = useIntl();
   const issueText = useIssueText();
+  const text = useText();
+  const { kinds } = useSystem();
+  const till = useTill();
   const time = useTimeCondition(words);
 
   // Параметр кода → слово: имя объекта, правила, роли, время
@@ -79,13 +85,21 @@ export function useTraceText(words: RuleWords, unitName: (uid: string) => string
     if (name === "roleId") return words.role(v);
     if (name === "what") return word(`rules.check.${v}`, v);
     if (name === "at") return intl.formatTime(v, { timeStyle: "medium" });
-    if (name === "until") return intl.formatDate(v, { dateStyle: "short", timeStyle: "short" });
+    // Как «приглушено до» в списке правил и в старой: сегодня — только время, иначе «12.12 10:00»
+    if (name === "until") return till(v);
     return v;
   };
   const eventWord = (v: unknown) => {
     const trigger = asTrigger(v);
     if (!trigger) return "";
     return trigger.target ? words.trigger(trigger) : words.event(trigger);
+  };
+  // Чего окончание ждёт запись, как в старой: «сигнала на входе», «движения»; другое событие — его имя
+  const endsOf = (v: unknown): string => {
+    const kind = asTrigger(v)?.event;
+    const own = kind ? [...kinds.values()].flatMap((k) => k.events ?? []).find((e) => e.id === kind) : undefined;
+    const other = t("rules.endsOf.other");
+    return kind ? word(`rules.endsOf.${kind}`, own ? text(own.label).toLowerCase() || other : other) : other;
   };
   const conditionWord = (v: unknown) => {
     const c = asCondition(v);
@@ -102,6 +116,7 @@ export function useTraceText(words: RuleWords, unitName: (uid: string) => string
     for (const [name, v] of Object.entries(params)) values[name] = say(name, v);
     if (code === "branch")
       values["branch"] = word(`rules.branch.${String(values["control"])}.${String(values["branch"])}`, "");
+    if (code === "record.untilEnd") values["what"] = endsOf(params["trigger"]);
     return word(`rules.trace.${code}`, word(`rules.issue.${code}`, code), {
       more: 0,
       n: 0,

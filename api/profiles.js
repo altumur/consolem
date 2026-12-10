@@ -2052,6 +2052,14 @@
     const i = (whole.extraZones || []).findIndex(over);
     return i >= 0 ? bad(`extraZones/${i}`) : null;
   };
+  // С профиля 1.18: прямоугольник в extraZones (shape: rect) — 4 точки по осям: две пары углов с общими x и y. Нет shape — многоугольник, как раньше
+  const rectZoneErr = (whole) => {
+    // Ровно два x и два y, четыре разных угла, соседние точки делят x или y: углы идут по кругу
+    const ok = (p) => p.length === 4 && new Set(p.map((q) => q[0])).size === 2 && new Set(p.map((q) => q[1])).size === 2 && new Set(p.map((q) => `${q[0]},${q[1]}`)).size === 4 && p.every((q, i) => { const n = p[(i + 1) % 4]; return q[0] === n[0] || q[1] === n[1]; });
+    const axis = (z) => z && z.shape === "rect" && Array.isArray(z.points) && !ok(z.points);
+    const i = (whole.extraZones || []).findIndex(axis);
+    return i >= 0 ? { field: `/properties/extraZones/${i}`, params: { reason: "rectZone" } } : null;
+  };
   // С 0.15.0: шаг сканирующего окна не больше окна
   const scanErr = (w) => {
     const side = w && [["stepWidth", "width"], ["stepHeight", "height"]].find(([st, sz]) => typeof w[st] === "number" && w[st] > w[sz]);
@@ -2252,13 +2260,14 @@
   const settingsErr = (whole, set, ctx) => {
     if (!whole) return null;
     // Списки судим, только когда запрос их задаёт: смена семейства (старый клиент шлёт detectorKind и analyticsKind: null) хранимые lists не трогает
-    const bad = rangeErr(whole, "objectSize") || rangeErr(whole, "plateWidth") || rangeErr(whole, "objectSpeed") || frontEdgeErr(whole) || scanErr(whole.scanWindow) || (set && (set.lists != null || set.checkLists != null) ? listsErr(whole, ctx) : null) || (set ? counterErr(whole, set) : null);
+    const bad = rangeErr(whole, "objectSize") || rangeErr(whole, "plateWidth") || rangeErr(whole, "objectSpeed") || frontEdgeErr(whole) || rectZoneErr(whole) || scanErr(whole.scanWindow) || (set && (set.lists != null || set.checkLists != null) ? listsErr(whole, ctx) : null) || (set ? counterErr(whole, set) : null);
     if (bad) return bad;
     return set.analyticsKind != null && whole.detectorKind !== "other" ? { field: "/properties/analyticsKind", params: { reason: "notOther" } } : null;
   };
   const settingsProblem = (whole, set, ctx) => {
     const e = settingsErr(whole, set, ctx);
     const text = { minAboveMax: "Наименьшее значение выше наибольшего", frontEdge: "Передняя сторона: номер меньше числа точек зоны", stepAboveWindow: "Шаг окна больше самого окна",
+      rectZone: "Прямоугольник области: четыре угла по осям (shape: rect)",
       notFamily: "Списки есть только у детектора лиц и детектора номеров", unknownList: "Такого списка нет", wrongKind: "Список не того вида: у детектора лиц — список лиц, у детектора номеров — список номеров",
       notCounter: "Секторы и счёт людей в помещении есть только у счётчика посетителей", shape: "Зона счётчика посетителей — прямоугольник или многоугольник, не линия" };
     return e ? ctx.problem(422, "VALIDATION_FAILED", text[e.params.reason] || "Вид аналитики задают только при detectorKind: other", e) : null;

@@ -91,7 +91,9 @@ DROP_PROPS = {"det": ["analyticsKind", "extraZones", "direction", "objectSize", 
   # Профиль vms.detector/1 1.6: трекер для поддетектора «Оставленный предмет» (замечания det-760, det-761)
   "autoSensitivity", "longTimeUnattended", "longTimeIdleSec",
   # Профиль vms.detector/1 1.8: секторы и счёт людей в помещении у счётчика посетителей (пункт F121)
-  "zoneTo", "indoorCount", "indoorMax", "indoorStart"]}
+  "zoneTo", "indoorCount", "indoorMax", "indoorStart",
+  # Профиль vms.detector/1 1.15: счётчик людей и уровень воды (пункты F239, F207, F150) — только у своего семейства analyticsKind
+  "peopleZone", "waterGauge"]}
 # Виды, чьи события и действия правил система профиля объявляет, хотя объектов этих видов у неё нет (вход датчика io.input,
 # текст источника, событие и команда единицы СКУД, выход реле) — редактор правил их предлагает. Каталог правил — из описаний
 # видов, поэтому описания остаются, но завести такой объект нельзя: без create и createParents, без x-ui-category (в мастере их нет)
@@ -101,6 +103,8 @@ MISSING = ["startTalk", "listArchiveWatches", "createArchiveWatch", "patchArchiv
 FEATURES = ["exportVideo", "exportFrame", "exportLiveFrame", "exportArea", "exportMultiCamera", "exportMultiPeriod", "exportSingleFile", "exportTranscode", "exportTitles", "exportAudio", "exportPassword"]
 # Поиск в журнале (контракт 0.8.0): q, списки и «скрыть», счётчики по полям
 FEATURES += ["journalSearch"]
+# Сроки назначений ролей (контракт 0.77.0): в наборе они есть у пользователей и у группы
+FEATURES += ["accessRoleUntil"]
 # Аудит в журнале (контракт 0.9.0): автор у каждой записи, запись на каждое изменение через API, prevCursor и offset
 FEATURES += ["journalAudit"]
 # Автоправило записи по движению по флагу autoRules (контракт 0.57.0): встроенный сервер его ведёт во всех наборах с камерами

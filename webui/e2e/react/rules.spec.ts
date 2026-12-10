@@ -463,7 +463,7 @@ test("событие «содержит»: слова читаемы, правк
   const source = (await read<{ items: { uid: string }[] }>(`${stand.url}/units?kind=eventsrc`)).items[0];
   const own = "auto changedAt changedBy createdAt createdBy id mute order status version".split(" ");
   const body = Object.fromEntries(Object.entries(rule ?? {}).filter(([key]) => !own.includes(key)));
-  const match = { line: { contains: "{молоко} {хлеб}" } };
+  const match = { line: { contains: ["молоко", "хлеб"] } };
   const target = { include: [{ uid: source?.uid }], exclude: [], gone: [], fromEvent: false };
   const answer = await fetch(`${stand.url}/rules/${rule?.id ?? ""}`, {
     method: "PUT",

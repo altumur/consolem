@@ -1,3 +1,4 @@
+import { compareText } from "../../core/i18n/compare";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { rowsOf, type Props, type Row } from "./recording";
 
@@ -39,9 +40,7 @@ export function byRecorder(lines: readonly CameraLine[]): CameraLine[] {
     groups.set(parentId ?? uid, [...(groups.get(parentId ?? uid) ?? []), line]);
   }
   return [...groups.values()].flatMap((g) =>
-    g.length > 1
-      ? g.toSorted((a, b) => channelOf(a.unit).localeCompare(channelOf(b.unit), undefined, { numeric: true }))
-      : g,
+    g.length > 1 ? g.toSorted((a, b) => compareText(channelOf(a.unit), channelOf(b.unit), true)) : g,
   );
 }
 export function channelOf({ properties: { videoChannel, ch } }: Unit): string {
@@ -95,7 +94,7 @@ export function sortLines(
     .toSorted(({ v: a }, { v: b }) => {
       if (a === null || b === null) return Number(a === null) - Number(b === null);
       if (typeof a === "number" && typeof b === "number") return a === b ? 0 : sign * (a < b ? -1 : 1);
-      return sign * String(a).localeCompare(String(b), undefined, { numeric: true });
+      return sign * compareText(String(a), String(b), true);
     })
     .map(({ line }) => line);
 }

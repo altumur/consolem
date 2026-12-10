@@ -22,7 +22,7 @@ import { nodePlace } from "../core/nav/usualTab";
 import { askNewRule } from "../core/nav/newRule";
 import { useServersReason } from "../core/licenses/useServersReason";
 import { unitKey, unitQuery } from "../core/units/queries";
-import { placeFor } from "../form/add/entries";
+import { homeServer, placeFor } from "../form/add/entries";
 import { openAddWizard } from "../form/add/store";
 import { canAddUnder } from "../form/AddDialog";
 import { keepAll, showsAll } from "../form/allParams";
@@ -44,6 +44,7 @@ import { canAddServers, openAddServers } from "./servers/openAddServers";
 import { rowsInside } from "./marks";
 import { archiveKinds, openNewArchive } from "../form/storage/newArchive/openNewArchive";
 import { openTask, renameInTree, tasks } from "./unitTasks";
+import { askNewSubdetector } from "../core/nav/newSubdetector";
 import { useNewFolder } from "./useNewFolder";
 import { useOpened } from "./useOpened";
 import { useStar } from "./useStar";
@@ -184,24 +185,12 @@ export function useUnitMenu() {
         : detector && target.parentId
           ? [rule("motion", target.parentId, "tree.menu.ruleBy")]
           : kind === "sensor" || kind === "acfa_sensor"
-            ? [rule("input", id, "tree.menu.ruleBy")]
+            ? [rule("io.input", id, "tree.menu.ruleBy")]
             : kind === "relay"
               ? [rule("output", id, "tree.menu.ruleRelay")]
               : [];
     const newArchive = archiveKinds(system).length
-      ? [
-          menuItem(
-            "archive",
-            t("anew.button"),
-            () =>
-              read((unit) =>
-                archive
-                  ? read((at) => openNewArchive(system, at), unit.parentId ?? unit.domainId ?? id)
-                  : openNewArchive(system, unit),
-              ),
-            plus,
-          ),
-        ]
+      ? [menuItem("archive", t("anew.button"), () => read((unit) => openNewArchive(system, unit)), plus)]
       : [];
     const exclude = canExclude(system, kind) && !free ? [remove(t("server.exclude.menu"))] : [];
 
@@ -215,7 +204,7 @@ export function useUnitMenu() {
                 menuItem(
                   "subdetector",
                   t("tree.menu.subdetector"),
-                  () => read((parent) => openTask({ do: "add", parent, kinds: null })),
+                  () => read((parent) => askNewSubdetector(parent.uid)),
                   plus,
                 ),
               ]
@@ -265,7 +254,17 @@ export function useUnitMenu() {
             menuItem(
               "devices",
               t("addto.devices"),
-              act(() => openAddWizard(devices)),
+              // У хранилища поиск идёт с его сервера, как с кнопки карточки
+              act(() =>
+                archive && domainId
+                  ? read(
+                      (unit) =>
+                        void homeServer(client, system, unit).then((serverId) =>
+                          openAddWizard({ domainId, ...(serverId && { serverId }) }),
+                        ),
+                    )
+                  : openAddWizard(devices),
+              ),
               plus,
             ),
           ]

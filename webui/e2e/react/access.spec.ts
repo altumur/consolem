@@ -416,7 +416,7 @@ test("«Проверка»: исправленное зачёркнуто, по�
   const text = await fix.locator(".lk").innerText();
   await fix.getByRole("button", { name: "Выключить", exact: true }).click();
   const row = page.locator(".acc-issue").filter({ hasText: text });
-  await expect(row).toContainText("исправлено в черновике");
+  await expect(row).toContainText("решено в черновике");
   await expect(page.getByText("Черновик: 1 изменение")).toBeVisible();
   await apply(page);
   await expect(row).toHaveCount(0);

@@ -1,3 +1,4 @@
+import { compareText } from "../../core/i18n/compare";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { isOf } from "../../core/kinds/abilities";
 import { useSystem } from "../../core/kinds/SystemProvider";
@@ -28,7 +29,7 @@ export const channelNo = (u: Unit) => {
 };
 
 export function partsOf(children: readonly Unit[], is: (unit: Unit, profile: string) => boolean): Parts {
-  const all = children.toSorted((a, b) => numberOf(a) - numberOf(b) || a.name.localeCompare(b.name));
+  const all = children.toSorted((a, b) => numberOf(a) - numberOf(b) || compareText(a.name, b.name));
   const ofKind = (kind: string) => all.filter((u) => u.kind === kind);
   return {
     cameras: all.filter((u) => is(u, "vms.camera/1")),

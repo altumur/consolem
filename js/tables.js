@@ -49,7 +49,8 @@ function listBodyHtml(o){
     +(o.extra||"")
     +(found.length||pgAvg[o.key]?`<div class="tfoot">${pagerHtml(o.key,found.length,o.how||"list",o.unit)}</div>`:"");
 }
-function listCard(o){return card(o.title,listBodyHtml(o),o.head||"")}
+// note — строка над списком
+function listCard(o){return card(o.title,(o.note||"")+listBodyHtml(o),o.head||"")}
 // Дочерние объекты перечисляют пять разных карточек, и каждая — тот же список.
 function childListCard(n,o={}){
   return listCard({

@@ -9,9 +9,16 @@
   ]);
   const A = FX.access;
   const meId = FX.me.userId;
+  // Группы и сроки назначений необязательны (0.77.0, запрос ngp 113040Z): у системы без них черновик их не несёт
+  const groupsOn = () => ApiTest.can("listAccessGroups");
+  const untilOn = () => ApiTest.can("feature:accessRoleUntil");
   const draft = () => {
     const a = JSON.parse(JSON.stringify(A));
-    return { roles: a.roles, users: a.users, groups: a.groups, catalogs: a.catalogs };
+    if (!untilOn()) {
+      a.users.forEach((u) => (u.roleUntil = {}));
+      a.groups.forEach((g) => (g.rolesUntil = null));
+    }
+    return { roles: a.roles, users: a.users, groups: groupsOn() ? a.groups : [], catalogs: a.catalogs };
   };
   // Проверки пишут черновик целиком, как раньше форма: сюда он приходит и уходит изменениями. Ответ для них — полный снимок
   const changesOf = (from, to) => {
@@ -86,9 +93,11 @@
     d = draft();
     d.users[1].roleIds = ["8fff9999-0000-4000-8000-000000000000"];
     assert.status(await apply(env, d), 422, "VALIDATION_FAILED", "нет роли");
-    d = draft();
-    d.groups[0].memberIds.push("9fff9999-0000-4000-8000-000000000000");
-    assert.status(await apply(env, d), 422, "VALIDATION_FAILED", "нет пользователя");
+    if (groupsOn()) {
+      d = draft();
+      d.groups[0].memberIds.push("9fff9999-0000-4000-8000-000000000000");
+      assert.status(await apply(env, d), 422, "VALIDATION_FAILED", "нет пользователя");
+    }
   });
 
   test("Права: защита от самоблокировки — без администраторов и без себя нельзя", async () => {
@@ -145,7 +154,7 @@
     };
     const far = "2099-01-01";
     assert.status(await apply(env, only((d, u) => (u.expiresDate = far))), 409, "SELF_LOCKOUT", "срок учётной записи");
-    assert.status(await apply(env, only((d, u) => (u.roleUntil[adm.id] = far))), 409, "SELF_LOCKOUT", "срок назначения");
+    if (untilOn()) assert.status(await apply(env, only((d, u) => (u.roleUntil[adm.id] = far))), 409, "SELF_LOCKOUT", "срок назначения");
     assert.status(await apply(env, only(() => {})), 200);
   });
 
@@ -348,14 +357,31 @@
     d.catalogs[0].message = "подделка";
     const res = await apply(env, d);
     assert.eq([res.body.access.catalogs[0].status, res.body.access.catalogs[0].message], [A.catalogs[0].status, A.catalogs[0].message], "у сервера");
-  }, { needs: ["feature:accessCatalogs"] });
+  }, { needs: ["feature:accessCatalogs", "listAccessGroups"] });
+
+  // Группы необязательны (0.77.0, запрос ngp 113040Z, п. 1): система без listAccessGroups групп не хранит
+  test("Группы без listAccessGroups (0.77.0): группа в POST /access/apply — 422 NOT_SUPPORTED, field changes; без групп — 200", async () => {
+    const operations = FX.reference.capabilities.operations.filter((x) => x !== "listAccessGroups");
+    const env = await makeEnv({ fixturePatch: { reference: { capabilities: { operations } }, access: { groups: [] } } });
+    // Снимок без чтения групп: стенд этого теста /access/groups не объявил
+    const base = Object.assign(JSON.parse(JSON.stringify(await env.ok("GET", "/access"))), { users: await env.pages("/access/users"), groups: [], history: [], cellHistory: [] });
+    const send = (d) => env.call("POST", "/access/apply", { version: base.version, changes: changesOf(base, d), history: [], cellHistory: [] });
+    const d = JSON.parse(JSON.stringify(base));
+    d.groups = [{ id: "9fff0002-0000-4000-8000-000000000001", name: "Смена А", comment: "", roleIds: [], rolesUntil: null, memberIds: [], source: null }];
+    const res = await send(d);
+    assert.status(res, 422, "NOT_SUPPORTED", "группа");
+    assert.eq(res.body.field, "changes", "поле");
+    d.groups = [];
+    d.users.find((u) => u.id !== meId).name = "Без групп";
+    assert.status(await send(d), 200, undefined, "правка без групп");
+  }, { needs: ["kind:camera", "listAccessGroups"] });
 
   test("Части прав: возможности нет — 422 NOT_SUPPORTED с полем; значение по умолчанию проходит", async () => {
     const env = await makeEnv({ fixturePatch: { reference: { capabilities: { features: [] } }, access: { catalogs: [], groups: [] } } });
     const base = await env.access();
     const fresh = () => {
       const a = JSON.parse(JSON.stringify(base));
-      a.users.forEach((u) => { u.webSessions = 0; u.mobileSessions = 0; u.catalogId = null; delete u.syncedGroupId; });
+      a.users.forEach((u) => { u.webSessions = 0; u.mobileSessions = 0; u.catalogId = null; u.roleUntil = {}; delete u.syncedGroupId; });
       a.roles.forEach((r) => {
         r.loginSchedule = 0;
         r.supervision = { roleId: null, login: false, export: false };
@@ -375,6 +401,7 @@
       ["supervision", (d) => (role(d).supervision.login = true)],
       ["webSessions", (d) => (d.users[0].webSessions = 2)],
       ["mobileSessions", (d) => (d.users[0].mobileSessions = 2)],
+      ["roleUntil", (d) => (d.users[0].roleUntil = { [role(d).id]: "2099-01-01" })],
     ];
     for (const [field, spoil] of cases) {
       const d = fresh();
@@ -599,6 +626,8 @@
     role.global.feat = role.global.feat.includes("WEB_UI_LOGIN") ? role.global.feat.filter((x) => x !== "WEB_UI_LOGIN") : role.global.feat.concat("WEB_UI_LOGIN");
     const res = await apply(env, d, { base: a });
     assert.status(res, 200);
+    // Система из одного кластера (у NGP домен — один кластер): расходиться правам некуда, проверка пропускается (запрос ngp 133501Z, п. 1)
+    if (!(res.body.clusters >= 2)) ApiTest.skip("в системе один кластер: расхождения прав между кластерами нет");
     const raw = await env.ok("GET", "/access");
     assert.eq(raw.roles.filter((r) => r.spread).map((r) => [r.id, r.spread.map((x) => [x.cluster, x.state])]), [[role.id, [["Кластер2", "refused"]]]], "расхождение у роли, один кластер");
     assert.eq(raw.roles.filter((r) => r.id === role.id).length, 1, "роль одна");
@@ -743,7 +772,18 @@
     const users = await env.pages("/access/users");
     assert.eq(users.find((u) => u.id === cat.id).loginInvalid, true, "пользователь каталога — признак, не отказ");
     assert.ok(!users.find((u) => u.id === meId).loginInvalid, "у пользователя не из каталога признака нет");
-  }, { needs: ["getAccessPolicy", "patchAccessPolicy", "kind:camera"] });
+  }, { needs: ["getAccessPolicy", "patchAccessPolicy", "kind:camera", "feature:accessLoginRules"] });
+
+  // Требования к логину — необязательная возможность accessLoginRules (0.76.0, запрос ngp 133501Z, п. 2)
+  test("Требования к логину без accessLoginRules (0.76.0): не умолчание — 422 NOT_SUPPORTED, field — имя поля; умолчания проходят", async () => {
+    const env = await makeEnv({ fixturePatch: { reference: { capabilities: { features: [] } } } });
+    for (const [field, value] of [["loginMinLength", 6], ["loginMinDigits", 2], ["loginNotRoleName", true]]) {
+      const res = await policyPatch(env, { [field]: value });
+      assert.status(res, 422, "NOT_SUPPORTED", field);
+      assert.eq(res.body.field, field, "поле");
+    }
+    assert.status(await policyPatch(env, { loginMinLength: 0, loginMinDigits: 0, loginNotRoleName: false, pwdHistory: 3 }), 200, undefined, "умолчания и прочие поля");
+  }, { needs: ["getAccessPolicy", "patchAccessPolicy"] });
 
   test("Блокировка (0.46.0, D23): lockedUntil у заблокированного; unlock — null, новая версия снимка, история и аудит; повтор — 200 без изменений; 404; управляющий с «Администратора» не снимает — 403", async () => {
     const until = new Date(Date.parse(FX.capturedAt) + 3600000).toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -763,7 +803,8 @@
     assert.eq((await env.pages("/access/users")).find((u) => u.id === target.id).lockedUntil, null, "в перечне — null");
     const h = (await env.pages("/access/history"))[0];
     assert.ok(h.userId === target.id && h.text.includes(target.login), "запись истории прав");
-    if (FX.reference.capabilities.features.includes("journalAudit") && FX.reference.capabilities.operations.includes("listJournal")) {
+    // Аудит — по возможностям системы, а не набора (запрос ngp 133501Z, п. 3)
+    if (ApiTest.can("feature:journalAudit") && ApiTest.can("listJournal")) {
       const j = await env.ok("GET", "/journal?kind=api.unlockAccessUser&limit=5");
       assert.ok(j.items.some((x) => x.fields && x.fields.path === `/access/users/${target.id}/unlock`), "запись аудита");
     }

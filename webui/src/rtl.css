@@ -1565,6 +1565,10 @@
   border-left: 0;
   border-right: 2px solid var(--bd);
 }
+:where([dir="rtl"]) .cp-det .dc-go {
+  margin-left: 0;
+  margin-right: 8px;
+}
 :where([dir="rtl"]) .dw-tag {
   left: auto;
   right: 8px;

@@ -141,7 +141,8 @@ function textsOf(props: Readonly<Record<string, unknown>>) {
   return { ip: text("ip"), mac: text("mac"), vendor: text("vendor"), model: text("model") };
 }
 
+/** Состояние по связи, как в старой: сервер без связи — «нет сигнала», камера с превышенной лицензией на связи — «работает». */
 function stateOf(node: TreeNode): State {
-  const { off, mark } = nodeStatus(node);
-  return off ? "off" : mark ? "nosignal" : "run";
+  const { off } = nodeStatus(node);
+  return off ? "off" : node.unit?.status?.link === "offline" ? "nosignal" : "run";
 }

@@ -91,7 +91,7 @@ function Frames({ replication }: { replication: ReplicationEdits }) {
             const skip = FRAME_SKIPS.find((f) => f === value);
             if (!skip) return;
             replication.set({ frameSkip: skip });
-            toast(t("edge.frames.label", { what: framesText(skip).toLowerCase() }));
+            toast(t("edge.frames.toast", { what: framesText(skip).toLowerCase() }));
           }}
         >
           {FRAME_SKIPS.map((f) => (

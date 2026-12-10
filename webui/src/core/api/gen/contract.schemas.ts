@@ -3,7 +3,7 @@
  * Do not edit manually.
  * Конфигуратор — API
  * Контракт конфигуратора: всё, что интерфейс читает и меняет. Источник истины: встроенный сервер прототипа (api/server.js) и бэкенд отвечают по нему. Договорённости — api/README.md: версии записей (ETag / If-Match, 428, 412), ошибки application/problem+json с машинным code, групповые операции с частичным успехом и idempotencyKey, поток событий SSE. Система может поддерживать не весь контракт: что она умеет — GET /reference → capabilities; остальные операции отвечают 404 NO_ROUTE, неподдержанные виды устройств и настройки — 422 NOT_SUPPORTED. Операции с тегом test-support есть только на тестовом стенде. Форма работает с одним адресом входа, другой — только если этот недоступен. Список операций, откат и память idempotencyKey у каждого адреса свои: после 5xx и смены адреса запись сперва перечитывается. Версия одной записи на разных адресах может отличаться: 412 и перечитывание. У изменений чужого кластера at — время, когда их увидели.
- * OpenAPI spec version: 0.73.0
+ * OpenAPI spec version: 0.79.0
  */
 /**
  * Подстановки к тексту ошибки: имя, число, лимит. Причина отказа — params.reason (notLast у отката, starting у 503 прогрева); при 503 — params.retryAfter, секунды, как заголовок Retry-After (с 0.51.0)
@@ -202,7 +202,7 @@ export const RuleTriggerSource = {
 } as const;
 
 /**
- * Уточнение события: объект «поле события → значение», поля — EventDescriptor.params; ключи не только перечисленные: {"pass": 3}. Сравнение строгое, по типу значения: "1" не равно 1. Поля нет в событии — не совпало. С 0.45.0 значение числового поля — число (равенство) или диапазон {min, max}: граница включена, любая из границ необязательна, min не больше max, пустой объект {} диапазоном не считается. С 0.58.0 диапазон — по признаку matchRange в reference.ruleFeatures: без него включённое правило с диапазоном — 422 NOT_SUPPORTED, params.issue.code rule.featureNotDeclared. Диапазон сравнивается только с числом в поле события: поле события не объявлено числом (integer, number) в EventDescriptor.params события, границы не числа или min больше max — 422 VALIDATION_FAILED, field: match.<поле>, params.reason: range. С 0.71.0 в диапазоне — необязательный ключ outside: true: совпало число вне [min, max] (граница — внутри, не «вне»); нужна хотя бы одна граница, иначе 422 VALIDATION_FAILED, field: match.<поле>, params.reason: range. Без outside смысл диапазона прежний — «внутри». Диапазон с outside — по признаку matchOutside в reference.ruleFeatures: без него включённое правило — 422 NOT_SUPPORTED, params.issue.code rule.featureNotDeclared, params.issue.params.feature: matchOutside. Поле события не число, а диапазон — не совпало. С 0.73.0 значение строкового поля — ещё и объект {contains: "<фраза>"}: слова — каждое {…} фразы (скобок нет — вся фраза без крайних пробелов); совпало, когда каждое слово — подстрока значения события, заглавные и строчные буквы не различаются; значение события не строка — не совпало. Поле события не объявлено строкой в EventDescriptor.params события или в фразе нет слов — 422 VALIDATION_FAILED, field: match.<поле>, params.reason: text. «Содержит» — по признаку matchText в reference.ruleFeatures: без него включённое правило — 422 NOT_SUPPORTED, params.issue.code rule.featureNotDeclared, params.issue.params.feature: matchText
+ * Уточнение события: объект «поле события → значение», поля — EventDescriptor.params; ключи не только перечисленные: {"pass": 3}. Сравнение строгое, по типу значения: "1" не равно 1. Поля нет в событии — не совпало. С 0.45.0 значение числового поля — число (равенство) или диапазон {min, max}: граница включена, любая из границ необязательна, min не больше max, пустой объект {} диапазоном не считается. С 0.58.0 диапазон — по признаку matchRange в reference.ruleFeatures: без него включённое правило с диапазоном — 422 NOT_SUPPORTED, params.issue.code rule.featureNotDeclared. Диапазон сравнивается только с числом в поле события: поле события не объявлено числом (integer, number) в EventDescriptor.params события, границы не числа или min больше max — 422 VALIDATION_FAILED, field: match.<поле>, params.reason: range. С 0.71.0 в диапазоне — необязательный ключ outside: true: совпало число вне [min, max] (граница — внутри, не «вне»); нужна хотя бы одна граница, иначе 422 VALIDATION_FAILED, field: match.<поле>, params.reason: range. Без outside смысл диапазона прежний — «внутри». Диапазон с outside — по признаку matchOutside в reference.ruleFeatures: без него включённое правило — 422 NOT_SUPPORTED, params.issue.code rule.featureNotDeclared, params.issue.params.feature: matchOutside. Поле события не число, а диапазон — не совпало. С 0.73.0 значение строкового поля — ещё и объект {contains: ["<слово>", …]} (с 0.75.0 — список слов; строка 0.73.0 со словами в {…} снята): совпало, когда каждое слово — подстрока значения события; заглавные и строчные буквы не различаются, пробелы по краям слова не учитываются, скобки и другие знаки внутри слова — обычные символы; значение события не строка — не совпало. Поле события не объявлено строкой в EventDescriptor.params события, contains не список (в том числе строка), пустой список, слово не строка или пустое (одни пробелы) — 422 VALIDATION_FAILED, field: match.<поле>, params.reason: text. «Содержит» — по признаку matchText в reference.ruleFeatures: без него включённое правило — 422 NOT_SUPPORTED, params.issue.code rule.featureNotDeclared, params.issue.params.feature: matchText
  */
 export type RuleTriggerMatch = {
   /** Необязательно. Номер берётся из записи (channel объекта); если поле есть, значит то же самое, расхождение — 422 RULE_INVALID */
@@ -247,7 +247,7 @@ export interface RuleTrigger {
   /** Код события из UnitKind.events: io.input, motion, ALARM… silent — обрыв открытого потока камеры, а не потеря связи: у камеры без потока его нет */
   event: string;
   target: RuleTarget | null;
-  /** Уточнение события: объект «поле события → значение», поля — EventDescriptor.params; ключи не только перечисленные: {"pass": 3}. Сравнение строгое, по типу значения: "1" не равно 1. Поля нет в событии — не совпало. С 0.45.0 значение числового поля — число (равенство) или диапазон {min, max}: граница включена, любая из границ необязательна, min не больше max, пустой объект {} диапазоном не считается. С 0.58.0 диапазон — по признаку matchRange в reference.ruleFeatures: без него включённое правило с диапазоном — 422 NOT_SUPPORTED, params.issue.code rule.featureNotDeclared. Диапазон сравнивается только с числом в поле события: поле события не объявлено числом (integer, number) в EventDescriptor.params события, границы не числа или min больше max — 422 VALIDATION_FAILED, field: match.<поле>, params.reason: range. С 0.71.0 в диапазоне — необязательный ключ outside: true: совпало число вне [min, max] (граница — внутри, не «вне»); нужна хотя бы одна граница, иначе 422 VALIDATION_FAILED, field: match.<поле>, params.reason: range. Без outside смысл диапазона прежний — «внутри». Диапазон с outside — по признаку matchOutside в reference.ruleFeatures: без него включённое правило — 422 NOT_SUPPORTED, params.issue.code rule.featureNotDeclared, params.issue.params.feature: matchOutside. Поле события не число, а диапазон — не совпало. С 0.73.0 значение строкового поля — ещё и объект {contains: "<фраза>"}: слова — каждое {…} фразы (скобок нет — вся фраза без крайних пробелов); совпало, когда каждое слово — подстрока значения события, заглавные и строчные буквы не различаются; значение события не строка — не совпало. Поле события не объявлено строкой в EventDescriptor.params события или в фразе нет слов — 422 VALIDATION_FAILED, field: match.<поле>, params.reason: text. «Содержит» — по признаку matchText в reference.ruleFeatures: без него включённое правило — 422 NOT_SUPPORTED, params.issue.code rule.featureNotDeclared, params.issue.params.feature: matchText */
+  /** Уточнение события: объект «поле события → значение», поля — EventDescriptor.params; ключи не только перечисленные: {"pass": 3}. Сравнение строгое, по типу значения: "1" не равно 1. Поля нет в событии — не совпало. С 0.45.0 значение числового поля — число (равенство) или диапазон {min, max}: граница включена, любая из границ необязательна, min не больше max, пустой объект {} диапазоном не считается. С 0.58.0 диапазон — по признаку matchRange в reference.ruleFeatures: без него включённое правило с диапазоном — 422 NOT_SUPPORTED, params.issue.code rule.featureNotDeclared. Диапазон сравнивается только с числом в поле события: поле события не объявлено числом (integer, number) в EventDescriptor.params события, границы не числа или min больше max — 422 VALIDATION_FAILED, field: match.<поле>, params.reason: range. С 0.71.0 в диапазоне — необязательный ключ outside: true: совпало число вне [min, max] (граница — внутри, не «вне»); нужна хотя бы одна граница, иначе 422 VALIDATION_FAILED, field: match.<поле>, params.reason: range. Без outside смысл диапазона прежний — «внутри». Диапазон с outside — по признаку matchOutside в reference.ruleFeatures: без него включённое правило — 422 NOT_SUPPORTED, params.issue.code rule.featureNotDeclared, params.issue.params.feature: matchOutside. Поле события не число, а диапазон — не совпало. С 0.73.0 значение строкового поля — ещё и объект {contains: ["<слово>", …]} (с 0.75.0 — список слов; строка 0.73.0 со словами в {…} снята): совпало, когда каждое слово — подстрока значения события; заглавные и строчные буквы не различаются, пробелы по краям слова не учитываются, скобки и другие знаки внутри слова — обычные символы; значение события не строка — не совпало. Поле события не объявлено строкой в EventDescriptor.params события, contains не список (в том числе строка), пустой список, слово не строка или пустое (одни пробелы) — 422 VALIDATION_FAILED, field: match.<поле>, params.reason: text. «Содержит» — по признаку matchText в reference.ruleFeatures: без него включённое правило — 422 NOT_SUPPORTED, params.issue.code rule.featureNotDeclared, params.issue.params.feature: matchText */
   match: RuleTriggerMatch;
 }
 
@@ -271,7 +271,7 @@ export type RuleAction = {
   layoutId?: string;
   roleId?: string;
   monitorId?: string;
-  /** email, push: адрес или получатель */
+  /** email: адрес. push: получатель — логин пользователя или роль в виде role:<id роли> (как «Кому» в Axxon One: пользователь или роль). Другая строка — как раньше: получатель как есть */
   to?: string;
   /** email: тема. push: заголовок. Шаблон, как text у tg */
   subject?: string;
@@ -672,6 +672,8 @@ export interface RuleStatus {
   state: RuleStatusState;
   /** Почему — словами сервера, форма показывает как есть. У watching пусто */
   reason: string;
+  /** С 0.78.0, необязательно. Причина кодом, для подписи в интерфейсе; reason остаётся текстом и тогда. Известные коды: rule.changedOutside — содержимое правила в системе изменил другой клиент (не через этот API), правило показано в прежнем виде, state: refused. Список открыт: незнакомый код клиент показывает текстом reason. Нет поля — только reason */
+  code?: string;
   /**
      * off: режим, который выключил правило; иначе нет поля
      * @nullable
@@ -849,6 +851,7 @@ export type RuleFireStepsItem = {
   skip: boolean;
   state: RuleFireStepsItemState;
   reason: RuleMessage | null;
+  /** Пояснение к шагу кодом или null. С 0.78.0 код fire.noTrace — система не сообщает ход выполнения (правило исполняет VMS без трассы): шаг остаётся state: waiting, клиент пишет «ход выполнения не известен», а не «ждёт» */
   note: RuleMessage | null;
   /** @minimum 0 */
   depth: number;
@@ -1133,7 +1136,7 @@ export interface Role {
 }
 
 /**
- * Срок назначения: id роли → дата
+ * Срок назначения: id роли → дата. Только у системы с возможностью accessRoleUntil (с 0.77.0); без неё — пустой объект, непустой — 422 NOT_SUPPORTED, field: roleUntil
  */
 export type AccessUserRoleUntil = {[key: string]: string};
 
@@ -1146,7 +1149,7 @@ export interface AccessUser {
   enabled: boolean;
   /** Личные назначения; роли групп — у групп */
   roleIds: string[];
-  /** Срок назначения: id роли → дата */
+  /** Срок назначения: id роли → дата. Только у системы с возможностью accessRoleUntil (с 0.77.0); без неё — пустой объект, непустой — 422 NOT_SUPPORTED, field: roleUntil */
   roleUntil: AccessUserRoleUntil;
   /** @nullable */
   lastLoginDate: string | null;
@@ -1702,6 +1705,14 @@ export const ReferenceRuleFeaturesItem = {
   matchText: 'matchText',
 } as const;
 
+export type ReferenceRuleStoredOnlyItem = typeof ReferenceRuleStoredOnlyItem[keyof typeof ReferenceRuleStoredOnlyItem];
+
+
+export const ReferenceRuleStoredOnlyItem = {
+  ratePerMinute: 'ratePerMinute',
+  repeat: 'repeat',
+} as const;
+
 export type ReferenceRuleStartsItem = typeof ReferenceRuleStartsItem[keyof typeof ReferenceRuleStartsItem];
 
 
@@ -1797,6 +1808,10 @@ export const Feature = {
   accessRestrictions: 'accessRestrictions',
   /** Права на права пользователей: выбор RoleGlobal.ur. Без неё ur следует за функцией: ALL при USERS_RIGHTS_SETUP, иначе NO; другое значение — 422 NOT_SUPPORTED */
   accessUserRights: 'accessUserRights',
+  /** Требования к логину (с 0.76.0): AccessPolicy.loginMinLength, loginMinDigits, loginNotRoleName. Без неё поля только по умолчанию (0, 0, false), другое значение в PATCH \/access\/policy — 422 NOT_SUPPORTED, field — имя поля */
+  accessLoginRules: 'accessLoginRules',
+  /** Сроки назначений ролей (с 0.77.0): AccessUser.roleUntil, UserGroup.rolesUntil. Без неё roleUntil пуст, rolesUntil — null; другое значение в POST \/access\/apply — 422 NOT_SUPPORTED, field — имя поля */
+  accessRoleUntil: 'accessRoleUntil',
   /** Выгрузка видео: видеоформаты и отрезки */
   exportVideo: 'exportVideo',
   /** Кадр архива и печать */
@@ -1911,8 +1926,10 @@ export interface Reference {
   ruleConditions: ReferenceRuleConditionsItem[];
   /** Шаги хода выполнения, которые исполняет система. Что не объявлено, форма не предлагает; как судится — описание ruleActions. check (ветки yes, no), after и abort (веток нет) — с 0.3.0: система, которая их не объявила, не получает их от формы, включённое правило с ними — 422 NOT_SUPPORTED, control.notDeclared */
   ruleControls: ReferenceRuleControlsItem[];
-  /** Что из логики и расписания правила исполняет система: whenAny — Rule.whenLogic: any, condAny — Rule.condLogic: any, every — Rule.runAt.everyMin и randomShift, matchRange (с 0.58.0) — диапазон {min, max} в RuleTrigger.match (и в событии шага waitEvent). matchOutside (с 0.71.0) — диапазон с outside: true («вне диапазона»), только вместе с matchRange. matchText (с 0.73.0) — «содержит» {contains: "<фраза>"} у строкового поля в RuleTrigger.match (и в событии шага waitEvent). Чего нет в списке, того форма не предлагает; включённое правило с этим — 422 NOT_SUPPORTED, params.issue.code rule.featureNotDeclared, params.issue.params.feature. Нет поля — ничего из перечисленного не исполняется */
+  /** Что из логики и расписания правила исполняет система: whenAny — Rule.whenLogic: any, condAny — Rule.condLogic: any, every — Rule.runAt.everyMin и randomShift, matchRange (с 0.58.0) — диапазон {min, max} в RuleTrigger.match (и в событии шага waitEvent). matchOutside (с 0.71.0) — диапазон с outside: true («вне диапазона»), только вместе с matchRange. matchText (с 0.73.0) — «содержит» {contains: ["<слово>", …]} у строкового поля в RuleTrigger.match (и в событии шага waitEvent). Чего нет в списке, того форма не предлагает; включённое правило с этим — 422 NOT_SUPPORTED, params.issue.code rule.featureNotDeclared, params.issue.params.feature. Нет поля — ничего из перечисленного не исполняется */
   ruleFeatures?: ReferenceRuleFeaturesItem[];
+  /** С 0.78.0. Поля правила, которые система хранит, но не исполняет: ratePerMinute — ограничение частоты запусков, repeat — что делать с новым событием во время прежнего запуска. Поле хранится и читается как прежде, отказа нет; клиент показывает его с пометкой «система не исполняет» или прячет. Нет поля или пустой список — система исполняет оба поля, как до 0.78.0 */
+  ruleStoredOnly?: ReferenceRuleStoredOnlyItem[];
   /** Какие способы запуска исполняет система. Другой в правиле — как шаг вне справочника (описание ruleActions) */
   ruleStarts: ReferenceRuleStartsItem[];
   /** Какие цели понимает система. Другая цель в правиле — как шаг вне справочника (описание ruleActions) */
@@ -2547,7 +2564,7 @@ export interface RuleChange {
 export interface OperationItem {
   /** @minimum 0 */
   index: number;
-  /** uid объекта шага. У шага команды вида (с 0.72.0, есть поле kind) объекта нет: здесь код вида */
+  /** uid объекта шага. У шага команды вида (с 0.72.0, есть поле kind) объекта нет: здесь код вида, тот же, что в kind. Он записан по правилу кода вида (UnitKind.kind: непустая строка, может быть с точкой и «/»: archive.local, security_controller/CONTROLLER), а не по правилу uid объекта (буквы, цифры, - и _, с 0.69.0): сервер и клиент не проверяют его как uid. Шаг команды вида узнают по полю kind, а не по виду targetId */
   targetId: string;
   state: OperationItemState;
   /** Почему шаг не выполнен */
@@ -2563,7 +2580,7 @@ export interface OperationItem {
   /** С 0.62.0, необязательно. Чего ждёт шаг в состоянии wait: link — связи с объектом шага (шаг move с waitLink, объект без связи). Нет поля — шаг ничего не ждёт сверх своей очереди */
   waitsFor?: OperationItemWaitsFor;
   /**
-     * С 0.72.0, необязательно. Шаг — команда вида без объекта (POST /kinds/{kind}/actions/{action} с execution longRunning): код вида, тот же, что в targetId. Нет поля — шаг по uid объекта
+     * С 0.72.0, необязательно. Шаг — команда вида без объекта (POST /kinds/{kind}/actions/{action} с execution longRunning): код вида, тот же, что в targetId; правило uid объекта к нему не относится. Нет поля — шаг по uid объекта
      * @minLength 1
      */
   kind?: string;
@@ -2929,7 +2946,7 @@ export const AccessChangeOp = {
 } as const;
 
 /**
- * Срок назначения: id роли → дата
+ * Срок назначения: id роли → дата. Только у системы с возможностью accessRoleUntil (с 0.77.0); без неё — пустой объект, непустой — 422 NOT_SUPPORTED, field: roleUntil
  */
 export type AccessUserWriteRoleUntil = {[key: string]: string};
 
@@ -2946,7 +2963,7 @@ export interface AccessUserWrite {
   enabled: boolean;
   /** Личные назначения; роли групп — у групп */
   roleIds: string[];
-  /** Срок назначения: id роли → дата */
+  /** Срок назначения: id роли → дата. Только у системы с возможностью accessRoleUntil (с 0.77.0); без неё — пустой объект, непустой — 422 NOT_SUPPORTED, field: roleUntil */
   roleUntil: AccessUserWriteRoleUntil;
   /** @nullable */
   lastLoginDate: string | null;

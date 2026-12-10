@@ -1698,6 +1698,14 @@
       if (!u) return [];
       return [...new Set([...u.roleIds.filter((r) => live(u.roleUntil[r])), ...a.groups.filter((g) => g.memberIds.includes(me) && live(g.rolesUntil)).flatMap((g) => g.roleIds)])];
     }
+    // Ручной запуск и повтор (с 0.79.0): право macro FULL на правило у одной из живых ролей человека — исключение
+    // macro:<id правила>, иначе умолчание роли (kindAccess.macro); «Администратор» может всё. Запуск по событию и расписанию
+    // права человека не проверяет: человека в нём нет
+    function ruleRunProblem(r) {
+      const lvl = (role) => (role.objectAccess[`macro:${r.id}`] || {}).macro || (role.kindAccess || {}).macro;
+      const ok = myRoleIds().some((id) => { const role = db.access.roles.find((x) => x.id === id); return !!role && (role.global.unr || lvl(role) === "FULL"); });
+      return ok ? null : problem(403, "PERMISSION_DENIED", "Нет права запускать это правило", { params: { right: { class: "macro", level: "FULL" } } });
+    }
     // Автор отвечает за всё, что правило называет: иначе правило стало бы способом командовать чужой камерой
     function ruleRightProblem(c) {
       const bad = engine.forbidden(c, myRoleIds(), db.reference);
@@ -1786,10 +1794,11 @@
         [].concat((((e.params || {}).properties || {})[k] || {}).type || []).some((x) => x === "string")));
       const check = (t) => {
         for (const [k, v] of Object.entries((t && t.match) || {})) {
-          // С 0.73.0 (пробел F266): {contains: "<фраза>"} — только у поля, которое событие объявило строкой; в фразе есть слово
+          // С 0.73.0 (пробел F266): {contains: [...]} — только у поля, которое событие объявило строкой; с 0.75.0 — непустой
+          // список непустых слов (строка 0.73.0 — отказ)
           if (engine.isContains(v)) {
             if (!text(t, k) || !engine.containsWords(v.contains).length)
-              return problem(422, "VALIDATION_FAILED", `Фраза {contains} у поля ${k}: нужно строковое поле события и хотя бы одно слово`, { field: `match.${k}`, params: { reason: "text", param: k } });
+              return problem(422, "VALIDATION_FAILED", `Слова {contains} у поля ${k}: нужно строковое поле события и непустой список непустых слов`, { field: `match.${k}`, params: { reason: "text", param: k } });
             continue;
           }
           if (!engine.isRange(v)) continue;
@@ -2010,6 +2019,8 @@
       const p = props(cam), parent = cam.parentId ? store.get(cam.parentId) : null;
       if (x.area === "server") return (p.serverId || (parent && props(parent).serverId)) === x.uid;
       if (x.area === "folder") return (cam.folders || []).includes(x.uid);
+      // Хранилище — камеры, которые в него пишут (основной архив или строка extraArchives): движок берёт их по ссылке на хранилище
+      if (x.area === "archive") return p.archiveId === x.uid || (p.extraArchives || []).some((e) => e.archiveId === x.uid);
       return x.area === "domain" && cam.domainId === x.uid;
     };
     // Выполнить шаги запуска, которые движок счёл выполненными: команды объектов (unitAction) — как POST /units/{uid}/actions/…
@@ -2243,6 +2254,15 @@
       if (!on("accessSessions")) {
         const u = a.users.find((x) => x.webSessions || x.mobileSessions);
         if (u) return no(u.webSessions ? "webSessions" : "mobileSessions", u.id, "лимиты сессий");
+      }
+      // Группы — по операции listAccessGroups (с 0.77.0): система без групп её не объявляет
+      if (a.groups.length && !db.reference.capabilities.operations.includes("listAccessGroups")) return no("changes", a.groups[0].id, "группы пользователей");
+      // Сроки назначений — по возможности accessRoleUntil (с 0.77.0)
+      if (!on("accessRoleUntil")) {
+        const u = a.users.find((x) => Object.keys(x.roleUntil || {}).length);
+        if (u) return no("roleUntil", u.id, "срок назначения роли");
+        const g = a.groups.find((x) => x.rolesUntil);
+        if (g) return no("rolesUntil", g.id, "срок ролей группы");
       }
       if (!on("accessCatalogs")) {
         if (a.catalogs.length) return no("catalogs", a.catalogs[0].id, "каталоги");
@@ -5696,6 +5716,12 @@
             if (seen.has(k)) return problem(422, "VALIDATION_FAILED", `Диапазон ${k} повторяется`, { field: `clientIpAllow/${i}`, params: { reason: "duplicate" } });
             seen.add(k);
           }
+          // Требования к логину — по возможности accessLoginRules (с 0.76.0): без неё только умолчания
+          if (!db.reference.capabilities.features.includes("accessLoginRules")) {
+            const dflt = { loginMinLength: 0, loginMinDigits: 0, loginNotRoleName: false };
+            const off = Object.keys(dflt).find((k) => k in body && body[k] !== dflt[k]);
+            if (off) return problem(422, "NOT_SUPPORTED", "Система этого не поддерживает: требования к логину", { field: off });
+          }
           const loginWas = JSON.stringify([P.loginMinLength, P.loginMinDigits, P.loginNotRoleName]);
           Object.assign(P, clone(body));
           bump(P);
@@ -5851,6 +5877,8 @@
         (p) => {
           const r = byId("rules", p.id);
           if (!r) return notFound("Правило");
+          const denied = ruleRunProblem(r);
+          if (denied) return denied;
           const out = engine.undeclared(r, db.reference);
           const why = !r.enabled ? { code: "off" } : out ? out.issue : engine.issue(r);
           if (why) return problem(409, "NOT_RUNNABLE", "Правило сейчас не запустить", { params: { reason: why } });
@@ -5884,6 +5912,8 @@
           const r = byId("rules", p.id);
           const f = db.ruleFires.find((x) => x.id === p.fireId && x.ruleId === p.id);
           if (!r || !f) return notFound(r ? "Запуск" : "Правило");
+          const denied = ruleRunProblem(r);
+          if (denied) return denied;
           const why = !r.enabled ? { code: "off" } : r.logOnly ? { code: "logOnly" } : engine.issue(r);
           if (why) return problem(409, "NOT_RUNNABLE", "Правило сейчас не запустить", { params: { reason: why } });
           if (!f.steps.some(engine.retryable)) return problem(409, "NOT_RUNNABLE", "В запуске нет невыполненных шагов", { params: { reason: { code: "nothing" } } });

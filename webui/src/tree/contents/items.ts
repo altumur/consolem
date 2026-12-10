@@ -1,3 +1,4 @@
+import { compareText } from "../../core/i18n/compare";
 import type { TreeNode } from "../../core/api/gen/contract.schemas";
 import { matches } from "../../ui/pages";
 import { nodeStatus } from "../nodeStatus";
@@ -72,7 +73,7 @@ export function facets(items: readonly Faceted[], filter: Filter, single = false
     for (const i of filterItems(items, filter, dim)) if (i[dim]) counts.set(i[dim], (counts.get(i[dim]) ?? 0) + 1);
     const values = [...counts]
       .map(([value, n]) => ({ value, n }))
-      .sort((a, b) => b.n - a.n || a.value.localeCompare(b.value, undefined, { numeric: true }));
+      .sort((a, b) => b.n - a.n || compareText(a.value, b.value, true));
     const useful = values.length > 1 && (single || values.some((v) => v.n > 1));
     return useful || filter[dim] ? [{ dim, values }] : [];
   });
@@ -85,6 +86,6 @@ export function sortItems(items: readonly Item[], by: Column, back: boolean): It
     (a, b) =>
       Number(b.folder) - Number(a.folder) ||
       Number(a.node.group === true) - Number(b.node.group === true) ||
-      value(a).localeCompare(value(b), undefined, { numeric: true }) * (back ? -1 : 1),
+      compareText(value(a), value(b), true) * (back ? -1 : 1),
   );
 }

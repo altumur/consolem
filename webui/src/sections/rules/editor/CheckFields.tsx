@@ -1,9 +1,10 @@
+import { compareText } from "../../../core/i18n/compare";
 import type { RuleCheck } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useText } from "../../../core/i18n/useText";
 import { useWord } from "../../../core/i18n/useWord";
 import { asFields, type FieldSchema } from "../../../form/schema";
-import { without } from "../model";
+import { sourceFits, without } from "../model";
 import { IconButton, NumberInput } from "../parts";
 import { useReference } from "../queries";
 import { useUnitsOf } from "../useUnitsOf";
@@ -58,7 +59,7 @@ export function CheckFields({ step, onChange, content, words }: Props) {
         kinds={words.checkKinds(step.what)}
         words={words}
         use="then"
-        fromEvent={content.start === "event"}
+        fromEvent={sourceFits(content, words.checkKinds(step.what), words.eventKinds)}
         onChange={(target) => onChange({ ...step, target })}
       />
       {fields.map((f) => {
@@ -130,7 +131,7 @@ function ParamField({ label, schema, optional, value, onChange }: ParamProps) {
     );
   const empty = ref?.implements?.includes("vms.archive/1") ? t("rules.check.anyArchive") : t("rules.check.unset");
   const options = ref
-    ? units.map((u) => [u.uid, u.name] as const).sort((a, b) => a[1].localeCompare(b[1]))
+    ? units.map((u) => [u.uid, u.name] as const).sort((a, b) => compareText(a[1], b[1]))
     : (schema.enum ?? []).map((v) => [String(v), text(schema["x-enum-labels"]?.[String(v)]) || String(v)] as const);
   return (
     <select aria-label={label} value={now} onChange={(e) => onChange(e.target.value || undefined)}>

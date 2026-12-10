@@ -164,6 +164,7 @@ function UserRights({ role, locked }: Props) {
           {(id) => (
             <select
               id={id}
+              aria-label={t("access.userRights")}
               value={role.global.ur}
               disabled={locked}
               onChange={(e) =>

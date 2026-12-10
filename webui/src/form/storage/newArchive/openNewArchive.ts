@@ -16,14 +16,14 @@ export function openNewArchive(system: System, place: Unit) {
   const onDomain = isOf(system, place.kind, "core.domain/1");
   const onServer = isOf(system, place.kind, "vms.server/1");
   const free = kinds.find((k) => !archiveSpec(system, k).serverRequired);
-  const kind = onServer
-    ? kinds.find((k) => k === "archive.local")
-    : kinds.includes(place.kind) && !archiveSpec(system, place.kind).serverWide
-      ? place.kind
-      : free;
+  const serverId = onServer ? place.uid : onDomain ? "" : (place.parentId ?? "");
+  // Хранилище подсказывает свой вид, сервер — диски сервера, домен — вид без сервера
+  const own = kinds.includes(place.kind) && !archiveSpec(system, place.kind).serverWide ? place.kind : undefined;
+  const local = kinds.find((k) => k === "archive.local");
+  const kind = onServer ? local : (own ?? (serverId ? local : free));
   openArchive({
     domainId: onDomain ? place.uid : (place.domainId ?? null),
-    serverId: onServer ? place.uid : onDomain ? "" : (place.parentId ?? ""),
+    serverId,
     kind: kind ?? kinds[0] ?? "",
   });
 }

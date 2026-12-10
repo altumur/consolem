@@ -322,7 +322,7 @@
     assert.eq([st(mid).state, st(mid).timeLeftSec], ["running", 28 * 4], "сервер забирает 28 минут по 4 секунды");
     await env.advance(st(mid).timeLeftSec + 1);
     assert.eq(st(await get(env, S.off)).gaps.map((g) => g.result), ["done", "done"], "пропуск закрыт");
-  }, { needs: [...needs, "clock", "kind:camera"] });
+  }, { needs: [...needs, "clock", "kind:camera", "fetchUnitArchive"] });
 
 
   /* ----- Разбор замечаний: цикл правил, смешанный режим, квота, носитель, память о режиме ----- */

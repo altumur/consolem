@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { Unit } from "../../../core/api/gen/contract.schemas";
-import { shown } from "../../../core/draft/draft";
+import { same, shown } from "../../../core/draft/draft";
 import { editUnit, useDrafts } from "../../../core/draft/drafts";
 import { useT } from "../../../core/i18n/I18n";
 import type { MessageKey } from "../../../core/i18n/languages";
@@ -44,7 +44,12 @@ export function CaptionEditor({ unit, schema, player }: { unit: Unit; schema: Fi
 
   const save = (next: Caption[]) =>
     editUnit(unit, PATH, next.length || unit.properties["overlayTexts"] ? next : undefined);
-  const change = (patch: Caption) => save(list.map((c, i) => (i === chosen ? { ...c, ...patch } : c)));
+  // Как в старой: выбрали то, что надпись уже показывает (её цвет), — правки нет
+  const change = (patch: Caption) => {
+    const was = chosen === null ? undefined : list[chosen];
+    if (was && same(look({ ...was, ...patch }, fields), look(was, fields))) return;
+    save(list.map((c, i) => (i === chosen ? { ...c, ...patch } : c)));
+  };
   const pick = (index: number | null) => {
     setChosen(index);
     setBusy(null);

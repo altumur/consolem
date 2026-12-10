@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import type { Text, Unit, UnitKind } from "../api/gen/contract.schemas";
+import type { ProblemError, Text, Unit, UnitKind } from "../api/gen/contract.schemas";
 import type { QueryClient } from "@tanstack/react-query";
 import type { Draft, Path, PlanRow } from "../draft/draft";
 import type { DraftStep } from "../draft/drafts";
@@ -24,6 +24,8 @@ export interface PlanLine {
   label: string;
   from: string;
   to: string;
+  /** Подпись уже называет объект («Поддетектор «Вход»»): в плане того, кто выше, — без ««имя»: …» */
+  whole?: true;
 }
 
 /** Значение свойства в плане. was — чем оно было, в столбце «Станет». */
@@ -44,6 +46,8 @@ export interface ProfileCard {
   /** Единственную вкладку тоже показать */
   oneTab?: true;
   Card: ComponentType<{ unit: Unit; tab: string }>;
+  /** «Все параметры», если не обычная форма по схеме */
+  AllCard?: ComponentType<{ unit: Unit; tab: string; onBack: () => void }>;
   /** Кнопки в шапке объекта */
   HeadActions?: ComponentType<{ unit: Unit }>;
   /** Свои пункты меню объекта */
@@ -52,8 +56,22 @@ export interface ProfileCard {
   planValues?: Readonly<Record<string, ComponentType<PlanValueProps>>>;
   /** Названия свойств в плане: главнее подписи схемы */
   planNames?: Readonly<Record<string, MessageKey>>;
+  /** Без группы перед названием свойства в плане: «Включено», а не «Основные: Включено» */
+  planGroups?: false;
+  /** Уведомление после «Сбросить» внизу карточки, если не обычное */
+  planDropped?: MessageKey;
   /** Все «да» и «нет» в плане — «вкл» и «выкл» */
   planOnOff?: true;
+  /** Карточка — форма по схеме с дополнениями: в плане «да» и «нет», как у формы */
+  planYesNo?: true;
+  /** Значение свойства, которого нет в объекте (по описанию профиля): его показывают «Было» и поле */
+  planAbsent?: Readonly<Record<string, unknown>>;
+  /** Отказ проверки словами карточки: поле и причина. null — общими словами */
+  planError?: (
+    unit: Unit,
+    error: ProblemError,
+    words: { t: ReturnType<typeof useT>; text: ReturnType<typeof useText>; system: System },
+  ) => { field: string; why: string } | null;
   /** То же, когда хватает текста */
   planWords?: Readonly<Record<string, (value: unknown, t: ReturnType<typeof useT>) => string>>;
   /** Свойство → его строки плана: несколько, одна или ни одной. Свойства нет в ответе — обычная строка */

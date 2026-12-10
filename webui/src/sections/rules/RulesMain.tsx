@@ -53,7 +53,13 @@ function PageBody({ page }: { page: Page }) {
     case "new": {
       const source = rules.find((r) => r.id === page.from);
       return (
-        <NewRulePage start={page.start} template={page.from} copy={source && contentOf(source)} unit={page.unit} />
+        <NewRulePage
+          start={page.start}
+          template={page.from}
+          copy={source && contentOf(source)}
+          unit={page.unit}
+          seed={page.seed}
+        />
       );
     }
     case "schedule": {

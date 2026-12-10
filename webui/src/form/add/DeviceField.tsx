@@ -1,3 +1,4 @@
+import { compareText } from "../../core/i18n/compare";
 import { useId, useState, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
 import type { MessageKey } from "../../core/i18n/languages";
@@ -148,7 +149,7 @@ function Control(props: ControlProps) {
       // Модель найденного устройства остаётся, у вводимого вручную — пустая
       const change = (v: string) =>
         name === "vendor" ? withVendor(system, device, v, small ? device.model : "") : withModel(system, device, v);
-      const options = name === "vendor" ? list.sort((a, b) => a.localeCompare(b)) : list;
+      const options = name === "vendor" ? list.sort((a, b) => compareText(a, b)) : list;
       return (
         <Combo
           {...combo}

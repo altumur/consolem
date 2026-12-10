@@ -111,9 +111,26 @@ export const hasField = (schema: FieldSchema, name: string) => {
   return p !== undefined && !p["x-hidden"];
 };
 
-/** Производители вида: список драйверов. */
-export const vendorsOf = (system: Kinds, kind: string): string[] =>
+const listed = (system: Kinds, kind: string) =>
   (schemaOf(system, kind).properties?.["vendor"]?.examples ?? []).map(String);
+/** Производители, у которых вид знает свои модели (ветки allOf по vendor). */
+const branched = (system: Kinds, kind: string) =>
+  (schemaOf(system, kind).allOf ?? []).flatMap(({ if: when }) => {
+    const v = when?.properties?.["vendor"]?.const;
+    return typeof v === "string" || typeof v === "number" ? [String(v)] : [];
+  });
+/** Виды со своими драйверами: кассу и ACFA выбирают в их типе */
+const OWN_DRIVERS = ["eventsrc", "acfa"];
+
+/** Производители вида: список драйверов. */
+export function vendorsOf(system: Kinds, kind: string): string[] {
+  const all = listed(system, kind);
+  if (kind !== "camera" && kind !== HUB) return all;
+  // Как в старой: драйверы кассы и ACFA ещё перечислены у камеры и IP-сервера; вид оставляет их, только если знает их модели
+  const own = new Set(OWN_DRIVERS.flatMap((k) => [...listed(system, k), ...branched(system, k)]));
+  const models = new Set(branched(system, kind));
+  return all.filter((v) => !own.has(v) || models.has(v));
+}
 export const modelsOf = (system: Kinds, kind: string, vendor: string): string[] =>
   (solve(schemaOf(system, kind), { vendor }).properties?.["model"]?.examples ?? []).map(String);
 const plain = (s: string) => s.replace(/\s+/g, "").toLowerCase();

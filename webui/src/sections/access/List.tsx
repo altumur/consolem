@@ -74,7 +74,8 @@ export function List<T>({
       ) : (
         search
       )}
-      {bar?.(found)}
+      {/* Пустому списку действия над найденным не нужны, как и поиск */}
+      {items.length > 0 && bar?.(found)}
       {!items.length ? (
         <p className="sub">{empty}</p>
       ) : (

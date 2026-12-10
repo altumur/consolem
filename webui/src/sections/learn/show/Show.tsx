@@ -36,7 +36,7 @@ function Player({ chapter, step, paused, all }: PlayerProps) {
   return (
     <>
       <Pointer />
-      <Panel chapter={chapter} />
+      <Panel chapter={chapter} all={all} />
     </>
   );
 }

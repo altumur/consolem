@@ -3030,7 +3030,7 @@
      "id": "replication.started",
      "label": {
       "key": "event.archive.replication.started",
-      "text": "Репликация: сервер начал забирать записи",
+      "text": "Копирование записей: сервер начал забирать записи",
       "lang": "ru"
      },
      "severity": "info",
@@ -3080,7 +3080,7 @@
      "id": "replication.done",
      "label": {
       "key": "event.archive.replication.done",
-      "text": "Репликация: сервер забрал записи",
+      "text": "Копирование записей: сервер забрал записи",
       "lang": "ru"
      },
      "severity": "info",
@@ -3130,7 +3130,7 @@
      "id": "replication.failed",
      "label": {
       "key": "event.archive.replication.failed",
-      "text": "Репликация: сервер не смог забрать записи",
+      "text": "Копирование записей: сервер не смог забрать записи",
       "lang": "ru"
      },
      "severity": "error",
@@ -3850,7 +3850,7 @@
      "id": "replication.started",
      "label": {
       "key": "event.archive.replication.started",
-      "text": "Репликация: сервер начал забирать записи",
+      "text": "Копирование записей: сервер начал забирать записи",
       "lang": "ru"
      },
      "severity": "info",
@@ -3900,7 +3900,7 @@
      "id": "replication.done",
      "label": {
       "key": "event.archive.replication.done",
-      "text": "Репликация: сервер забрал записи",
+      "text": "Копирование записей: сервер забрал записи",
       "lang": "ru"
      },
      "severity": "info",
@@ -3950,7 +3950,7 @@
      "id": "replication.failed",
      "label": {
       "key": "event.archive.replication.failed",
-      "text": "Репликация: сервер не смог забрать записи",
+      "text": "Копирование записей: сервер не смог забрать записи",
       "lang": "ru"
      },
      "severity": "error",
@@ -4487,7 +4487,7 @@
      "id": "replication.started",
      "label": {
       "key": "event.archive.replication.started",
-      "text": "Репликация: сервер начал забирать записи",
+      "text": "Копирование записей: сервер начал забирать записи",
       "lang": "ru"
      },
      "severity": "info",
@@ -4537,7 +4537,7 @@
      "id": "replication.done",
      "label": {
       "key": "event.archive.replication.done",
-      "text": "Репликация: сервер забрал записи",
+      "text": "Копирование записей: сервер забрал записи",
       "lang": "ru"
      },
      "severity": "info",
@@ -4587,7 +4587,7 @@
      "id": "replication.failed",
      "label": {
       "key": "event.archive.replication.failed",
-      "text": "Репликация: сервер не смог забрать записи",
+      "text": "Копирование записей: сервер не смог забрать записи",
       "lang": "ru"
      },
      "severity": "error",
@@ -13202,6 +13202,24 @@
       "text": "Запись: нет записи в архив",
       "lang": "ru"
      },
+     "params": {
+      "type": "object",
+      "properties": {
+       "archiveId": {
+        "type": "string",
+        "x-ref": {
+         "implements": [
+          "vms.archive/1"
+         ]
+        },
+        "x-label": {
+         "key": "field.event.rec.archiveId",
+         "text": "Архив",
+         "lang": "ru"
+        }
+       }
+      }
+     },
      "right": {
       "level": "FULL"
      }
@@ -13212,6 +13230,24 @@
       "key": "event.rec.back",
       "text": "Запись: запись в архив восстановлена",
       "lang": "ru"
+     },
+     "params": {
+      "type": "object",
+      "properties": {
+       "archiveId": {
+        "type": "string",
+        "x-ref": {
+         "implements": [
+          "vms.archive/1"
+         ]
+        },
+        "x-label": {
+         "key": "field.event.rec.archiveId",
+         "text": "Архив",
+         "lang": "ru"
+        }
+       }
+      }
      },
      "right": {
       "level": "FULL"
@@ -16436,7 +16472,7 @@
      "id": "replication.done",
      "label": {
       "key": "event.replication.done",
-      "text": "Репликация: сервер забрал записи",
+      "text": "Копирование записей: сервер забрал записи",
       "lang": "ru"
      },
      "severity": "info",
@@ -16450,7 +16486,7 @@
      "id": "replication.failed",
      "label": {
       "key": "event.replication.failed",
-      "text": "Репликация: сервер не смог забрать записи",
+      "text": "Копирование записей: сервер не смог забрать записи",
       "lang": "ru"
      },
      "severity": "error",
@@ -16585,7 +16621,10 @@
        "humanTracker",
        "visitorsCounter",
        "peopleCounter",
-       "vehicleRR"
+       "vehicleRR",
+       "objectPresence",
+       "stoppedObject",
+       "wrongDirection"
       ],
       "x-enum-labels": {
        "tracker": {
@@ -16707,9 +16746,24 @@
         "key": "enum.analyticsKind.vehicleRR",
         "text": "Распознавание ТС RR",
         "lang": "ru"
+       },
+       "objectPresence": {
+        "key": "enum.analyticsKind.objectPresence",
+        "text": "Нейроклассификатор",
+        "lang": "ru"
+       },
+       "stoppedObject": {
+        "key": "enum.analyticsKind.stoppedObject",
+        "text": "Детектор остановившегося объекта",
+        "lang": "ru"
+       },
+       "wrongDirection": {
+        "key": "enum.analyticsKind.wrongDirection",
+        "text": "Движение в запрещённом направлении VI",
+        "lang": "ru"
        }
       },
-      "description": "С 0.12.0. Вид детектора вне перечня detectorKind; действует только при detectorKind: other. Незнакомое значение клиент показывает как other. С 0.17.0: meta — мета-детектор (поля meta…); faceVA, faceVL, faceTV — детекторы лиц из пакетов распознавания лиц VA, VL и TV. faceTV — старый DetectorPack: с DetectorPack 3.11.1 его заменил детектор лиц VA. С 0.21.0: детекторы лиц разных пакетов (faceTV, faceVA, faceVL) не работают вместе на одном сервере — x-conflicts этого свойства (с 0.30.0; прежнее место — reference.analyticsConflicts); включить такой детектор рядом с включённым несовместимым — 409 BUSY, params.reason: incompatible. С 0.40.0 (версия профиля 1.3): серверные семейства Axxon One — neuralCounter, pose, ppe, fight, fireSmoke, audio, queue, waterLevel, barcode, heatmap, sceneChange, unattendedMoney, floatingObjects, operatorControl. Какие события камеры поднимает детектор этого вида сверх other — расширение `x-events {значение: [коды событий камеры]}` у этого свойства; значения нет в x-events — только other. operatorControl принимает поддетекторы dwell, enter, line (vms.subdetector/1). С версии профиля 1.7: humanTracker — трекер людей (в Axxon One — Human tracker VL): ведёт только людей и принимает поддетекторы (vms.subdetector/1 1.3); событий сверх other не поднимает. С профиля vms.detector/1 1.8: visitorsCounter — счётчик посетителей: зона zone (rect или polygon) — область 1, zoneTo — область 2; события visitor.in (из области 2 в область 1), visitor.out (из области 1 в область 2) и, при indoorCount, indoor.over. С профиля vms.detector/1 1.10: x-events у neural, meta, faceTV, faceVA, faceVL, pose, ppe, audio получили события камеры из каталога Axxon One (D3, F230): neural — object.attributes «Распознаны атрибуты». События plate.recognized, plate.unknown, vehicle.recognized и light.changed детектор номеров и детектор света поднимают через камеру: ни один analyticsKind их не называет С профиля vms.detector/1 1.16: vehicleRR — распознавание ТС RR (в Axxon One — Vehicle recognition RR): поток (stream), треки объектов (recordTracks), направление (direction), страны номеров (countries), область калибровки скорости (speedCalibArea); событие vehicle.recognized.",
+      "description": "С 0.12.0. Вид детектора вне перечня detectorKind; действует только при detectorKind: other. Незнакомое значение клиент показывает как other. С 0.17.0: meta — мета-детектор (поля meta…); faceVA, faceVL, faceTV — детекторы лиц из пакетов распознавания лиц VA, VL и TV. faceTV — старый DetectorPack: с DetectorPack 3.11.1 его заменил детектор лиц VA. С 0.21.0: детекторы лиц разных пакетов (faceTV, faceVA, faceVL) не работают вместе на одном сервере — x-conflicts этого свойства (с 0.30.0; прежнее место — reference.analyticsConflicts); включить такой детектор рядом с включённым несовместимым — 409 BUSY, params.reason: incompatible. С 0.40.0 (версия профиля 1.3): серверные семейства Axxon One — neuralCounter, pose, ppe, fight, fireSmoke, audio, queue, waterLevel, barcode, heatmap, sceneChange, unattendedMoney, floatingObjects, operatorControl. Какие события камеры поднимает детектор этого вида сверх other — расширение `x-events {значение: [коды событий камеры]}` у этого свойства; значения нет в x-events — только other. operatorControl принимает поддетекторы dwell, enter, line (vms.subdetector/1). С версии профиля 1.7: humanTracker — трекер людей (в Axxon One — Human tracker VL): ведёт только людей и принимает поддетекторы (vms.subdetector/1 1.3); событий сверх other не поднимает. С профиля vms.detector/1 1.8: visitorsCounter — счётчик посетителей: зона zone (rect или polygon) — область 1, zoneTo — область 2; события visitor.in (из области 2 в область 1), visitor.out (из области 1 в область 2) и, при indoorCount, indoor.over. С профиля vms.detector/1 1.10: x-events у neural, meta, faceTV, faceVA, faceVL, pose, ppe, audio получили события камеры из каталога Axxon One (D3, F230): neural — object.attributes «Распознаны атрибуты». События plate.recognized, plate.unknown, vehicle.recognized и light.changed детектор номеров и детектор света поднимают через камеру: ни один analyticsKind их не называет С профиля vms.detector/1 1.16: vehicleRR — распознавание ТС RR (в Axxon One — Vehicle recognition RR): поток (stream), треки объектов (recordTracks), направление (direction), страны номеров (countries), область калибровки скорости (speedCalibArea); событие vehicle.recognized. С профиля vms.detector/1 1.18: С профиля 1.18: objectPresence — нейроклассификатор (в Axxon One — Neural classifier, ObjectPresenceDetector), событие object.presence; stoppedObject — детектор остановившегося объекта; wrongDirection — движение в запрещённом направлении VI (Movement in prohibited direction VI). Зоны у этих видов и у pose, fight: pose и stoppedObject — `zone` и `extraZones` (`in` — зоны детектирования, `ex` — зоны игнорирования), весь кадр, если зон нет; fight — одна область, прямоугольник (`zone` с `shape: rect`; в Axxon One у драки только прямоугольник — подсказка клиенту, сервер многоугольник по-прежнему принимает); objectPresence — `zone` и `extraZones` `in`, прямоугольники и многоугольники (прямоугольник в `extraZones` — `shape: rect`, 4 точки по осям); wrongDirection — `zone` — линия A–B (`shape: line`), `direction` (ab, ba, both) — запрещённое направление, область — одна `extraZones` `in`. Новые виды событий камеры, кроме object.presence, не поднимают — только other.",
       "x-conflicts": {
        "faceTV": [
         "faceVA",
@@ -16814,6 +16868,9 @@
        ],
        "vehicleRR": [
         "vehicle.recognized"
+       ],
+       "objectPresence": [
+        "object.presence"
        ]
       }
      },
@@ -17106,6 +17163,14 @@
           }
          },
          "description": "С 0.15.0. Только polygon: детектор срабатывает, когда объект пересекает границу зоны в этом направлении. Нет поля — как раньше: зона — область, границу детектор не судит"
+        },
+        "shape": {
+         "type": "string",
+         "enum": [
+          "rect",
+          "polygon"
+         ],
+         "description": "С профиля 1.18. Вид фигуры зоны: `rect` — прямоугольник, ровно 4 точки по осям (углы по порядку, противоположные углы различаются по x и по y); `polygon` — многоугольник. Нет поля — polygon, как раньше: старый клиент видит обычный многоугольник. Точки `rect` не по осям или не четыре — 422 VALIDATION_FAILED, field /properties/extraZones/<i>, params.reason: rectZone"
         }
        }
       },
@@ -18168,6 +18233,16 @@
       },
       "description": "Только у детектора лиц. Внешний распознаватель (recognizer.ext) того же сервера, который сверяет лица в реальном времени вместо встроенного; null — встроенный. Axxon One: «Внешний сервер распознавания» (External recognition server)"
      },
+     "biometricData": {
+      "x-label": {
+       "key": "field.biometricData",
+       "text": "Биометрические данные",
+       "lang": "ru"
+      },
+      "type": "boolean",
+      "description": "С профиля vms.detector/1 1.17. Только у детектора лиц (faceVA, faceTV, faceVL): детектор собирает признаки лиц для поиска лиц и для мультикамерного трекера. false — признаки не собирает: поиск по фото и мультикамерный трекер его не берут. Нет поля — true. Axxon One: «Биометрические данные» (Biometric data, recognitionEnable)",
+      "default": true
+     },
      "peopleZone": {
       "x-label": {
        "key": "field.peopleZone",
@@ -18945,6 +19020,15 @@
         "x-ui-order": 1061,
         "description": "Какой внешний распознаватель сверяет лица."
        },
+       "biometricData": {
+        "x-ui-group": {
+         "key": "group.det.face",
+         "text": "Лица",
+         "lang": "ru"
+        },
+        "x-ui-order": 1062,
+        "description": "Собирать ли признаки лиц для поиска и мультикамерного трекера."
+       },
        "peopleZone": {
         "x-ui-group": {
          "key": "group.det.zone",
@@ -19123,6 +19207,9 @@
          "x-hidden": true
         },
         "externalRecognizer": {
+         "x-hidden": true
+        },
+        "biometricData": {
          "x-hidden": true
         },
         "peopleZone": {
@@ -19306,6 +19393,9 @@
         "externalRecognizer": {
          "x-hidden": true
         },
+        "biometricData": {
+         "x-hidden": true
+        },
         "peopleZone": {
          "x-hidden": true
         },
@@ -19473,6 +19563,9 @@
          "x-hidden": true
         },
         "externalRecognizer": {
+         "x-hidden": true
+        },
+        "biometricData": {
          "x-hidden": true
         },
         "peopleZone": {
@@ -19662,6 +19755,9 @@
         "externalRecognizer": {
          "x-hidden": true
         },
+        "biometricData": {
+         "x-hidden": true
+        },
         "peopleZone": {
          "x-hidden": true
         },
@@ -19844,6 +19940,9 @@
          "x-hidden": true
         },
         "externalRecognizer": {
+         "x-hidden": true
+        },
+        "biometricData": {
          "x-hidden": true
         },
         "peopleZone": {
@@ -20030,6 +20129,9 @@
         "externalRecognizer": {
          "x-hidden": true
         },
+        "biometricData": {
+         "x-hidden": true
+        },
         "peopleZone": {
          "x-hidden": true
         },
@@ -20168,6 +20270,9 @@
          "x-hidden": true
         },
         "externalRecognizer": {
+         "x-hidden": true
+        },
+        "biometricData": {
          "x-hidden": true
         },
         "peopleZone": {
@@ -20311,6 +20416,9 @@
          "x-hidden": true
         },
         "externalRecognizer": {
+         "x-hidden": true
+        },
+        "biometricData": {
          "x-hidden": true
         },
         "peopleZone": {
@@ -20487,6 +20595,9 @@
          "x-hidden": true
         },
         "externalRecognizer": {
+         "x-hidden": true
+        },
+        "biometricData": {
          "x-hidden": true
         },
         "peopleZone": {
@@ -20857,6 +20968,9 @@
         "externalRecognizer": {
          "x-hidden": true
         },
+        "biometricData": {
+         "x-hidden": true
+        },
         "peopleZone": {
          "x-hidden": true
         },
@@ -21037,6 +21151,9 @@
          "x-hidden": true
         },
         "externalRecognizer": {
+         "x-hidden": true
+        },
+        "biometricData": {
          "x-hidden": true
         },
         "peopleZone": {
@@ -21223,6 +21340,9 @@
         "externalRecognizer": {
          "x-hidden": true
         },
+        "biometricData": {
+         "x-hidden": true
+        },
         "peopleZone": {
          "x-hidden": true
         },
@@ -21368,6 +21488,9 @@
          "x-hidden": true
         },
         "externalRecognizer": {
+         "x-hidden": true
+        },
+        "biometricData": {
          "x-hidden": true
         },
         "faceAttributes": {
@@ -28480,6 +28603,24 @@
       "default": true,
       "x-ui-order": 1
      },
+     "mapIds": {
+      "x-label": {
+       "key": "field.tracker.global.mapIds",
+       "text": "Карты",
+       "lang": "ru"
+      },
+      "type": "array",
+      "items": {
+       "type": "string",
+       "x-ref": {
+        "kinds": [
+         "monitor.map"
+        ]
+       }
+      },
+      "x-ui-order": 2,
+      "description": "Карты, на которых трекер показывает треки (вид monitor.map того же домена). Источниками бывают детекторы камер этих карт; клиент, который снимает карту, убирает из sources детекторы её камер, как Axxon One. Нет поля — карты не выбраны. Список заменяется целиком (JSON Merge Patch). Пункт F197; Axxon One: «Список карт» (MapsIds). Список карт с галочками рисует экран трекера, общая форма поле пропускает"
+     },
      "sources": {
       "x-label": {
        "key": "field.tracker.global.sources",
@@ -28495,7 +28636,7 @@
         ]
        }
       },
-      "description": "Детекторы, чьи треки объединяет трекер: трекер объектов, нейротрекер, трекер людей и детекторы лиц камер этого сервера. Готов ли источник, определяет камера: без координат (lat, lon) трек не лечь на карту. Axxon One: «Мультикамерный трекер» (GlobalTracker), дочерние объекты Source. Список заменяется целиком (JSON Merge Patch)"
+      "description": "Детекторы, чьи треки объединяет трекер. Подходит детектор с распознаванием: нейротрекер с similarSearch: true или детектор лиц без biometricData: false — правило клиента, сервер его не проверяет (пункт F233). Состояние строки клиент считает по карте: камера на карте и calibrated (пункт F232). Прежний признак готовности по координатам камеры (lat, lon) остаётся у клиентов без видов карт; с mapIds его заменяет калибровка камеры на карте. Axxon One: «Мультикамерный трекер» (GlobalTracker), дочерние объекты Source. Список заменяется целиком (JSON Merge Patch)"
      }
     }
    },
@@ -28505,6 +28646,74 @@
      "view": "sys"
     }
    ]
+  },
+  {
+   "kind": "monitor.map",
+   "label": {
+    "key": "kind.monitor.map",
+    "text": "Карта",
+    "lang": "ru"
+   },
+   "labelPlural": {
+    "key": "kind.monitor.map.plural",
+    "text": "Карты",
+    "lang": "ru"
+   },
+   "icon": "settings",
+   "parents": [
+    null
+   ],
+   "implements": [],
+   "capabilities": [],
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "cameras": {
+      "x-label": {
+       "key": "field.monitor.map.cameras",
+       "text": "Камеры на карте",
+       "lang": "ru"
+      },
+      "type": "array",
+      "readOnly": true,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "camera"
+       ],
+       "properties": {
+        "camera": {
+         "x-label": {
+          "key": "field.monitor.map.cameras.camera",
+          "text": "Камера",
+          "lang": "ru"
+         },
+         "type": "string",
+         "x-ref": {
+          "kinds": [
+           "camera"
+          ]
+         }
+        },
+        "calibrated": {
+         "x-label": {
+          "key": "field.monitor.map.cameras.calibrated",
+          "text": "Камера откалибрована",
+          "lang": "ru"
+         },
+         "type": "boolean",
+         "default": false,
+         "description": "Калибровка камеры на карте закончена: точки кадра связаны с точками карты (режим погружения). Без калибровки мультикамерный трекер не кладёт трек на карту. Axxon One: ImmersionData.IsCompleteLinkList"
+        }
+       }
+      },
+      "description": "Камеры, которые стоят на карте. Карту рисуют и камеры калибруют в клиенте мониторинга: конфигуратор карту только читает. Камеру удалили — строка уходит. Пункт F197; Axxon One: карта раскладки (IMap.Markers, VideoCameraMarker)"
+     }
+    }
+   },
+   "description": "Карта домена (план этажа или карта местности). Её рисуют в клиенте мониторинга; конфигуратор читает список карт и камеры на них — для мультикамерного трекера (пункты F197, F232). Axxon One: карты раскладок (MapManager.MapsMeta)"
   }
  ],
  "accessKeys": [
@@ -28731,7 +28940,7 @@
     "text": "Детектор",
     "lang": "ru"
    },
-   "version": "1.16",
+   "version": "1.18",
    "uses": [
     {
      "id": "vms.camera/1",
@@ -28816,6 +29025,7 @@
     "repeatFilter",
     "maskParts",
     "externalRecognizer",
+    "biometricData",
     "peopleZone",
     "waterGauge",
     "ruleParams"
@@ -29369,7 +29579,8 @@
      "what": {
       "kinds": [
        "facelist",
-       "platelist"
+       "platelist",
+       "monitor.map"
       ]
      },
      "by": "none"
@@ -29463,7 +29674,8 @@
        "facelist",
        "platelist",
        "recognizer.ext",
-       "tracker.global"
+       "tracker.global",
+       "monitor.map"
       ]
      },
      "by": "none"
@@ -49540,7 +49752,8 @@
      ]
     },
     "showTracks": true,
-    "showTrackLifespan": true
+    "showTrackLifespan": true,
+    "similarSearch": true
    },
    "status": {
     "link": "online"
@@ -51445,6 +51658,148 @@
    }
   },
   {
+   "uid": "30000013-0080-4000-8000-000000000002",
+   "kind": "det",
+   "parentId": "30000013-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Поза",
+   "version": "1",
+   "properties": {
+    "builtin": false,
+    "detectorKind": "other",
+    "enabled": true,
+    "analyticsKind": "pose",
+    "zone": {
+     "shape": "polygon",
+     "points": [
+      [
+       0.1,
+       0.2
+      ],
+      [
+       0.6,
+       0.2
+      ],
+      [
+       0.6,
+       0.8
+      ],
+      [
+       0.1,
+       0.8
+      ]
+     ]
+    },
+    "extraZones": [
+     {
+      "type": "ex",
+      "points": [
+       [
+        0.3,
+        0.4
+       ],
+       [
+        0.45,
+        0.4
+       ],
+       [
+        0.45,
+        0.6
+       ],
+       [
+        0.3,
+        0.6
+       ]
+      ]
+     }
+    ]
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000013-0081-4000-8000-000000000002",
+   "kind": "det",
+   "parentId": "30000013-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Драка",
+   "version": "1",
+   "properties": {
+    "builtin": false,
+    "detectorKind": "other",
+    "enabled": true,
+    "analyticsKind": "fight",
+    "zone": {
+     "shape": "rect",
+     "points": [
+      [
+       0.15,
+       0.25
+      ],
+      [
+       0.85,
+       0.9
+      ]
+     ]
+    }
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000013-0082-4000-8000-000000000002",
+   "kind": "det",
+   "parentId": "30000013-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Нейроклассификатор",
+   "version": "1",
+   "properties": {
+    "builtin": false,
+    "detectorKind": "other",
+    "enabled": true,
+    "analyticsKind": "objectPresence"
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000013-0083-4000-8000-000000000002",
+   "kind": "det",
+   "parentId": "30000013-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Остановившийся объект",
+   "version": "1",
+   "properties": {
+    "builtin": false,
+    "detectorKind": "other",
+    "enabled": true,
+    "analyticsKind": "stoppedObject"
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000013-0084-4000-8000-000000000002",
+   "kind": "det",
+   "parentId": "30000013-0000-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Запрещённое направление",
+   "version": "1",
+   "properties": {
+    "builtin": false,
+    "detectorKind": "other",
+    "enabled": true,
+    "analyticsKind": "wrongDirection"
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
    "uid": "30000038-0081-4000-8000-000000000001",
    "kind": "det",
    "parentId": "30000038-0000-4000-8000-000000000000",
@@ -51776,6 +52131,10 @@
    "version": "1",
    "properties": {
     "enabled": true,
+    "mapIds": [
+     "30000400-0000-4000-8000-000000000000",
+     "30000401-0000-4000-8000-000000000000"
+    ],
     "sources": [
      "30000027-0001-4000-8000-000000000000",
      "30000043-0072-4000-8000-000000000003",
@@ -51785,6 +52144,64 @@
    "status": {
     "link": "online"
    }
+  },
+  {
+   "uid": "30000400-0000-4000-8000-000000000000",
+   "kind": "monitor.map",
+   "parentId": null,
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "План 1 этажа",
+   "version": "1",
+   "properties": {
+    "cameras": [
+     {
+      "camera": "30000041-0000-4000-8000-000000000000",
+      "calibrated": true
+     },
+     {
+      "camera": "30000043-0000-4000-8000-000000000000",
+      "calibrated": false
+     },
+     {
+      "camera": "30000013-0000-4000-8000-000000000000",
+      "calibrated": true
+     },
+     {
+      "camera": "30000044-0000-4000-8000-000000000000",
+      "calibrated": true
+     }
+    ]
+   },
+   "status": {}
+  },
+  {
+   "uid": "30000401-0000-4000-8000-000000000000",
+   "kind": "monitor.map",
+   "parentId": null,
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Парковка",
+   "version": "1",
+   "properties": {
+    "cameras": []
+   },
+   "status": {}
+  },
+  {
+   "uid": "30000402-0000-4000-8000-000000000000",
+   "kind": "monitor.map",
+   "parentId": null,
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Склад",
+   "version": "1",
+   "properties": {
+    "cameras": [
+     {
+      "camera": "30000044-0000-4000-8000-000000000000",
+      "calibrated": false
+     }
+    ]
+   },
+   "status": {}
   },
   {
    "uid": "30000339-0000-4000-8000-000000000000",
@@ -74121,6 +74538,8 @@
     "accessDepth",
     "accessRestrictions",
     "accessUserRights",
+    "accessLoginRules",
+    "accessRoleUntil",
     "exportVideo",
     "exportFrame",
     "exportLiveFrame",
@@ -74174,7 +74593,8 @@
    "areas": [
     "folder",
     "server",
-    "domain"
+    "domain",
+    "archive"
    ],
    "fromEvent": true,
    "areaRight": {

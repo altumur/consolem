@@ -55,7 +55,11 @@ export function Combo(props: Props) {
   const [typed, setTyped] = useState<string | null>(null);
   const label = options.find((o) => o.value === value)?.label ?? (free ? value : "");
   const q = typed ?? "";
-  const found = search(options, q);
+  const all = search(options, q);
+  // Текущее значение за первыми MAX — первым в списке, как в старой: его видно и с ним сравнивают
+  const at = q ? -1 : all.findIndex((o) => o.value === value);
+  const cur = at >= MAX ? all[at] : undefined;
+  const found = cur ? [cur, ...all.slice(0, at), ...all.slice(at + 1)] : all;
   const type = (text: string | null) => {
     setTyped(text);
     props.onType?.(text ?? "");

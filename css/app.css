@@ -1287,7 +1287,7 @@ select:not([multiple]){white-space:nowrap;overflow:hidden}:root select:not([mult
 .rl-tn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rl-tw{flex:none;display:inline-flex;width:16px;border:0;background:none;color:var(--mu);cursor:pointer;padding:0;font:inherit}
 .rl-cb{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;box-sizing:border-box;border:1px solid var(--one-selection-outline);border-radius:var(--one-radius-control);background:var(--one-editor-bg);font-size:11px;line-height:1}
-.rl-cb.on{background:var(--one-accent);border-color:var(--one-accent);color:var(--one-accent-on)}
+.rl-cb.on,.rl-cb.part{background:var(--one-accent);border-color:var(--one-accent);color:var(--one-accent-on)}
 .rl-cb .ic-svg{width:12px;height:12px}
 .rl-pk:disabled{color:var(--mu);cursor:default}
 .rl-chips2{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
@@ -2806,8 +2806,9 @@ html[data-theme="light"] .busy-chip{background:var(--one-control-hover);color:va
 .bbox.bbox-copy.dc-box.dc-w-what{width:min(820px,96vw)}
 /* Пробел F126: шаг «Настройка» — окно во всю ширину экрана, кадр берёт всё место между списком камер и свойствами */
 .bbox.bbox-copy.dc-box.dc-w-zones{width:96vw;height:92vh}
-.bbox.bbox-copy.dc-box.dc-w-rule{width:min(800px,96vw)}
-.bbox.bbox-copy.dc-box.dc-w-end{width:min(860px,96vw)}
+/* «Правило» и «Проверка» одного размера: «Создать» встаёт туда же, где была «Далее», второй щелчок не уходит мимо (проход за человека, 2026-12-10) */
+.bbox.bbox-copy.dc-box.dc-w-rule,.bbox.bbox-copy.dc-box.dc-w-end{width:min(860px,96vw);height:min(640px,92vh)}
+.bbox.bbox-copy.dc-box.dc-w-rule-adv,.bbox.bbox-copy.dc-box.dc-w-end-adv{width:min(1040px,96vw);height:min(640px,92vh)}
 .dc-anim .cp-scroll,.dc-anim .cp-list,.dc-anim .dc-z-list,.dc-anim .dc-z-main,.dc-anim .dc-scope{overflow:hidden}
 .dc-fade{animation:dcFade .22s ease}
 @keyframes dcFade{from{opacity:0}to{opacity:1}}
@@ -4050,6 +4051,8 @@ body.dw-resizing,body.dw-resizing *{cursor:col-resize!important;user-select:none
 .mq-sub{margin-left:12px;padding-left:10px;border-left:2px solid var(--bd)}
 .mq-sub.off{opacity:.55}
 .cp-det.dc-off small{color:var(--wn,#d97706)}
+/* Кнопка к мешающему детектору в недоступной строке — не бледная */
+.cp-det.dc-off:has(.dc-go){opacity:1}.cp-det.dc-off:has(.dc-go)>:not(.dc-go){opacity:.55}.cp-det-l{display:flex;gap:8px;align-items:flex-start;flex:1;min-width:0;cursor:default}.cp-det .dc-go{flex:none;max-width:50%;margin-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cp-det.dc-off:has(.dc-go) small{white-space:normal}
 .fam-nt{margin:0 0 10px}.fam-nt p{margin:4px 0 0}
 .dw-tag{position:absolute;top:8px;left:8px;z-index:1;display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:var(--one-radius-container);background:rgba(0,0,0,.62);color:#fff;font-size:12px;font-weight:600;pointer-events:none}
 .dw-now{position:absolute;top:8px;right:8px;z-index:1;padding:2px 8px;border-radius:var(--one-radius-container);background:rgba(0,0,0,.62);color:#fff;font-size:12px;pointer-events:none}
@@ -4120,3 +4123,20 @@ body:has(.ttu) #tst:not(.in-fs){bottom:144px}
 .spk-add{margin-top:10px}
 .spk-add-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px}
 .spk-add-row input{flex:1 1 280px;min-width:0}
+/* Прототип 147: шаг «Что создать» — под столбцами видов поток камеры и повтор. Поле в одну строку, подсказка переключателя ниже (docs/design-rules.md, раздел 1) */
+.dc-wo{flex:none;display:flex;flex-direction:column;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--ln)}
+.dc-wo-f{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.dc-wo-f label{margin:0}
+.dc-wo-f select{width:auto;min-width:200px;max-width:100%}
+.dc-wo-note{margin:0}
+.dc-wo-sw .ln{padding:0 0 4px}
+.dc-wo .cs-hint,.dc-form .cs-hint{display:block;margin:0}
+.dc-grp{margin-top:12px}
+/* Шаг «Настройка»: форма по схеме семейства в одном столбце. Подпись над полем, подсказка под ним (раздел 3, «Поля формы — на одной линии») */
+.dc-form{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.dc-form>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.dc-form>div>label{margin:0}
+.dc-form>div.ln-sw{flex-direction:row;align-items:flex-start}
+.dc-form select,.dc-form input[type=text],.dc-form input[type=number]{max-width:100%}
+.dc-set>.dw-sec .ln-sw{justify-content:flex-start;gap:12px;padding:0}
+@media(max-height:800px){.dc-wo{gap:4px;margin-top:8px;padding-top:8px}.dc-form{gap:8px}}

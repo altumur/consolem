@@ -51,3 +51,33 @@ test("email, «Применить к другим»: «без SMTP-сервер�
   await copy.getByRole("searchbox").or(copy.getByRole("textbox")).first().fill("нет такого");
   await expect(copy).toContainText("Показано 0 из 2");
 });
+
+test("домен, «Устройства»: состояние по связи — сервер без связи «нет сигнала», лицензия превышена — «работает»", async ({
+  page,
+  openApp,
+}) => {
+  await openApp(`#node=${DOMAIN}&tab=cams`);
+  const main = page.getByRole("main");
+  await main.getByText("нет сигнала", { exact: true }).first().click();
+  await main.locator("select").filter({ hasText: "200" }).first().selectOption("200");
+  await expect(main.getByText("Склады/Сервер — КПП").first()).toBeVisible();
+  await expect(main.getByText("Переговорная", { exact: true })).toHaveCount(0);
+});
+
+test("найденное устройство, «Производитель»: текущий первым, без драйверов кассы и ACFA — как в старой", async ({
+  page,
+  openApp,
+}) => {
+  await openApp(`#node=${id(20000002)}&tab=disk`);
+  await page
+    .getByRole("button", { name: /^Добавить устройства/ })
+    .first()
+    .click();
+  const vendor = page.getByRole("dialog").getByLabel("Производитель", { exact: true }).first();
+  await expect(vendor).toHaveValue("Hikvision");
+  await vendor.click();
+  const list = page.getByRole("listbox");
+  await expect(list.getByRole("option").first()).toHaveText("Hikvision");
+  await expect(list.getByRole("option", { name: "Commax", exact: true })).toHaveCount(0);
+  await expect(page.getByText("Показаны первые 100 из 343: уточните запрос")).toBeVisible();
+});

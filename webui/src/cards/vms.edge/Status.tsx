@@ -1,4 +1,3 @@
-import { useIntl } from "react-intl";
 import { useT } from "../../core/i18n/I18n";
 import { edgeState, statusOf } from "../../form/storage/edge";
 import { EdgeChip } from "../../form/storage/EdgeChip";
@@ -6,16 +5,22 @@ import { useSizeText } from "../../form/storage/size";
 import { useDuration } from "../../form/storage/useDuration";
 import type { EdgeDevice } from "../../form/storage/useEdgeDevices";
 import { Tiles } from "../../ui/Tiles";
+import { useTime } from "../../form/frame/time";
 
 /** «Состояние репликации»: что сервер забрал, что осталось и чего уже нет. */
 export function Status({ device: { edge }, all, rules }: { device: EdgeDevice; all: boolean; rules: number }) {
   const t = useT();
-  const intl = useIntl();
   const sizeText = useSizeText();
   const duration = useDuration();
   const status = statusOf(edge);
   const state = edgeState(status, rules);
-  const time = (at: string) => intl.formatDate(at, { dateStyle: "short", timeStyle: "short" });
+  const clock = useTime();
+  // Как в старой: «07.12, 18:27»; пропуск в пределах суток — «09.12, 22:02–22:30»
+  const time = (at: string) => clock.short(Date.parse(at));
+  const range = (from: string, to: string) => {
+    const [a, b] = [Date.parse(from), Date.parse(to)];
+    return `${clock.short(a)}–${clock.day(a) === clock.day(b) ? clock.time(b) : clock.short(b)}`;
+  };
   const next = status?.nextTransferAt
     ? time(status.nextTransferAt)
     : all
@@ -60,9 +65,7 @@ export function Status({ device: { edge }, all, rules }: { device: EdgeDevice; a
                 <tbody>
                   {status.gaps.map((g, i) => (
                     <tr key={i} className={g.result === "lost" ? "lost" : undefined}>
-                      <td>
-                        {time(g.from)} – {time(g.to)}
-                      </td>
+                      <td>{range(g.from, g.to)}</td>
                       <td>{duration((Date.parse(g.to) - Date.parse(g.from)) / 1000)}</td>
                       <td>{t(`edge.gap.${g.result}`)}</td>
                     </tr>

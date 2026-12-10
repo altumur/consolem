@@ -3,29 +3,25 @@ import type { MessageKey } from "../i18n/languages";
 import type { Place } from "./link";
 import { nav } from "./nav";
 
-/** С чего начать новое правило: запуск, шаблон или событие объекта (motion, io.input, output, record). */
+/** С чего начать новое правило: запуск, шаблон, событие или действие объекта. */
 export interface RuleSeed {
   start: "event" | "schedule";
-  from: string;
+  /** Событие или действие самого объекта: motion, io.input, output, record, событие детектора */
+  from?: string;
+  /** Уточнение события детектора: вид, шаблон */
+  match?: Record<string, string>;
+  /** Шаблон правила */
+  template?: string;
   /** Объекты, которые встанут в правило, через запятую */
   unit?: string;
-  /** Что консоль подставила */
+  /** Что консоль подставила, кроме события или действия объекта */
   note?: MessageKey;
   /** Отменили — вернуться сюда */
   back?: Place | undefined;
 }
-const NOTES: Record<string, MessageKey> = {
-  motion: "rules.seed.trigger",
-  "io.input": "rules.seed.input",
-  output: "rules.seed.action",
-};
 export const newRule = createStore<{ seed: RuleSeed | null }>(() => ({ seed: null }));
-/** Шаблон правила; событие или действие самого объекта — не шаблон. */
-export const seedTemplate = ({ from }: RuleSeed) =>
-  ["motion", "io.input", "output", "record"].includes(from) ? "" : from;
 /** Открыть «Автоматизацию» с окном «Новое правило». */
 export function askNewRule(seed: RuleSeed) {
-  const note = seed.note ?? NOTES[seed.from];
-  newRule.setState({ seed: { ...seed, ...(note && { note }) } });
+  newRule.setState({ seed });
   nav.getState().go({ app: "rules" }, { link: true });
 }

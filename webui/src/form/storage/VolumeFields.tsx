@@ -18,7 +18,7 @@ interface Props {
 /** Поля тома: где он лежит и сколько занимает. Свои у диска сервера, NAS и облака. */
 export function VolumeFields({ place, value, self, onChange }: Props) {
   const disks = useDisks(place, self);
-  const set = (change: VolumeProps) => onChange(changeVolume(place, value, change, disks));
+  const set = (change: VolumeProps) => onChange(changeVolume(place, value, change, disks, !self));
   const onBucket = place.address === "bucket";
   const inFile = place.address === "nas" || value["mode"] === "file";
   const ownService = ["azure", "minio", "s3c"].includes(place.provider ?? "");
@@ -125,7 +125,8 @@ function DiskFields({ place, value, disks, onChange }: FieldsProps & { disks: Di
           source={{ serverId: place.serverId }}
           allowNew
           start={value["disk"] ? `${str(value["disk"])}\\` : ""}
-          onChange={(dir) => onChange({ dir })}
+          // Выбрали ту же папку — правки нет, как в старой
+          onChange={(dir) => dir !== str(value["dir"]) && onChange({ dir })}
         />
       )}
     </>
@@ -166,7 +167,7 @@ export function NasPath({
     <FolderField
       label="stor.nas.path"
       hint={hint}
-      placeholder="\\\\nas01\\vms"
+      placeholder={"\\\\nas01\\vms"}
       value={str(value["disk"])}
       source={{ serverId: place.serverId, nas: { kind: place.kind } }}
       login={{ login: str(value["login"]), password: str(value["password"]) }}

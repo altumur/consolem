@@ -4,19 +4,14 @@
       "app": "hw",
       "node": "10000001-0000-4000-8000-000000000000",
       "slice": "all",
-      "group": "folder"
+      "group": "folder",
+      "tab": "gen"
     },
     "steps": [
       {
-        "ru": "Серверы, хранилища, роли, детекторы создаются одинаково. Начнём с серверов: откроем меню рядом с «Добавить устройства».",
-        "en": "Servers, storages, roles and detectors are created in the same way. Start with servers: open the menu next to “Add devices”.",
-        "at": "css:#main > button Добавить другое",
-        "do": "click"
-      },
-      {
-        "ru": "Выбираем «Серверы…».",
-        "en": "Choose “Servers…”.",
-        "at": "menuitem Серверы…",
+        "ru": "Серверы, хранилища, роли, детекторы создаются одинаково. Начнём с серверов.",
+        "en": "Servers, storages, roles and detectors are created the same way. Let us start with servers.",
+        "at": "css:#main > css:.dom-acts > button Серверы",
         "do": "click"
       },
       {

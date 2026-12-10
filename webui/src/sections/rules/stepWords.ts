@@ -135,9 +135,12 @@ export function useStepWords({ events, unit, role, rule }: Names) {
         return [
           ...(p["port"] ? [t("rules.rest.output", { n: num(p["port"]) })] : []),
           // Включить и выключить — без импульса: иначе две разные команды читаются одинаково
-          relayState(p) === "pulse"
-            ? t("rules.rest.pulse", { n: num(p["pulseMs"]) })
-            : t(`rules.value.state.${relayState(p)}`),
+          // Пустой импульс — без слов, как в старой: поле подсвечено замечанием
+          ...(relayState(p) !== "pulse"
+            ? [t(`rules.value.state.${relayState(p)}`)]
+            : p["pulseMs"]
+              ? [t("rules.rest.pulse", { n: num(p["pulseMs"]) })]
+              : []),
         ];
       case "preset":
         return p["preset"] ? [t("rules.rest.preset", { n: num(p["preset"]) })] : [];

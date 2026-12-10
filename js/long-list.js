@@ -10,7 +10,7 @@ function cbxFits(s){
 function cbxItems(s){
   const out=[];
   [...s.children].forEach(c=>{
-    const one=(o,g)=>{if(!o.hidden)out.push({v:o.value,l:o.textContent,g,f:o.dataset.find||"",dis:o.disabled,on:o.selected})};
+    const one=(o,g)=>{if(!o.hidden)out.push({v:o.value,l:o.textContent,g,f:o.dataset.find||"",a:o.dataset.findAlias||"",dis:o.disabled,on:o.selected})};
     if(c.tagName==="OPTGROUP")[...c.children].forEach(o=>one(o,c.label));else one(c,"");
   });
   return out;
@@ -52,7 +52,7 @@ function cbxType(e){typeLater("cbx",cbxPaint,!cbx?.q.value.trim(),e)}
 function cbxPaint(){
   const c=cbx;if(!c)return;
   const t=c.q.value.trim();
-  const hit=c.items.filter(x=>matchesText(t,x.l,x.g,x.f));   // data-find у пункта — ещё слова для поиска (значения полей события)
+  const hit=c.items.filter(x=>matchesText(t,x.l,x.g,x.f,x.a));   // data-find у пункта — ещё слова для поиска (значения полей события); data-find-alias — слова только для поиска, без подсказки cbxWhy
   c.shown=c.cat?hit.filter(x=>x.g===c.cat||x.v===""&&!x.g):hit;
   if(!c.chips.hidden){
     const n=g=>hit.filter(x=>x.v!==""&&(!g||x.g===g)).length;

@@ -11,6 +11,8 @@ const backButton = (page: Page) => page.locator("header .hd-nav button").first()
 test("клавиши дерева действуют сразу после загрузки и после щелчка по карточке", async ({ page, openApp }) => {
   await openApp();
   await isOpen(page, "Домен 1");
+  // Стрелка ведёт к строке, которая видна сейчас: ждём, пока дерево прочитает папки домена
+  await expect(row(page, "Входные группы")).toBeVisible();
   await page.keyboard.press("ArrowDown");
   await isOpen(page, "Входные группы");
   await page.locator("main .sc").click({ position: { x: 3, y: 3 } });

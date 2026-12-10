@@ -2,7 +2,7 @@ import type { RuleStep } from "../../../core/api/gen/contract.schemas";
 import { useSystem } from "../../../core/kinds/SystemProvider";
 import { asFields, type Entry } from "../../../form/schema";
 import { actionFields, systemKey } from "../catalog";
-import { isControl, isUnitStep, type SystemStep, type UnitStep } from "../model";
+import { isControl, isUnitStep, sourceFits, type SystemStep, type UnitStep } from "../model";
 import { useReference } from "../queries";
 import { STEPS } from "../stepTable";
 import { AlarmNote } from "./AlarmNote";
@@ -41,7 +41,7 @@ function UnitFields({ step, onChange, ...ctx }: StepContext & { step: UnitStep; 
         kinds={words.actionKinds(step.action)}
         words={words}
         use="then"
-        fromEvent={content.start === "event"}
+        fromEvent={sourceFits(content, words.actionKinds(step.action), words.eventKinds)}
         onChange={(target) => onChange({ ...step, target })}
       />
       {STEPS[step.action] ? (

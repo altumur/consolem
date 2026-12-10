@@ -1,19 +1,17 @@
 import type { ReactNode } from "react";
 import { useNav } from "../../core/nav/nav";
+import { nodePlace } from "../../core/nav/usualTab";
 
 interface Props {
   uid: string;
   tab?: string;
   className?: string;
-  /** Открыть в том же срезе дерева */
-  sameSlice?: boolean;
   children: ReactNode;
 }
-/** Переход к объекту. */
-export function UnitLink({ uid, tab, className = "as-link", sameSlice = false, children }: Props) {
+/** Переход к объекту в том же срезе и раскладке дерева, как щелчок по пути: домен из хранилища — на «Общие», а не на «Папки». */
+export function UnitLink({ uid, tab, className = "as-link", children }: Props) {
   const go = useNav((s) => s.go);
-  const { slice, group } = useNav((s) => s.place);
-  const view = sameSlice ? { ...(slice && { slice }), ...(group && { group }) } : {};
+  const place = useNav((s) => s.place);
   return (
     <button
       type="button"
@@ -21,7 +19,7 @@ export function UnitLink({ uid, tab, className = "as-link", sameSlice = false, c
       data-unit={uid}
       onClick={(e) => {
         e.stopPropagation();
-        go({ app: "hw", ...view, node: uid, ...(tab !== undefined && { tab }) }, { link: true });
+        go({ ...nodePlace(place, uid), ...(tab !== undefined && { tab }) }, { link: true });
       }}
     >
       {children}

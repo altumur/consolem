@@ -6,8 +6,8 @@ import { MAX_RETRIES, type Refusal } from "../../core/video/live";
 import { isPlaying, type Piece, type Player } from "../../core/video/player";
 import { useTime } from "./time";
 
-/** Что с видео: словами на кадре. */
-export function useLiveWords(unit: Pick<Unit, "status">, player: Player): string {
+/** Что с видео словами. Подпись на кадре (note) ещё говорит о тестовой картинке стенда, строка состояния — нет. */
+export function useLiveWords(unit: Pick<Unit, "status">, player: Player, note = true): string {
   const t = useT();
   const time = useTime();
   const problemText = useProblemText();
@@ -48,6 +48,6 @@ export function useLiveWords(unit: Pick<Unit, "status">, player: Player): string
         return t("view.archiveWait");
     }
   };
-  const stub = now.stub && isPlaying(now) ? ` · ${t(now.archive ? "view.stubPiece" : "view.stub")}` : "";
+  const stub = note && now.stub && isPlaying(now) ? ` · ${t(now.archive ? "view.stubPiece" : "view.stub")}` : "";
   return words() + stub;
 }

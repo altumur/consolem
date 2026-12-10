@@ -26,7 +26,11 @@ export function Constant({ device, replication, rules }: Props) {
   const pick = (on: boolean) => {
     const to = archiveId ?? targets[0]?.uid ?? null;
     if (on && to === null) toast(t("edge.noTarget"));
-    else save({ all: on, ...(on && { archiveId: to }) });
+    else {
+      // Как в старой: сначала что выбрали, затем что это в плане
+      toast(t("edge.constant.toast", { mode: t(on ? "rec.edge.all" : "rec.edge.none").toLowerCase() }));
+      save({ all: on, ...(on && { archiveId: to }) });
+    }
   };
   const options = targets.map((a) => ({ id: a.uid, label: a.name }));
   if (archiveId !== null && !targets.some((a) => a.uid === archiveId))

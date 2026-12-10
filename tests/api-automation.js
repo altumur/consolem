@@ -38,11 +38,30 @@
     const env = await makeEnv();
     const r = await env.ok("GET", "/reference");
     assert.ok(r.ruleStarts.length > 0 && r.ruleTargets.areas.length > 0 && r.ruleActions.length > 0, "каталог не пуст");
-    assert.ok(r.ruleTargets.areas.every((k) => ["folder", "server", "domain"].includes(k)), "области целей — из контракта");
+    assert.ok(r.ruleTargets.areas.every((k) => ["folder", "server", "domain", "archive"].includes(k)), "области целей — из контракта");
     assert.ok(!("ruleTriggers" in r) && !("eventKinds" in r) && r.ruleActions.every((a) => !("deviceTypes" in a)), "событий и действий устройств в справочнике нет");
     const camera = await env.ok("GET", "/kinds/camera");
     assert.ok(camera.events.some((e) => e.id === "motion" && e.ends) && camera.actions.some((a) => a.id === "record" && a.ruleAction && a.ruleOnly), "у камеры: события и действия правил");
   }, { needs: ["kind:camera"] });
+
+  test("Цель события: хранилище целиком — область archive, вид хранилища archive.*; камера в этой области — ошибка", async () => {
+    const units = FX.units || [];
+    const st = units.find((u) => /^archive\./.test(u.kind) && units.some((v) => v.kind === "volume" && v.parentId === u.uid));
+    if (!st || !(ref.ruleTargets.areas || []).includes("archive")) return assert.ok(true, "в наборе нет хранилища с томами или области archive");
+    const env = await makeEnv();
+    const trig = (target) => ({ source: "unit", kinds: ["volume"], event: "volume.error", target, match: {} });
+    const rule = (target) => blank({ start: "event", runMode: "always", triggers: [trig(target)] });
+    const made = await env.ok("POST", "/rules", rule(area("archive", st.uid)));
+    assert.eq(made.triggers[0].target.include, [{ area: "archive", uid: st.uid }], "область хранилища сохранена");
+    const bad = await env.call("POST", "/rules", rule(area("archive", cam.id)));
+    assert.eq(bad.status, 422, "камера — не хранилище: область archive с ней — ошибка, как у чужого вида раньше");
+    assert.ok(JSON.stringify(bad.body).includes("rule.targetGone"), "причина — битая цель: " + JSON.stringify(bad.body).slice(0, 200));
+    const shared = units.find((u) => u.kind === "domain.shared");
+    if (shared) {
+      const old = await env.call("POST", "/rules", rule(area("domain", shared.uid)));
+      assert.ok(old.status === 422 && JSON.stringify(old.body).includes("rule.targetGone"), "вид domain.shared в области domain — битая цель, как раньше");
+    }
+  }, { needs: ["kind:camera", "kind:volume"] });
 
   test("Каталог: включённое вне каталога — 422 NOT_SUPPORTED с полем и причиной, выключенное хранится и читается", async () => {
     const env = await makeEnv({ fixturePatch: noAction("preset") });
@@ -371,7 +390,7 @@
     assert.eq([made.steps[1].params.beforeSec, made.steps[1].params.afterSec, made.steps[0].params.params], [30, 90, "{\"limit\":3}"], "поля");
     const f = await env.ok("POST", `/rules/${made.id}/run`, { idempotencyKey: ApiTest.key() });
     assert.eq(f.steps.map((s) => [s.action.action, s.state]), [["detect", "ok"], ["scan", "ok"]], "трасса");
-  }, { needs: ["kind:camera"] });
+  }, { needs: ["kind:camera", "ruleAction:camera.detect", "ruleAction:camera.scan"] });
 
   test("Детектор на время и проверка архива: границы и пустое окно — 422 RULE_INVALID, выключенное хранится", async () => {
     const env = await makeEnv();
@@ -384,7 +403,7 @@
     assert.status(win, 422, "RULE_INVALID");
     assert.eq(issue(win), "action.scanWindow", "окно");
     assert.status(await env.call("POST", "/rules", blank({ enabled: false, steps: [scan({ beforeSec: 0, afterSec: 0 })] })), 201, null, "незаконченное выключенное");
-  }, { needs: ["kind:camera"] });
+  }, { needs: ["kind:camera", "ruleAction:camera.detect", "ruleAction:camera.scan"] });
 
   test("Проверка архива: камере без записи нечего проверять — шаг не выполнен, правило не годится", async () => {
     const c = FX.devices.find((d) => d.type === "camera" && d.online && d.enabled && !d.archiveId && !(d.extraArchives || []).length);
@@ -394,7 +413,7 @@
     assert.eq(made.status.state, "unfit", "не годится");
     const f = await env.ok("POST", `/rules/${made.id}/run`, { idempotencyKey: ApiTest.key() });
     assert.eq([f.steps[0].state, f.steps[0].reason.code, f.result], ["fail", "target.noRecord", "fail"], "шаг");
-  }, { needs: ["kind:camera"] });
+  }, { needs: ["kind:camera", "ruleAction:camera.scan"] });
 
   /* ----- Цели и права ----- */
 
@@ -415,7 +434,8 @@
   }, { needs: ["kind:camera", "patchUnit"] });
 
   test("Права: автор отвечает за всё, что называет правило; нет права — 403, ничего не записано", async () => {
-    const env = await makeEnv({ actAs: guard.login });
+    // Право на правила у роли есть (система вправе требовать macro FULL и для записи, 0.79.0): отказ — только по целям
+    const env = await makeEnv({ actAs: guard.login, fixturePatch: { access: { roles: runnable(FX.access.roles) } } });
     const before = (await env.list("/rules")).length;
     const bad = await env.call("POST", "/rules", blank());
     assert.status(bad, 403, "PERMISSION_DENIED");
@@ -433,7 +453,7 @@
     const own = roleOf((x) => x.id === guardRole);
     const id = Object.keys(own.objectAccess).find((k) => (own.objectAccess[k].cam === "FULL") && FX.devices.some((d) => d.id === k && d.type === "camera"));
     if (!id) return;
-    const env = await makeEnv({ actAs: guard.login });
+    const env = await makeEnv({ actAs: guard.login, fixturePatch: { access: { roles: runnable(FX.access.roles) } } });
     const res = await env.call("POST", "/rules", blank({ enabled: false, steps: [at_(step, dev(id))] }));
     assert.status(res, 201, null, "камера, где у роли FULL");
   }, { needs: ["kind:camera"] });
@@ -464,11 +484,30 @@
   const levels = (a, b) => [{ roleId: a, via: "client", waitMin: 5 }, { roleId: b, via: "client", waitMin: 10 }];
   const escalate = (over) => Object.assign({ control: "escalate", levels: levels(guardRole, other.roleIds[0]), stop: "ack" }, over || {});
   // Правило набора с нужными шагами: заводить его через API нельзя — автор и оператор разные люди
-  const patched = (over) => ({ rules: FX.rules.map((r) => (r.id === base.id ? Object.assign({}, r, { start: "manual", runMode: "manual", triggers: [], conditions: [], windowSec: 0, repeat: "skip", logOnly: false, logOnlySince: null, mute: null }, over) : r)) });
+  // Ручной запуск (с 0.79.0) требует права macro FULL на правило: роли «Охрана» (по набору FORBID) тесты хода дают его
+  // умолчанием роли, чтобы охранник и запускал, и отвечал. Точечных строк (folderAccess, objectAccess) это не добавляет
+  const runnable = (roles) => roles.map((r) => (r.id === guardRole ? Object.assign({}, r, { kindAccess: Object.assign({}, r.kindAccess, { macro: "FULL" }) }) : r));
+  const patched = (over) => ({ rules: FX.rules.map((r) => (r.id === base.id ? Object.assign({}, r, { start: "manual", runMode: "manual", triggers: [], conditions: [], windowSec: 0, repeat: "skip", logOnly: false, logOnlySince: null, mute: null }, over) : r)), access: { roles: runnable(FX.access.roles) } });
   const envWith = (over, who) => makeEnv({ fixturePatch: patched(over), actAs: (who || guard).login });
   const run = (env, id) => env.ok("POST", `/rules/${id || base.id}/run`, { idempotencyKey: ApiTest.key() });
   const fireOf = async (env, id) => (await env.list(`/rules/${base.id}/fires`)).find((f) => f.id === id);
   const PROMPTS = ["listRulePrompts", "answerRulePrompt"];
+
+  test("Права (0.79.0): ручной запуск — право macro FULL на правило: умолчание роли или исключение macro:<id>; нет — 403 PERMISSION_DENIED, params.right", async () => {
+    const steps = { steps: [rec(cam.id)] }, rules = patched(steps).rules;
+    const role = (over) => FX.access.roles.map((r) => (r.id === guardRole ? Object.assign({}, r, over(r)) : r));
+    const as = (roles) => makeEnv({ fixturePatch: { rules, access: { roles } }, actAs: guard.login });
+    const runOf = (env) => env.call("POST", `/rules/${base.id}/run`, { idempotencyKey: ApiTest.key() });
+    const forbid = role((r) => ({ kindAccess: Object.assign({}, r.kindAccess, { macro: "FORBID" }), objectAccess: {} }));
+    const no = await runOf(await as(forbid));
+    assert.status(no, 403, "PERMISSION_DENIED", "умолчание роли FORBID");
+    assert.eq(no.body.params.right, { class: "macro", level: "FULL" }, "нужное право");
+    const one = role((r) => ({ kindAccess: Object.assign({}, r.kindAccess, { macro: "FORBID" }), objectAccess: { [`macro:${base.id}`]: { macro: "FULL" } } }));
+    assert.status(await runOf(await as(one)), 201, null, "исключение FULL на это правило");
+    const all = role((r) => ({ kindAccess: Object.assign({}, r.kindAccess, { macro: "FULL" }), objectAccess: { [`macro:${base.id}`]: { macro: "FORBID" } } }));
+    assert.status(await runOf(await as(all)), 403, "PERMISSION_DENIED", "исключение FORBID сильнее умолчания");
+    assert.status(await runOf(await makeEnv({ fixturePatch: { rules, access: { roles: forbid } }, actAs: "root" })), 201, null, "администратор — всегда");
+  }, { needs: ["kind:camera", "runRule"] });
 
   test("Вопрос: запуск встаёт на шаге, вопрос виден со всеми полями, в потоке — prompt.opened", async () => {
     const env = await envWith({ steps: [ask()] });
@@ -600,7 +639,7 @@
   }, { needs: [...PROMPTS.concat("clock"), "kind:camera"] });
 
   test("Вопрос: роль без строк грантов не видна — canAnswer ложь, 403; закрытый вопрос после ухода из памяти — 404", async () => {
-    const roles = FX.access.roles.map((r) => (r.id === guardRole ? Object.assign({}, r, { folderAccess: {}, objectAccess: {} }) : r));
+    const roles = runnable(FX.access.roles).map((r) => (r.id === guardRole ? Object.assign({}, r, { folderAccess: {}, objectAccess: {} }) : r));
     const env = await makeEnv({ fixturePatch: Object.assign(patched({ steps: [ask()] }), { access: { roles } }), actAs: guard.login });
     await run(env);
     const [hidden] = await env.list("/rule-prompts");
@@ -771,16 +810,26 @@
   const recB = () => act("record", dev(camB.id), { duration: "min", minutes: 3 });
   const unitEvent = (env, deviceId, eventId, match) => env.call("POST", "/test/events", { type: "unit.event", deviceId, eventId, match: match || {} });
 
-  test("«Или» между событиями: whenLogic any — любое событие запускает правило, окна нет; без any нужно окно", async () => {
+  // Окно и значение whenLogic — без возможности whenAny; «или» само — только у системы, которая объявила whenAny
+  // в reference.ruleFeatures (запрос ngp 204606Z, п. 2)
+  test("«И» между событиями: all без окна — 422 rule.noWindow; whenLogic вне any и all — 422; пробный запуск all ждёт второе событие", async () => {
     const env = await makeEnv();
     const t2 = [trig("motion", camA.id), trig("linecross", camA.id)];
     const noWin = await env.call("POST", "/rules", onEvent({ triggers: t2 }));
     assert.status(noWin, 422, "RULE_INVALID");
     assert.eq(issue(noWin), "rule.noWindow", "all без окна");
+    assert.status(await env.call("POST", "/rules", onEvent({ triggers: t2, whenLogic: "some" })), 422, "VALIDATION_FAILED", "значение вне any и all");
+    const one = { source: "unit", event: "motion", match: {}, deviceId: camA.id };
+    const all = await env.ok("POST", "/rules/test", { ruleId: null, rule: onEvent({ triggers: t2, windowSec: 30 }), events: [one], at: null, branches: {}, log: false });
+    assert.ok(all.checks.some((c) => c.code === "event.missing" && !c.ok), "пробный запуск all: второго события нет");
+  }, { needs: ["kind:camera", "testRule"] });
+
+  test("«Или» между событиями: whenLogic any — любое событие запускает правило, окна нет; any с окном — 422 rule.extraWindow", async () => {
+    const env = await makeEnv();
+    const t2 = [trig("motion", camA.id), trig("linecross", camA.id)];
     const win = await env.call("POST", "/rules", onEvent({ triggers: t2, whenLogic: "any", windowSec: 30 }));
     assert.status(win, 422, "RULE_INVALID");
     assert.eq(issue(win), "rule.extraWindow", "any с окном");
-    assert.status(await env.call("POST", "/rules", onEvent({ triggers: t2, whenLogic: "some" })), 422, "VALIDATION_FAILED", "значение вне any и all");
     const made = await env.ok("POST", "/rules", onEvent({ triggers: t2, whenLogic: "any" }));
     assert.eq([made.whenLogic, made.windowSec], ["any", 0], "сохранено");
     const n = (await fireList(env, made.id)).length;
@@ -799,9 +848,7 @@
     assert.ok(any.checks.length > 0 && any.checks.every((c) => c.ok) && any.checks.some((c) => c.code === "event.came"), "пробный запуск: одного события хватает");
     const second = await env.ok("POST", "/rules/test", { ruleId: null, rule: onEvent({ triggers: t2, whenLogic: "any" }), events: [{ source: "unit", event: "linecross", match: {}, deviceId: camA.id }], at: null, branches: {}, log: false });
     assert.ok(second.checks.every((c) => c.ok) && second.checks.some((c) => c.code === "event.came" && c.params.trigger.event === "linecross") && !second.checks.some((c) => c.code === "event.other"), "пробный запуск any: подошло событие второго триггера");
-    const all = await test(onEvent({ triggers: t2, windowSec: 30 }));
-    assert.ok(all.checks.some((c) => c.code === "event.missing" && !c.ok), "пробный запуск all: второго события нет");
-  }, { needs: ["kind:camera", "testRule"] });
+  }, { needs: ["kind:camera", "testRule", "ruleFeature:whenAny"] });
 
   test("«Или» между условиями: condLogic any — достаточно одного, all — нужны все; ни одно не выполнено — запуск пропущен", async () => {
     const env = await makeEnv();
@@ -822,7 +869,7 @@
     f = await run(none);
     assert.eq([f.result, f.checks.filter((c) => !c.ok).length, f.steps.every((s) => s.state === "skip")], ["skip", 2, true], "any: оба условия не выполнены — запуск пропущен");
     assert.status(await env.call("POST", "/rules", blank({ conditions: [armed(true)], condLogic: "both" })), 422, "VALIDATION_FAILED", "значение вне any и all");
-  }, { needs: ["kind:camera"] });
+  }, { needs: ["kind:camera", "ruleFeature:condAny"] });
 
   test("Шаг check: проверка по состоянию сервера — ветка yes или no, исход видно в трассе; пробный запуск задаёт исход сам", async () => {
     const env = await makeEnv();
@@ -850,7 +897,7 @@
       f = await env.ok("POST", `/rules/${r2.id}/run`, { idempotencyKey: ApiTest.key() });
       assert.eq(f.steps[0].note.code, "check.yes", "камера пишет — проверка record проходит");
     }
-  }, { needs: ["kind:camera", "clock", "testRule", "testEvent"] });
+  }, { needs: ["kind:camera", "clock", "testRule", "testEvent", "ruleCheck:online"] });
 
   test("Шаг check: цель, вид и глубина проверяются — 422 RULE_INVALID у включённого, выключенное хранится", async () => {
     const env = await makeEnv();
@@ -873,7 +920,7 @@
     const res = await (await noCtl).call("POST", "/rules", blank({ steps: [check("armed", dev(camA.id))] }));
     assert.status(res, 422, "NOT_SUPPORTED");
     assert.eq([res.body.field, issue(res)], ["steps", "control.notDeclared"], "система не объявила check");
-  }, { needs: ["kind:camera"] });
+  }, { needs: ["kind:camera", "ruleCheck:online"] });
 
   // Запрос владельца 175158Z (ответ на 135751Z): параметры проверки по каталогу и переменные по итогу проверки — механизм
   test("Шаг check (0.64.0): params — по reference.ruleChecks[].fields; необъявленный — 422 NOT_SUPPORTED control.paramNotDeclared, не по schema — 422 RULE_INVALID control.params; переменная с checks — только в ветках проверки", async () => {
@@ -997,7 +1044,7 @@
     assert.status(await env.call("POST", "/rules", blank({ steps: [{ control: "abort" }] })), 422, "RULE_INVALID", "в правиле должно быть действие");
     f = await env.ok("POST", `/rules/${only.id}/run`, { idempotencyKey: ApiTest.key() });
     assert.eq(f.steps.length, 1, "после abort в списке верхнего уровня — ничего");
-  }, { needs: ["kind:camera", "clock", "testEvent"] });
+  }, { needs: ["kind:camera", "clock", "testEvent", "ruleCheck:online"] });
 
   test("Расписание с интервалом: runAt.everyMin запускает правило по часам, randomShift сдвигает запуск в своём интервале", async () => {
     const env = await makeEnv();
@@ -1089,7 +1136,7 @@
       assert.status(await unitEvent(env, vol.uid, "volume.error"), 200);
       assert.eq((await fireList(env, r.id)).length, w + 1, "ошибка тома запускает правило на томе");
     }
-  }, { needs: ["kind:camera", "testEvent"] });
+  }, { needs: ["kind:camera", "testEvent", "ruleEvent:camera.fire", "ruleEvent:camera.face.list", "ruleEvent:camera.plate.list"] });
 
   test("Новые команды и действия: export, replicate, ptz.tour, program, service, play, push, client.* — объявлены, проверяются, пишутся в журнал запуска", async () => {
     const env = await makeEnv();
@@ -1143,7 +1190,7 @@
     assert.status(await env.call("POST", `/rule-prompts/${p.id}/answer`, { answer: "yes" }), 202);
     const now = await fireOf(env, f.id);
     assert.eq([now.steps[0].note.code, now.steps.filter((s) => s.action).map((s) => s.path)], ["check.yes", ["0.yes.0"]], "запись запуска сохранила прежнюю ветку, хотя камера уже без связи");
-  }, { needs: [...PROMPTS, "clock", "kind:camera", "testEvent"] });
+  }, { needs: [...PROMPTS, "clock", "kind:camera", "testEvent", "ruleCheck:online"] });
 
   test("Расписание с интервалом: выключенное правило не догоняет пропущенное, /test/reset очищает память", async () => {
     const env = await makeEnv();
@@ -1161,9 +1208,7 @@
 
   test("Что система не объявила в reference.ruleFeatures, того включённое правило не получает: 422 NOT_SUPPORTED", async () => {
     const t2 = [trig("motion", camA.id), trig("linecross", camA.id)];
-    const run0 = await makeEnv();
-    const r0f = (await run0.ok("GET", "/reference")).ruleFeatures;
-    assert.ok(["whenAny", "condAny", "every"].every((f) => (r0f || []).includes(f)), "эталонный набор объявляет все три");
+    // Что объявляет сама система, тест не сравнивает с эталоном: проверяется отказ после fixturePatch (запрос ngp 204606Z, п. 1)
     const env = await makeEnv({ fixturePatch: { reference: { ruleFeatures: [] } } });
     const expect = async (rule, field, feature, why) => {
       const res = await env.call("POST", "/rules", rule);
@@ -1402,7 +1447,7 @@
     const f = await fireList(env, r.id);
     assert.eq(f.length, n + 1, "правило сработало");
     assert.eq(f[f.length - 1].events[0].match.detector, d.uid, "в событии — detector");
-  }, { needs: ["kind:camera", "kind:det", "createUnits", "prop:det.analyticsKind", "testEvent"], layer: "profile:vms.detector/1", since: "1.3" });
+  }, { needs: ["kind:camera", "kind:det", "createUnits", "prop:det.analyticsKind", "testEvent", "ruleEvent:camera.fire"], layer: "profile:vms.detector/1", since: "1.3" });
 
   test("Один детектор в правиле (с 0.23.0): match.detector при сохранении — не детектор или детектор другой камеры — 422 VALIDATION_FAILED, field match.detector", async () => {
     const env = await makeEnv();
@@ -1460,7 +1505,7 @@
     await step({ presence: "none" }, [0, 0, 1, 1], "нет ни в одном списке: правило none и правило без listId");
     const r = await env.ok("GET", `/rules/${byEntry.id}`);
     assert.eq(r.triggers[0].match, { listId: l1.uid, entryId: e0 }, "правило хранит listId и entryId как есть");
-  }, { needs: ["kind:camera", "kind:facelist"], layer: "profile:vms.detector/1", since: "1.5" });
+  }, { needs: ["kind:camera", "kind:facelist", "ruleEvent:camera.face.list"], layer: "profile:vms.detector/1", since: "1.5" });
 
   // С профиля vms.camera/1 1.8 (пробел D4, поля событий): возраст, пол, температура, живость и признаки автомобиля. Сравнение — на равенство
   test("Поля событий face.list и plate.list (camera 1.8): age, gender, temperature, liveness; vehicleMake, vehicleColor, vehicleType; правило ловит по ним", async () => {
@@ -1483,7 +1528,7 @@
     await step("plate.list", { presence: "yes", vehicleColor: "black", vehicleType: "car", vehicleMake: "Lada" }, [0, 0, 1], "чёрный легковой: правило по признакам автомобиля");
     await step("plate.list", { presence: "yes", vehicleColor: "white", vehicleType: "car" }, [0, 0, 0], "белый легковой: правило молчит");
     assert.eq((await env.ok("GET", `/rules/${young.id}`)).triggers[0].match, { age: 25, gender: 2 }, "правило хранит поля как есть");
-  }, { needs: ["kind:camera"], layer: "profile:vms.camera/1", since: "1.8" });
+  }, { needs: ["kind:camera", "ruleEvent:camera.face.list", "ruleEvent:camera.plate.list"], layer: "profile:vms.camera/1", since: "1.8" });
 
   test("Списки номеров в правиле (с 0.41.0): plate.list ловит свой список номеров; список лиц в plate.list — 422", async () => {
     const env = await makeEnv();
@@ -1500,7 +1545,7 @@
     assert.eq([wrong.body.params.uid, wrong.body.params.reason, wrong.body.params.kind], [f1.uid, "wrongKind", "platelist"], "params: что не подошло, причина, нужный вид");
     const ghost = await matchBad(env, "plate.list", { listId: "00000000-0000-4000-8000-000000000000" }, "match.listId", "нет такого списка");
     assert.eq(ghost.body.params.reason, "unknownList", "reason неизвестного списка");
-  }, { needs: ["kind:camera", "kind:facelist", "kind:platelist"], layer: "profile:vms.detector/1", since: "1.5" });
+  }, { needs: ["kind:camera", "kind:facelist", "kind:platelist", "ruleEvent:camera.plate.list"], layer: "profile:vms.detector/1", since: "1.5" });
 
   test("Списки в правиле (с 0.41.0): match.listId, match.entryId и presence none при сохранении — 422 VALIDATION_FAILED с полем; PUT проверяет так же", async () => {
     const env = await makeEnv();
@@ -1522,7 +1567,7 @@
     const wait = await env.call("POST", "/rules", onEvent({ triggers: [trig("motion", camA.id)], steps: [{ control: "waitEvent", event: { source: "unit", kinds: ["camera"], event: "face.list", target: dev(camA.id), match: { listId: ghost } }, sec: 30, yes: [], no: [] }] }));
     assert.status(wait, 422, "VALIDATION_FAILED", "шаг ожидания события");
     assert.eq(wait.body.field, "match.listId", "шаг: field");
-  }, { needs: ["kind:camera", "kind:facelist", "putRule"], layer: "profile:vms.detector/1", since: "1.5" });
+  }, { needs: ["kind:camera", "kind:facelist", "putRule", "ruleEvent:camera.face.list"], layer: "profile:vms.detector/1", since: "1.5" });
 
   test("Список удалён (с 0.41.0): правило теряет match.listId и match.entryId, имя списка — в target.gone события; правило без списка не задето", async () => {
     const env = await makeEnv();
@@ -1542,7 +1587,7 @@
     assert.eq([t.match, t.target.gone], [{ presence: "yes" }, [l1.name]], "listId и entryId сняты, presence остался, список — в gone");
     const o = (await env.ok("GET", `/rules/${other.id}`)).triggers[0];
     assert.eq([o.match, o.target.gone], [{ listId: l2.uid }, []], "правило другого списка не задето");
-  }, { needs: ["kind:camera", "kind:facelist", "deleteUnit"], layer: "profile:vms.detector/1", since: "1.5" });
+  }, { needs: ["kind:camera", "kind:facelist", "deleteUnit", "ruleEvent:camera.face.list"], layer: "profile:vms.detector/1", since: "1.5" });
 
   // Пункт B11 (профиль vms.camera/1 1.9): конец записи — таймер, событие из фильтра или что раньше; min и event — как раньше
   test("Запись record (профиль vms.camera/1 1.9): duration endEvent по фильтру endEvents, minOrEvent — таймер или событие; без minutes и без endEvents — правило не годится", async () => {
@@ -1610,7 +1655,7 @@
     const test = (age) => env.ok("POST", "/rules/test", { ruleId: null, rule: onEvent({ triggers: [trig("face.list", camA.id, { age: { min: 80, max: 95 } })] }), events: [{ source: "unit", event: "face.list", match: { age }, deviceId: camA.id }], at: null, branches: {}, log: false });
     assert.ok((await test(85)).checks.some((c) => c.code === "event.came" && c.ok), "пробный запуск: 85 подошло");
     assert.ok(!(await test(50)).checks.some((c) => c.code === "event.came"), "пробный запуск: 50 не подошло");
-  }, { needs: ["kind:camera", "testEvent", "createRule", "listRules", "testRule", "ruleFeature:matchRange"] });
+  }, { needs: ["kind:camera", "testEvent", "createRule", "listRules", "testRule", "ruleFeature:matchRange", "ruleEvent:camera.face.list"] });
 
   test("Диапазон в match (0.58.0): система без признака matchRange — включённое правило с диапазоном 422 NOT_SUPPORTED rule.featureNotDeclared; равенство — как раньше", async () => {
     const ref = await (await makeEnv()).ok("GET", "/reference");
@@ -1621,7 +1666,7 @@
     assert.status(res, 422, "NOT_SUPPORTED", "диапазон без признака");
     assert.eq([res.body.params?.issue?.code, res.body.params?.issue?.params?.feature], ["rule.featureNotDeclared", "matchRange"], "причина — признак matchRange");
     assert.status(await env.call("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { age: 85 })] })), 201, null, "равенство без признака — как раньше");
-  }, { needs: ["kind:camera", "createRule"] });
+  }, { needs: ["kind:camera", "createRule", "ruleEvent:camera.face.list"] });
 
   // Пункт D6: «вне диапазона» — ключ outside: true в диапазоне (0.71.0, признак matchOutside)
   const srvUnit = () => (FX.units || []).find((x) => x.kind === "server");
@@ -1675,6 +1720,8 @@
     assert.status(res, 422, "NOT_SUPPORTED", "outside без признака");
     assert.eq([res.body.params?.issue?.code, res.body.params?.issue?.params?.feature], ["rule.featureNotDeclared", "matchOutside"], "причина — признак matchOutside");
     assert.status(await env.call("POST", "/rules", loadRule(srv, { percent: { min: 20, max: 80 } })), 201, null, "диапазон без outside — как раньше");
+    // С 0.74.0 (запрос владельца 212034Z): outside: false — обычный диапазон, признак matchOutside не нужен
+    assert.status(await env.call("POST", "/rules", loadRule(srv, { percent: { min: 20, max: 80, outside: false } })), 201, null, "outside: false без признака — обычный диапазон");
     const full = await makeEnv({ fixturePatch: { kinds: numericLoad() } });
     for (const [match, msg] of [[{ percent: { outside: true } }, "outside без границ"], [{ percent: { min: 20, outside: "yes" } }, "outside не булево"]]) {
       const bad = await full.call("POST", "/rules", loadRule(srv, match));
@@ -1683,10 +1730,10 @@
     }
   }, { needs: ["kind:server", "createRule", "listRules", "ruleFeature:matchOutside"] });
 
-  // Пункт F266: «содержит» — {contains: "<фраза>"} у строкового поля события (0.73.0, признак matchText)
+  // Пункт F266: «содержит» — {contains: ["<слово>", …]} у строкового поля события (0.73.0, признак matchText; список — с 0.75.0, запрос владельца 174900Z)
   const textSrc = () => (FX.units || []).find((x) => x.kind === "eventsrc");
   const textRule = (src, match) => onEvent({ triggers: [{ source: "unit", kinds: ["eventsrc"], event: "text", target: dev(src.uid), match }] });
-  test("Содержит текст (0.73.0): {contains} слышит строку, где есть каждое слово, без учёта регистра; без скобок — вся фраза; не строка, нет поля, не все слова — не слышит; равенство — как раньше", async () => {
+  test("Содержит текст (0.75.0): {contains: [...]} слышит строку, где есть каждое слово, без учёта регистра и пробелов по краям; слово с пробелами — целиком; скобки — обычные символы; не строка, нет поля, не все слова — не слышит; равенство — как раньше", async () => {
     const src = textSrc();
     if (!src) return "в наборе нет источника текста";
     const env = await makeEnv();
@@ -1694,57 +1741,62 @@
     const line = (((desc.events || []).find((e) => e.id === "text") || {}).params || { properties: {} }).properties.line;
     if (!line || line.type !== "string") return "система не объявила строковое line у события text";
     const mk = (match) => env.ok("POST", "/rules", textRule(src, match));
-    const both = await mk({ line: { contains: "{ОТМЕНА} {скидка}" } }), phrase = await mk({ line: { contains: "  итого к оплате " } }), one = await mk({ line: { contains: "{чек}" } }), eq = await mk({ line: "ОТМЕНА" });
-    const all = [both, phrase, one, eq];
+    const both = await mk({ line: { contains: ["ОТМЕНА", " скидка"] } }), phrase = await mk({ line: { contains: ["  итого к оплате "] } }), one = await mk({ line: { contains: ["чек"] } });
+    const brace = await mk({ line: { contains: ["{скидка}"] } }), eq = await mk({ line: "ОТМЕНА" });
+    const all = [both, phrase, one, brace, eq];
     const n = async (r) => (await fireList(env, r.id)).length;
     const fire = async (match) => {
       const was = await Promise.all(all.map(n));
       assert.status(await unitEvent(env, src.uid, "text", match), 200, null, `text ${JSON.stringify(match)}`);
       return (await Promise.all(all.map(n))).map((x, i) => x - was[i]);
     };
-    assert.eq(await fire({ line: "Чек 15: отмена, СКИДКА 10%" }), [1, 0, 1, 0], "оба слова есть, регистр разный; слова в другом порядке и внутри строки");
-    assert.eq(await fire({ line: "чек: отмена" }), [0, 0, 1, 0], "нет слова «скидка» — «И» не выполнено");
-    assert.eq(await fire({ line: "Итого к оплате: 100" }), [0, 1, 0, 0], "без скобок — вся фраза как одно слово, пробелы по краям не важны");
-    assert.eq(await fire({ line: "Итого оплате к" }), [0, 0, 0, 0], "слова фразы в другом порядке без скобок — не вся фраза");
-    assert.eq(await fire({ line: "ОТМЕНА" }), [0, 0, 0, 1], "равенство: точное значение — как раньше");
-    assert.eq(await fire({ line: 5 }), [0, 0, 0, 0], "значение события не строка — не совпало");
-    assert.eq(await fire({ word: "ОТМЕНА" }), [0, 0, 0, 0], "поля line нет в событии — не совпало");
+    assert.eq(await fire({ line: "Чек 15: отмена, СКИДКА 10%" }), [1, 0, 1, 0, 0], "оба слова есть, регистр разный; слова в другом порядке и внутри строки");
+    assert.eq(await fire({ line: "чек: отмена" }), [0, 0, 1, 0, 0], "нет слова «скидка» — «И» не выполнено");
+    assert.eq(await fire({ line: "Итого к оплате: 100" }), [0, 1, 0, 0, 0], "слово с пробелами внутри — целиком, пробелы по краям не важны");
+    assert.eq(await fire({ line: "Итого оплате к" }), [0, 0, 0, 0, 0], "части слова в другом порядке — не совпало");
+    assert.eq(await fire({ line: "{\"скидка\": 5} {СКИДКА}" }), [0, 0, 0, 1, 0], "скобки внутри слова — обычные символы: ищутся в тексте");
+    assert.eq(await fire({ line: "скидка" }), [0, 0, 0, 0, 0], "слово со скобками не равно слову без них");
+    assert.eq(await fire({ line: "ОТМЕНА" }), [0, 0, 0, 0, 1], "равенство: точное значение — как раньше");
+    assert.eq(await fire({ line: 5 }), [0, 0, 0, 0, 0], "значение события не строка — не совпало");
+    assert.eq(await fire({ word: "ОТМЕНА" }), [0, 0, 0, 0, 0], "поля line нет в событии — не совпало");
     // Пробный запуск понимает {contains} так же
-    const test = (value) => env.ok("POST", "/rules/test", { ruleId: null, rule: textRule(src, { line: { contains: "{отмена} {скидка}" } }),
+    const test = (value) => env.ok("POST", "/rules/test", { ruleId: null, rule: textRule(src, { line: { contains: ["отмена", "скидка"] } }),
       events: [{ source: "unit", event: "text", match: { line: value }, deviceId: src.uid }], at: null, branches: {}, log: false });
     assert.ok((await test("СКИДКА и ОТМЕНА")).checks.some((c) => c.code === "event.came" && c.ok), "пробный запуск: оба слова — подошло");
     assert.ok(!(await test("только отмена")).checks.some((c) => c.code === "event.came"), "пробный запуск: одно слово — не подошло");
   }, { needs: ["kind:eventsrc", "testEvent", "createRule", "listRules", "testRule", "ruleFeature:matchText"] });
 
-  test("Содержит текст (0.73.0): пустая фраза, поле не строка и не объявленное — 422 VALIDATION_FAILED match.<поле> reason text; система без признака matchText — 422 NOT_SUPPORTED rule.featureNotDeclared; прежний запрос — прежний ответ", async () => {
+  test("Содержит текст (0.75.0): не список (и строка 0.73.0), пустой список, слово не строка или пустое, поле не строка и не объявленное — 422 VALIDATION_FAILED match.<поле> reason text; система без признака matchText — 422 NOT_SUPPORTED rule.featureNotDeclared; прежний запрос — прежний ответ", async () => {
     const src = textSrc();
     if (!src) return "в наборе нет источника текста";
     const full = await makeEnv();
-    for (const [match, field, msg] of [[{ line: { contains: "" } }, "match.line", "пустая фраза"], [{ line: { contains: "{ }" } }, "match.line", "скобки без слов"], [{ line: { contains: "{}" } }, "match.line", "пустые скобки"], [{ line: { contains: "   " } }, "match.line", "одни пробелы"], [{ line: { contains: 5 } }, "match.line", "фраза не строка"],
-      [{ nothing: { contains: "x" } }, "match.nothing", "поле не объявлено"]]) {
+    for (const [match, field, msg] of [[{ line: { contains: "{отмена} {скидка}" } }, "match.line", "строка 0.73.0"], [{ line: { contains: "отмена" } }, "match.line", "строка без скобок"],
+      [{ line: { contains: [] } }, "match.line", "пустой список"], [{ line: { contains: ["a", ""] } }, "match.line", "пустое слово"], [{ line: { contains: ["a", "   "] } }, "match.line", "слово из одних пробелов"],
+      [{ line: { contains: ["a", 5] } }, "match.line", "слово не строка"], [{ line: { contains: 5 } }, "match.line", "не список"], [{ line: { contains: { a: 1 } } }, "match.line", "объект вместо списка"],
+      [{ nothing: { contains: ["x"] } }, "match.nothing", "поле не объявлено"]]) {
       const res = await full.call("POST", "/rules", textRule(src, match));
       assert.status(res, 422, "VALIDATION_FAILED", msg);
       assert.eq([res.body.field, res.body.params.reason], [field, "text"], msg);
     }
-    const cam = await full.call("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { age: { contains: "1" } })] }));
+    const cam = await full.call("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { age: { contains: ["1"] } })] }));
     assert.status(cam, 422, "VALIDATION_FAILED", "{contains} у числового поля");
-    const wait = await full.call("POST", "/rules", blank({ steps: [step, { control: "waitEvent", event: { source: "unit", kinds: ["eventsrc"], event: "text", target: dev(src.uid), match: { line: { contains: "{a}" } } }, sec: 30, yes: [], no: [] }] }));
+    const wait = await full.call("POST", "/rules", blank({ steps: [step, { control: "waitEvent", event: { source: "unit", kinds: ["eventsrc"], event: "text", target: dev(src.uid), match: { line: { contains: ["a"] } } }, sec: 30, yes: [], no: [] }] }));
     assert.status(wait, 201, null, "{contains} в шаге waitEvent проходит");
-    const waitEmpty = await full.call("POST", "/rules", blank({ steps: [step, { control: "waitEvent", event: { source: "unit", kinds: ["eventsrc"], event: "text", target: dev(src.uid), match: { line: { contains: "{ }" } } }, sec: 30, yes: [], no: [] }] }));
-    assert.status(waitEmpty, 422, "VALIDATION_FAILED", "пустая фраза в шаге waitEvent");
-    assert.eq(waitEmpty.body.params?.reason, "text", "пустая фраза в шаге waitEvent — reason text");
+    const waitEmpty = await full.call("POST", "/rules", blank({ steps: [step, { control: "waitEvent", event: { source: "unit", kinds: ["eventsrc"], event: "text", target: dev(src.uid), match: { line: { contains: [" "] } } }, sec: 30, yes: [], no: [] }] }));
+    assert.status(waitEmpty, 422, "VALIDATION_FAILED", "пустое слово в шаге waitEvent");
+    assert.eq(waitEmpty.body.params?.reason, "text", "пустое слово в шаге waitEvent — reason text");
     // Прежние запросы: равенство и слово word — как раньше; {} и объект с другими ключами — обычное значение
-    for (const match of [{ line: "x" }, { word: "x" }, { line: { contains: "x", other: 1 } }, { line: {} }])
+    for (const match of [{ line: "x" }, { word: "x" }, { line: { contains: ["x"], other: 1 } }, { line: {} }])
       assert.status(await full.call("POST", "/rules", textRule(src, match)), 201, null, `прежний запрос ${JSON.stringify(match)}`);
     const ref = await full.ok("GET", "/reference");
     const env = await makeEnv({ fixturePatch: { reference: { ruleFeatures: (ref.ruleFeatures || []).filter((f) => f !== "matchText") } } });
-    const res = await env.call("POST", "/rules", textRule(src, { line: { contains: "{a}" } }));
+    const res = await env.call("POST", "/rules", textRule(src, { line: { contains: ["a"] } }));
     assert.status(res, 422, "NOT_SUPPORTED", "{contains} без признака");
     assert.eq([res.body.params?.issue?.code, res.body.params?.issue?.params?.feature], ["rule.featureNotDeclared", "matchText"], "причина — признак matchText");
-    const waitNo = await env.call("POST", "/rules", blank({ steps: [step, { control: "waitEvent", event: { source: "unit", kinds: ["eventsrc"], event: "text", target: dev(src.uid), match: { line: { contains: "{a}" } } }, sec: 30, yes: [], no: [] }] }));
+    const waitNo = await env.call("POST", "/rules", blank({ steps: [step, { control: "waitEvent", event: { source: "unit", kinds: ["eventsrc"], event: "text", target: dev(src.uid), match: { line: { contains: ["a"] } } }, sec: 30, yes: [], no: [] }] }));
     assert.status(waitNo, 422, "NOT_SUPPORTED", "{contains} в шаге waitEvent без признака");
     assert.status(await env.call("POST", "/rules", textRule(src, { line: "x" })), 201, null, "равенство без признака — как раньше");
-  }, { needs: ["kind:eventsrc", "kind:camera", "createRule", "ruleFeature:matchText"] });
+  }, { needs: ["kind:eventsrc", "kind:camera", "createRule", "ruleFeature:matchText", "ruleEvent:camera.face.list"] });
 
   // Данные видов 0.73.0: событие output.off, архив у записи, пресет у поворотной камеры, строка line у текста
   test("Данные видов (0.73.0): relay.output.off рядом с output.on; archiveId (x-ref на архивы) у rec.started и rec.stopped; preset от 1 у ptz.moved и ptz.failed, у ptz.manual нет; line у text", async () => {

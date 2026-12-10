@@ -4,6 +4,7 @@ import { useSystem } from "../../../core/kinds/SystemProvider";
 import type { CopyGroup } from "./CopyWindow";
 import { useFolderNames } from "./useOwners";
 import { asFields } from "../../../form/schema";
+import { useAllFolders } from "../../../tree/useAllFolders";
 import { captionsOf, look } from "../frame/caption";
 import { isRecordMode } from "../rec/recording";
 import { GROUPS, type Group } from "./copy";
@@ -23,7 +24,11 @@ export function useCopyGroups(source: Unit, archive: Unit | undefined, server: s
   const { kinds } = useSystem();
   const known = asFields(kinds.get(source.kind)?.schema).properties ?? {};
   const { recordMode, preRecordSec, res, fps, overlayTexts, enabled, login } = source.properties;
-  const folders = source.folders ?? [];
+  // Порядок папок — как в дереве и в разделе «Папки», как в старой
+  const { all } = useAllFolders();
+  const at = (uid: string) => all?.findIndex((f) => f.uid === uid) ?? -1;
+  const place = (uid: string) => (at(uid) < 0 ? Infinity : at(uid));
+  const folders = (source.folders ?? []).toSorted((a, b) => place(a) - place(b));
   const texts = captionsOf(overlayTexts).map((x) => `«${look(x).text}»`);
   const size = [res, fps !== undefined && t("copy.fps", { n: Number(fps) })].filter(Boolean).join(" · ");
   const about: Record<Group, Omit<CopyGroup, "id" | "label">> = {

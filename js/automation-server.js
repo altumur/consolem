@@ -123,7 +123,7 @@ async function expRefLoad(){
   return can("getExportReference")?await API.get("/exports/reference").catch(e=>{console.error("expRefLoad",e);return null}):null;
 }
 // Цель: {include, exclude, gone, fromEvent} ↔ строка раздела («c1», «set:a,b,-c», «folder:…», «gone:имя», «$src»).
-// Элемент include — объект {uid} или область {area: folder|server|domain, uid}
+// Элемент include — объект {uid} или область {area: folder|server|domain|archive, uid}
 function refOf(t){
   if(!t)return"";
   if(t.fromEvent)return"$src";

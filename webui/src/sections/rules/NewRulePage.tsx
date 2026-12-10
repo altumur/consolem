@@ -27,8 +27,8 @@ import { schedulesQuery } from "../../core/schedules";
 import { SCHEDULE_KEYS, useAct } from "./queries";
 import { writeOf } from "./schedule/math";
 import { Summary } from "./RulePage";
-import { forUnit, startWith, useTemplates } from "./templates";
-import { pageOption, pagePlace } from "../../core/nav/rulesPage";
+import { COPIES, edgeSeed, forUnit, seedInto, startWith, useTemplates, withSource } from "./templates";
+import { pageOption, pagePlace, parseSeed } from "../../core/nav/rulesPage";
 import { useRuleActions } from "./useRuleActions";
 import { dropDraft, view } from "./view";
 import { useRuleWords } from "./words";
@@ -40,9 +40,11 @@ interface Props {
   copy: RuleContent | undefined;
   /** Объект, из карточки которого завели правило */
   unit: string | undefined;
+  /** Его событие или действие, когда выбран шаблон */
+  seed?: string | undefined;
 }
 /** Новое правило: черновик, на сервере появится по «Применить». */
-export function NewRulePage({ start, template, copy, unit }: Props) {
+export function NewRulePage({ start, template, copy, unit, seed }: Props) {
   const t = useT();
   const client = useQueryClient();
   const { kinds } = useSystem();
@@ -50,22 +52,44 @@ export function NewRulePage({ start, template, copy, unit }: Props) {
   const me = useQuery(meQuery).data?.login ?? "";
   const server = useQuery(ruleServersQuery).data?.[0]?.uid ?? null;
   const [blank] = useState(() => ({ ...emptyRule(start, t("rules.newName")), enabled: true }));
-  const option = pageOption({ type: "new", start, from: template, ...(unit !== undefined && { unit }) });
+  // «шаблон+источник»: шаблон выбран другой, чем тот, с которым пришли из хранилища
+  const [own = "", pull = ""] = template.split("+");
+  const option = pageOption({
+    type: "new",
+    start,
+    from: template,
+    ...(unit !== undefined && { unit, ...(seed && { seed }) }),
+  });
   // Черновик ждал, пока смотрели другие страницы
   const [kept] = useState(() => {
     const was = view.getState().kept;
     return was?.option === option ? was : null;
   });
   const [edited, setEdited] = useState<RuleContent>(() => {
+    const from = seed ? parseSeed(seed) : null;
+    const seeded = unit && from && startWith(from.from, kinds, unit, start, from.match);
     if (kept) return kept.content;
     if (copy) return { ...copy, name: t("rules.copyName", { name: copy.name }), owner: "", ...OFF };
-    const tpl = templates.find((x) => x.id === template);
+    const tpl = templates.find((x) => x.id === own);
     const first = blank.runAt ? { ...blank, runAt: MONDAY } : blank;
-    if (tpl) return forUnit({ ...first, name: tpl.name, ...tpl.content }, unit);
-    return unit ? { ...first, ...startWith(template, kinds, unit) } : first;
+    // Хранилище-источник из его карточки, а выбран другой шаблон или «С нуля»: шаг источника встаёт в правило
+    if (pull && unit) {
+      const source = templates.find((x) => x.id === pull)?.content;
+      const made = tpl ? { ...first, name: tpl.name, ...tpl.content } : first;
+      // С шаблоном репликации со встроенного хранилища: его пункт с камерами — в свой пункт или последним, как в старой
+      return COPIES.includes(pull)
+        ? withSource(made, source, unit)
+        : seedInto(made, edgeSeed(source, unit), kinds).content;
+    }
+    if (tpl) {
+      const made = { ...first, name: tpl.name, ...tpl.content };
+      // Событие или действие объекта встаёт в шаблон, как обещало окно «Новое правило»
+      return seeded ? seedInto(made, seeded, kinds).content : forUnit(made, unit);
+    }
+    return seeded ? seedInto(first, seeded, kinds).content : first;
   });
   // Имя правила с нуля складывается само, пока его не набрали
-  const [auto, setAuto] = useState(kept?.auto ?? (!copy && !templates.some((x) => x.id === template)));
+  const [auto, setAuto] = useState(kept?.auto ?? (!copy && !templates.some((x) => x.id === own)));
   const words = useRuleWords([edited]);
   const autoName = useAutoName(words);
   const content: RuleContent = {

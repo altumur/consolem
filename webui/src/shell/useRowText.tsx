@@ -11,7 +11,7 @@ import { asFields, refOf, solve, type FieldSchema } from "../form/schema";
 import { useFieldText } from "../form/useFieldText";
 import { useValueText } from "../form/useValueText";
 import { FoldersValue } from "../tree/FoldersValue";
-import { planCardFor } from "./cardFor";
+import { cardFor, planCardFor } from "./cardFor";
 import { CARDS } from "./cards";
 
 const ON_OFF: ReadonlySet<string> = new Set(["enabled", "ssl", "encrypted", "writeStopped"]);
@@ -59,10 +59,12 @@ export function useFieldName() {
   return (unit: Unit, path: Path) => {
     if (path[0] === "name") return t("card.name");
     if (path[0] === "folders") return t("plan.folders");
-    const named = path.length === 2 && planCardFor(system, unit, CARDS)?.planNames?.[path[1] ?? ""];
+    const card = planCardFor(system, unit, CARDS);
+    const named = path.length === 2 && card?.planNames?.[path[1] ?? ""];
     if (named) return t(named);
     const schema = schemaAt(unit, path);
-    const group = schema["x-ui-group"];
+    // Форма по схеме называет поле без раздела, как в старой; у некоторых ручных карточек план тоже без раздела
+    const group = cardFor(system, unit, CARDS) && card?.planGroups !== false ? schema["x-ui-group"] : undefined;
     const name = label(path.at(-1) ?? "", schema);
     return group ? `${text(group)}: ${name}` : name;
   };
@@ -91,6 +93,9 @@ export function useRowValues(unit: Unit, row: PlanRow) {
   const schema = useSchemaAt()(unit, row.path);
   const t = useT();
   const card = planCardFor(system, unit, CARDS);
+  // «Вкл» и «выкл» — у своей карточки; форма по схеме говорит «да» и «нет», как в старой
+  const own = cardFor(system, unit, CARDS);
+  const hand = own?.planYesNo ? null : own;
   const name = row.path[1] ?? "";
   const Value = row.path[0] === "folders" ? FoldersValue : card?.planValues?.[name];
   const words = card?.planWords?.[name];
@@ -100,19 +105,22 @@ export function useRowValues(unit: Unit, row: PlanRow) {
   );
   const named = (v: unknown): unknown =>
     Array.isArray(v) ? v.map(named) : typeof v === "string" ? (names.get(v) ?? v) : v;
-  const show = (raw: unknown): ReactNode => {
+  const show = (got: unknown): ReactNode => {
+    const raw = got ?? (row.path.length === 2 ? card?.planAbsent?.[name] : undefined);
     // Параметр драйвера или поле внутри свойства не заданы — действует умолчание
     const usual = row.path.length > 2 || (schema["x-ui-group"] && schema["x-ui-tab"]);
-    const v = usual ? (raw ?? schema.default) : raw;
+    // Выбор карточки без значения показывает первый вариант — и план тоже
+    const first = hand && schema.enum && raw === undefined ? (schema.default ?? schema.enum[0]) : raw;
+    const v = usual ? (raw ?? schema.default) : first;
     return Value ? (
       <Value unit={unit} value={v} {...(v === row.to && { was: { value: row.from } })} />
     ) : words ? (
       words(v, t)
     ) : typeof v === "boolean" && schema["x-enum-labels"]?.[String(v)] ? (
       fieldText.value(schema, String(v))
-    ) : typeof v === "boolean" && card && (ON_OFF.has(name) || card.planOnOff) ? (
+    ) : typeof v === "boolean" && hand && (ON_OFF.has(name) || hand.planOnOff) ? (
       t(v ? "plan.on" : "plan.off")
-    ) : typeof v === "boolean" && schema["x-ui-group"] ? (
+    ) : typeof v === "boolean" && hand && schema["x-ui-group"] ? (
       t(v ? "common.on" : "common.off")
     ) : (
       valueText(schema, named(v), unit.secrets?.[row.path.at(-1) ?? ""])

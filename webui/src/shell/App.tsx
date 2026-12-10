@@ -8,16 +8,26 @@ import { useLanguage } from "../core/i18n/language";
 import { SystemProvider } from "../core/kinds/SystemProvider";
 import { Live } from "../core/units/Live";
 import { Console } from "./Console";
+import type { PlaceProblem } from "../core/place/place";
 import { LearnRefused } from "./LearnRefused";
+import { PlaceFailed } from "./PlaceFailed";
 import { StartError } from "./StartError";
 
-export function App({ queryClient, refusal }: { queryClient: QueryClient; refusal: Refusal | null }) {
+interface Props {
+  queryClient: QueryClient;
+  /** config.json не прочитан или учебные данные не загрузились */
+  problem: PlaceProblem | null;
+  refusal: Refusal | null;
+}
+export function App({ queryClient, problem, refusal }: Props) {
   const lang = useLanguage();
   return (
     <QueryClientProvider client={queryClient}>
       <I18n code={lang}>
         <StartError>
-          {refusal ? (
+          {problem ? (
+            <PlaceFailed problem={problem} />
+          ) : refusal ? (
             <LearnRefused why={refusal} />
           ) : (
             <Suspense>

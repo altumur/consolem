@@ -1,125 +1,69 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import type { HtmlTagDescriptor, Plugin } from "vite";
+import type { Plugin } from "vite";
+import { siteFile } from "./site-files.ts";
 
 // Файлы api/*.js подключаем как есть, обычными скриптами, в том же порядке, что и нынешняя консоль.
-const FILES = {
-  demo: [
-    "openapi",
-    "fixture",
-    "contract",
-    "rule-engine",
-    "kinds",
-    "units",
-    "profiles",
-    "server",
-    "client",
-    "whep-stub",
-  ],
-  // В сборке для консоли встроенного сервера и наборов нет
-  console: ["client"],
-};
+// Сборка одна (docs/react-plan.md, Д1): страница сразу грузит клиент API и подставной WHEP стенда, а встроенный
+// сервер лежит в demo/ и грузится, когда он нужен: учебный режим «Обучения» или demo: true в config.json
+// (src/core/place/server.ts). Подставной WHEP отвечает только на адрес stub://: его выдаёт и стенд сценариев, а
+// настоящий бэкенд такого адреса не выдаёт; так он лежит и в сборке старой консоли (tools/build_webui.py).
+const HEAD = ["client", "whep-stub"];
+const SERVER = ["openapi", "fixture", "contract", "rule-engine", "kinds", "units", "profiles", "server"];
 
-// Сервер показа раздела «Обучение»: сборка для консоли грузит его только в учебном режиме (src/core/learn/isolate.ts)
-const SHOW = FILES.demo.filter((name) => name !== "client");
-
-// Учебный кусок записи для whep-stub
-const PIECE = "assets/stub-piece.mp4";
 // Модули не загрузились (сбой, обновление консоли) — сообщение вместо пустой страницы; ждёт window.appReady (src/main.tsx)
 const GUARD = "assets/load-guard.js";
 
-export function apiFiles(repo: string, kind: keyof typeof FILES, learn: boolean): Plugin {
-  const show = kind === "console" && learn ? SHOW : [];
+const read = (repo: string, name: string) => fs.readFileSync(path.join(repo, "api", `${name}.js`));
+const hash = (data: Buffer) => createHash("sha256").update(data).digest("hex").slice(0, 12);
+
+/** Файлы встроенного сервера по порядку, адресом от страницы: их список знает код (__DEMO_FILES__). */
+export function demoFiles(repo: string): string[] {
+  return SERVER.map((name) => `demo/${name}.js?v=${hash(read(repo, name))}`);
+}
+
+export function apiFiles(repo: string): Plugin {
   const guard = () => fs.readFileSync(path.join(repo, GUARD));
-  const read = (name: string) => fs.readFileSync(path.join(repo, "api", `${name}.js`));
-  // Тестовые страницы подсистем: встроенный сервер выдаёт их адресом api/plugins/… (api/SETUP-UI.md, правило стенда)
-  const pages = kind === "demo" ? ["setup-bridge.js", ...filesIn(path.join(repo, "api"), "plugins")] : [];
-  const hash = (data: Buffer) => createHash("sha256").update(data).digest("hex").slice(0, 12);
-  const version = (name: string) => hash(read(name));
   return {
     name: "consolem-api-files",
-    // pnpm dev: /api/server.js — прямо из api/ репозитория
+    // pnpm dev: файлы api/ и сайта — прямо из репозитория; config.json — учебные данные, как на Pages
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        const file = /^\/api\/([^?#]+)/.exec(req.url ?? "")?.[1] ?? "";
-        if (pages.includes(file)) {
-          res.setHeader("Content-Type", TYPES[path.extname(file)] ?? "application/octet-stream");
-          res.end(fs.readFileSync(path.join(repo, "api", file)));
-          return;
-        }
-        if (req.url?.startsWith(`/${GUARD}`)) {
-          res.setHeader("Content-Type", "text/javascript; charset=utf-8");
-          res.end(guard());
-          return;
-        }
-        if (kind === "demo" && req.url === `/${PIECE}`) {
-          res.setHeader("Content-Type", "video/mp4");
-          res.end(fs.readFileSync(path.join(repo, PIECE)));
-          return;
-        }
-        const name = /^\/api\/([\w-]+)\.js(\?|$)/.exec(req.url ?? "")?.[1];
-        if (!name || !FILES[kind].includes(name)) {
-          next();
-          return;
-        }
-        res.setHeader("Content-Type", "text/javascript; charset=utf-8");
-        res.end(read(name));
+        const url = (req.url ?? "").split(/[?#]/)[0] ?? "";
+        const reply = (type: string, data: Buffer | string) => {
+          res.setHeader("Content-Type", type);
+          res.setHeader("Cache-Control", "no-store");
+          res.end(data);
+        };
+        const name = /^\/(?:assets|demo)\/([\w-]+)\.js$/.exec(url)?.[1];
+        const extra = siteFile(repo, url.slice(1));
+        if (url === "/config.json") reply("application/json", `${JSON.stringify({ demo: true })}\n`);
+        else if (url === `/${GUARD}`) reply("text/javascript; charset=utf-8", guard());
+        else if (extra) reply(extra.type, extra.data);
+        else if (name && (HEAD.includes(name) || SERVER.includes(name)))
+          reply("text/javascript; charset=utf-8", read(repo, name));
+        else next();
       });
     },
     transformIndexHtml: {
       order: "post",
-      handler() {
-        const tags: HtmlTagDescriptor[] = FILES[kind].map((name) => ({
+      handler: () => [
+        { tag: "script", attrs: { src: `./${GUARD}?v=${hash(guard())}` }, injectTo: "head" },
+        ...HEAD.map((name) => ({
           tag: "script",
-          attrs: { src: `./${jsDir(kind)}/${name}.js?v=${version(name)}` },
-          injectTo: "head",
-        }));
-        tags.unshift({ tag: "script", attrs: { src: `./${GUARD}?v=${hash(guard())}` }, injectTo: "head" });
-        if (kind === "console") {
-          // Адреса — как у tools/build_webui.py: страница /backend/, API /backend/api/…, вход — на уровень выше
-          const demoFiles = show.map((name) => `demo/${name}.js?v=${version(name)}`).join(",");
-          const meta = { "consolem-api": "api", "consolem-login": "../", "consolem-demo-files": demoFiles };
-          for (const [name, content] of Object.entries(meta)) {
-            tags.unshift({ tag: "meta", attrs: { name, content }, injectTo: "head" });
-          }
-        } else {
-          // Модель публичной демо-страницы отвечает через службу (src/assistant/service.ts)
-          const service = { name: "consolem-assist-public", content: "https://cammeta-checks.taile99433.ts.net" };
-          tags.unshift({ tag: "meta", attrs: service, injectTo: "head" });
-        }
-        return tags;
-      },
+          attrs: { src: `./assets/${name}.js?v=${hash(read(repo, name))}` },
+          injectTo: "head" as const,
+        })),
+      ],
     },
     generateBundle() {
       this.emitFile({ type: "asset", fileName: GUARD, source: guard() });
-      for (const name of FILES[kind]) {
-        this.emitFile({ type: "asset", fileName: `${jsDir(kind)}/${name}.js`, source: read(name) });
-      }
-      for (const name of show) this.emitFile({ type: "asset", fileName: `demo/${name}.js`, source: read(name) });
-      for (const file of pages) {
-        this.emitFile({
-          type: "asset",
-          fileName: `api/${file}`,
-          source: fs.readFileSync(path.join(repo, "api", file)),
-        });
-      }
-      if (kind === "demo")
-        this.emitFile({ type: "asset", fileName: PIECE, source: fs.readFileSync(path.join(repo, PIECE)) });
+      // Под api/ у консоли отвечает сервер, поэтому свои файлы там не лежат
+      for (const name of HEAD)
+        this.emitFile({ type: "asset", fileName: `assets/${name}.js`, source: read(repo, name) });
+      for (const name of SERVER)
+        this.emitFile({ type: "asset", fileName: `demo/${name}.js`, source: read(repo, name) });
     },
   };
 }
-
-// У консоли под api/ отвечает сервер, поэтому свои файлы там не лежат
-const jsDir = (kind: keyof typeof FILES) => (kind === "console" ? "assets" : "api");
-
-const TYPES: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-};
-const filesIn = (root: string, dir: string) =>
-  fs
-    .readdirSync(path.join(root, dir), { recursive: true, withFileTypes: true })
-    .filter((e) => e.isFile() && path.extname(e.name) in TYPES)
-    .map((e) => path.relative(root, path.join(e.parentPath, e.name)).replaceAll(path.sep, "/"));

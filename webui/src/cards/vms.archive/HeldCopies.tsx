@@ -1,7 +1,7 @@
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useSystem } from "../../core/kinds/SystemProvider";
-import { useNav } from "../../core/nav/nav";
+import { nav, useNav } from "../../core/nav/nav";
 import { archiveSpec } from "../../form/storage/archive";
 import { pullRule, rulePlace } from "../../form/storage/rulePlace";
 import { heldCopy } from "../../form/storage/rules";
@@ -70,11 +70,11 @@ export function HeldCopies({ unit }: { unit: Unit }) {
           <>
             <p className="sub">{t("arc.held.all")}</p>
             <div className="ca-foot hc-foot">
-              <Button small onClick={() => pullRule("rheld", [unit.uid], "rules.seed.source")}>
+              <Button small onClick={() => pullRule("rheld", [unit.uid], "rules.seed.source", nav.getState().place)}>
                 <Icon name="plus" />
                 {t("arc.held.new")}
               </Button>
-              <Button small onClick={() => pullRule("rarch", [unit.uid], "rules.seed.source")}>
+              <Button small onClick={() => pullRule("rarch", [unit.uid], "rules.seed.source", nav.getState().place)}>
                 <Icon name="plus" />
                 {t("arc.held.newAll")}
               </Button>

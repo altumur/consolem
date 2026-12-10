@@ -13,6 +13,7 @@ import { placeOf, plannedVolumes, useStorages } from "./useVolumes";
 import { useVolumeWords } from "./useVolumeWords";
 import { volumeName } from "./volume";
 import { NEW_VOLUME } from "./volumeDraft";
+import { useSizeText } from "./size";
 import { useNewVolume, VolumeForm } from "./VolumeForm";
 
 /** Вид тома, который создают в хранилище этого вида. */
@@ -29,7 +30,8 @@ export function VolumeDialog({ archive, onClose }: { archive: Unit; onClose: () 
   const { volumes } = useStorages(place.domainId);
   const [planned] = useState(() => plannedVolumes(system, drafts.getState().steps[archive.uid] ?? []));
   const siblings = [...volumes.filter((v) => v.parentId === archive.uid), ...planned].map((v) => v.properties);
-  const { value, properties, problem } = useNewVolume(place, siblings, draft);
+  const { value, properties, problem, room } = useNewVolume(place, siblings, draft);
+  const sizeText = useSizeText();
   const add = () => {
     const kind = volumeKind(system, archive.kind);
     if (!kind || !properties) return;
@@ -62,7 +64,9 @@ export function VolumeDialog({ archive, onClose }: { archive: Unit; onClose: () 
         <>
           <Button onClick={onClose}>{t("common.cancel")}</Button>
           <span className="tfoot-gap" />
-          <span className="dc-sum">{problem && t(problem)}</span>
+          <span className="dc-sum">
+            {room ? t("stor.size.noRoom", { disk: room.disk, free: sizeText(room.free) }) : problem && t(problem)}
+          </span>
           <Button primary disabled={problem !== null} onClick={add}>
             {t("sections.toPlan")}
           </Button>

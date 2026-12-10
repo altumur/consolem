@@ -1,0 +1,26 @@
+// Английский прототипа 150 (docs/TEXTS.md, «Как менять текст безопасно»): подключён после assets/i18n-en.js
+// «Область» — Area, «Прямоугольник» — Rectangle, «Многоугольник» — Polygon, как в основном словаре
+Object.assign(window.I18N_EN,{
+"Область детектирования":"Detection area",
+"Области детектирования":"Detection areas",
+"Линия и область":"Line and area",
+"Нарисовать область":"Draw area",
+"Нарисовать область заново":"Draw area again",
+"область детектора":"detector area",
+"прямоугольник":"rectangle",
+"многоугольник":"polygon",
+"Левый верхний угол":"Top-left corner",
+"Правый нижний угол":"Bottom-right corner",
+"Выбрать угол на кадре":"Select the corner on the frame",
+"Областей нет: детектор разбирает весь кадр.":"There are no areas: the detector analyses the whole frame.",
+"Область не нарисована: детектор смотрит на весь кадр.":"There is no area: the detector looks at the whole frame.",
+"Прямоугольник: детектор разбирает только его. Многоугольник: детектор разбирает весь кадр, а часть вне многоугольников закрашивает чёрным.":"Rectangle: the detector analyses only the rectangle. Polygon: the detector analyses the whole frame and paints the part outside the polygons black.",
+"Детектор сработает, когда объект пересечёт линию в этом направлении. Стрелки на кадре показывают направление.":"The detector triggers when an object crosses the line in this direction. The arrows on the frame show the direction.",
+"Протянуть мышью по кадру, чтобы нарисовать прямоугольник. Новая область заменит прежнюю.":"Drag on the frame to draw a rectangle. The new area replaces the old one.",
+"Протянуть мышью по кадру, чтобы нарисовать прямоугольник.":"Drag on the frame to draw a rectangle.",
+"Щёлкать по кадру точку за точкой, чтобы нарисовать многоугольник. Чтобы замкнуть его, щёлкнуть первую точку.":"Click on the frame point by point to draw a polygon. To close it, click the first point.",
+"Чтобы изменить прямоугольник, тянуть его угол или сам прямоугольник мышью. Прямоугольник остаётся прямоугольником.":"To change the rectangle, drag its corner or the rectangle itself. The rectangle stays a rectangle.",
+"Чтобы изменить зону, тянуть её или её точки мышью. Чтобы нарисовать зону, нажать кнопку в панели справа.":"To change the zone, drag it or its points. To draw a zone, press the button in the panel on the right.",
+"Протянуть мышью по кадру, чтобы нарисовать прямоугольник":"Drag on the frame to draw a rectangle",
+"У прямоугольника четыре угла: точку удалить нельзя":"A rectangle has four corners: you cannot delete a point",
+});

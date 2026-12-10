@@ -371,7 +371,13 @@
     function tokBroken(tok) {
       if (tok.startsWith("gone:")) return true;
       const i = tok.indexOf(":");
-      if (i > 0) return !unitIs(tok.slice(i + 1), tok.slice(0, i));
+      // Код области — вид узла; вида с таким кодом нет — семейство видов: область archive — хранилище любого вида archive.*
+      // (прототип 149: события томов хранилища целиком). Вид с кодом области есть (folder, server, domain) — только он, как раньше:
+      // {area: domain, uid: <domain.shared>} по-прежнему битая цель
+      if (i > 0) {
+        const area = tok.slice(0, i), u = store().get(tok.slice(i + 1));
+        return !(u && (u.kind === area || (!kindsNow().get(area) && String(u.kind).startsWith(area + "."))));
+      }
       return !store().get(tok);
     }
     const brokenToks = (t) => toks(t).filter(tokBroken);
@@ -722,9 +728,10 @@
       const eventBad = (t, field) => {
         // Диапазон {min, max} в match (с 0.45.0) — по признаку matchRange в reference.ruleFeatures (с 0.58.0)
         if (Object.values(t.match || {}).some(isRange) && !(ref.ruleFeatures || []).includes("matchRange")) return bad(field, "rule.featureNotDeclared", { feature: "matchRange" });
-        // «Вне диапазона» {min, max, outside: true} (с 0.71.0) — по признаку matchOutside
-        if (Object.values(t.match || {}).some((v) => isRange(v) && "outside" in v) && !(ref.ruleFeatures || []).includes("matchOutside")) return bad(field, "rule.featureNotDeclared", { feature: "matchOutside" });
-        // «Содержит» {contains: "<фраза>"} (с 0.73.0) — по признаку matchText
+        // «Вне диапазона» {min, max, outside: true} (с 0.71.0) — по признаку matchOutside; outside: false — обычный диапазон,
+        // признак не нужен (с 0.74.0, запрос владельца 212034Z)
+        if (Object.values(t.match || {}).some((v) => isRange(v) && v.outside === true) && !(ref.ruleFeatures || []).includes("matchOutside")) return bad(field, "rule.featureNotDeclared", { feature: "matchOutside" });
+        // «Содержит» {contains: ["<слово>", …]} (с 0.73.0, список — с 0.75.0) — по признаку matchText
         if (Object.values(t.match || {}).some(isContains) && !(ref.ruleFeatures || []).includes("matchText")) return bad(field, "rule.featureNotDeclared", { feature: "matchText" });
         if (t.source !== "unit") return (ref.ruleTriggers || TRIGGERS).some((k) => k.source === t.source && k.kind === t.kind) ? targetBad(t.target, field) : bad(field, "trigger.notDeclared", { source: t.source });
         const named = t.kinds || [];
@@ -1062,12 +1069,14 @@
     // граница включена, любая необязательна; диапазон сравнивают только с числом. С 0.71.0 ключ outside: true — число вне [min, max]
     // (граница — внутри, не «вне»); у диапазона без outside смысл прежний
     const isRange = (v) => !!v && typeof v === "object" && !Array.isArray(v) && ("min" in v || "max" in v || "outside" in v) && Object.keys(v).every((k) => k === "min" || k === "max" || k === "outside");
-    // С 0.73.0 (пробел F266) у строкового поля — {contains: "<фраза>"}: слова — каждое {…} фразы (скобок нет — вся фраза без
-    // крайних пробелов); совпало, когда каждое слово — подстрока значения, заглавные и строчные не различаются; значение не строка — не совпало
+    // С 0.73.0 (пробел F266) у строкового поля — {contains: [...]}: с 0.75.0 (запрос владельца 174900Z) — непустой список слов,
+    // пробелы по краям слова не учитываются, скобки внутри — обычные символы; совпало, когда каждое слово — подстрока значения,
+    // заглавные и строчные не различаются; значение не строка — не совпало. Не список (и строка 0.73.0), пустой список, слово
+    // не строка или пустое — слов нет ([]): проверка правила отказывает, сравнение не совпадает
     const isContains = (v) => !!v && typeof v === "object" && !Array.isArray(v) && "contains" in v && Object.keys(v).length === 1;
     const containsWords = (c) => {
-      const text = typeof c === "string" ? c : "", braces = [...text.matchAll(/\{\s*(.*?)\s*\}/g)];
-      return (braces.length ? braces.map((m) => m[1]) : [text]).map((w) => w.trim()).filter(Boolean);
+      const words = Array.isArray(c) && c.every((w) => typeof w === "string") ? c.map((w) => w.trim()) : [];
+      return words.length && words.every(Boolean) ? words : [];
     };
     const same = (want, have) => (isContains(want) ? typeof have === "string" && ((words) => words.length > 0 && words.every((w) => have.toLocaleLowerCase().includes(w.toLocaleLowerCase())))(containsWords(want.contains))
       : isRange(want) ? typeof have === "number" && ((want.min == null || have >= want.min) && (want.max == null || have <= want.max)) !== (want.outside === true) : JSON.stringify(have) === JSON.stringify(want));

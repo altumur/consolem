@@ -14,7 +14,7 @@ const KEYS = ["modes", "modeCurrent", "rules"];
 const HOUR = 3_600_000;
 export const MANUAL_MAX = 8 * HOUR;
 // Часы клиента и сервера расходятся: ровно предел сервер бы не принял
-const SPARE = 30_000;
+export const SPARE = 30_000;
 
 /** Режимы: что действует, правка списка, ручное включение. */
 export function useModes() {

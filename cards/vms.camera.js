@@ -2830,11 +2830,16 @@ function accCamWhy(el,i){
   const w=accEffWhyHtml(x.e,"cam");
   accMenuOpen(el,`<div class="acc-why"><b>${escHtml(x.u.login)}</b><ul>${w.lines||`<li>${i18n(accUserActive(x.u)?"нет действующих ролей":"учётная запись не действует")}</li>`}</ul>${w.lines?w.foot:""}</div>`);
 }
+// Правила ONVIF Profile M, которые камера умеет, а детектора по ним ещё нет: карточка говорит, где их включить (проход за человека, 2026-12-10)
+function camPmNote(n,dets){
+  const pm=(n.detectorOptions||[]).filter(o=>o.profileM&&!dets.some(d=>d.template===o.template));
+  return pm.length?`<p class="sub">${i18n("Камера умеет правила ONVIF Profile M")}: ${pm.map(o=>`«${escHtml(o.name)}»`).join(", ")}. ${i18n("Чтобы включить правило, нажать «Детектор».")}</p>`:"";
+}
 function camDetectorsHtml(n){
   const dets=camDetectors(n);
   const addBtn=`<button type="button" class="btn s" ${onEv("click",["detCreateOpen",`${n.id}`])}>${lu("plus")}${i18n("Детектор")}</button>`;
   if(!dets.length)return card("Детекторы камеры",
-    `<p class='sub'>${i18n("У камеры нет детекторов")}</p>
+    `<p class='sub'>${i18n("У камеры нет детекторов")}</p>${camPmNote(n,dets)}
      <p class="sub">${i18n("Детектор работает на сервере, который записывает видео, или на камере, если камера это умеет. События детектора можно использовать в")} <button class="lk" ${onEv("click",["goApp","rules"])}>${i18n("Автоматизации")}</button>. <button type="button" class="lk lk-act" ${onEv("click",["ruleFromDevice",`${n.id}`])}>${i18n("Создать правило по событию…")}</button></p>`,addBtn);
   return listCard({
     key:"det:"+n.id,
@@ -2845,7 +2850,8 @@ function camDetectorsHtml(n){
       +(sb.length?`<div class="dw-csub">${sb.map((s,i)=>`<button type="button" class="dw-csub-r" ${onEv("click",["dwSubPick",d.id,s.id,1])}><i class="dw-tdot" style="background:${DW_SUBC[i%DW_SUBC.length]}"></i><span>${escHtml(s.name)}</span><small>${escHtml(s.kind?i18n(DW_SUBN[s.kind]||s.kind):"")}${s.on?"":` · ${i18n("выкл")}`}</small></button>`).join("")}</div>`:"")},
     ph:"Имя или тип детектора…",
     unit:"детектор|детектора|детекторов",
-    head:addBtn
+    head:addBtn,
+    note:camPmNote(n,dets)
   });
 }
 // ── Карточка камеры: повтор чтения лицензий (Tag-n-Track) ──
@@ -2967,47 +2973,47 @@ export {accCamAccessHtml,accCamOnly,accCamOnlySet,accCamWhy,CAM_ACT_CMD,CAM_CV_K
   camCvFill,camDetectorsHtml,camDevFields,camDevRep,camDevReported,camDevStub,camDrvAfter,camForm,camFormBase,
   camGenLayout,camIdentSw,camIdentSwPut,camKey,camKidsAsked,camKidsLoad,camLeave,camLoadOpen,camLoadWhy,camMainDev,
   camMainEdge,camMainPeriph,camModelText,camPlanBase,camPlanCommit,camPlanNote,camPlanRestore,camPlanRows,
-  camPlanTouch,camPm,camPtzHtml,camResetOpen,camResetTarget,camResetWhy,camSendOff,camSmHas,camSrvCv,camSrvRow,
-  camSrvStreams,camStreamKeyRu,camStreamPut,camStreamsDiff,camStreamText,camSwEnabled,camSwSend,camTabs,camTargetRows,
-  camText,camTimeHtml,camTimeOpen,camVideoHtml,camViewHtml,csModeLine,csSwTouch,CV_CODECS,CV_DIRS,CV_KEY_RU,CV_KEYS,
-  CV_PROFILES,CV_QUALITY,CV_SIM,CV_SRV,CV_SRV_DEF,CV_TOUR_KEYS,CV_ZKEYS,cvCalib,cvCfgOf,cvDefOf,cvDirDown,cvDirty,
-  cvDur,cvEditCancel,cvEditDone,cvEditStart,cvFromSrv,cvHoldDown,cvHoldEl,cvHoldWatch,cvJoyKey,cvKbpsText,cvKnob,
-  cvKnobDown,cvKnobMove,cvLeaseEnd,cvModeSet,cvMove,cvMp,cvName,cvOnVidHtml,cvOnVidWheel,cvParamPut,cvPend,
-  cvPresetFlash,cvPresetGo,cvPresetLabel,cvPresetListHtml,cvPresetNew,cvPresetOverwrite,cvPresetsHtml,cvPtzFold,
-  cvPtzFoldSet,cvPtzHtml,cvPut,cvRestore,cvRun,cvSay,cvScrollAt,cvSendPreview,cvSidBusy,cvSidePaint,cvSideTab,
-  cvSideTabKey,cvSideTabSet,cvSideTabsHtml,cvSidHtml,cvSimDraw,cvSimForget,cvSimGo,cvSimHtml,cvSimLast,cvSimOf,
-  cvSimPos,cvSimPre,cvSimPreOf,cvSimRemember,cvSimSnap,cvSimStep,cvSimTest,cvSimTick,cvSimWrap,cvSnap,cvSnapOf,
-  cvSpeed,cvSpeedSet,cvSrvKey,cvSrvNorm,cvStepAdd,cvStepDel,cvStepMove,cvStepSet,cvStepsMax,cvStop,cvStreamColHtml,
-  cvStreamFps,cvStreamKey,cvStreamPickHtml,cvStreamRes,cvStreamsCardHtml,cvStreamSet,cvStubSet,cvTE,cvTestT,cvToSrv,
-  cvTourClamp,cvTourClose,cvTourCycle,cvTourDel,cvTourEdit,cvTourEditorHtml,cvTourEditSnap,cvTourEditStart,
-  cvTourFromWire,cvTourHalt,cvTourIdleHtml,cvTourIdleSet,cvTourLim,cvTourManual,cvTourMore,cvTourNew,cvTourOfRun,
-  cvTourOnScreen,cvTourOpen,cvTourOvHtml,cvTourOvSync,cvTourOvText,cvTourPaintRun,cvTourProblems,cvTourResume,
-  cvTourRunText,cvTourSave,cvToursCommit,cvToursCount,cvToursDiffText,cvTourSetF,cvToursHtml,cvToursMax,cvToursOf,
-  cvToursOn,cvToursRo,cvToursSchema,cvToursServer,cvToursSplit,cvToursSrc,cvTourStart,cvTourState,cvTourSumText,
-  cvToursWire,cvTourTick,cvTourToggle,cvTourTrial,cvTourWire,cvValText,cvVid,cvVidArrow,cvVidDown,cvVidEnd,cvVidMove,
-  cvWheelT,drvSendKey,drvSendToggle,ED_TRIES,ED_TRY_MS,edBackHtml,edCapHtml,edGrab,edKey,edLive,edModeHtml,edModeSet,
-  edShot,edShotPaint,edSync,edTime,edTry,edVid,edWant,fcBodyHtml,fcCircle,fcDown,fcFit,fcGeoSvg,fcInscribed,fcKey,
-  fcLim,fcList,fcMode,fcNode,fcNum,fcNumSet,fcOn,fcPaint,fcPut,fcRepaint,fcReset,fcRo,fcRoom,fcSchema,fcSecHtml,
-  fcSecHtmlSet,fcSet,fcSrc,fcStream,fcStreamPick,fcStreamSel,fcText,fcWire,licRetry,MARK_TYPE_ORDER,MARK_TYPE_RU,
-  markTypeLabel,markTypeRank,ot,OT_COLORS,OT_HEX,OT_KEY_RU,OT_KEYS,OT_NEW_COLOR,OT_STYLE_RU,OT_W,otAdd,otBodyHtml,
-  otBox,otCanGet,otChange,otClamp,otClear,otColorKey,otColorName,otCommit,otCopy,otCopyText,otCount,otCur,otDbl,
-  otDeco,otDef,otDel,otDiffText,otDown,otEdit,otFits,otFocus,otFont,otFontMax,otFormHtml,otFs,otGeoSvg,otHas,otHeight,
-  otHeightOfSize,otHint,otInlEnd,otInlKey,otKey,otMax,otNew,otNode,otNorm,otNum,otOf,otPaintGeo,otRepaint,otRo,otSafe,
-  otSchema,otSecHtml,otSel,otSeq,otServer,otSet,otShot,otShotAt,otShots,otSize,otSizeOfHeight,otSrc,otStageEl,otStore,
-  otStyles,otSum,otTextMax,otTool,otVal,otView,otWire,periphAll,periphBulkEnable,periphCam,periphCardHtml,periphClear,
-  periphEnable,periphFacet,periphFacetClear,periphFacetMore,periphFilt,periphIds,periphItems,periphSel,periphShown,
-  periphStateHtml,periphSummaryHtml,periphToggle,periphToTree,periphTypes,PF_DIMS,placeCardHtml,PM_C,pmAdd,pmAreas,
-  pmBodyHtml,pmCancel,pmClear,pmCtx,pmCur,pmDbl,pmDel,pmDirty,pmDomain,pmDown,pmDrafts,pmEdit,pmFar,pmFocus,pmGeoSvg,
-  pmHint,pmKey,pmLook,pmLookText,pmMaxAreas,pmMaxPts,pmMode,pmName,pmNode,pmOptGo,pmPaintGeo,pmPolyClick,pmPolyClose,
-  pmRectEnd,pmRepaint,pmSave,pmSavedOf,pmSchema,pmSecHtml,pmSel,pmSending,pmShot,pmStageEl,pmSum,pmTool,pmView,
-  presetDel,presetFree,presetName,presetPut,presetRows,presetSave,presetTip,PTZ_DEF,PTZ_PROP_OF,PTZ_PROPS,
-  PTZ_RENEW_MS,PTZ_TTL,ptzCancel,ptzConnect,ptzDevCardHtml,ptzDevFrom,ptzDevOf,ptzDevOk,ptzDrvAfterHtml,ptzEdit,
-  ptzEmptyHtml,ptzHas,ptzIrisOn,ptzLive,ptzPortKey,ptzPorts,ptzPortText,ptzPortVal,ptzProtoOpts,ptzPut,ptzSchema,
-  ptzSet,ptzSetV,ptzSnap,ptzSrcText,ptzSrvOf,ptzTake,ptzTest,ptzTestBtn,ptzTesting,ptzTestWhy,ptzToTours,ptzValText,
-  resInput,streamDel,TT_MIN,TT_MODES,TT_REC,TT_TILT_DEG,TT_VIEW_AT,ttAim,ttBodyHtml,ttCalibClose,ttCalibHtml,
-  ttCalibOpen,ttCalibRepaint,ttCalibSave,ttCalibStart,ttCandidates,ttCE,ttCheck,ttCommit,ttDeg,ttDotsDraw,ttDrag,
-  ttErrLines,ttErrs,ttErrText,ttFit,ttFromWire,ttLast,ttLicHtml,ttLimSync,ttMap,ttOf,ttOvAdd,ttOvAngle,ttOvClick,
-  ttOvDel,ttOverviewHtml,ttOvKey,ttOvStatus,ttOvView,ttPadKey,ttPlanText,ttPtDel,ttPtFromWire,ttPtGo,ttPtPick,
-  ttPtRetake,ttPtToWire,ttPtzDown,ttPtzMove,ttPtzUp,ttR4,ttReady,ttRepaint,ttSchema,ttSecHtml,ttSet,ttState,ttTestSet,
-  ttThumbAt,ttTick,ttToWire,ttViews,ttWireNow,ttWireText,VW_LAYOUT,vwFrameExp,vwMarkGo,vwTab,vwTabSet,washAfterHtml,
-  washToSend};
+  camPlanTouch,camPm,camPmNote,camPtzHtml,camResetOpen,camResetTarget,camResetWhy,camSendOff,camSmHas,camSrvCv,
+  camSrvRow,camSrvStreams,camStreamKeyRu,camStreamPut,camStreamsDiff,camStreamText,camSwEnabled,camSwSend,camTabs,
+  camTargetRows,camText,camTimeHtml,camTimeOpen,camVideoHtml,camViewHtml,csModeLine,csSwTouch,CV_CODECS,CV_DIRS,
+  CV_KEY_RU,CV_KEYS,CV_PROFILES,CV_QUALITY,CV_SIM,CV_SRV,CV_SRV_DEF,CV_TOUR_KEYS,CV_ZKEYS,cvCalib,cvCfgOf,cvDefOf,
+  cvDirDown,cvDirty,cvDur,cvEditCancel,cvEditDone,cvEditStart,cvFromSrv,cvHoldDown,cvHoldEl,cvHoldWatch,cvJoyKey,
+  cvKbpsText,cvKnob,cvKnobDown,cvKnobMove,cvLeaseEnd,cvModeSet,cvMove,cvMp,cvName,cvOnVidHtml,cvOnVidWheel,cvParamPut,
+  cvPend,cvPresetFlash,cvPresetGo,cvPresetLabel,cvPresetListHtml,cvPresetNew,cvPresetOverwrite,cvPresetsHtml,
+  cvPtzFold,cvPtzFoldSet,cvPtzHtml,cvPut,cvRestore,cvRun,cvSay,cvScrollAt,cvSendPreview,cvSidBusy,cvSidePaint,
+  cvSideTab,cvSideTabKey,cvSideTabSet,cvSideTabsHtml,cvSidHtml,cvSimDraw,cvSimForget,cvSimGo,cvSimHtml,cvSimLast,
+  cvSimOf,cvSimPos,cvSimPre,cvSimPreOf,cvSimRemember,cvSimSnap,cvSimStep,cvSimTest,cvSimTick,cvSimWrap,cvSnap,
+  cvSnapOf,cvSpeed,cvSpeedSet,cvSrvKey,cvSrvNorm,cvStepAdd,cvStepDel,cvStepMove,cvStepSet,cvStepsMax,cvStop,
+  cvStreamColHtml,cvStreamFps,cvStreamKey,cvStreamPickHtml,cvStreamRes,cvStreamsCardHtml,cvStreamSet,cvStubSet,cvTE,
+  cvTestT,cvToSrv,cvTourClamp,cvTourClose,cvTourCycle,cvTourDel,cvTourEdit,cvTourEditorHtml,cvTourEditSnap,
+  cvTourEditStart,cvTourFromWire,cvTourHalt,cvTourIdleHtml,cvTourIdleSet,cvTourLim,cvTourManual,cvTourMore,cvTourNew,
+  cvTourOfRun,cvTourOnScreen,cvTourOpen,cvTourOvHtml,cvTourOvSync,cvTourOvText,cvTourPaintRun,cvTourProblems,
+  cvTourResume,cvTourRunText,cvTourSave,cvToursCommit,cvToursCount,cvToursDiffText,cvTourSetF,cvToursHtml,cvToursMax,
+  cvToursOf,cvToursOn,cvToursRo,cvToursSchema,cvToursServer,cvToursSplit,cvToursSrc,cvTourStart,cvTourState,
+  cvTourSumText,cvToursWire,cvTourTick,cvTourToggle,cvTourTrial,cvTourWire,cvValText,cvVid,cvVidArrow,cvVidDown,
+  cvVidEnd,cvVidMove,cvWheelT,drvSendKey,drvSendToggle,ED_TRIES,ED_TRY_MS,edBackHtml,edCapHtml,edGrab,edKey,edLive,
+  edModeHtml,edModeSet,edShot,edShotPaint,edSync,edTime,edTry,edVid,edWant,fcBodyHtml,fcCircle,fcDown,fcFit,fcGeoSvg,
+  fcInscribed,fcKey,fcLim,fcList,fcMode,fcNode,fcNum,fcNumSet,fcOn,fcPaint,fcPut,fcRepaint,fcReset,fcRo,fcRoom,
+  fcSchema,fcSecHtml,fcSecHtmlSet,fcSet,fcSrc,fcStream,fcStreamPick,fcStreamSel,fcText,fcWire,licRetry,
+  MARK_TYPE_ORDER,MARK_TYPE_RU,markTypeLabel,markTypeRank,ot,OT_COLORS,OT_HEX,OT_KEY_RU,OT_KEYS,OT_NEW_COLOR,
+  OT_STYLE_RU,OT_W,otAdd,otBodyHtml,otBox,otCanGet,otChange,otClamp,otClear,otColorKey,otColorName,otCommit,otCopy,
+  otCopyText,otCount,otCur,otDbl,otDeco,otDef,otDel,otDiffText,otDown,otEdit,otFits,otFocus,otFont,otFontMax,
+  otFormHtml,otFs,otGeoSvg,otHas,otHeight,otHeightOfSize,otHint,otInlEnd,otInlKey,otKey,otMax,otNew,otNode,otNorm,
+  otNum,otOf,otPaintGeo,otRepaint,otRo,otSafe,otSchema,otSecHtml,otSel,otSeq,otServer,otSet,otShot,otShotAt,otShots,
+  otSize,otSizeOfHeight,otSrc,otStageEl,otStore,otStyles,otSum,otTextMax,otTool,otVal,otView,otWire,periphAll,
+  periphBulkEnable,periphCam,periphCardHtml,periphClear,periphEnable,periphFacet,periphFacetClear,periphFacetMore,
+  periphFilt,periphIds,periphItems,periphSel,periphShown,periphStateHtml,periphSummaryHtml,periphToggle,periphToTree,
+  periphTypes,PF_DIMS,placeCardHtml,PM_C,pmAdd,pmAreas,pmBodyHtml,pmCancel,pmClear,pmCtx,pmCur,pmDbl,pmDel,pmDirty,
+  pmDomain,pmDown,pmDrafts,pmEdit,pmFar,pmFocus,pmGeoSvg,pmHint,pmKey,pmLook,pmLookText,pmMaxAreas,pmMaxPts,pmMode,
+  pmName,pmNode,pmOptGo,pmPaintGeo,pmPolyClick,pmPolyClose,pmRectEnd,pmRepaint,pmSave,pmSavedOf,pmSchema,pmSecHtml,
+  pmSel,pmSending,pmShot,pmStageEl,pmSum,pmTool,pmView,presetDel,presetFree,presetName,presetPut,presetRows,
+  presetSave,presetTip,PTZ_DEF,PTZ_PROP_OF,PTZ_PROPS,PTZ_RENEW_MS,PTZ_TTL,ptzCancel,ptzConnect,ptzDevCardHtml,
+  ptzDevFrom,ptzDevOf,ptzDevOk,ptzDrvAfterHtml,ptzEdit,ptzEmptyHtml,ptzHas,ptzIrisOn,ptzLive,ptzPortKey,ptzPorts,
+  ptzPortText,ptzPortVal,ptzProtoOpts,ptzPut,ptzSchema,ptzSet,ptzSetV,ptzSnap,ptzSrcText,ptzSrvOf,ptzTake,ptzTest,
+  ptzTestBtn,ptzTesting,ptzTestWhy,ptzToTours,ptzValText,resInput,streamDel,TT_MIN,TT_MODES,TT_REC,TT_TILT_DEG,
+  TT_VIEW_AT,ttAim,ttBodyHtml,ttCalibClose,ttCalibHtml,ttCalibOpen,ttCalibRepaint,ttCalibSave,ttCalibStart,
+  ttCandidates,ttCE,ttCheck,ttCommit,ttDeg,ttDotsDraw,ttDrag,ttErrLines,ttErrs,ttErrText,ttFit,ttFromWire,ttLast,
+  ttLicHtml,ttLimSync,ttMap,ttOf,ttOvAdd,ttOvAngle,ttOvClick,ttOvDel,ttOverviewHtml,ttOvKey,ttOvStatus,ttOvView,
+  ttPadKey,ttPlanText,ttPtDel,ttPtFromWire,ttPtGo,ttPtPick,ttPtRetake,ttPtToWire,ttPtzDown,ttPtzMove,ttPtzUp,ttR4,
+  ttReady,ttRepaint,ttSchema,ttSecHtml,ttSet,ttState,ttTestSet,ttThumbAt,ttTick,ttToWire,ttViews,ttWireNow,ttWireText,
+  VW_LAYOUT,vwFrameExp,vwMarkGo,vwTab,vwTabSet,washAfterHtml,washToSend};

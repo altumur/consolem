@@ -1,6 +1,5 @@
 import { useKept, useKeptQuery } from "../../core/kept";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { useIntl } from "react-intl";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
@@ -35,7 +34,6 @@ const camerasOf = (archive: Unit) => unitsQuery({ implements: "vms.camera/1", ar
 /** Хранилища домена или сервера одной таблицей. Отмечают те же объекты, что в дереве. */
 export function ArchivesTable({ place }: { place: Unit }) {
   const t = useT();
-  const { locale } = useIntl();
   const mark = useMark();
   const system = useSystem();
   const problemText = useProblemText();
@@ -70,7 +68,7 @@ export function ArchivesTable({ place }: { place: Unit }) {
         ...volumes.filter((v) => v.parentId === l.archive.uid).map((v) => str(v.properties["disk"])),
       ),
   );
-  const pages = usePages(sortArchives(found, sort.by, sort.desc, locale), name);
+  const pages = usePages(sortArchives(found, sort.by, sort.desc), name);
   const shown = pages.rows.map((l) => l.archive.uid);
   return (
     <section className="card">
@@ -205,15 +203,7 @@ function Row({ line, place, marked }: { line: ArchiveLine; place: Unit; marked: 
           <span>{archive.name}</span>
         </span>
       </td>
-      <td title={owner}>
-        {ownerId === place.uid ? (
-          owner
-        ) : (
-          <UnitLink uid={ownerId} sameSlice>
-            {owner}
-          </UnitLink>
-        )}
-      </td>
+      <td title={owner}>{ownerId === place.uid ? owner : <UnitLink uid={ownerId}>{owner}</UnitLink>}</td>
       <td>
         {used === null ? (
           <span className="as-num">{sizeText(facts.sizeBytes)}</span>

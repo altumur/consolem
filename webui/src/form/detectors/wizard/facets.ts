@@ -1,3 +1,4 @@
+import { compareText } from "../../../core/i18n/compare";
 /** Измерение отбора: модели, серверы… */
 export interface Dimension<T> {
   id: string;
@@ -21,5 +22,5 @@ export function count<T>(dims: readonly Dimension<T>[], items: readonly T[], pic
   for (const item of items)
     if (matches(dims, item, picked, dim))
       for (const value of dim.of(item)) if (value) n.set(value, (n.get(value) ?? 0) + 1);
-  return [...n].sort(([a, x], [b, y]) => y - x || a.localeCompare(b, "ru", { numeric: true }));
+  return [...n].sort(([a, x], [b, y]) => y - x || compareText(a, b, true));
 }

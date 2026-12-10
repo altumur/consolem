@@ -79,7 +79,8 @@ export function ArchiveSection({ settings: { family, values, has, set, locked, l
   ) =>
     has(name) && (
       <SwitchRow
-        label={label(name)}
+        // Как в старой: единица — в подписи
+        label={name === "showTrackLifespan" ? t("det.arc.lifespanLabel") : label(name)}
         short={t(
           name === "showTrackLifespan"
             ? "det.arc.name.Lifespan"

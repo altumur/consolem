@@ -1,7 +1,9 @@
 import { useState, type CSSProperties } from "react";
+import { useStore } from "zustand";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useKept } from "../../core/kept";
+import { endNewSubdetector, newSubdetector } from "../../core/nav/newSubdetector";
 import type { MessageKey } from "../../core/i18n/languages";
 import type { Settings } from "../../form/detectors/family";
 import { isWhole, sizeOf } from "../../form/detectors/size";
@@ -40,7 +42,10 @@ export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Pro
   const t = useT();
   const settings = useSettings(unit, schema, camera);
   const list = useSubs(unit);
-  const [tab, setTab] = useState<PanelTab>(opened ? "sub" : "det");
+  const [chosen, setTab] = useState<PanelTab>(opened ? "sub" : "det");
+  // «Создать поддетектор…» из меню: вкладка «Поддетекторы» с выбором типа
+  const asked = useStore(newSubdetector, (s) => s.uid === unit.uid);
+  const tab = asked ? "sub" : chosen;
   const [sub, setSub] = useState(opened);
   const [share, setShare] = useState(savedShare);
   const [zones, setZones] = useKept("det.zones", true);
@@ -69,6 +74,7 @@ export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Pro
   const current = open ?? list.subs.find((s) => s.id === picked) ?? null;
 
   const show = (next: PanelTab, id: string | null = null) => {
+    if (asked) endNewSubdetector();
     setTab(next);
     setSub(id);
     frame.select(null);
@@ -129,7 +135,7 @@ export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Pro
               toast(t("det.visit.swapped"));
             }}
           />
-          <p className="sub dw-hint">{t(hintOf(settings, frame, marks.selected))}</p>
+          <p className="sub dw-hint">{t(hintOf(settings, frame, marks.selected, onSub && open !== undefined))}</p>
           {camera && camera.status?.link !== "offline" && <PlayLine frozen={frozen} />}
         </div>
         <ColumnGrip
@@ -188,7 +194,13 @@ export function DetectorWindow({ unit, schema, camera, sub: opened, onAll }: Pro
   );
 }
 
-function hintOf({ family }: Settings, { draw, areas, selected }: Frame, mark: string | null): MessageKey {
+/** Подсказка над кадром. inSub — открыт поддетектор: как в старой, его зоны правят так же, как выбранную. */
+function hintOf(
+  { family }: Settings,
+  { draw, areas, selected }: Frame,
+  mark: string | null,
+  inSub: boolean,
+): MessageKey {
   if (draw?.tool === "quad") return "det.hint.quad";
   const clicking = areas.started.length > 0 && !areas.drag;
   if (draw?.tool === "polyline") return clicking ? "det.hint.polyline" : "det.hint.line";
@@ -200,7 +212,7 @@ function hintOf({ family }: Settings, { draw, areas, selected }: Frame, mark: st
   if (mark === "human" || mark === "people") return `det.hint.${mark}`;
   if (mark) return "det.hint.water";
   if (family === "visitors") return "det.hint.visitors";
-  if (selected) return "det.hint.selected";
+  if ((selected || inSub) && family !== "other") return "det.hint.selected";
   if (family === "other") return "det.hint.other";
   return family === "meta" ? "det.hint.meta" : "det.hint.any";
 }

@@ -22,9 +22,8 @@ export function declared(setting: Setting, domain: FieldSchema, policy: AccessPo
     setting.item === undefined || !Array.isArray(schema.default)
       ? schema.default
       : schema.default.includes(setting.item);
-  // Ноль у числа с «без предела» — не предел, а его отсутствие
-  const off = setting.control.type === "number" && setting.control.off;
-  const min = off && schema.minimum === 0 ? 1 : schema.minimum;
+  // Ноль у числа с «без предела» — его отсутствие; предел «от 0», как в схеме и в старой консоли
+  const min = schema.minimum;
   return {
     ...setting,
     ...(min !== undefined && { min }),
@@ -67,6 +66,25 @@ export function parsePoint(text: string): { lat: number; lon: number } | null {
   if (lat === undefined || lon === undefined || more.length) return null;
   return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
 }
-export const parseList = (text: string) => [...new Set(text.split(/[,;\s]+/).filter(Boolean))];
+const OCTET = "(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])";
+const IPV4 = new RegExp(`^(${OCTET}\\.){3}${OCTET}$`);
+/** Адреса клиентов «10.0.0.0/8, 192.168.1.5» — диапазоны контракта (без префикса — один адрес). null — есть негодный. */
+export function parseRanges(text: string): { address: string; prefix: number }[] | null {
+  const out: { address: string; prefix: number }[] = [];
+  for (const part of new Set(text.split(/[,;\s]+/).filter(Boolean))) {
+    const [address = "", prefix = "32", ...more] = part.split("/");
+    const n = Number(prefix);
+    if (more.length || !IPV4.test(address) || !/^\d+$/.test(prefix) || n < 1 || n > 32) return null;
+    out.push({ address, prefix: n });
+  }
+  return out;
+}
+/** Диапазон адресов словами: «10.0.0.0/8»; один адрес — без префикса. */
+export const rangeText = (v: unknown) =>
+  isRecord(v) && typeof v.address === "string"
+    ? v.prefix === 32
+      ? v.address
+      : `${v.address}/${String(v.prefix)}`
+    : String(v);
 
 export const isOffline = (domain: Unit) => domain.status?.link === "offline";

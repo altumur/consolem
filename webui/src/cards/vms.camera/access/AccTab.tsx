@@ -1,3 +1,4 @@
+import { compareText } from "../../../core/i18n/compare";
 import { useQuery } from "@tanstack/react-query";
 import { Fragment } from "react";
 import { useIntl } from "react-intl";
@@ -64,7 +65,7 @@ function Users({ access, reference, seeing }: Props & { seeing: UserLevel[] }) {
   const rich = useRich();
   const [only, setOnly] = useKept("cam.acc.only", true);
   const rows = [...(only ? seeing : access.users)].sort(
-    (a, b) => rank(reference, b.level) - rank(reference, a.level) || a.user.login.localeCompare(b.user.login),
+    (a, b) => rank(reference, b.level) - rank(reference, a.level) || compareText(a.user.login, b.user.login),
   );
   return (
     <>

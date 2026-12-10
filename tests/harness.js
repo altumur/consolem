@@ -85,12 +85,16 @@
     return raw(method, path, body, headers);
   }
   const fmt = (v) => JSON.stringify(v);
+  // assert.eq сравнивает значения, а не запись: порядок ключей объекта в JSON ничего не значит (бэкенд на Go отдаёт их по
+  // алфавиту), порядок элементов массива — значит (запрос ngp 202940Z). Ключи объектов — по алфавиту, на любой глубине
+  const canon = (v) => v && typeof v.toJSON === "function" ? canon(v.toJSON()) : Array.isArray(v) ? v.map(canon)
+    : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v;
   const assert = {
     ok(cond, msg) {
       if (!cond) throw new Failure(msg || "условие не выполнено");
     },
     eq(actual, expected, msg) {
-      if (fmt(actual) !== fmt(expected)) throw new Failure(`${msg || "значение"}: ${fmt(actual)} вместо ${fmt(expected)}`);
+      if (fmt(canon(actual)) !== fmt(canon(expected))) throw new Failure(`${msg || "значение"}: ${fmt(actual)} вместо ${fmt(expected)}`);
     },
     status(res, status, code, msg) {
       const got = `${res.status}${res.body && res.body.code ? " " + res.body.code : ""}`;
@@ -160,7 +164,9 @@
       // Права целиком: снимок и его перечни. Для проверок, которые смотрят всё сразу
       async access() {
         const a = JSON.parse(JSON.stringify(await env.ok("GET", "/access")));
-        const [users, groups, history, cellHistory] = await Promise.all(["users", "groups", "history", "cell-history"].map((k) => env.pages(`/access/${k}`)));
+        // Группы — только у системы, которая объявила listAccessGroups (с 0.77.0): без неё групп нет
+        const [users, groups, history, cellHistory] = await Promise.all(["users", "groups", "history", "cell-history"]
+          .map((k) => (k === "groups" && !can("listAccessGroups") ? [] : env.pages(`/access/${k}`))));
         const roles = await Promise.all(a.roles.map(async ({ objectAccessCount, ...r }) => {
           const objs = await env.pages(`/access/roles/${r.id}/objects`);
           return Object.assign(r, { objectAccess: Object.fromEntries(objs.map((x) => [x.objectId, x.levels])) });
@@ -322,9 +328,20 @@
       if (n.startsWith("layout:")) return !KINDS || !(KINDS.layouts || []).some((l) => l.id === n.slice(7));
       // ruleAction:<source>.<action> — действие правила есть в каталоге системы (GET /reference → ruleActions): раскладки клиента
       // client.layout на системе без них — SKIP
+      // ruleAction:<вид>.<команда> (с 0.78.0) — команда вида с ruleAction: true (detect, scan камеры): система без неё — SKIP
       if (n.startsWith("ruleAction:")) {
         const [src, act] = n.slice(11).split(".");
-        return !REF || !(REF.ruleActions || []).some((a) => a.source === src && a.action === act);
+        if (REF && (REF.ruleActions || []).some((a) => a.source === src && a.action === act)) return false;
+        const k = KINDS && KINDS.items.find((i) => i.kind === src);
+        return !k || !(k.actions || []).some((a) => a.id === act && a.ruleAction);
+      }
+      // ruleCheck:<what> (с 0.78.0) — проверку шага check объявила система (GET /reference → ruleChecks)
+      if (n.startsWith("ruleCheck:")) return !REF || !(REF.ruleChecks || []).some((c) => c.what === n.slice(10));
+      // ruleEvent:<вид>.<событие> (с 0.78.0) — событие вида годится триггером правила (UnitKind.events, rule не false):
+      // система, где событие только для журнала, — SKIP
+      if (n.startsWith("ruleEvent:")) {
+        const at = n.indexOf(".", 10), k = KINDS && KINDS.items.find((i) => i.kind === n.slice(10, at));
+        return !k || !(k.events || []).some((e) => e.id === n.slice(at + 1) && e.rule !== false);
       }
       // ruleFeature:<имя> — логику правила объявила система (GET /reference → ruleFeatures): диапазон в match (matchRange, с 0.58.0)
       if (n.startsWith("ruleFeature:")) return !REF || !(REF.ruleFeatures || []).includes(n.slice(12));

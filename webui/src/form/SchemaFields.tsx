@@ -35,9 +35,18 @@ export function UnitField({
   hint,
   unitAfter,
   keepRange,
+  defaults,
+  absent,
+  fixed,
 }: {
-  /** Число вне пределов схемы в черновик не идёт: ошибка под полем, прежнее значение остаётся */
-  keepRange?: boolean;
+  /** Пустое поле показывает значение по умолчанию из схемы, как параметры драйвера в старой */
+  defaults?: boolean | undefined;
+  /** Сколько знаков после точки показать у числа с сервера (пока его не правят), как в старой: 55.751800 */
+  fixed?: number;
+  /** Число вне пределов схемы в черновик не идёт: ошибка под полем, прежнее значение остаётся. «filled» — и пустое */
+  keepRange?: boolean | "filled";
+  /** Что действует, когда значения нет на сервере (по описанию профиля): его и показать */
+  absent?: unknown;
   /** Подсказка под полем */
   hint?: ReactNode;
   /** Единица — справа от поля */
@@ -55,7 +64,8 @@ export function UnitField({
   const errorText = useFieldError();
   const draft = useDrafts((s) => s.drafts[unit.uid]);
   const errors = useDrafts((s) => s.errors[unit.uid]) ?? NO_ERRORS;
-  const [held, setHeld] = useState<number | null>(null);
+  // Введённое, которое в черновик не пошло: число вне пределов или пусто
+  const [held, setHeld] = useState<{ v: number | undefined } | null>(null);
   const name = path.at(-1) ?? "";
   const top = path[0] === "name" ? "name" : (path[1] ?? "");
   // Вложенный объект — своя группа: без заголовка «min» и «max» ничего не значат
@@ -71,9 +81,13 @@ export function UnitField({
   const error = errors.find((e) => covers(e, path));
   const origin = unit.inherited?.[top];
   const bound = schema["x-bound-to"];
-  const value = shown(unit, draft, path);
+  const now = shown(unit, draft, path);
+  const value =
+    fixed !== undefined && typeof now === "number" && same(now, valueAt(unit, path)) && !held
+      ? now.toFixed(fixed)
+      : now;
   // Число и текст без значения остаются пустыми: умолчание вернулось бы в поле, которое стирают
-  const byDefault = path.length > 2 || typeof schema.default === "boolean" || schema.enum !== undefined;
+  const byDefault = defaults || path.length > 2 || typeof schema.default === "boolean" || schema.enum !== undefined;
   return (
     <Field
       name={name}
@@ -90,7 +104,7 @@ export function UnitField({
       }
       unitAfter={unitAfter}
       schema={schema}
-      value={held ?? (value === undefined && byDefault ? schema.default : value)}
+      value={held ? held.v : value === undefined ? (absent ?? (byDefault ? schema.default : undefined)) : value}
       readOnly={locked || isReadOnly(schema) || (unit.writable !== undefined && !unit.writable.includes(top))}
       required={parent.required?.includes(name) ?? false}
       error={error && t("field.error", { label: label ?? fieldText.label(name, schema), why: errorText(error) })}
@@ -104,8 +118,9 @@ export function UnitField({
           ((schema.minimum !== undefined && next < schema.minimum) ||
             (schema.maximum !== undefined && next > schema.maximum) ||
             (schema.type === "integer" && !Number.isInteger(next)));
-        if (keepRange && outside) {
-          setHeld(next);
+        const empty = keepRange === "filled" && (next === undefined || next === null);
+        if (keepRange && (outside || empty)) {
+          setHeld({ v: typeof next === "number" ? next : undefined });
           return;
         }
         setHeld(null);

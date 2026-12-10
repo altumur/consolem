@@ -12,6 +12,7 @@ import { Refusals, useEdits } from "../../form/storage/useEdits";
 import { useVolumeWords } from "../../form/storage/useVolumeWords";
 import { placeOf, useStorages } from "../../form/storage/useVolumes";
 import { VolumeFields } from "../../form/storage/VolumeFields";
+import { volumeName } from "../../form/storage/volume";
 import { Tiles } from "../../ui/Tiles";
 import { VolumeActions } from "./VolumeActions";
 import { ShrinkNote } from "./ShrinkNote";
@@ -54,7 +55,10 @@ function Volume({ unit, archive }: { unit: Unit; archive: Unit }) {
           value={draftValues(unit, draft)}
           self={unit}
           onChange={(change) => {
-            for (const [name, value] of Object.entries(change)) edits.set(name, value);
+            // Имя тома — его место, как в старой: новое место — новое имя; в плане оно первым — «Имя, Объём»
+            const name = volumeName(place, { ...draftValues(unit, draft), ...change });
+            if (name !== edits.name) edits.rename(name);
+            for (const [key, value] of Object.entries(change)) edits.set(key, value);
           }}
         />
         <div className="sw-grp">

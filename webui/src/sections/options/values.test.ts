@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import type { Setting } from "./settings";
-import { declared, parsePoint, unitOf, unitPatch, valueOf } from "./values";
+import { declared, parsePoint, parseRanges, rangeText, unitOf, unitPatch, valueOf } from "./values";
 
 const base = { id: "x", page: "keep", card: "opt.card.meta", label: "opt.metaDays" } as const;
 const days: Setting = {
@@ -32,7 +32,7 @@ const domain = (properties: Unit["properties"]): Unit => ({
 });
 
 test("пределы и умолчание — из схемы; нет поля — нет опции", () => {
-  expect(declared(days, schema, undefined)).toMatchObject({ min: 1, max: 1000, initial: 30 });
+  expect(declared(days, schema, undefined)).toMatchObject({ min: 0, max: 1000, initial: 30 });
   expect(declared(suspicious, schema, undefined)).toMatchObject({ initial: true });
   expect(declared(days, {}, undefined)).toBeNull();
 });
@@ -59,4 +59,16 @@ test("единица времени и точка", () => {
   expect([unitOf(7200), unitOf(90), unitOf(120)]).toEqual([3600, 1, 60]);
   expect(parsePoint("55.75, 37.61")).toEqual({ lat: 55.75, lon: 37.61 });
   expect(parsePoint("95, 37")).toBeNull();
+});
+
+test("адреса клиентов — диапазоны контракта", () => {
+  expect(parseRanges("10.0.0.0/8, 192.168.1.5")).toEqual([
+    { address: "10.0.0.0", prefix: 8 },
+    { address: "192.168.1.5", prefix: 32 },
+  ]);
+  expect(parseRanges("")).toEqual([]);
+  expect(parseRanges("Проверка 1")).toBeNull();
+  expect(parseRanges("10.0.0.0/33")).toBeNull();
+  expect(rangeText({ address: "10.0.0.0", prefix: 8 })).toBe("10.0.0.0/8");
+  expect(rangeText({ address: "192.168.1.5", prefix: 32 })).toBe("192.168.1.5");
 });

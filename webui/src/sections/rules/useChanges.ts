@@ -1,8 +1,10 @@
+import { useQuery } from "@tanstack/react-query";
 import type { RuleContent, RuleTarget } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
 import { useWord } from "../../core/i18n/useWord";
 import { changesOf, type Show } from "./changes";
 import { hasBranches, isUnitStep, modeOf, plain } from "./model";
+import { ruleServersQuery } from "./PassportTab";
 import { same } from "./rebase";
 import { useTimeCondition } from "./useTimeCondition";
 import type { RuleWords } from "./words";
@@ -12,6 +14,9 @@ export function useChanges(words: RuleWords) {
   const t = useT();
   const word = useWord();
   const time = useTimeCondition(words);
+  // Сервер правила — по имени, как в списке «Выполняется на сервере»
+  const servers = useQuery(ruleServersQuery).data;
+  const server = (uid: string) => servers?.find((s) => s.uid === uid)?.name ?? words.unit(uid);
   // В плане правила — с прописной, как в старой
   const yesNo = (v: boolean) => t(v ? "rules.change.yes" : "rules.change.no");
   // Область живая: сегодняшний её состав — не навсегда
@@ -65,7 +70,7 @@ export function useChanges(words: RuleWords) {
         case "runAsRoleId":
           return c.runAsRoleId ? words.role(c.runAsRoleId) : t("rules.roleSystem");
         case "serverId":
-          return c.serverId ? words.unit(c.serverId) : "—";
+          return c.serverId ? server(c.serverId) : "—";
         case "labels":
           return c.labels?.join(", ") || "—";
         case "validForSec":

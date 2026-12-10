@@ -26,7 +26,13 @@ const FIELDS = [
   "rtspUrl",
 ] as const;
 type Field = (typeof FIELDS)[number];
+const isField = (name: string): name is Field => FIELDS.some((f) => f === name);
 const keyOf = ({ path }: PlanRow) => path[1] ?? "name";
+
+/** Значение свойства потока словами плана; чужое свойство — null. */
+export function streamValueText(name: string, value: unknown, t: T): string | null {
+  return isField(name) ? valueText(name, value, t) : null;
+}
 
 function valueText(name: Field, value: unknown, t: T): string {
   const v = typeof value === "string" || typeof value === "number" ? String(value) : "";

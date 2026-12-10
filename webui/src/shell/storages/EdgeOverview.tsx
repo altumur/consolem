@@ -1,3 +1,4 @@
+import { compareText } from "../../core/i18n/compare";
 import { useKept, useKeptQuery } from "../../core/kept";
 import type { Unit } from "../../core/api/gen/contract.schemas";
 import { useT } from "../../core/i18n/I18n";
@@ -54,8 +55,7 @@ export function EdgeOverview({ place }: { place: Unit }) {
     )
     .toSorted(
       (a, b) =>
-        OVERVIEW.indexOf(a.state) - OVERVIEW.indexOf(b.state) ||
-        a.camera.name.localeCompare(b.camera.name, undefined, { numeric: true }),
+        OVERVIEW.indexOf(a.state) - OVERVIEW.indexOf(b.state) || compareText(a.camera.name, b.camera.name, true),
     );
   const where = onServer ? serverShort(place.name) : place.name;
   const bad = lines.filter((l) => isBad(l.state)).length;

@@ -1,3 +1,4 @@
+import { compareText } from "../../core/i18n/compare";
 import type { TreeNode } from "../../core/api/gen/contract.schemas";
 import { unitNode, type BranchRef } from "../../core/units/queries";
 import { refKey, type Branches } from "../branchReader";
@@ -46,8 +47,8 @@ export function kindRows(
   if (list.length) add(group(ALL, allName, false), list.length, false);
   const kinds = new Map<string, DetectorRow[]>();
   for (const row of list) kinds.set(kindOf(row), [...(kinds.get(kindOf(row)) ?? []), row]);
-  const compare = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
-  for (const [kind, own] of [...kinds].sort(([a], [b]) => a.localeCompare(b))) {
+  const compare = (a: string, b: string) => compareText(a, b, true);
+  for (const [kind, own] of [...kinds].sort(([a], [b]) => compareText(a, b))) {
     const id = PREFIX + kind;
     const unfolded = isOpen(id) || own.some((r) => r.unit.uid === open);
     add(group(id, kind, true), own.length, unfolded);

@@ -1,3 +1,4 @@
+import { compareText } from "../../../core/i18n/compare";
 import { useId } from "react";
 import { useIntl } from "react-intl";
 import { useT } from "../../../core/i18n/I18n";
@@ -82,7 +83,7 @@ export function DatesEditor({ schedule, now, onChange }: EditorProps) {
   const { dates } = schedule;
   const today = iso(now);
   const set = (next: typeof dates) =>
-    onChange?.({ ...schedule, dates: next.toSorted((a, b) => a.date.localeCompare(b.date)) });
+    onChange?.({ ...schedule, dates: next.toSorted((a, b) => compareText(a.date, b.date)) });
   const add = () => {
     const last = dates.at(-1)?.date;
     set([...dates, { date: iso(addDays(last ? dateOf(last) : now, 1)), intervals: [["09:00", "18:00"]] }]);

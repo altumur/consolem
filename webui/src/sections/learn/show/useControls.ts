@@ -2,7 +2,8 @@ import { useEffect } from "react";
 import { leaveShow } from "../../../core/learn/mode";
 import { closestAct } from "../../../ui/show/place";
 import { topicOf, type ChapterId } from "../chapters";
-import { nextChapter, setSpeed, show, showFrom, SPEEDS } from "./player";
+import { TOPICS } from "../topics";
+import { nextChapter, prevChapter, setSpeed, show, showFrom, SPEEDS } from "./player";
 
 const KEYS: Record<string, string> = { Escape: "close", " ": "pause", ArrowRight: "next", ArrowLeft: "back" };
 const MOUSE = ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "contextmenu"];
@@ -50,6 +51,9 @@ function run(act: string, chapter: ChapterId, all: boolean) {
   if (act === "next" && phase === "play") show.setState({ skip: true });
   if ((act === "nextChapter" || (act === "next" && phase === "ended")) && next) showFrom(next, 0, true);
   if (act === "back" && step > 0 && phase !== "prepare") showFrom(chapter, step - 1, false);
+  // Вся тема: с первого шага главы — на последний шаг прошлой, как в старой
+  const prev = all && prevChapter(chapter);
+  if (act === "back" && step === 0 && phase !== "prepare" && prev) showFrom(prev, TOPICS[prev].steps.length - 1, false);
   if (act === "again") showFrom(chapter, 0, true);
   if (act === "try") show.setState({ phase: "closed" });
   if (act === "close" || act === "exit") leaveShow(all ? topicOf(chapter) : chapter);

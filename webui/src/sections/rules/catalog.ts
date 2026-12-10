@@ -7,6 +7,7 @@ import type {
   Text,
   UnitKind,
 } from "../../core/api/gen/contract.schemas";
+import { paramsFit } from "../../form/rules/fit";
 import { asFields, entries, solve, type Entry } from "../../form/schema";
 import type { ControlStep, UnitStep } from "./model";
 import { FROM_EVENT } from "./model";
@@ -158,8 +159,14 @@ const defaults = (kinds: Kinds, id: string) =>
 function recordParams(triggers: readonly RuleTrigger[], kinds: Kinds): Record<string, unknown> {
   const events = eventOptions(kinds);
   return triggers.some((t) => eventOf(events, t)?.event.ends)
-    ? { duration: "event", afterSec: 0 }
+    ? recordWhile(kinds, 0)
     : { duration: "min", minutes: 10 };
+}
+
+/** Запись «пока идёт событие» и afterSec после него — если система её объявила; иначе — на минуты. */
+export function recordWhile(kinds: Kinds, afterSec: number, minutes = 10): Record<string, unknown> {
+  const p = { duration: "event", afterSec };
+  return paramsFit(kinds, "record", p) ? p : { duration: "min", minutes };
 }
 export const firstStep = <T extends { id: string }>(options: readonly T[]) =>
   options.find((o) => o.id === `u:${FIRST.action}`) ?? options[0];

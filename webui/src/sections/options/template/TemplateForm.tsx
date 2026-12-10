@@ -69,13 +69,11 @@ export function TemplateForm({ domain, editing, readOnly }: Props) {
                 maxLength={7}
                 value={now.color.toUpperCase()}
                 disabled={readOnly}
-                onDone={(v, back) => {
+                onDone={(v) => {
                   const color = `#${v.trim().replace("#", "").toLowerCase()}`;
                   if (/^#[0-9a-f]{6}$/.test(color)) set({ color });
-                  else {
-                    back();
-                    toast(t("tpl.badColor"));
-                  }
+                  // Набранное остаётся в поле, как в старой: его можно поправить
+                  else toast(t("tpl.badColor"));
                 }}
               />
             </div>
@@ -170,13 +168,11 @@ function NumberField({
           max={max}
           value={String(editing.now[field])}
           disabled={readOnly}
-          onDone={(v, back) => {
+          onDone={(v) => {
             const n = Number(v);
             if (v !== "" && Number.isInteger(n) && n >= min && n <= max) editing.set({ ...editing.now, [field]: n });
-            else {
-              back();
-              toast(range);
-            }
+            // Набранное остаётся в поле, как в старой
+            else toast(t("tpl.enterRange", { min, max }));
           }}
         />
         <span>{unit}</span>

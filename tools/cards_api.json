@@ -106,6 +106,9 @@
     "drvVal",
     "drvVals",
     "drvValText",
+    "dwDir",
+    "dwRectCorner",
+    "dwRectPts",
     "dwSubLite",
     "enabledToggleHtml",
     "escHtml",
@@ -308,6 +311,7 @@
     "dwPcHtml",
     "dwRodsSec",
     "dwShapeMove",
-    "dwWlHtml"
+    "dwWlHtml",
+    "dwZm"
   ]
 }

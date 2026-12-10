@@ -1270,7 +1270,7 @@
     // Смена семейства хранимое не трогает
     const moved = await env.ok("PATCH", U(turned.uid), { properties: { analyticsKind: "queue" } }, v(turned));
     assert.eq(moved.properties.peopleZone.entryDeg, [300, 60], "семейство сменено, peopleZone на месте");
-  }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:camera", "prop:det.peopleZone", "prop:det.waterGauge"], layer: "profile:vms.detector/1", since: "1.15" });
+  }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:camera", "prop:det.analyticsKind", "prop:det.peopleZone", "prop:det.waterGauge"], layer: "profile:vms.detector/1", since: "1.15" });
 
   // С профиля vms.detector/1 1.9 (пробел CX2): файл нейросети. neuralNet — у нейросетевого трекера, neuralFilter — у трекера объектов.
   // Файлы и проверка пути — команды вида server neural.listModels и neural.checkModel (профиль vms.server/1 1.4)
@@ -2469,6 +2469,45 @@
     assert.eq([!!sf.properties.externalRecognizer["x-hidden"], !!sm.properties.externalRecognizer["x-hidden"]], [false, true], "поле видно только детектору лиц");
   }, { needs: ["createUnits", "patchUnit", "getUnitSchema", "kind:det", "kind:recognizer.ext", "prop:det.externalRecognizer"], layer: "profile:vms.detector/1", since: "1.12" });
 
+  // Пробелы F197, F232 (прототип 148): карты домена — только чтение; трекер хранит mapIds; старый запрос без mapIds — как раньше
+  test("Карты и мультикамерный трекер (F197): вид monitor.map только для чтения, камеры с калибровкой; mapIds хранится и заменяется целиком; sources без mapIds — как раньше", async () => {
+    const env = await makeEnv();
+    const mk = await env.ok("GET", "/kinds/monitor.map");
+    assert.eq(mk.capabilities || [], [], "карту не создать, не переименовать и не удалить");
+    assert.ok(mk.schema.properties.cameras.readOnly === true, "камеры на карте — только для чтения");
+    const maps = await env.pages("/units?kind=monitor.map&limit=1000");
+    // Данные набора у каждой системы свои: проверяем вид записи, а не число карт и калибровку стенда
+    assert.ok(maps.length >= 1 && maps.every((m) => Array.isArray(m.properties.cameras)), "в наборе есть карта со списком камер");
+    const cams = maps.flatMap((m) => m.properties.cameras);
+    assert.ok(cams.every((c) => typeof c.camera === "string" && (c.calibrated == null || typeof c.calibrated === "boolean")), "камера на карте — uid и признак калибровки");
+    const tk = await env.ok("GET", "/kinds/tracker.global");
+    assert.eq(tk.schema.properties.mapIds.items["x-ref"].kinds, ["monitor.map"], "mapIds ссылается на карты");
+    const dets = (await env.pages("/units?kind=det&limit=1000")).filter((u) => (u.properties.analyticsKind || "") === "neural").slice(0, 1);
+    const tr = (await made(env, { kind: "tracker.global", name: "Трекер карты", parentId: server1.id, properties: { sources: dets.map((d) => d.uid) } }))[0];
+    assert.ok(tr.properties.mapIds == null || tr.properties.mapIds.length === 0, "без mapIds карт нет");
+    assert.eq(tr.properties.sources, dets.map((d) => d.uid), "sources без mapIds — как раньше");
+    const two = await props(env, tr, { mapIds: maps.slice(0, 2).map((m) => m.uid) });
+    assert.status(two, 200, null, "карты выбраны");
+    assert.eq(two.body.properties.mapIds, maps.slice(0, 2).map((m) => m.uid), "mapIds сохранён");
+    const last = maps[maps.length - 1].uid;
+    const one = await props(env, two.body, { mapIds: [last] });
+    assert.eq(one.body.properties.mapIds, [last], "список карт заменяется целиком");
+    assert.eq(one.body.properties.sources, dets.map((d) => d.uid), "смена карт на сервере не трогает sources");
+  }, { needs: ["createUnits", "patchUnit", "getKind", "kind:monitor.map", "kind:tracker.global", "kind:det"], layer: "mechanism" });
+
+  // С профиля vms.detector/1 1.17 (пробел F233): biometricData — собирает ли детектор лиц признаки
+  test("Биометрические данные у детектора лиц (1.17): нет поля — true; false хранится; поле видно только детектору лиц", async () => {
+    const env = await makeEnv();
+    const face = await addDet(env, camU, "Лица", { detectorKind: "other", analyticsKind: "faceVA" });
+    assert.ok(face.properties.biometricData == null || face.properties.biometricData === true, "по умолчанию признаки собирает");
+    const off = await props(env, face, { biometricData: false });
+    assert.status(off, 200, null, "false принят");
+    assert.eq(off.body.properties.biometricData, false, "значение сохранено");
+    const mo = await addDet(env, camU, "Движение", { detectorKind: "motion", sensitivity: 10 });
+    const sf = await env.ok("GET", U(face.uid) + "/schema"), sm = await env.ok("GET", U(mo.uid) + "/schema");
+    assert.eq([!!sf.properties.biometricData["x-hidden"], !!sm.properties.biometricData["x-hidden"]], [false, true], "поле видно только детектору лиц");
+  }, { needs: ["createUnits", "patchUnit", "getUnitSchema", "kind:det", "prop:det.biometricData"], layer: "profile:vms.detector/1", since: "1.17" });
+
   // Пробел F57: источник событий под IP-сервером
   test("Текстовый источник под IP-сервером (F57): его заводит сервер по признаку модели hasTextEventSources; вручную под IP-сервер не создать", async () => {
     const env = await makeEnv();
@@ -2723,7 +2762,8 @@
     const noList = (c.properties.detectorOptions || []).find((x) => !(x.serverConflicts || []).length && !(x.conflicts || []).length && x.template !== o.template);
     if (noList) assert.eq((await addDet(env, c, "Шаблон без serverConflicts", { builtin: true, template: noList.template, detectorKind: noList.kind })).properties.enabled !== false, true, "шаблон без поля — без проверки");
     return `шаблон ${o.template}, серверный ${sv}`;
-  }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:camera", "prop:camera.detectorOptions"], since: "1.17" });
+  // Серверный детектор из списка заводится с analyticsKind: системе без семейств аналитики проверять нечего
+  }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:camera", "prop:camera.detectorOptions", "prop:det.analyticsKind"], since: "1.17" });
 
   // С профиля vms.detector/1 1.16: ruleParams — настройки правила ONVIF Profile M по ruleSchema шаблона камеры
   test("Настройки правила Profile M (1.16): ruleParams по ruleSchema шаблона; вне схемы — 422 с ключом; у детектора не Profile M — notProfileM", async () => {
@@ -2795,6 +2835,35 @@
     const camEv = new Set(((await env.ok("GET", "/kinds/camera")).events || []).map((e) => e.id));
     assert.ok(camEv.has("vehicle.recognized"), "vehicle.recognized — событие камеры");
   }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:camera", "prop:det.analyticsKind"], layer: "profile:vms.detector/1", since: "1.16" });
+
+  // С профиля vms.detector/1 1.18: виды objectPresence, stoppedObject, wrongDirection и shape у extraZones
+  test("Зоны других видов (1.18): новые виды с подписью; shape: rect у extraZones — четыре точки по осям, иначе 422; без shape — как раньше", async () => {
+    const env = await makeEnv();
+    const sc = (await env.ok("GET", "/kinds/det")).schema.properties;
+    const ak = sc.analyticsKind, KINDS = ["objectPresence", "stoppedObject", "wrongDirection"];
+    assert.ok(KINDS.every((k) => ak.enum.includes(k) && ak["x-enum-labels"][k].text), "три новых вида — значения с подписью");
+    assert.eq(ak["x-events"].objectPresence, ["object.presence"], "x-events: object.presence");
+    assert.eq(sc.extraZones.items.properties.shape.enum, ["rect", "polygon"], "shape у extraZones: rect | polygon");
+    const cams = await env.pages("/units?kind=camera&limit=1000");
+    const c = cams.find((u) => u.uid === camU.uid) || cams[0];
+    const RECT = [[0.1, 0.1], [0.5, 0.1], [0.5, 0.5], [0.1, 0.5]];
+    const d = await addDet(env, c, "Нейроклассификатор 1.18", { detectorKind: "other", analyticsKind: "objectPresence", zone: { shape: "rect", points: [[0.1, 0.1], [0.4, 0.4]] }, extraZones: [{ type: "in", shape: "rect", points: RECT }, { type: "in", shape: "polygon", points: TRI }] });
+    assert.eq(d.properties.extraZones.map((z) => z.shape), ["rect", "polygon"], "rect и polygon сохранены");
+    // Не по осям, не четыре точки, нулевая ширина — 422 по номеру зоны
+    const skew = await props(env, d, { extraZones: [{ type: "in", points: TRI }, { type: "in", shape: "rect", points: [[0.1, 0.1], [0.5, 0.2], [0.5, 0.5], [0.1, 0.5]] }] });
+    field(skew, "VALIDATION_FAILED", P("extraZones/1"), "rect не по осям");
+    assert.eq(skew.body.params.reason, "rectZone", "reason rectZone");
+    field(await props(env, d, { extraZones: [{ type: "in", shape: "rect", points: TRI }] }), "VALIDATION_FAILED", P("extraZones/0"), "rect из трёх точек");
+    field(await props(env, d, { extraZones: [{ type: "in", shape: "rect", points: [[0.1, 0.1], [0.1, 0.1], [0.5, 0.5], [0.5, 0.5]] }] }), "VALIDATION_FAILED", P("extraZones/0"), "rect не по осям: углы совпали");
+    field(await props(env, d, { extraZones: [{ type: "in", shape: "rect", points: [[0.1, 0.1], [0.5, 0.1], [0.5, 0.5], [0.5, 0.1]] }] }), "VALIDATION_FAILED", P("extraZones/0"), "rect: третий угол повторяет второй");
+    // Незнакомое shape — отказ схемы; многоугольник из четырёх точек не по осям без shape — как раньше
+    assert.ok((await props(env, d, { extraZones: [{ type: "in", shape: "circle", points: RECT }] })).status >= 400, "shape: circle — отказ");
+    const old = await env.ok("PATCH", U(d.uid), { properties: { extraZones: [{ type: "ex", points: [[0.1, 0.1], [0.5, 0.2], [0.5, 0.5], [0.1, 0.6]] }] } }, v(d));
+    assert.eq(old.properties.extraZones[0].shape, undefined, "без shape — многоугольник, как раньше");
+    // Другие виды берут зоны, линию и направление
+    const wd = await addDet(env, c, "Направление 1.18", { detectorKind: "other", analyticsKind: "wrongDirection", direction: "ab", zone: { shape: "line", points: [[0.2, 0.5], [0.8, 0.5]] }, extraZones: [{ type: "in", points: RECT }] });
+    assert.eq([wd.properties.zone.shape, wd.properties.direction, wd.properties.extraZones[0].type], ["line", "ab", "in"], "wrongDirection: линия, направление, область");
+  }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:camera", "prop:det.analyticsKind", "prop:det.extraZones"], layer: "profile:vms.detector/1", since: "1.18" });
 
 
   ApiTest.loaded("api-devices.js");

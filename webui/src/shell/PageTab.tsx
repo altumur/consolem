@@ -5,6 +5,7 @@ import { useSystem } from "../core/kinds/SystemProvider";
 import { useNav } from "../core/nav/nav";
 import { Commands } from "../form/Commands";
 import { keepAll, showsAll } from "../form/allParams";
+import { useBeyondProfile } from "../form/beyondProfile";
 import { asFields } from "../form/schema";
 import { KindNote } from "../form/SchemaCard";
 import { StateCard } from "../form/StateCard";
@@ -46,13 +47,31 @@ export function useAllParams(exists: boolean, kind: string) {
   return { on: exists && showsAll(place.form, kind), set };
 }
 
-export function AllParams({ unit, onBack }: { unit: Unit; onBack: () => void }) {
+export function AllParams({
+  unit,
+  first,
+  base,
+  onBack,
+}: {
+  unit: Unit;
+  /** Первая вкладка: что это за форма */
+  first: boolean;
+  /** Своя карточка вида: свойства сверх профиля отмечены */
+  base: boolean;
+  onBack: () => void;
+}) {
   const t = useT();
   const text = useText();
   const { kinds } = useSystem();
+  const beyond = useBeyondProfile(unit.kind);
+  const note = [
+    t("page.allNote", { kind: text(kinds.get(unit.kind)?.label) || unit.kind }),
+    first && t("page.allSheet"),
+    first && base && beyond.size > 0 && t("page.allBeyond"),
+  ];
   return (
     <div className="nt base-head">
-      <span>{t("page.allNote", { kind: text(kinds.get(unit.kind)?.label) || unit.kind })}</span>
+      <span>{note.filter(Boolean).join(" ")}</span>
       <Button small onClick={onBack}>
         {t("page.back")}
       </Button>

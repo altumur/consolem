@@ -198,11 +198,13 @@
 
   // Пробел F85: исключение удаляет то, что создали на сервере (status.observed.ownConfig, профиль 1.2), и закрывает вход через
   // сервер сессии (Me.serverId, контракт 0.39.0). Откат возвращает сервер в домен, но не настройки
-  test("Серверы: ownConfig — исключение обнуляет числа, откат их не возвращает; Me.serverId — сервер сессии", async () => {
+  test("Серверы: ownConfig — исключение обнуляет числа, откат их не возвращает", async () => {
     const env = await makeEnv();
     const s = FX.servers.find((x) => x.allocated && x.ownConfig && Object.values(x.ownConfig).some((n) => n > 0));
     assert.ok(s, "в наборе есть сервер с ownConfig");
     const before = (await env.ok("GET", U(s.id))).status.observed.ownConfig;
+    // ownConfig — необязательное поле: система без источника чисел его не отдаёт и тест пропускает (запрос ngp 150535Z, п. 4)
+    if (before === undefined) ApiTest.skip("система не отдаёт status.observed.ownConfig");
     assert.eq(Object.keys(before).sort(), ["groups", "layouts", "macros", "maps", "roles", "users"], "виды настроек");
     assert.status(await move(env, s, null), 200);
     const after = (await env.ok("GET", U(s.id))).status.observed.ownConfig;
@@ -211,10 +213,16 @@
     await env.finished((await env.ok("POST", `/operations/${op.id}/revert`, {})).id);
     const back = await env.ok("GET", U(s.id));
     assert.eq([back.properties.allocated, Object.values(back.status.observed.ownConfig).filter((n) => n !== 0)], [true, []], "откат: снова в домене, настройки не вернулись");
+  }, { needs: ["moveUnit", "revertOperation", "implements:vms.server/1"], since: "1.2" });
+
+  // Me.serverId (контракт 0.39.0) — отдельно от ownConfig: система без ownConfig отдаёт сервер сессии (запрос ngp 150535Z, п. 4)
+  test("Серверы: Me.serverId — сервер сессии, объект вида server", async () => {
+    const env = await makeEnv();
     const me = await env.ok("GET", "/me");
     if (FX.me.serverId) assert.eq(me.serverId, FX.me.serverId, "Me.serverId — сервер сессии из набора");
-    if (me.serverId) assert.ok((await env.ok("GET", U(me.serverId))).kind === "server", "Me.serverId — объект вида server");
-  }, { needs: ["moveUnit", "revertOperation", "implements:vms.server/1"], since: "1.2" });
+    if (me.serverId === undefined) ApiTest.skip("система не отдаёт Me.serverId");
+    assert.eq((await env.ok("GET", U(me.serverId))).kind, "server", "Me.serverId — объект вида server");
+  }, { needs: ["implements:vms.server/1"], since: "1.2" });
 
   test("Серверы: групповой перенос — частичный успех; чужая версия и неизвестный сервер — отказ до выполнения", async () => {
     const env = await makeEnv();
@@ -582,6 +590,21 @@
     assert.status(back, 200, null, "в корень");
     assert.eq([back.body.parentId, back.body.domainId], [null, d1.id], "в корне своего домена");
   }, { needs: ["moveUnit", "createUnits", "layout:folders", `implements:${FOLDER}`, "cap:folder:move"] });
+
+  // Откат переноса папки (запрос ngp 150535Z, п. 1): успешный перенос откатывается на прежнего родителя, подпапки — с ней.
+  // Состав папок (folders) вне отката — другое правило (тест «Папка: состав — шаги folders …», tests/api-pages.js)
+  test("Папка: откат переноса возвращает папку к прежнему родителю вместе с подпапками", async () => {
+    const env = await makeEnv();
+    const kids = FX.folders.filter((x) => x.parentId === rootFolder.id).map((x) => x.id).sort();
+    const to = await made(env, { kind: "folder", name: "Куда", domainId: d1.id, properties: {} });
+    assert.status(await move(env, rootFolder, to.uid), 200, null, "перенос");
+    const op = (await env.ok("GET", "/operations")).items[0];
+    const undo = await env.finished((await env.ok("POST", `/operations/${op.id}/revert`, {})).id);
+    assert.eq(undo.items.map((x) => x.state), ["ok"], "шаг отката выполнен");
+    const back = await env.ok("GET", U(rootFolder.id));
+    assert.eq([back.parentId, back.domainId], [rootFolder.parentId || null, d1.id], "снова у прежнего родителя");
+    assert.eq((await units(env, `parentId=${rootFolder.id}&kind=folder`)).map((x) => x.uid).sort(), kids, "подпапки — с ней");
+  }, { needs: ["moveUnit", "createUnits", "revertOperation", `implements:${FOLDER}`, "cap:folder:move"] });
 
   test("Метки сервера: PATCH; детектор просит метку, сервера нет — faultText", async () => {
     const env = await makeEnv();

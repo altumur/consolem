@@ -4,7 +4,8 @@ import path from "node:path";
 import type { Plugin } from "vite";
 import type { LearnCatalog } from "./learn-catalog.ts";
 
-// Сборка для консоли VMS (w2c) по правилам tools/build_webui.py: MANIFEST.json и никакого кода внутри страницы.
+// Опись сборки по правилам tools/build_webui.py: MANIFEST.json и никакого кода внутри страницы. Сборка одна для Pages,
+// w2c и NGP (docs/react-plan.md, Д1). Настройка места config.json в неё не входит: его кладёт установка (webui/INSTALL.md).
 const TYPES: Record<string, string> = {
   ".html": "text/html",
   ".js": "text/javascript",
@@ -20,7 +21,11 @@ function purpose(name: string): string {
   if (name === "learn-catalog.json") return "каталог учебных глав для бэкенда VMS";
   if (name === "assets/load-guard.js") return "сообщение, если модули интерфейса не загрузились";
   if (name === "assets/client.js") return "клиент API";
-  if (name.startsWith("demo/")) return "сервер показа раздела «Обучение»: только в учебном режиме";
+  if (name === "assets/whep-stub.js")
+    return "подставной WHEP стенда: отвечает только на адрес stub://, настоящий бэкенд такого адреса не выдаёт";
+  if (name === EXAMPLE) return "образец config.json — настройки места (webui/INSTALL.md); консоль его не читает";
+  if (name.startsWith("demo/"))
+    return "встроенный сервер: только в учебном режиме «Обучения» или с demo: true в config.json";
   return (
     { ".js": "код", ".css": "стили", ".woff2": "шрифт", ".json": "подписи интерфейса" }[path.extname(name)] ??
     "картинка"
@@ -38,6 +43,10 @@ export function cspProblems(page: string): string[] {
   return out;
 }
 
+/** Образец настройки места. Адреса — умолчания кода (src/core/place/place.ts). */
+const EXAMPLE = "config.example.json";
+const example = { api: "api", login: "../", demo: false };
+
 export function consoleManifest(catalog: LearnCatalog): Plugin {
   let out = "";
   return {
@@ -52,10 +61,13 @@ export function consoleManifest(catalog: LearnCatalog): Plugin {
         fileName: "learn-catalog.json",
         source: `${JSON.stringify(catalog, null, 2)}\n`,
       });
+      this.emitFile({ type: "asset", fileName: EXAMPLE, source: `${JSON.stringify(example, null, 2)}\n` });
     },
     writeBundle() {
       const problems = cspProblems(fs.readFileSync(path.join(out, "index.html"), "utf8"));
       if (problems.length) throw new Error(`Сборка не годится для консоли: ${problems.join("; ")}`);
+      if (fs.existsSync(path.join(out, "config.json")))
+        throw new Error("config.json — файл места, в сборку он не входит");
       const names = fs
         .readdirSync(out, { recursive: true, withFileTypes: true })
         .filter((e) => e.isFile())

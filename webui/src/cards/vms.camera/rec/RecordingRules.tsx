@@ -1,7 +1,7 @@
 import type { Unit } from "../../../core/api/gen/contract.schemas";
 import { useT } from "../../../core/i18n/I18n";
 import { useSystem } from "../../../core/kinds/SystemProvider";
-import { useNav } from "../../../core/nav/nav";
+import { nav, useNav } from "../../../core/nav/nav";
 import { askNewRule } from "../../../core/nav/newRule";
 import { rulePlace } from "../../../form/storage/rulePlace";
 import { Button } from "../../../ui/Button";
@@ -25,12 +25,14 @@ function NewRule({ unit, detects }: Omit<Props, "rules">) {
   if (!can("createRule")) return null;
   const records = kind?.actions?.some((a) => a.id === "record" && a.ruleAction) === true;
   const moves = kind?.events?.some((e) => e.id === "motion" && e.rule !== false) === true;
-  const create = (from: string) =>
+  // Отмена вернёт к записи камеры
+  const create = (from: "mrec" | "record") =>
     askNewRule({
       start: "event",
-      from,
+      ...(from === "mrec" ? { from: "motion", template: "mrec" } : { from }),
       unit: unit.uid,
       note: from === "mrec" ? "rules.seed.event" : "rules.seed.camera",
+      back: nav.getState().place,
     });
   return (
     <div className="er-rules-add">

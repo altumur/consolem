@@ -1,7 +1,8 @@
+import { compareText } from "../../core/i18n/compare";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { putRule } from "../../core/api/gen/contract";
-import type { Rule, Unit } from "../../core/api/gen/contract.schemas";
+import type { Rule, RuleTrigger, Unit } from "../../core/api/gen/contract.schemas";
 import { ifMatch } from "../../core/api/request";
 import { useT } from "../../core/i18n/I18n";
 import { useProblemText } from "../../core/i18n/useProblemText";
@@ -15,7 +16,7 @@ import { Dialog } from "../../ui/Dialog";
 import { matches } from "../../ui/pages";
 import { SearchBox } from "../../ui/SearchBox";
 import { toast } from "../../ui/toasts";
-import { asEvents, isDetectorEvent } from "../detectors/events";
+import { asEvents, isDetectorEvent, type DetectorEvent } from "../detectors/events";
 import { writeOf } from "../detectors/wizard/rules";
 import { asFields } from "../schema";
 import { reaches, type Places } from "../storage/rules";
@@ -26,9 +27,11 @@ interface Props {
   places: Places;
   onCreate: () => void;
   onClose: () => void;
+  /** Открыто с детектора: подходят только правила с его событием */
+  events?: readonly DetectorEvent[] | undefined;
 }
 /** «Добавить камеру к правилу»: камера встаёт в событие детектора. */
-export function AddToRule({ unit, rules, places, onCreate, onClose }: Props) {
+export function AddToRule({ unit, rules, places, onCreate, onClose, events }: Props) {
   const t = useT();
   const text = useText();
   const word = useWord();
@@ -40,14 +43,17 @@ export function AddToRule({ unit, rules, places, onCreate, onClose }: Props) {
   const list = rules
     .flatMap((rule) => {
       // Событие одного детектора другой камере не подходит
-      const index = rule.triggers.findIndex((x) => isEvent(x.event) && !("detector" in x.match));
+      const own = (x: RuleTrigger) =>
+        !events ||
+        events.some((e) => e.event === x.event && Object.entries(e.match).every(([key, v]) => x.match[key] === v));
+      const index = rule.triggers.findIndex((x) => isEvent(x.event) && !("detector" in x.match) && own(x));
       const trigger = rule.triggers[index];
       if (rule.start !== "event" || !trigger || !matches(query, rule.name)) return [];
       const event = kinds.get(unit.kind)?.events?.find((e) => e.id === trigger.event);
       const label = word(`cam.rules.ev.${trigger.event}`, text(event?.label) || trigger.event);
       return [{ rule, index, label, has: reaches(trigger.target, unit.uid, places) }];
     })
-    .sort((a, b) => Number(a.has) - Number(b.has) || a.rule.name.localeCompare(b.rule.name));
+    .sort((a, b) => Number(a.has) - Number(b.has) || compareText(a.rule.name, b.rule.name));
   const hit = list.find((x) => x.rule.id === picked && !x.has);
   return (
     <Dialog

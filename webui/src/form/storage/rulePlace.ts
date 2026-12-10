@@ -13,7 +13,7 @@ type PullTemplate = keyof typeof TEMPLATES;
 export const pullRule = (template: PullTemplate, units: readonly string[] = [], note?: MessageKey, back?: Place) =>
   askNewRule({
     start: TEMPLATES[template],
-    from: template,
+    template,
     ...(back && { back }),
     ...(units.length > 0 && { unit: units.join(","), ...(note && { note }) }),
   });

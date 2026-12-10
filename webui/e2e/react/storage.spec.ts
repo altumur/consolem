@@ -209,7 +209,8 @@ test("том: меньший объём — план, потом вопрос", 
   const size = page.locator("main").getByRole("spinbutton", { name: /Объём|Размер/ });
   await size.fill("1");
   await size.press("Enter");
-  await apply(page, 1);
+  // Имя тома идёт за его местом, как в старой: «Имя, Объём»
+  await apply(page, 2);
   await page.getByRole("dialog").getByRole("button", { name: "Уменьшить" }).click();
   await expect.poll(async () => (await read(stand.url, VOLUME)).properties["sizeBytes"]).toBeLessThan(before);
 });

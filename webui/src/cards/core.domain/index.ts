@@ -1,7 +1,9 @@
+import { shown } from "../../core/draft/draft";
 import type { ProfileCard } from "../../core/kinds/card";
 import { lazyPart } from "../../ui/lazyPart";
 import { hasProfile } from "../../core/kinds/system";
 import { kindsOfView, NO_KINDS } from "../../core/units/lists";
+import { domainNameError, domainsQuery } from "../../form/domainName";
 import { LIST_KINDS } from "./faceLists";
 
 export const domainCard: ProfileCard = {
@@ -20,4 +22,11 @@ export const domainCard: ProfileCard = {
     return list.filter((x) => x.on);
   },
   Card: lazyPart(async () => (await import("./DomainCard")).DomainCard),
+  // Пустое или занятое имя закрывает план, как в старой: сервер имя домена не проверяет
+  planBlock: async (draft, _, client) => {
+    const name = shown(draft.base, draft, ["name"]);
+    if (typeof name !== "string" || name === draft.base.name) return null;
+    const others = name.trim() ? await client.query(domainsQuery) : [];
+    return domainNameError(name, true, draft.base.uid, others);
+  },
 };

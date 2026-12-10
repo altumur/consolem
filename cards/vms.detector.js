@@ -528,14 +528,23 @@ function dwListsMark(id,on){
 }
 function dwListsSw(id){const d=detNodeOf(id);if(!d||dwRoRefuse(id))return;const on=dwC(d).fine?.checkLists===true;dwFinePut(d,"checkLists",!on);if(on)dwFinePut(d,"lists",null);gear()}
 // ── Карточка детектора: Внешний сервер распознавания в окне детектора лиц (F63) ──
+// Биометрические данные (профиль vms.detector/1 1.17, пробел F233): переключатель в том же разделе — от него зависит,
+// возьмёт ли мультикамерный трекер этот детектор источником. Нет поля у объекта — включено
+function dwBioHtml(d){
+  if(!dwHas(d,"biometricData"))return"";
+  const x=DW_FINE.find(y=>y.f==="biometricData"),on=dwBioOn(d);
+  return`<div class="dw-f" data-dw-fine="biometricData"><label class="dw-swl"><span class="sw ${on?"on":""}" role="switch" aria-checked="${on}" ${onEv("click",["dwBioSw",d.id])}></span>${i18n(x.l)}</label>${dwHelp(x.help)}</div>`;
+}
+function dwBioOn(d){return(dwC(d).fine?.biometricData??d.biometricData)!==false}
+function dwBioSw(id){const d=detNodeOf(id);if(!d||dwRoRefuse(id))return;dwFinePut(d,"biometricData",!dwBioOn(d));gear()}
 function dwExtRecSecHtml(d){
-  if(!dwHas(d,"externalRecognizer"))return"";
+  if(!dwHas(d,"externalRecognizer"))return dwHas(d,"biometricData")?dwSec("Распознавание лиц",dwBioHtml(d)):"";
   const l=recExtList(d),cur=dwC(d).fine?.externalRecognizer||"";
   const x=DW_FINE.find(y=>y.f==="externalRecognizer"),at=` data-dw-fine="externalRecognizer"`;
-  if(!l)return dwSec("Распознавание лиц",`<p class="sub">${i18n("Консоль читает внешние серверы распознавания…")}</p>`);
+  if(!l)return dwSec("Распознавание лиц",`<p class="sub">${i18n("Консоль читает внешние серверы распознавания…")}</p>`+dwBioHtml(d));
   const opts=[["",i18n("Встроенный распознаватель")],...l.map(r=>[r.id,r.name])];
   if(cur&&!l.some(r=>r.id===cur))opts.push([cur,recExtName(d,cur)]);
-  return dwSec("Распознавание лиц",`<div class="dw-f"${at}><label>${i18n(x.l)}</label><select ${onEv("change",["dwExtRecSet",`${d.id}`,onEv.value])}>${opts.map(([v,t])=>`<option value="${escHtml(v)}" ${v===cur?"selected":""}>${escHtml(t)}</option>`).join("")}</select>${dwHelp(l.length?"Лица сверяет сервер распознавания, а не детектор. «Внешний распознаватель» добавляют на сервере в срезе «Детекторы».":"На сервере нет внешнего распознавателя. Добавьте его на сервере в срезе «Детекторы», чтобы выбрать здесь.")}</div>`);
+  return dwSec("Распознавание лиц",`<div class="dw-f"${at}><label>${i18n(x.l)}</label><select ${onEv("change",["dwExtRecSet",`${d.id}`,onEv.value])}>${opts.map(([v,t])=>`<option value="${escHtml(v)}" ${v===cur?"selected":""}>${escHtml(t)}</option>`).join("")}</select>${dwHelp(l.length?"Лица сверяет сервер распознавания, а не детектор. «Внешний распознаватель» добавляют на сервере в срезе «Детекторы».":"На сервере нет внешнего распознавателя. Добавьте его на сервере в срезе «Детекторы», чтобы выбрать здесь.")}</div>${dwBioHtml(d)}`);
 }
 function dwExtRecSet(id,v){const d=detNodeOf(id);if(!d||dwRoRefuse(id))return;dwFinePut(d,"externalRecognizer",v||null);gear()}
 function dwListsMode(id,m){const d=detNodeOf(id);if(!d)return;const lk=lstKindOfDet(d),first=lstOf(lk,nodeDomainId(d))[0]?.uid;dwFinePut(d,"lists",m==="all"?null:first?[first]:null);gear()}
@@ -577,7 +586,7 @@ function dwPanelHtml(cam,d,k,c){
   if(ptab==="rules")return head+tabs+`<section class="dw-sec dw-rules">${ruleUsesCardHtml(d)}</section>`;
   // Пункт F122: у лиц и серверных семейств (позы, СИЗ, штрихкод) своя вкладка «Детектор», а поддетекторы — как у трекера
   if(hasS&&ptab==="sub"&&(k==="face"||k==="other"))return head+(k==="face"?faceClashHtml(d):"")+tabs+`<section class="dw-sec dw-subs-tab">${dwSubsHtml(id,k,c)}</section>`;
-  if(k==="other")return head+tabs+dwSec("Параметры",detFieldsHtml(cam,d,"Имя"));
+  if(k==="other")return head+tabs+dwSec("Параметры",detFieldsHtml(cam,d,"Имя"))+dwFineHtml(d,k);
   if(k==="meta")return head+tabs+metaPanelHtml(d)+`<details class="dw-adv"><summary>${i18n("Дополнительно")}</summary><div class="dw-adv-b">${detFieldsHtml(cam,d,"Имя",true)}${cam?detServerNoteHtml(cam,d):""}</div></details>`;
   if(k==="people")return head+tabs+dwSec("Область и направления",dwPcHtml(d,c))+dwSec("Детектор",detFieldsHtml(cam,d,"Имя",true,true))+dwAllCardHtml(d);
   if(k==="water")return head+tabs+dwSec("Шкала и линии",dwWlHtml(d,c))+dwSec("Детектор",detFieldsHtml(cam,d,"Имя",true,true))+dwAllCardHtml(d);
@@ -940,9 +949,9 @@ function detServerNoteHtml(cam,d){
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
 cardRegister("vms.detector/1",{screen:"det",base:detFormBase});
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
-onReg({detBack,detEnable,detPlace,dwAllGo,dwAreaDel,dwCtx,dwDown,dwDrawOff,dwExtRecSet,dwFocus,dwFocusNav,dwFreeze,
-  dwGripDown,dwGripKey,dwGripReset,dwLay,dwLineMeta,dwListsFilter,dwListsMark,dwListsMode,dwListsPick,dwListsSw,
-  dwPtAdd,dwPtDelBtn,dwPtPick,dwPtSet,dwSelect,dwSizeGo,dwSubAdd,dwSubClass,dwSubDir,dwSubExDel,dwSubExTool,
+onReg({detBack,detEnable,detPlace,dwAllGo,dwAreaDel,dwBioSw,dwCtx,dwDown,dwDrawOff,dwExtRecSet,dwFocus,dwFocusNav,
+  dwFreeze,dwGripDown,dwGripKey,dwGripReset,dwLay,dwLineMeta,dwListsFilter,dwListsMark,dwListsMode,dwListsPick,
+  dwListsSw,dwPtAdd,dwPtDelBtn,dwPtPick,dwPtSet,dwSelect,dwSizeGo,dwSubAdd,dwSubClass,dwSubDir,dwSubExDel,dwSubExTool,
   dwSubFilter,dwSubGrp,dwSubKey,dwSubLost,dwSubMode,dwSubName,dwSubNewOpen,dwSubSel,dwSubSet,dwSubSz,dwSubSzMode,
   dwSubZoneSel,dwTool,dwUnattOn,dwVcOn,dwVcSet,dwVcSwapBtn,dwZoneMeta,metaFix,metaQ,metaSet,nnBrowsed,nnCheck,
   nnCurFile,nnPath,nnPickA,nnProc,nnScan,nnSet});
@@ -976,16 +985,16 @@ import {accFlash,flashKeepFor} from "../js/access-roles.js";
 import {spBtn} from "../js/storage.js";
 import {serverNameOf} from "../js/bulk-ops.js";
 export {detBack,detBackHtml,detBackIsCam,detEnable,detFieldsHtml,detFormBase,detPlace,detServerNoteHtml,detWindowHtml,
-  DW_ALL_ONLY,DW_RW_KEY,DW_SUB_ONLY,dwAllCardHtml,dwAllGo,dwAreaDel,dwAreasHtml,dwArToggle,dwCalClose,dwCalCopy,dwCtx,
-  dwDown,dwDrawOff,dwExtRecSecHtml,dwExtRecSet,dwFocus,dwFocusHtml,dwFocusNav,dwFreeze,dwFreezeHtml,dwGripDown,
-  dwGripKey,dwGripReset,dwHintSet,dwHintText,dwHover,dwHoverBind,dwLand,dwLay,dwLayHtml,dwLineMeta,dwListsFilter,
-  dwListsMark,dwListsMode,dwListsPick,dwListsPickHtml,dwListsSecHtml,dwListsSw,dwLoop,dwLstHit,dwLstQ,dwPanelHtml,
-  dwPolyClick,dwPolyClose,dwPolyUndo,dwPtAdd,dwPtDel,dwPtDelBtn,dwPtIns,dwPtPick,dwPtSet,dwPtsHtml,dwRwAria,dwRwCss,
-  dwRwNow,dwRwSet,dwSelect,dwSizeGo,dwSizeSec,dwStart,dwStubHtml,dwSubAdd,dwSubBodyHtml,dwSubClass,dwSubDir,
-  dwSubExDel,dwSubExOk,dwSubExTool,dwSubFilter,dwSubGrp,dwSubKey,dwSubKinds,dwSubLost,dwSubMode,dwSubName,
-  dwSubNewHtml,dwSubNewOpen,dwSubPf,dwSubSel,dwSubSet,dwSubsHtml,dwSubSizeHtml,dwSubSz,dwSubSzMode,dwSubSzOk,dwSubXId,
-  dwSubZoneSel,dwSubZonesHtml,dwTagHtml,dwTool,dwToolsHtml,dwUnattOn,dwVcAreasHtml,dwVcCountHtml,dwVcNew,dwVcOn,
-  dwVcSet,dwVcSwap,dwVcSwapBtn,dwZKey,dwZoneFocus,dwZoneFormHtml,dwZoneMeta,dwZoneTitleSet,faceClashHtml,META_LIM,
-  metaEdit,metaFix,metaNum,metaOf,metaPanelHtml,metaQ,metaQPaint,metaRange,metaSet,metaSw,NN_DIR,nnBrowsed,nnCardHtml,
-  nnCheck,nnCurFile,nnErrHtml,nnField,nnPath,nnPathHtml,nnPickA,nnProc,nnProcHtml,nnScan,nnSecHtml,nnSet,nnSrv,
-  nnStdFile};
+  DW_ALL_ONLY,DW_RW_KEY,DW_SUB_ONLY,dwAllCardHtml,dwAllGo,dwAreaDel,dwAreasHtml,dwArToggle,dwBioHtml,dwBioOn,dwBioSw,
+  dwCalClose,dwCalCopy,dwCtx,dwDown,dwDrawOff,dwExtRecSecHtml,dwExtRecSet,dwFocus,dwFocusHtml,dwFocusNav,dwFreeze,
+  dwFreezeHtml,dwGripDown,dwGripKey,dwGripReset,dwHintSet,dwHintText,dwHover,dwHoverBind,dwLand,dwLay,dwLayHtml,
+  dwLineMeta,dwListsFilter,dwListsMark,dwListsMode,dwListsPick,dwListsPickHtml,dwListsSecHtml,dwListsSw,dwLoop,
+  dwLstHit,dwLstQ,dwPanelHtml,dwPolyClick,dwPolyClose,dwPolyUndo,dwPtAdd,dwPtDel,dwPtDelBtn,dwPtIns,dwPtPick,dwPtSet,
+  dwPtsHtml,dwRwAria,dwRwCss,dwRwNow,dwRwSet,dwSelect,dwSizeGo,dwSizeSec,dwStart,dwStubHtml,dwSubAdd,dwSubBodyHtml,
+  dwSubClass,dwSubDir,dwSubExDel,dwSubExOk,dwSubExTool,dwSubFilter,dwSubGrp,dwSubKey,dwSubKinds,dwSubLost,dwSubMode,
+  dwSubName,dwSubNewHtml,dwSubNewOpen,dwSubPf,dwSubSel,dwSubSet,dwSubsHtml,dwSubSizeHtml,dwSubSz,dwSubSzMode,
+  dwSubSzOk,dwSubXId,dwSubZoneSel,dwSubZonesHtml,dwTagHtml,dwTool,dwToolsHtml,dwUnattOn,dwVcAreasHtml,dwVcCountHtml,
+  dwVcNew,dwVcOn,dwVcSet,dwVcSwap,dwVcSwapBtn,dwZKey,dwZoneFocus,dwZoneFormHtml,dwZoneMeta,dwZoneTitleSet,
+  faceClashHtml,META_LIM,metaEdit,metaFix,metaNum,metaOf,metaPanelHtml,metaQ,metaQPaint,metaRange,metaSet,metaSw,
+  NN_DIR,nnBrowsed,nnCardHtml,nnCheck,nnCurFile,nnErrHtml,nnField,nnPath,nnPathHtml,nnPickA,nnProc,nnProcHtml,nnScan,
+  nnSecHtml,nnSet,nnSrv,nnStdFile};

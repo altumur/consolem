@@ -31,6 +31,12 @@ export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
       const own = groupPlace(node);
       const server = own?.group === "gpu" ? own.ownerId : null;
       const id = server ?? node;
+      // Внешний распознаватель и мультикамерный трекер: строки у них только в «Детекторах» по видам, как в старой
+      if (server === null && (await isServerDetector(client, system, id))) {
+        const there = slice === "det" && group === "kind";
+        if (!there && stay !== "slice" && system.slices.includes("det")) go({ ...place, slice: "det", group: "kind" });
+        return;
+      }
       // Строка тома — только в раскладках системы
       const volume = await isOne(client, system, id, "vms.volume/1");
       for (const at of viewsFrom(system, slice, group)) {
@@ -55,15 +61,17 @@ export function useReveal({ slice, group }: ReturnType<typeof useTreeView>) {
           .catch(() => null);
         const shape = treeShape(system, at.slice, at.group, NO_NAMES);
         // Объект лежит в нескольких папках: раскрыты все
-        const chains = (path?.items[0]?.chains ?? []).filter(
-          (chain) =>
-            chain.length > 0 &&
-            isLaidOut(system, chain, layout) &&
-            chain.every((step, i) => {
-              const parent = chain[i - 1];
-              return shape.shows(stepNode(step, true), parent ? stepNode(parent, true) : null);
-            }),
-        );
+        const chains = (path?.items[0]?.chains ?? [])
+          .map((c) => asService(system, c, at.slice, layout))
+          .filter(
+            (chain) =>
+              chain.length > 0 &&
+              isLaidOut(system, chain, layout) &&
+              chain.every((step, i) => {
+                const parent = chain[i - 1];
+                return shape.shows(stepNode(step, true), parent ? stepNode(parent, true) : null);
+              }),
+          );
         if (!chains.length) continue;
         const { open, pins } = waysTo(system, chains, layout);
         setOpen(`${at.slice}|${at.group}`, [...open, ...(server !== null ? [server] : [])], true);
@@ -83,6 +91,11 @@ const STORAGE_SLICES = new Set<SliceId>(["all", "cam", "srv", "arch"]);
 async function isOne(client: QueryClient, system: System, id: string, profile: string): Promise<boolean> {
   const unit = await client.query(unitQuery(id)).catch(() => null);
   return unit !== null && isOf(system, unit.kind, profile);
+}
+
+async function isServerDetector(client: QueryClient, system: System, id: string): Promise<boolean> {
+  const unit = await client.query(unitQuery(id)).catch(() => null);
+  return system.kinds.get(unit?.kind ?? "")?.["x-ui-category"]?.some((c) => c.group === "detsrv") === true;
 }
 
 /** Раскрыть пути ко всем объектам, которые этот срез показывает. */
@@ -147,12 +160,29 @@ function waysTo(system: System, chains: readonly TreePathStep[][], layout: strin
   return { open, pins };
 }
 
+/** Служба на сервере (пульт, шлюз, динамик сервера): в «Папках» среза «Оборудование» она в группе «Службы» домена. */
+function asService(system: System, chain: TreePathStep[], slice: SliceId, layout: string): TreePathStep[] {
+  const [domain, server, unit] = chain;
+  if (slice !== "all" || layout !== "folders" || chain.length !== 3 || !domain || !server || !unit) return chain;
+  return isOf(system, server.kind, "vms.server/1") && isServerService(system, unit.kind) ? [domain, unit] : chain;
+}
+const isServerService = ({ kinds }: System, kind: string) => {
+  const k = kinds.get(kind);
+  return (
+    k?.parents.includes("server") === true &&
+    !["recognizer.ext", "tracker.global"].includes(kind) &&
+    !["vms.archive/1", "vms.server/1", "vms.volume/1"].some((p) => k.implements?.includes(p))
+  );
+};
+
 /** Группа консоли, в которой стоит объект прямо под доменом. */
-export function ownGroupOf({ kinds }: System, step: TreePathStep, layout: string) {
-  const kind = kinds.get(step.kind);
+export function ownGroupOf(system: System, step: TreePathStep, layout: string) {
+  const kind = system.kinds.get(step.kind);
   const has = (profile: string) => kind?.implements?.includes(profile) === true;
   if (layout === "folders" && !has("core.folder/1"))
-    return kind?.["x-ui-category"]?.some((c) => c.view === "sys") ? "svcs" : "nofolder";
+    return kind?.["x-ui-category"]?.some((c) => c.view === "sys") || isServerService(system, step.kind)
+      ? "svcs"
+      : "nofolder";
   if (layout === "servers" && !has("vms.server/1") && !has("vms.archive/1")) return "norec";
   return null;
 }
