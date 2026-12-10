@@ -228,7 +228,7 @@ function dwFromUnit(d){
     // Рейки и расчёт по рейкам (профиль 1.10); место рамки человека на кадре — только окно; сектора и шкала (профиль 1.15): нет поля — null
     rods:dwRodsOf(d),ocal:d.objectCalibration===true,hsAt:[.3,.96],pc:dwPcOf(d),wl:dwWlOf(d),
     // Тонкая настройка: поля схемы как есть; нет поля — undefined
-    fine:Object.fromEntries(["cameraPosition","detectUnattendedObjects","minTriggers","scanWindow","similarSearch","similarTrackSec","humanSize","speedCalibArea","analysisFps","alarmEndSec","frameWidth","abandonedSensitivity","objectSpeed","autoSensitivity","longTimeUnattended","longTimeIdleSec","checkLists","lists","externalRecognizer"].map(f=>[f,d[f]==null?undefined:JSON.parse(JSON.stringify(d[f]))]))};
+    fine:Object.fromEntries(["cameraPosition","detectUnattendedObjects","minTriggers","scanWindow","similarSearch","similarTrackSec","humanSize","speedCalibArea","analysisFps","alarmEndSec","frameWidth","abandonedSensitivity","objectSpeed","autoSensitivity","longTimeUnattended","longTimeIdleSec","checkLists","lists","externalRecognizer","biometricData"].map(f=>[f,d[f]==null?undefined:JSON.parse(JSON.stringify(d[f]))]))};
 }
 // Поддетектор: объект → модель. Нет поля — без группы, направление в обе стороны, скорость 0–500, смещение 15 × 10 %
 function dwSubFromUnit(n){
@@ -1343,6 +1343,8 @@ const DW_FINE=[
   {f:"lists",l:"Списки",fam:["face","lpr"],t:"lst",own:true},
   // Внешний сервер распознавания (F63): служба recognizer.ext этого сервера; пусто — встроенный распознаватель
   {f:"externalRecognizer",l:"Внешний сервер распознавания",fam:["face"],t:"rec",own:true},
+  // Биометрические данные (профиль 1.17, F233): без них детектор лиц не годится в источник мультикамерного трекера
+  {f:"biometricData",l:"Биометрические данные",fam:["face"],t:"sw",def:true,help:"Детектор собирает признаки лиц для поиска лиц и для мультикамерного трекера. Выключить, чтобы не собирать биометрию."},
   {f:"speedCalibArea",l:"Область калибровки скорости",fam:["lpr"],t:"quad",help:"Четырёхугольник на дороге. По нему сервер оценивает скорость машины. Без области скорость не оценивается."}
 ];
 // Встроенный детектор считает на камере: серверной тонкой настройки у него нет
@@ -1797,6 +1799,7 @@ async function detLoad(){
     // Объекты сервера в срезе: внешние распознаватели и мультикамерные трекеры — страницами по курсору
     const srvObjs=(await Promise.all(DET_SRV_KINDS.filter(k=>KINDS.has(k)).map(kind=>unitsAll({kind})))).flat();
     hwAddUnits(srvObjs);
+    await detInputsLoad();
     detAll=!cursor;detLoadState=2;
   }catch(e){detLoadState=0;toast(problemText(e));return}
   treeMatchCache.clear();searchMatchCache.clear();
@@ -2001,7 +2004,31 @@ function treeDetKinds(){
       const t=dwTreeDet(d);
       return`<div class="n ${rowOn(d.id)}" style="--l:1"${treeRowPick(d.id)}${treeExpandMeta(t.ok,"node",t.sp)} data-tip="${escHtml(locName(cam||{name:""}))} · ${escHtml(locName(d))}">${treeChevron(t.ok,"node",t.sp,t.op)}${ic("camera")}<span class="nm">${cam?hlText(locName(cam),q):hlText(locName(d),q)}${cam&&camN.get(cam.id)>1?`<span class="dl-nm-cam"> · ${hlText(locName(d),q)}</span>`:""}</span>${t.badge}${treeTail({tags:t.plus,status:treeStatusSlot(d),rowAct:" "})}</div>${t.op?t.kids(2):""}`}).join(""):"";
     return`<div class="n srv ${detListOn()&&dl.kind===k?"on":""}" style="--l:0" data-detk="${escHtml(k)}" data-tid="${escHtml(key)}">${treeChevron(key,"node",true,op)}<span class="nm">${hlText(k,q)}</span>${treeTail({cnt:treeCntHtml(list.length),rowAct:" "})}</div>${kids}`;
-  }).join("");
+  }).join("")+treeDetInputs(q);
+}
+// ── Срез «Детекторы»: группа «Входы» (пробел F214) ──
+// Датчики камер и каналов, как узел «Датчики» в дереве детекторов Axxon One. Группа не вид детектора: строка группы
+// не открывает список детекторов, а только раскрывается; строка датчика открывает его карточку.
+// Датчики читает срез страницами по курсору, не больше LIM.selectMax, вместе с детекторами (detLoad)
+async function detInputsLoad(){
+  if(!KINDS.has("sensor"))return;
+  const rows=[];let cursor=null;
+  do{const r=await API.get("/units",{kind:"sensor",cursor,limit:LIM.pageMax});rows.push(...r.items);cursor=r.nextCursor||null}while(cursor&&rows.length<LIM.selectMax);
+  await hwEnsure(rows.map(r=>r.parentId));
+  rows.forEach(hwAddRow);
+}
+function detInputRows(q){
+  const out=[],seen=new Set();
+  walkSliceObjects((n,p)=>{if(handOf(n,"sensor")&&p&&!seen.has(n.id)&&matchesStatus(n)&&(!q||matchesSearch(n,q)||matchesSearch(p,q))&&!treeHidQUp(n)){seen.add(n.id);out.push({s:n,p})}});
+  return out;
+}
+function treeDetInputs(q){
+  const rows=detInputRows(q);
+  if(!rows.length)return"";
+  const key="detk:#inputs",op=open.has(key)||rows.some(x=>x.s.id===sel)||!!q;
+  const cmp=(a,b)=>a.localeCompare(b,"ru",{numeric:true});
+  const kids=op?rows.sort((a,b)=>cmp(locName(a.p),locName(b.p))||cmp(locName(a.s),locName(b.s))).map(({s,p})=>`<div class="n ${rowOn(s.id)}" style="--l:1"${treeRowPick(s.id)} data-tip="${escHtml(locName(p))} · ${escHtml(locName(s))}"><span class="tw"></span>${ic(handCam(p)?"camera":"channel")}<span class="nm">${hlText(locName(p),q)}<span class="dl-nm-cam"> · ${hlText(locName(s),q)}</span></span>${treeTail({status:treeStatusSlot(s),rowAct:" "})}</div>`).join(""):"";
+  return`<div class="n srv" style="--l:0" data-tid="${escHtml(key)}" data-tkind="node" ${onEv("click",["treeToggleId",key])}>${treeChevron(key,"node",true,op)}${ic("sensor")}<span class="nm">${i18n("Входы")}</span>${treeTail({cnt:treeCntHtml(rows.length),rowAct:" "})}</div>${kids}`;
 }
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({detFacet,detFacetClear,detFacetMore,detFromCam,detKindPick,detOpen,detSort,detSrvAdd,detSubOpen,detSubToggle,
@@ -2013,8 +2040,8 @@ onReg({detFacet,detFacetClear,detFacetMore,detFromCam,detKindPick,detOpen,detSor
 import {app,DET_SRV_KINDS,detSrvObj,domainFilterSet,group,i18n,ic,locName,lu,onEv,onReg,onStart,open,searchMatchCache,
   sel,selFolder,selSet,slice,sysSet,tabSet,treeAnchorSet,treeMatchCache,treeSel,TW_OPEN,TW_SHUT,WIZ,
   WIZ_KIND_TEXT} from "./boot.js";
-import {API,can,cardFns,DET_AK_CLASH,DET_KIND_CODE,domains,handOf,hwApplySchema,hwVer,kindCan,kindHasProp,KINDS,
-  kindToCreate,LIM,nodeKind,opItems,opTarget,profileKinds,propLabel,servers,sfFieldHtml,sfText,
+import {API,can,cardFns,DET_AK_CLASH,DET_KIND_CODE,domains,handCam,handOf,hwApplySchema,hwVer,kindCan,kindHasProp,
+  KINDS,kindToCreate,LIM,nodeKind,opItems,opTarget,profileKinds,propLabel,servers,sfFieldHtml,sfText,
   unitsAll} from "./data-kinds.js";
 import {hwAddRow,hwAddUnits,hwEnsure,hwFullAll,KIND_PROFILES,kindFieldOff,nodeFieldOff,pfa,problemText,profHideSet,
   profileVer,profileVerCmp,treeHidQUp} from "./schema-forms.js";
@@ -2022,8 +2049,8 @@ import {detServerId,DEVICE_DOMAIN,nodeDomainId,scopedDomains,treeFoldersOf} from
 import {cam,domainOf,find,kids,srv,walkAll} from "./automation-server.js";
 import {cardApply,cardDiff,cardDraft,cardFootRefresh,cardRestore} from "./drafts.js";
 import {matchesStatus,nodeStatus} from "./net-poll.js";
-import {aside,askConfirm,closeTreeCtx,ESC_LAYERS,escHtml,escLayerAdd,goApp,hasActiveFilters,hlText,mainHd,qval,
-  renderDomainMenu,setD,toast,walkSliceObjects} from "./nav-toasts.js";
+import {aside,askConfirm,closeTreeCtx,ESC_LAYERS,escHtml,escLayerAdd,goApp,hasActiveFilters,hlText,mainHd,
+  matchesSearch,qval,renderDomainMenu,setD,toast,walkSliceObjects} from "./nav-toasts.js";
 import {fs,hwJumpFlashSet,pick,renderTree,renderTreeSoon,sliceCntPaint,treeTail} from "./tree.js";
 import {rowOn,treeChevron,treeCntHtml,treeExpandMeta,treeRowPick,treeStatusSlot} from "./tree-rows.js";
 import {tctxDanger,tctxItem,tctxSep} from "./tree-menu.js";
@@ -2049,31 +2076,32 @@ import {bulkScopeFlip,bulkScopeSnap,mkOp,modelOf,openBulkModal,serverNameOf} fro
 import {bq} from "./assistant.js";
 import {apiQueue,cardApiItems,cp,opKey,pendingDelHas,removeToastAction,toastAction} from "./queue.js";
 export {camTreeCtx,detAll,detBackCam,detBackSet,detCols,detEnter,detF,detFacet,detFacetClear,detFacetMore,
-  detFacetPaint,detFound,detFromCam,detKindChk,detKindIds,detKindLabel,detKindPick,detListHtml,detListOn,detLoad,
-  detLoadState,detNeedsLine,detOpen,detPlaceText,detRowHtml,detRows,detScope,detSort,detSorted,detSortKey,detSrvAdd,
-  detStateHtml,detStateWord,detSubOpen,detSubRowsHtml,detSubToggle,detToCam,detZoneText,dl,DL_COL,DL_DIMS,DL_SORT,dw,
-  DW_ALL,DW_ARC_F,DW_ARC_K,DW_CLS,DW_CODES,DW_CROSS_RU,DW_DIR_RU,DW_ESC,DW_FINE,DW_FINE_KEY,DW_KINDS,DW_PIX,DW_PMAX,
-  DW_ROD_AT,DW_ROD_MAX,DW_SIZE,DW_SRV,DW_SUB_OK,DW_SUBC,DW_SUBH,DW_SUBK,DW_SUBN,DW_SUBP,DW_T,DW_T0,DW_UI,DW_WL_F,DW_X,
-  DW_Y,dwApply,dwArcDays,dwArcDomain,dwArcGoKeep,dwArcHas,dwArcHtml,dwArcOf,dwArcSet,dwArcSw,dwAreaName,dwAt,
-  dwBarHtml,dwBusy,dwC,dwCalDraw,dwCalOn,dwCardRows,dwChanged,dwChecks,dwChips,dwClass,dwClock,dwClone,dwCls,
-  dwCmpData,dwCmpHtml,dwCmpStripHtml,dwCopy,dwCross,dwD,dwDetProps,dwDiffRows,dwDir,dwDirHtml,dwDirOk,dwDur,dwEval,
-  dwFail,dwFineChanged,dwFineCount,dwFineCountPaint,dwFineFieldHtml,dwFineGet,dwFineHtml,dwFineList,dwFineNum,
-  dwFineOpenGet,dwFinePut,dwFineQuad,dwFineRng,dwFineSet,dwFineSw,dwFineText,dwFineToggle,dwFineWh,dwFireColor,
-  dwFireLabel,dwFiresIn,dwFocusHov,dwFocusKey,dwFootHtml,dwFromUnit,dwFrontText,dwGeoSvg,dwHas,dwHasSubs,dwHdSvg,
-  dwHelp,dwHidden,dwHsSec,dwHsSet,dwIn,dwKindOf,dwLayerAbove,dwLicGo,dwLicHtml,dwLineSvg,dwListsText,dwLoaded,dwM,
-  dwMasked,dwMidSvg,dwNoFrame,dwNoMax,dwNoMin,dwNum,dwObjFires,dwObjSvg,dwOcal,dwP,dwPaintGeo,dwPaintObj,dwPcA,
-  dwPcDef,dwPcHtml,dwPcOf,dwPer,dwPlan,dwPolyOf,dwPolySvg,dwPrevHtml,dwPropsPatch,dwPtab,dwPtabSet,dwPtNumSvg,dwPtsOf,
-  dwPv,dwPwText,dwRange,dwRebase,dwRefresh,dwRevert,dwRng,dwRodAdd,dwRodDel,dwRodH,dwRodPick,dwRodsLine,dwRodsOf,
-  dwRodsOn,dwRodsSec,dwRoot,dwRoRefuse,dwRuleOf,dwRuleOpt,dwRuleRows,dwRuleSchemaOf,dwRuleSecHtml,dwRuleTarget,
-  dwRuleVals,dwRun,dwSaved,dwScene,dwSceneCache,dwSceneInner,dwSceneSvg,dwSec,dwSensDef,dwSensUi,dwSet,dwShapeBtn,
-  dwShapeLive,dwShapeMove,dwShapeRows,dwShapeSet,dwShapesSvg,dwShapeWarn,dwSide,dwSig,dwSilSvg,dwSizeHtml,dwSoon,
-  dwStageShow,dwStateHtml,dwSteps,dwStripHtml,dwSubBack,dwSubCreate,dwSubCtx,dwSubDel,dwSubFromUnit,dwSubHost,
-  dwSubMenu,dwSubNew,dwSubOf,dwSubOkKey,dwSubOkLoad,dwSubOkOf,dwSubOn,dwSubPick,dwSubProps,dwSubsEnsure,dwSubsOk,
-  dwSubStep,dwSubToolDrop,dwSubTreeDel,dwSubTreeOn,dwSubUnits,dwSubX,dwSync,dwThumb,dwVcProps,dwVcSec,dwWhenList,
-  dwWhy,dwWlDef,dwWlHtml,dwWlLevel,dwWlLv,dwWlN,dwWlOf,dwXY,dwZoneDecoSvg,dwZoneMetaOf,dwZoneMetaPut,facetHit,
-  facetRowsHtml,isSubdetKind,listsTabHtml,LST_COMBO_MS,LST_KINDS,LST_LAT,LST_PL,LST_SRC,LST_T,lstById,lstComboFetch,
-  lstComboRows,lstCount,lstEnsure,lstEnt,lstEntGet,lstEntLast,lstEntNm,lstEntOne,lstEntPath,lstEntriesCard,
-  lstEntriesSrv,lstEntRow,lstEntryOpts,lstEntText,lstKindOfDet,lstKindSet,lstNum,lstOf,lstOn,lstPick,lstPlateKeys,
-  lstRowHtml,lstStore,lstUsers,lstWhen,META_BASE,META_DEF,META_DRAFT,META_LBL,META_UNIT,metaDiffRows,metaDrop,
-  metaPatch,metaQs,metaRebase,metaSaved,metaVal,nn,NN_FILES,NN_PROC,NN_STDK,nnBase,nnCommit,nnD,nnDiffRows,nnFile,
-  nnInit,nnPickText,nnProblem,nnProcName,nnRevert,nnS,nnSlotOf,recExtList,recExtName,scopeBlockHtml,treeDetKinds};
+  detFacetPaint,detFound,detFromCam,detInputRows,detInputsLoad,detKindChk,detKindIds,detKindLabel,detKindPick,
+  detListHtml,detListOn,detLoad,detLoadState,detNeedsLine,detOpen,detPlaceText,detRowHtml,detRows,detScope,detSort,
+  detSorted,detSortKey,detSrvAdd,detStateHtml,detStateWord,detSubOpen,detSubRowsHtml,detSubToggle,detToCam,
+  detZoneText,dl,DL_COL,DL_DIMS,DL_SORT,dw,DW_ALL,DW_ARC_F,DW_ARC_K,DW_CLS,DW_CODES,DW_CROSS_RU,DW_DIR_RU,DW_ESC,
+  DW_FINE,DW_FINE_KEY,DW_KINDS,DW_PIX,DW_PMAX,DW_ROD_AT,DW_ROD_MAX,DW_SIZE,DW_SRV,DW_SUB_OK,DW_SUBC,DW_SUBH,DW_SUBK,
+  DW_SUBN,DW_SUBP,DW_T,DW_T0,DW_UI,DW_WL_F,DW_X,DW_Y,dwApply,dwArcDays,dwArcDomain,dwArcGoKeep,dwArcHas,dwArcHtml,
+  dwArcOf,dwArcSet,dwArcSw,dwAreaName,dwAt,dwBarHtml,dwBusy,dwC,dwCalDraw,dwCalOn,dwCardRows,dwChanged,dwChecks,
+  dwChips,dwClass,dwClock,dwClone,dwCls,dwCmpData,dwCmpHtml,dwCmpStripHtml,dwCopy,dwCross,dwD,dwDetProps,dwDiffRows,
+  dwDir,dwDirHtml,dwDirOk,dwDur,dwEval,dwFail,dwFineChanged,dwFineCount,dwFineCountPaint,dwFineFieldHtml,dwFineGet,
+  dwFineHtml,dwFineList,dwFineNum,dwFineOpenGet,dwFinePut,dwFineQuad,dwFineRng,dwFineSet,dwFineSw,dwFineText,
+  dwFineToggle,dwFineWh,dwFireColor,dwFireLabel,dwFiresIn,dwFocusHov,dwFocusKey,dwFootHtml,dwFromUnit,dwFrontText,
+  dwGeoSvg,dwHas,dwHasSubs,dwHdSvg,dwHelp,dwHidden,dwHsSec,dwHsSet,dwIn,dwKindOf,dwLayerAbove,dwLicGo,dwLicHtml,
+  dwLineSvg,dwListsText,dwLoaded,dwM,dwMasked,dwMidSvg,dwNoFrame,dwNoMax,dwNoMin,dwNum,dwObjFires,dwObjSvg,dwOcal,dwP,
+  dwPaintGeo,dwPaintObj,dwPcA,dwPcDef,dwPcHtml,dwPcOf,dwPer,dwPlan,dwPolyOf,dwPolySvg,dwPrevHtml,dwPropsPatch,dwPtab,
+  dwPtabSet,dwPtNumSvg,dwPtsOf,dwPv,dwPwText,dwRange,dwRebase,dwRefresh,dwRevert,dwRng,dwRodAdd,dwRodDel,dwRodH,
+  dwRodPick,dwRodsLine,dwRodsOf,dwRodsOn,dwRodsSec,dwRoot,dwRoRefuse,dwRuleOf,dwRuleOpt,dwRuleRows,dwRuleSchemaOf,
+  dwRuleSecHtml,dwRuleTarget,dwRuleVals,dwRun,dwSaved,dwScene,dwSceneCache,dwSceneInner,dwSceneSvg,dwSec,dwSensDef,
+  dwSensUi,dwSet,dwShapeBtn,dwShapeLive,dwShapeMove,dwShapeRows,dwShapeSet,dwShapesSvg,dwShapeWarn,dwSide,dwSig,
+  dwSilSvg,dwSizeHtml,dwSoon,dwStageShow,dwStateHtml,dwSteps,dwStripHtml,dwSubBack,dwSubCreate,dwSubCtx,dwSubDel,
+  dwSubFromUnit,dwSubHost,dwSubMenu,dwSubNew,dwSubOf,dwSubOkKey,dwSubOkLoad,dwSubOkOf,dwSubOn,dwSubPick,dwSubProps,
+  dwSubsEnsure,dwSubsOk,dwSubStep,dwSubToolDrop,dwSubTreeDel,dwSubTreeOn,dwSubUnits,dwSubX,dwSync,dwThumb,dwVcProps,
+  dwVcSec,dwWhenList,dwWhy,dwWlDef,dwWlHtml,dwWlLevel,dwWlLv,dwWlN,dwWlOf,dwXY,dwZoneDecoSvg,dwZoneMetaOf,
+  dwZoneMetaPut,facetHit,facetRowsHtml,isSubdetKind,listsTabHtml,LST_COMBO_MS,LST_KINDS,LST_LAT,LST_PL,LST_SRC,LST_T,
+  lstById,lstComboFetch,lstComboRows,lstCount,lstEnsure,lstEnt,lstEntGet,lstEntLast,lstEntNm,lstEntOne,lstEntPath,
+  lstEntriesCard,lstEntriesSrv,lstEntRow,lstEntryOpts,lstEntText,lstKindOfDet,lstKindSet,lstNum,lstOf,lstOn,lstPick,
+  lstPlateKeys,lstRowHtml,lstStore,lstUsers,lstWhen,META_BASE,META_DEF,META_DRAFT,META_LBL,META_UNIT,metaDiffRows,
+  metaDrop,metaPatch,metaQs,metaRebase,metaSaved,metaVal,nn,NN_FILES,NN_PROC,NN_STDK,nnBase,nnCommit,nnD,nnDiffRows,
+  nnFile,nnInit,nnPickText,nnProblem,nnProcName,nnRevert,nnS,nnSlotOf,recExtList,recExtName,scopeBlockHtml,
+  treeDetInputs,treeDetKinds};
