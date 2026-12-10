@@ -1685,10 +1685,10 @@
     }
   }, { needs: ["kind:server", "createRule", "listRules", "ruleFeature:matchOutside"] });
 
-  // Пункт F266: «содержит» — {contains: "<фраза>"} у строкового поля события (0.73.0, признак matchText)
+  // Пункт F266: «содержит» — {contains: ["<слово>", …]} у строкового поля события (0.73.0, признак matchText; список — с 0.75.0, запрос владельца 174900Z)
   const textSrc = () => (FX.units || []).find((x) => x.kind === "eventsrc");
   const textRule = (src, match) => onEvent({ triggers: [{ source: "unit", kinds: ["eventsrc"], event: "text", target: dev(src.uid), match }] });
-  test("Содержит текст (0.73.0): {contains} слышит строку, где есть каждое слово, без учёта регистра; без скобок — вся фраза; не строка, нет поля, не все слова — не слышит; равенство — как раньше", async () => {
+  test("Содержит текст (0.75.0): {contains: [...]} слышит строку, где есть каждое слово, без учёта регистра и пробелов по краям; слово с пробелами — целиком; скобки — обычные символы; не строка, нет поля, не все слова — не слышит; равенство — как раньше", async () => {
     const src = textSrc();
     if (!src) return "в наборе нет источника текста";
     const env = await makeEnv();
@@ -1696,54 +1696,59 @@
     const line = (((desc.events || []).find((e) => e.id === "text") || {}).params || { properties: {} }).properties.line;
     if (!line || line.type !== "string") return "система не объявила строковое line у события text";
     const mk = (match) => env.ok("POST", "/rules", textRule(src, match));
-    const both = await mk({ line: { contains: "{ОТМЕНА} {скидка}" } }), phrase = await mk({ line: { contains: "  итого к оплате " } }), one = await mk({ line: { contains: "{чек}" } }), eq = await mk({ line: "ОТМЕНА" });
-    const all = [both, phrase, one, eq];
+    const both = await mk({ line: { contains: ["ОТМЕНА", " скидка"] } }), phrase = await mk({ line: { contains: ["  итого к оплате "] } }), one = await mk({ line: { contains: ["чек"] } });
+    const brace = await mk({ line: { contains: ["{скидка}"] } }), eq = await mk({ line: "ОТМЕНА" });
+    const all = [both, phrase, one, brace, eq];
     const n = async (r) => (await fireList(env, r.id)).length;
     const fire = async (match) => {
       const was = await Promise.all(all.map(n));
       assert.status(await unitEvent(env, src.uid, "text", match), 200, null, `text ${JSON.stringify(match)}`);
       return (await Promise.all(all.map(n))).map((x, i) => x - was[i]);
     };
-    assert.eq(await fire({ line: "Чек 15: отмена, СКИДКА 10%" }), [1, 0, 1, 0], "оба слова есть, регистр разный; слова в другом порядке и внутри строки");
-    assert.eq(await fire({ line: "чек: отмена" }), [0, 0, 1, 0], "нет слова «скидка» — «И» не выполнено");
-    assert.eq(await fire({ line: "Итого к оплате: 100" }), [0, 1, 0, 0], "без скобок — вся фраза как одно слово, пробелы по краям не важны");
-    assert.eq(await fire({ line: "Итого оплате к" }), [0, 0, 0, 0], "слова фразы в другом порядке без скобок — не вся фраза");
-    assert.eq(await fire({ line: "ОТМЕНА" }), [0, 0, 0, 1], "равенство: точное значение — как раньше");
-    assert.eq(await fire({ line: 5 }), [0, 0, 0, 0], "значение события не строка — не совпало");
-    assert.eq(await fire({ word: "ОТМЕНА" }), [0, 0, 0, 0], "поля line нет в событии — не совпало");
+    assert.eq(await fire({ line: "Чек 15: отмена, СКИДКА 10%" }), [1, 0, 1, 0, 0], "оба слова есть, регистр разный; слова в другом порядке и внутри строки");
+    assert.eq(await fire({ line: "чек: отмена" }), [0, 0, 1, 0, 0], "нет слова «скидка» — «И» не выполнено");
+    assert.eq(await fire({ line: "Итого к оплате: 100" }), [0, 1, 0, 0, 0], "слово с пробелами внутри — целиком, пробелы по краям не важны");
+    assert.eq(await fire({ line: "Итого оплате к" }), [0, 0, 0, 0, 0], "части слова в другом порядке — не совпало");
+    assert.eq(await fire({ line: "{\"скидка\": 5} {СКИДКА}" }), [0, 0, 0, 1, 0], "скобки внутри слова — обычные символы: ищутся в тексте");
+    assert.eq(await fire({ line: "скидка" }), [0, 0, 0, 0, 0], "слово со скобками не равно слову без них");
+    assert.eq(await fire({ line: "ОТМЕНА" }), [0, 0, 0, 0, 1], "равенство: точное значение — как раньше");
+    assert.eq(await fire({ line: 5 }), [0, 0, 0, 0, 0], "значение события не строка — не совпало");
+    assert.eq(await fire({ word: "ОТМЕНА" }), [0, 0, 0, 0, 0], "поля line нет в событии — не совпало");
     // Пробный запуск понимает {contains} так же
-    const test = (value) => env.ok("POST", "/rules/test", { ruleId: null, rule: textRule(src, { line: { contains: "{отмена} {скидка}" } }),
+    const test = (value) => env.ok("POST", "/rules/test", { ruleId: null, rule: textRule(src, { line: { contains: ["отмена", "скидка"] } }),
       events: [{ source: "unit", event: "text", match: { line: value }, deviceId: src.uid }], at: null, branches: {}, log: false });
     assert.ok((await test("СКИДКА и ОТМЕНА")).checks.some((c) => c.code === "event.came" && c.ok), "пробный запуск: оба слова — подошло");
     assert.ok(!(await test("только отмена")).checks.some((c) => c.code === "event.came"), "пробный запуск: одно слово — не подошло");
   }, { needs: ["kind:eventsrc", "testEvent", "createRule", "listRules", "testRule", "ruleFeature:matchText"] });
 
-  test("Содержит текст (0.73.0): пустая фраза, поле не строка и не объявленное — 422 VALIDATION_FAILED match.<поле> reason text; система без признака matchText — 422 NOT_SUPPORTED rule.featureNotDeclared; прежний запрос — прежний ответ", async () => {
+  test("Содержит текст (0.75.0): не список (и строка 0.73.0), пустой список, слово не строка или пустое, поле не строка и не объявленное — 422 VALIDATION_FAILED match.<поле> reason text; система без признака matchText — 422 NOT_SUPPORTED rule.featureNotDeclared; прежний запрос — прежний ответ", async () => {
     const src = textSrc();
     if (!src) return "в наборе нет источника текста";
     const full = await makeEnv();
-    for (const [match, field, msg] of [[{ line: { contains: "" } }, "match.line", "пустая фраза"], [{ line: { contains: "{ }" } }, "match.line", "скобки без слов"], [{ line: { contains: "{}" } }, "match.line", "пустые скобки"], [{ line: { contains: "   " } }, "match.line", "одни пробелы"], [{ line: { contains: 5 } }, "match.line", "фраза не строка"],
-      [{ nothing: { contains: "x" } }, "match.nothing", "поле не объявлено"]]) {
+    for (const [match, field, msg] of [[{ line: { contains: "{отмена} {скидка}" } }, "match.line", "строка 0.73.0"], [{ line: { contains: "отмена" } }, "match.line", "строка без скобок"],
+      [{ line: { contains: [] } }, "match.line", "пустой список"], [{ line: { contains: ["a", ""] } }, "match.line", "пустое слово"], [{ line: { contains: ["a", "   "] } }, "match.line", "слово из одних пробелов"],
+      [{ line: { contains: ["a", 5] } }, "match.line", "слово не строка"], [{ line: { contains: 5 } }, "match.line", "не список"], [{ line: { contains: { a: 1 } } }, "match.line", "объект вместо списка"],
+      [{ nothing: { contains: ["x"] } }, "match.nothing", "поле не объявлено"]]) {
       const res = await full.call("POST", "/rules", textRule(src, match));
       assert.status(res, 422, "VALIDATION_FAILED", msg);
       assert.eq([res.body.field, res.body.params.reason], [field, "text"], msg);
     }
-    const cam = await full.call("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { age: { contains: "1" } })] }));
+    const cam = await full.call("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { age: { contains: ["1"] } })] }));
     assert.status(cam, 422, "VALIDATION_FAILED", "{contains} у числового поля");
-    const wait = await full.call("POST", "/rules", blank({ steps: [step, { control: "waitEvent", event: { source: "unit", kinds: ["eventsrc"], event: "text", target: dev(src.uid), match: { line: { contains: "{a}" } } }, sec: 30, yes: [], no: [] }] }));
+    const wait = await full.call("POST", "/rules", blank({ steps: [step, { control: "waitEvent", event: { source: "unit", kinds: ["eventsrc"], event: "text", target: dev(src.uid), match: { line: { contains: ["a"] } } }, sec: 30, yes: [], no: [] }] }));
     assert.status(wait, 201, null, "{contains} в шаге waitEvent проходит");
-    const waitEmpty = await full.call("POST", "/rules", blank({ steps: [step, { control: "waitEvent", event: { source: "unit", kinds: ["eventsrc"], event: "text", target: dev(src.uid), match: { line: { contains: "{ }" } } }, sec: 30, yes: [], no: [] }] }));
-    assert.status(waitEmpty, 422, "VALIDATION_FAILED", "пустая фраза в шаге waitEvent");
-    assert.eq(waitEmpty.body.params?.reason, "text", "пустая фраза в шаге waitEvent — reason text");
+    const waitEmpty = await full.call("POST", "/rules", blank({ steps: [step, { control: "waitEvent", event: { source: "unit", kinds: ["eventsrc"], event: "text", target: dev(src.uid), match: { line: { contains: [" "] } } }, sec: 30, yes: [], no: [] }] }));
+    assert.status(waitEmpty, 422, "VALIDATION_FAILED", "пустое слово в шаге waitEvent");
+    assert.eq(waitEmpty.body.params?.reason, "text", "пустое слово в шаге waitEvent — reason text");
     // Прежние запросы: равенство и слово word — как раньше; {} и объект с другими ключами — обычное значение
-    for (const match of [{ line: "x" }, { word: "x" }, { line: { contains: "x", other: 1 } }, { line: {} }])
+    for (const match of [{ line: "x" }, { word: "x" }, { line: { contains: ["x"], other: 1 } }, { line: {} }])
       assert.status(await full.call("POST", "/rules", textRule(src, match)), 201, null, `прежний запрос ${JSON.stringify(match)}`);
     const ref = await full.ok("GET", "/reference");
     const env = await makeEnv({ fixturePatch: { reference: { ruleFeatures: (ref.ruleFeatures || []).filter((f) => f !== "matchText") } } });
-    const res = await env.call("POST", "/rules", textRule(src, { line: { contains: "{a}" } }));
+    const res = await env.call("POST", "/rules", textRule(src, { line: { contains: ["a"] } }));
     assert.status(res, 422, "NOT_SUPPORTED", "{contains} без признака");
     assert.eq([res.body.params?.issue?.code, res.body.params?.issue?.params?.feature], ["rule.featureNotDeclared", "matchText"], "причина — признак matchText");
-    const waitNo = await env.call("POST", "/rules", blank({ steps: [step, { control: "waitEvent", event: { source: "unit", kinds: ["eventsrc"], event: "text", target: dev(src.uid), match: { line: { contains: "{a}" } } }, sec: 30, yes: [], no: [] }] }));
+    const waitNo = await env.call("POST", "/rules", blank({ steps: [step, { control: "waitEvent", event: { source: "unit", kinds: ["eventsrc"], event: "text", target: dev(src.uid), match: { line: { contains: ["a"] } } }, sec: 30, yes: [], no: [] }] }));
     assert.status(waitNo, 422, "NOT_SUPPORTED", "{contains} в шаге waitEvent без признака");
     assert.status(await env.call("POST", "/rules", textRule(src, { line: "x" })), 201, null, "равенство без признака — как раньше");
   }, { needs: ["kind:eventsrc", "kind:camera", "createRule", "ruleFeature:matchText"] });

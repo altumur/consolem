@@ -1786,10 +1786,11 @@
         [].concat((((e.params || {}).properties || {})[k] || {}).type || []).some((x) => x === "string")));
       const check = (t) => {
         for (const [k, v] of Object.entries((t && t.match) || {})) {
-          // С 0.73.0 (пробел F266): {contains: "<фраза>"} — только у поля, которое событие объявило строкой; в фразе есть слово
+          // С 0.73.0 (пробел F266): {contains: [...]} — только у поля, которое событие объявило строкой; с 0.75.0 — непустой
+          // список непустых слов (строка 0.73.0 — отказ)
           if (engine.isContains(v)) {
             if (!text(t, k) || !engine.containsWords(v.contains).length)
-              return problem(422, "VALIDATION_FAILED", `Фраза {contains} у поля ${k}: нужно строковое поле события и хотя бы одно слово`, { field: `match.${k}`, params: { reason: "text", param: k } });
+              return problem(422, "VALIDATION_FAILED", `Слова {contains} у поля ${k}: нужно строковое поле события и непустой список непустых слов`, { field: `match.${k}`, params: { reason: "text", param: k } });
             continue;
           }
           if (!engine.isRange(v)) continue;

@@ -73,9 +73,11 @@ test("значение пробного запуска", () => {
 
 test("«содержит»: правка другого поля фразу не стирает, пробному запуску — её слова", () => {
   const o = option("plate.list", { properties: { make: { type: "string" }, n: { type: "integer" } } });
-  const make = { contains: "{Лада} {Веста}" };
+  const make = { contains: ["Лада", "Веста"] };
   expect(putField(o, { make }, "n", 5)).toEqual({ make, n: 5 });
   expect(sampleMatch(o, { make })).toEqual({ make: "Лада Веста" });
-  expect(sampleMatch(o, { make: { contains: " Лада " } })).toEqual({ make: "Лада" });
+  expect(sampleMatch(o, { make: { contains: [" Лада "] } })).toEqual({ make: "Лада" });
   expect(sampleMatch(o, { make: { contains: ["{Лада}", " Веста "] } })).toEqual({ make: "{Лада} Веста" });
+  // Строка 0.73.0 снята в 0.75.0: слов нет
+  expect(sampleMatch(o, { make: { contains: "{Лада} {Веста}" } })).toEqual({});
 });

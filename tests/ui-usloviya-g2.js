@@ -1,6 +1,6 @@
 /* Сценарии интерфейса: поля события — архив записи, номер пресета, «Текст содержит» (пробелы F259, F260, F266, F267).
    Выбор объекта по x-ref (архив камеры, источник репликации), число пресета, фраза со словами в {…} и её запись как
-   {contains}, сохранение правила и чтение с сервера, пробный запуск. Событие «Выход: выключился» приходит из данных вида.
+   список слов {contains: [...]} (контракт 0.75.0: скобки разбирает форма), сохранение правила и чтение с сервера, пробный запуск. Событие «Выход: выключился» приходит из данных вида.
    Прототип 146. На странице без выбора объекта в поле события (основной макет до переноса) проверять нечего.
    Запуск: python3 tools/check_ui.py --page index_146_usloviya-sobytiy-g2.html tests/ui-usloviya-g2.js */
 with (appScope) {
@@ -103,9 +103,12 @@ UiCheck(async ({ ok, until }) => {
   const dl = line && document.getElementById(line.getAttribute("list"));
   ok(!!dl, "у поля есть подсказки datalist: " + (dl ? dl.options.length : 0));
   fire(line, "{ОТМЕНА} {СКИДКА}"); paint();
-  ok(JSON.stringify(mt().line) === '{"contains":"{ОТМЕНА} {СКИДКА}"}', "фраза пишется {contains}: " + JSON.stringify(mt()));
+  ok(JSON.stringify(mt().line) === '{"contains":["ОТМЕНА","СКИДКА"]}', "фраза пишется списком слов {contains}: " + JSON.stringify(mt()));
   ok(byLabel("Текст содержит").value === "{ОТМЕНА} {СКИДКА}", "значение видно после перерисовки");
   ok(/текст содержит «\{ОТМЕНА\} \{СКИДКА\}»/.test(phrase()), "итог: " + phrase());
+  fire(byLabel("Текст содержит"), "  итого к оплате "); paint();
+  ok(JSON.stringify(mt().line) === '{"contains":["итого к оплате"]}', "без скобок — вся фраза одним словом: " + JSON.stringify(mt()));
+  ok(byLabel("Текст содержит").value === "итого к оплате", "одно слово видно без скобок: " + byLabel("Текст содержит").value);
   fire(byLabel("Текст содержит"), "{ }"); paint();
   ok(err() === "Введите слово или фразу.", "пустые скобки: " + err());
   ok(ruleProblem(curRule()).includes("Введите слово или фразу."), "правило с пустой фразой не включить");
@@ -162,7 +165,7 @@ UiCheck(async ({ ok, until }) => {
   ok(await until(() => rules.some((x) => x.name === "Текст g2" && autoVer.has(x.id))), "правило сохранено");
   const sr = rules.find((x) => x.name === "Текст g2");
   const srv = await API.get("/rules/" + sr.id);
-  ok(JSON.stringify(srv.triggers[0].match) === '{"line":{"contains":"{отмена} {скидка}"}}', "на сервере: " + JSON.stringify(srv.triggers[0].match));
+  ok(JSON.stringify(srv.triggers[0].match) === '{"line":{"contains":["отмена","скидка"]}}', "на сервере — список слов: " + JSON.stringify(srv.triggers[0].match));
   ruleOpen(sr.id); paint();
   ruleCheckOpen();
   ok(rck && rck.rows[0].ev.line === "отмена скидка", "пробный запуск: значение события — слова через пробел: " + JSON.stringify(rck?.rows[0].ev));
@@ -190,7 +193,7 @@ UiCheck(async ({ ok, until }) => {
   RULE_REF.features = featWas.filter((f) => f !== "matchText"); paint();
   open("text", SRC);
   ok(!byLabel("Текст содержит") && !!selWith("любое"), "без matchText: поля фразы нет, выбор слова на месте");
-  ruleEdit((x) => { x.when[0].match = { line: { contains: "{a}" } }; });
+  ruleEdit((x) => { x.when[0].match = { line: { contains: ["a"] } }; });
   ok(/Текст содержит в условии события/.test(ruleOutOfCat(curRule())), "без matchText: правило с фразой вне каталога: " + ruleOutOfCat(curRule()));
   RULE_REF.features = featWas; close();
   rnw.tpl = ""; ruleNewCreate(); ruleRestore(); paint();

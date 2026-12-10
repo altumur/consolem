@@ -91,7 +91,7 @@ function ruleOutOfCat(r){
   if(!ruleFeat("matchRange")&&evs.some(t=>Object.values(t.match||{}).some(rng)))return off("Диапазон в условии события");
   // «Вне диапазона» {min, max, outside: true} (контракт 0.71.0, признак matchOutside)
   if(!ruleFeat("matchOutside")&&evs.some(t=>Object.values(t.match||{}).some(v=>!!v&&typeof v==="object"&&!Array.isArray(v)&&"outside" in v)))return off("Вне диапазона в условии события");
-  // «Содержит» {contains: "<фраза>"} (контракт 0.73.0, признак matchText)
+  // «Содержит» {contains: ["<слово>", …]} (контракт 0.73.0, список — с 0.75.0; признак matchText)
   if(!ruleFeat("matchText")&&evs.some(t=>Object.values(t.match||{}).some(v=>!!v&&typeof v==="object"&&!Array.isArray(v)&&"contains" in v)))return off("Текст содержит в условии события");
   for(const t of r.when||[]){const k=triggerKind(t);if(!trigDeclared(k))return off(k.label);const p=tgt(t.ref);if(p)return p}
   for(const c of r.cond||[]){const k=condKind(c);if(!condDeclared(k))return off(k.label);const p=c.ref?tgt(c.ref):"";if(p)return p}
@@ -2564,7 +2564,7 @@ function ruleCheckEdit(){rck.rec=null;ruleCheckRender()}
 // Поля события при пробном запуске «вручную»: одно значение на поле, как его пришлёт устройство. Консоль ставит значение,
 // при котором правило сработает (середина диапазона, граница выхода); его можно поменять и проверить, что правило не сработает
 function evSample(m,v){
-  if(m.ft==="contains"&&v&&typeof v==="object")return evWords(v.contains).join(" ");   // событие с фразой «содержит»: слова через пробел, как в пробном запуске сервера
+  if(m.ft==="contains"&&v&&typeof v==="object")return evList(v.contains).join(" ");   // событие с фразой «содержит»: слова через пробел, как в пробном запуске сервера
   if(!evSet(v)||!(m.ft==="range"||m.ft==="num")||typeof v!=="object")return v;
   const r=evRangeOf(v);
   if(r.outside)return r.max!=null?r.max+1:r.min!=null?r.min-1:undefined;
@@ -3313,8 +3313,8 @@ function evPut(k,match,f,v,b){
     if(x==null||typeof x==="object"&&!Object.keys(x).length)delete match[f];
     else match[f]=m?.load&&match.trend==="leave"&&ruleFeat("matchOutside")?{...x,outside:true}:x;   // выход из диапазона — {min, max, outside: true}
   }else if(m?.ft==="contains"){
-    const t=String(v??"").trim();   // «Текст содержит»: фраза — {contains}, пусто — поля нет
-    if(t)match[f]={contains:t};else delete match[f];
+    const t=String(v??"").trim();   // «Текст содержит»: слова фразы — список {contains} (контракт 0.75.0), пусто — поля нет
+    if(t)match[f]={contains:evWords(t)};else delete match[f];
   }else{
     const x=evCoerce(m,v);
     if(x===undefined)delete match[f];else match[f]=x;
@@ -3341,14 +3341,25 @@ function evBounds(m,match){
   if(m.load)return{pre:"",list:match.trend==="leave"?[["min",i18n("Мин, %")],["max",i18n("Макс, %")]]:[[match.trend==="down"?"max":"min",i18n("Значение, %")]]};
   return m.ft==="num"?{pre:ul,list:[["=",""]]}:{pre:ul,list:[["min",i18n("от")],["max",i18n("до")]]};
 }
-// Слова фразы «содержит»: каждое {…}; скобок нет — вся фраза (как считает сервер, контракт 0.73.0)
+// Слова фразы поля «содержит», как в Axxon One: каждое {…}; скобок нет — вся фраза. Скобки разбирает форма: в контракте
+// с 0.75.0 {contains} — список слов (запрос владельца 174900Z)
 function evWords(t){
   const x=typeof t==="string"?t:"",b=[...x.matchAll(/\{\s*(.*?)\s*\}/g)];
   return(b.length?b.map(y=>y[1]):[x]).map(w=>w.trim()).filter(Boolean);
 }
+// Слова значения {contains} с сервера: список строк; слово пустое или не строка — значение неверное, слов нет
+function evList(c){
+  const w=Array.isArray(c)&&c.every(x=>typeof x==="string")?c.map(x=>x.trim()):[];
+  return w.length&&w.every(Boolean)?w:[];
+}
+// Список слов — обратно во фразу поля: одно слово без скобок — как есть, иначе каждое в {…}
+function evWordsPhrase(c){
+  const w=evList(c);
+  return w.length===1&&!/[{}]/.test(w[0])?w[0]:w.map(x=>`{${x}}`).join(" ");
+}
 function evErr(m,match){
   const v=match[m.id];if(!evSet(v))return"";
-  if(m.ft==="contains")return evWords(v.contains).length?"":i18n("Введите слово или фразу.");
+  if(m.ft==="contains")return evList(v.contains).length?"":i18n("Введите слово или фразу.");
   const r=evRangeOf(v),lo=m.sch?.minimum,hi=m.sch?.maximum;
   if([r.min,r.max].some(x=>x!=null&&(lo!=null&&x<lo||hi!=null&&x>hi)))
     return lo!=null&&hi!=null?i18n("Введите число от {min} до {max}.").replace("{min}",lo).replace("{max}",hi):lo!=null?i18n("Введите число не меньше {min}.").replace("{min}",lo):i18n("Введите число не больше {max}.").replace("{max}",hi);
@@ -3369,7 +3380,7 @@ function evPhrase(m,v,match){
   if(m.ft==="sched")return`${lb} «${schById(v)?.name||i18n("— удалено —")}»`;
   if(m.ft==="text")return`${lb} ${v}`;
   // Значение события (пробный запуск, «Событие … не подходит») — строка текста, а не фраза {contains}
-  if(m.ft==="contains")return typeof v==="string"?`${i18n("текст")} «${v}»`:`${lb} «${v?.contains??""}»`;
+  if(m.ft==="contains")return typeof v==="string"?`${i18n("текст")} «${v}»`:`${lb} «${evWordsPhrase(v?.contains)}»`;
   if(m.ft==="ref")return`${lb} «${evRefName(v)||i18n("— удалено —")}»`;   // удалённый объект — «— удалено —»
   const r=evRangeOf(v),lo=r.min!=null,hi=r.max!=null,leave=r.outside===true;
   // Нагрузка: слово «нагрузка» уже в имени события; границы включены — «≥», «≤», выход за границу — «<», «>»
@@ -3394,7 +3405,7 @@ function evFieldHtml(k,m,match,on,ref){
   if(m.ft==="contains"){
     // Фраза «содержит»: слова в {…} — каждое должно быть в тексте; без скобок — вся фраза. Подсказки — слова источника
     const id=`evdl${++evDlN}`,words=ruleWordOpts(ref).map(x=>x[0]),err=evErr(m,match);
-    return`<div class="rl-f rl-fn rl-params"><span class="rl-lb">${escHtml(lb)}</span><input type="text" list="${id}" aria-label="${escHtml(lb)}" placeholder="${escHtml(words.slice(0,2).map(x=>`{${x}}`).join(" "))}" value="${escHtml(v&&typeof v==="object"&&typeof v.contains==="string"?v.contains:"")}" ${onEv("change",on(m.id))}><datalist id="${id}">${words.map(x=>`<option value="{${escHtml(x)}}">`).join("")}</datalist>${err?`<div class="sub rl-err" role="alert">${escHtml(err)}</div>`:""}</div><div class="sub rl-cond-sub">${i18n("Каждое слово в фигурных скобках должно быть в тексте. Без скобок — вся фраза.")}</div>`;
+    return`<div class="rl-f rl-fn rl-params"><span class="rl-lb">${escHtml(lb)}</span><input type="text" list="${id}" aria-label="${escHtml(lb)}" placeholder="${escHtml(words.slice(0,2).map(x=>`{${x}}`).join(" "))}" value="${escHtml(v&&typeof v==="object"?evWordsPhrase(v.contains):"")}" ${onEv("change",on(m.id))}><datalist id="${id}">${words.map(x=>`<option value="{${escHtml(x)}}">`).join("")}</datalist>${err?`<div class="sub rl-err" role="alert">${escHtml(err)}</div>`:""}</div><div class="sub rl-cond-sub">${i18n("Каждое слово в фигурных скобках должно быть в тексте. Без скобок — вся фраза.")}</div>`;
   }
   if(m.ft==="bool")return`<div class="rl-f">${selHtml([["",any],["true",evBoolName(m,true)],["false",evBoolName(m,false)]],v==null?"":String(v),on(m.id),m.label)}</div>`;
   if(m.ft==="text"){
@@ -3512,11 +3523,11 @@ export {ACT_ADD,ACT_DEFAULT,actAlarmCamNote,actAlarmSrvNote,actDeclared,actField
   ckParamText,COND_KINDS,condDeclared,condDevText,condKind,condKindSet,condLabel,condNew,condRowHtml,condSched,
   condSchedEdit,condSet,CTL_KINDS,ctlBranches,ctlDeclared,ctlKind,ctlOuts,ctlSecHtml,curRule,delAction,delCond,
   delTrigger,detTrig,domainLost,edgeRuleArchOpts,escAdd,escDel,escSet,EV_LOAD,evBoolName,evBounds,evCoerce,evDlN,
-  evEntry,evErr,evFieldHtml,evFt,evIfHolds,evMatchProblem,evOptName,evPhrase,evProps,evPut,evRangeOf,evRefName,
+  evEntry,evErr,evFieldHtml,evFt,evIfHolds,evList,evMatchProblem,evOptName,evPhrase,evProps,evPut,evRangeOf,evRefName,
   evRefOpts,evRefSel,evSample,evSampleMatch,evSchedSel,evSchedView,evSet,evThen,evTrendFix,evUnit,evWords,
-  HC_CAM_PAGES,hcAddSource,hcArgs,hcCam,hcCamBulk,hcCamFilter,hcCamMode,hcCamOnly,hcCamPages,hcCamQ,hcCamsAll,
-  hcCamsFind,hcCamShown,hcCamsHtml,hcCamsRead,hcCamType,hcDepth,hcHeld,hcPeriod,hcQ,hcSource,hcSourceOk,hcStepHtml,
-  hcStepProblem,hcStepRest,hcTarget,hcTargetOk,hcWin,heldCopyHtml,heldCopyNew,heldCopyOk,heldCopyRowHtml,
+  evWordsPhrase,HC_CAM_PAGES,hcAddSource,hcArgs,hcCam,hcCamBulk,hcCamFilter,hcCamMode,hcCamOnly,hcCamPages,hcCamQ,
+  hcCamsAll,hcCamsFind,hcCamShown,hcCamsHtml,hcCamsRead,hcCamType,hcDepth,hcHeld,hcPeriod,hcQ,hcSource,hcSourceOk,
+  hcStepHtml,hcStepProblem,hcStepRest,hcTarget,hcTargetOk,hcWin,heldCopyHtml,heldCopyNew,heldCopyOk,heldCopyRowHtml,
   heldCopyRules,heldCopySteps,itemText,kindOpts,matchExtra,matchExtraHtml,matchExtraParse,matchKey,matchOptLabel,
   matchPhrase,matchSelsHtml,moveStep,ra,raApply,raCam,raCancel,raCands,raNew,raOpen,raQ,raQPaint,raRender,raSet,
   raTrig,rck,REF_LAYOUT,REF_MONITOR,refBroken,refBrokenToks,refFieldHtml,refFits,refGone,refGoneName,refIsArea,

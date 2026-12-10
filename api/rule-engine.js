@@ -725,7 +725,7 @@
         // «Вне диапазона» {min, max, outside: true} (с 0.71.0) — по признаку matchOutside; outside: false — обычный диапазон,
         // признак не нужен (с 0.74.0, запрос владельца 212034Z)
         if (Object.values(t.match || {}).some((v) => isRange(v) && v.outside === true) && !(ref.ruleFeatures || []).includes("matchOutside")) return bad(field, "rule.featureNotDeclared", { feature: "matchOutside" });
-        // «Содержит» {contains: "<фраза>"} (с 0.73.0) — по признаку matchText
+        // «Содержит» {contains: ["<слово>", …]} (с 0.73.0, список — с 0.75.0) — по признаку matchText
         if (Object.values(t.match || {}).some(isContains) && !(ref.ruleFeatures || []).includes("matchText")) return bad(field, "rule.featureNotDeclared", { feature: "matchText" });
         if (t.source !== "unit") return (ref.ruleTriggers || TRIGGERS).some((k) => k.source === t.source && k.kind === t.kind) ? targetBad(t.target, field) : bad(field, "trigger.notDeclared", { source: t.source });
         const named = t.kinds || [];
@@ -1063,12 +1063,14 @@
     // граница включена, любая необязательна; диапазон сравнивают только с числом. С 0.71.0 ключ outside: true — число вне [min, max]
     // (граница — внутри, не «вне»); у диапазона без outside смысл прежний
     const isRange = (v) => !!v && typeof v === "object" && !Array.isArray(v) && ("min" in v || "max" in v || "outside" in v) && Object.keys(v).every((k) => k === "min" || k === "max" || k === "outside");
-    // С 0.73.0 (пробел F266) у строкового поля — {contains: "<фраза>"}: слова — каждое {…} фразы (скобок нет — вся фраза без
-    // крайних пробелов); совпало, когда каждое слово — подстрока значения, заглавные и строчные не различаются; значение не строка — не совпало
+    // С 0.73.0 (пробел F266) у строкового поля — {contains: [...]}: с 0.75.0 (запрос владельца 174900Z) — непустой список слов,
+    // пробелы по краям слова не учитываются, скобки внутри — обычные символы; совпало, когда каждое слово — подстрока значения,
+    // заглавные и строчные не различаются; значение не строка — не совпало. Не список (и строка 0.73.0), пустой список, слово
+    // не строка или пустое — слов нет ([]): проверка правила отказывает, сравнение не совпадает
     const isContains = (v) => !!v && typeof v === "object" && !Array.isArray(v) && "contains" in v && Object.keys(v).length === 1;
     const containsWords = (c) => {
-      const text = typeof c === "string" ? c : "", braces = [...text.matchAll(/\{\s*(.*?)\s*\}/g)];
-      return (braces.length ? braces.map((m) => m[1]) : [text]).map((w) => w.trim()).filter(Boolean);
+      const words = Array.isArray(c) && c.every((w) => typeof w === "string") ? c.map((w) => w.trim()) : [];
+      return words.length && words.every(Boolean) ? words : [];
     };
     const same = (want, have) => (isContains(want) ? typeof have === "string" && ((words) => words.length > 0 && words.every((w) => have.toLocaleLowerCase().includes(w.toLocaleLowerCase())))(containsWords(want.contains))
       : isRange(want) ? typeof have === "number" && ((want.min == null || have >= want.min) && (want.max == null || have <= want.max)) !== (want.outside === true) : JSON.stringify(have) === JSON.stringify(want));

@@ -84,6 +84,7 @@
 | 0.72.0 | Долгая команда вида: ответ `202 Operation` у `runKindAction`, шаг с `kind` и итогом `result`. Только добавление | механизм | `/kinds/{kind}/actions/{action}`, `OperationItem`, `ActionDescriptor` — описания |
 | 0.73.0 | «Содержит»: `{contains: "<фраза>"}` в `match` у строкового поля и признак `matchText` в `reference.ruleFeatures`. Только добавление | механизм | `RuleTrigger.match`, `Reference.ruleFeatures` |
 | 0.74.0 | Признак `matchOutside` нужен только при `outside: true`; `outside: false` — обычный диапазон. Послабление встроенного сервера, схемы не менялись | механизм | — (поведение сервера, `api/rule-engine.js`) |
+| 0.75.0 | `{contains}` в `match` — список слов вместо строки со скобками. Ломающая правка (запрос владельца 174900Z) | механизм | `RuleTrigger.match`, `Reference.ruleFeatures` — описания |
 
 ## Как дополнять
 
