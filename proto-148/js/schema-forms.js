@@ -5,6 +5,12 @@
 const TRK_KIND="tracker.global",TRK_MAP="monitor.map",TRK_FACE=new Set(["faceVA","faceTV","faceVL"]);
 // Распознавание включено: нейротрекер — «Поиск похожих», детектор лиц — «Биометрические данные» (нет поля — да)
 function trkRecog(p){return p.analyticsKind==="neural"?p.similarSearch===true:TRK_FACE.has(p.analyticsKind)?p.biometricData!==false:false}
+// Свойства детектора для правила распознавания: полная запись дерева свежее записи кэша трекера (её читали один раз,
+// а детектор могли поменять после этого в его окне)
+function trkDetProps(d){
+  const n=find(d.uid)?.n;
+  return n&&!n._row?{analyticsKind:n.analyticsKind,similarSearch:n.similarSearch,biometricData:n.biometricData}:d.p;
+}
 // Карты домена: читаются один раз за загрузку страницы, как списки лиц (вид без create, rename, delete)
 const trkMapStore={load:null,done:false,failed:false,items:[]};
 function trkMapsEnsure(){
@@ -52,7 +58,7 @@ function trkRows(n){
     cams.forEach(c=>{
       const info=trkCamStore.get(c.camera);
       if(!info||info==="wait"||info==="fail"){rows.push({map:m,st:info==="fail"?"fail":"wait"});return}
-      const ds=info.dets.filter(d=>trkRecog(d.p));
+      const ds=info.dets.filter(d=>trkRecog(trkDetProps(d)));
       if(!ds.length){rows.push({map:m,cam:info.name,camId:c.camera,st:"noDetector"});return}
       ds.forEach(d=>{const on=src.has(d.uid);seen.add(d.uid);rows.push({map:m,cam:info.name,camId:c.camera,det:d.name,detId:d.uid,on,st:on?(c.calibrated?"ok":"noCalibration"):"notSelected"})});
     });
@@ -1675,8 +1681,8 @@ export {actd,actdSet,apiOnEvent,apiReload,apiReloadSet,archAdd,archServerTouched
   profileServerOlder,profileStatusProps,profileVer,profileVerCmp,profKnownMap,schemaAddBtn,schemaAddOpen,schemaCreate,
   schemaDiff,schemaDiffX,schemaKindsUnder,schemaRootBtn,schemaSearchText,schemaValidate,schemaWizardHtml,
   schemaWizKind,schemaWizName,schemaWizRepaint,screenCoverage,sfEmpty,swd,swdSchema,treeHidQ,treeHidQUp,treeKeepIds,
-  treeKeepQ,treeKeepSig,TRK_FACE,TRK_KIND,TRK_MAP,TRK_ST,TRK_TIP,trkCamOfSrc,trkCamsEnsure,trkCamStore,trkLoading,
-  trkMapCams,trkMapsEnsure,trkMapsHtml,trkMapsOf,trkMapStore,trkMapText,trkMapToggle,trkRecog,trkRows,trkSourcesHtml,
-  trkSrcLoad,trkSrcSet,trkSrcToggle,unitAbsentMeta,unitAct,unitActConfirm,unitActDesc,unitActForm,unitActFormHtml,
-  unitActionsHtml,unitActRun,unitActStart,unitActWho,unitFieldAbsentOff,unitProps,volAdd,volFormatEnd,volFormatting,
-  xpropsEnsure,xpropsServer,xpropsVals};
+  treeKeepQ,treeKeepSig,TRK_FACE,TRK_KIND,TRK_MAP,TRK_ST,TRK_TIP,trkCamOfSrc,trkCamsEnsure,trkCamStore,trkDetProps,
+  trkLoading,trkMapCams,trkMapsEnsure,trkMapsHtml,trkMapsOf,trkMapStore,trkMapText,trkMapToggle,trkRecog,trkRows,
+  trkSourcesHtml,trkSrcLoad,trkSrcSet,trkSrcToggle,unitAbsentMeta,unitAct,unitActConfirm,unitActDesc,unitActForm,
+  unitActFormHtml,unitActionsHtml,unitActRun,unitActStart,unitActWho,unitFieldAbsentOff,unitProps,volAdd,volFormatEnd,
+  volFormatting,xpropsEnsure,xpropsServer,xpropsVals};
