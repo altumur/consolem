@@ -2836,6 +2836,34 @@
     assert.ok(camEv.has("vehicle.recognized"), "vehicle.recognized — событие камеры");
   }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:camera", "prop:det.analyticsKind"], layer: "profile:vms.detector/1", since: "1.16" });
 
+  // С профиля vms.detector/1 1.18: виды objectPresence, stoppedObject, wrongDirection и shape у extraZones
+  test("Зоны других видов (1.18): новые виды с подписью; shape: rect у extraZones — четыре точки по осям, иначе 422; без shape — как раньше", async () => {
+    const env = await makeEnv();
+    const sc = (await env.ok("GET", "/kinds/det")).schema.properties;
+    const ak = sc.analyticsKind, KINDS = ["objectPresence", "stoppedObject", "wrongDirection"];
+    assert.ok(KINDS.every((k) => ak.enum.includes(k) && ak["x-enum-labels"][k].text), "три новых вида — значения с подписью");
+    assert.eq(ak["x-events"].objectPresence, ["object.presence"], "x-events: object.presence");
+    assert.eq(sc.extraZones.items.properties.shape.enum, ["rect", "polygon"], "shape у extraZones: rect | polygon");
+    const cams = await env.pages("/units?kind=camera&limit=1000");
+    const c = cams.find((u) => u.uid === camU.uid) || cams[0];
+    const RECT = [[0.1, 0.1], [0.5, 0.1], [0.5, 0.5], [0.1, 0.5]];
+    const d = await addDet(env, c, "Нейроклассификатор 1.18", { detectorKind: "other", analyticsKind: "objectPresence", zone: { shape: "rect", points: [[0.1, 0.1], [0.4, 0.4]] }, extraZones: [{ type: "in", shape: "rect", points: RECT }, { type: "in", shape: "polygon", points: TRI }] });
+    assert.eq(d.properties.extraZones.map((z) => z.shape), ["rect", "polygon"], "rect и polygon сохранены");
+    // Не по осям, не четыре точки, нулевая ширина — 422 по номеру зоны
+    const skew = await props(env, d, { extraZones: [{ type: "in", points: TRI }, { type: "in", shape: "rect", points: [[0.1, 0.1], [0.5, 0.2], [0.5, 0.5], [0.1, 0.5]] }] });
+    field(skew, "VALIDATION_FAILED", P("extraZones/1"), "rect не по осям");
+    assert.eq(skew.body.params.reason, "rectZone", "reason rectZone");
+    field(await props(env, d, { extraZones: [{ type: "in", shape: "rect", points: TRI }] }), "VALIDATION_FAILED", P("extraZones/0"), "rect из трёх точек");
+    field(await props(env, d, { extraZones: [{ type: "in", shape: "rect", points: [[0.1, 0.1], [0.1, 0.1], [0.5, 0.5], [0.5, 0.5]] }] }), "VALIDATION_FAILED", P("extraZones/0"), "rect не по осям: углы совпали");
+    // Незнакомое shape — отказ схемы; многоугольник из четырёх точек не по осям без shape — как раньше
+    assert.ok((await props(env, d, { extraZones: [{ type: "in", shape: "circle", points: RECT }] })).status >= 400, "shape: circle — отказ");
+    const old = await env.ok("PATCH", U(d.uid), { properties: { extraZones: [{ type: "ex", points: [[0.1, 0.1], [0.5, 0.2], [0.5, 0.5], [0.1, 0.6]] }] } }, v(d));
+    assert.eq(old.properties.extraZones[0].shape, undefined, "без shape — многоугольник, как раньше");
+    // Другие виды берут зоны, линию и направление
+    const wd = await addDet(env, c, "Направление 1.18", { detectorKind: "other", analyticsKind: "wrongDirection", direction: "ab", zone: { shape: "line", points: [[0.2, 0.5], [0.8, 0.5]] }, extraZones: [{ type: "in", points: RECT }] });
+    assert.eq([wd.properties.zone.shape, wd.properties.direction, wd.properties.extraZones[0].type], ["line", "ab", "in"], "wrongDirection: линия, направление, область");
+  }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:camera", "prop:det.analyticsKind", "prop:det.extraZones"], layer: "profile:vms.detector/1", since: "1.18" });
+
 
   ApiTest.loaded("api-devices.js");
 })();
