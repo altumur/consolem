@@ -33,4 +33,5 @@ Object.assign(window.I18N_EN,{
 "исключения":"exclusions",
 "исключений":"exclusions",
 "линия":"line",
+"нужна линия. Без линии детекторы не сработают.":"need a line. Without a line, the detectors do not trigger.",
 });
