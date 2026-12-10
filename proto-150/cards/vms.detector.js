@@ -1064,10 +1064,16 @@ function dweHtml(n,ed){
 // Протяжка: move(q) меняет рабочие точки, done(moved) вызывается один раз на отпускании кнопки
 function dweDrag(st,id,p0,move,done){
   let mv=false;
-  const mm=ev=>{const q=st.isConnected?dwXY(st,ev):null;if(!q){up();return}
+  let seen=false;
+  const mm=ev=>{seen=true;const q=st.isConnected?dwXY(st,ev):null;if(!q){up();return}
     if(Math.hypot((q[0]-p0[0])*DW_X,(q[1]-p0[1])*DW_Y)>.3)mv=true;
     move(q);dweRepaint(id)};
-  const up=()=>{window.removeEventListener("mousemove",mm);window.removeEventListener("mouseup",up);done(mv)};
+  // Точка отпускания кнопки — последняя точка протяжки, даже если mousemove туда не дошёл (после хотя бы одного mousemove:
+  // щелчок без движения фигуру не сдвигает)
+  const up=ev=>{window.removeEventListener("mousemove",mm);window.removeEventListener("mouseup",up);
+    const q=ev?.type==="mouseup"&&seen&&st.isConnected?dwXY(st,ev):null;
+    if(q){if(Math.hypot((q[0]-p0[0])*DW_X,(q[1]-p0[1])*DW_Y)>.3)mv=true;move(q)}
+    done(mv)};
   window.addEventListener("mousemove",mm);window.addEventListener("mouseup",up);
 }
 function dweDown(st,e,id){

@@ -153,7 +153,9 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   dcStepGo(dcSteps().findIndex((x) => x.k === "zones"));
   const rows = dcRows();
   const lineRow = rows.find((r) => r.name === "Линия на камере");
-  ok(rows.length === 1 && lineRow?.line && zoneDraw?.id === lineRow.id && zoneDraw.shape === "line", "шаг зон: детектору линии сразу рисуется линия");
+  // Что рисуется сейчас: dc.draw — редактор окна детектора в мастере (прототип 150), иначе zoneDraw — прежний редактор
+  const drawing = () => (dc.draw !== undefined ? dc.draw : zoneDraw);
+  ok(rows.length === 1 && lineRow?.line && drawing()?.id === lineRow.id && drawing().shape === "line", "шаг зон: детектору линии сразу рисуется линия");
   const svg = () => document.querySelector(`#bmodal [data-live] svg[data-zone="${lineRow.id}"]`);
   ok(!!svg(), "кадр с зоной в окне мастера");
   const at = (t, fx, fy, el = svg()) => {
