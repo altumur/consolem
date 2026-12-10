@@ -10,7 +10,7 @@ import { takesRecords } from "../../../form/storage/archive";
 import { actionFields, eventOf, systemKey } from "../catalog";
 import { isUnitStep, without } from "../model";
 import { useLists, useReference } from "../queries";
-import { isUntil, NUMBERS, relayState, STEPS, withRelayState, type RelayState, type StepField } from "../stepTable";
+import { dropHidden, NUMBERS, relayState, STEPS, withRelayState, type RelayState, type StepField } from "../stepTable";
 import { stepKey, type Action } from "../stepWords";
 import { useUnitsOf } from "../useUnitsOf";
 import type { StepContext } from "./context";
@@ -61,7 +61,7 @@ function StepInput({ field, step, values, onChange, ...ctx }: Props & { field: S
   const set = (v: unknown) => {
     const rest = without(values, id);
     const gone = v === undefined || (v === "" && !keepsEmpty);
-    onChange(tidy(key, id, gone ? rest : { ...rest, [id]: v }));
+    onChange(tidy(key, gone ? rest : { ...rest, [id]: v }));
   };
   const choice = (options: readonly Option[], pickFirst = !field.optional && !value) => (
     <Choice
@@ -132,16 +132,12 @@ function StepInput({ field, step, values, onChange, ...ctx }: Props & { field: S
 }
 
 /** Поля, которых у выбранного вида записи или репликации нет, на сервер не уходят. */
-function tidy(key: string, id: string, v: Values): Record<string, unknown> {
-  if (key === "record" && !isUntil(v["duration"])) return without(v, "endEvents");
-  if (key !== "replicate" || id !== "period") return { ...v };
-  const { period } = v;
-  const rest = without(
-    v,
-    ...(period === "last" ? [] : ["minutes"]),
-    ...(period === "event" ? [] : ["beforeSec", "afterSec"]),
-  );
-  return period === "last" && rest["minutes"] === undefined ? { ...rest, minutes: 10 } : rest;
+/** После правки — без полей, которые она скрыла: скрытое значение система не примет, а исправить его негде. */
+function tidy(key: string, v: Values): Record<string, unknown> {
+  const rest = dropHidden(key, v);
+  return key === "replicate" && rest["period"] === "last" && rest["minutes"] === undefined
+    ? { ...rest, minutes: 10 }
+    : rest;
 }
 
 type Option = readonly [id: string, label: ReactNode, disabled?: boolean];

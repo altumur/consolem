@@ -7108,7 +7108,7 @@
   "rules.new.close": "Close: the draft stays",
   "rules.new.create": "Create rule",
   "rules.new.find": "Find a template…",
-  "rules.new.hint": "The rule is created turned off. It appears in the list after “Apply”. To turn it on, open its card.",
+  "rules.new.hint": "The rule appears in the list after “Apply” and starts to work at once. A rule with an error is applied turned off. To turn the rule off, open its card.",
   "rules.new.lost": "The console will not save the selected start and template.",
   "rules.new.next": "Next",
   "rules.new.start": "How it starts",

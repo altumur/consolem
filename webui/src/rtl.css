@@ -1476,6 +1476,9 @@
 :where([dir="rtl"]) .dw-pt-n {
   text-align: left;
 }
+:where([dir="rtl"]) .dw-pt-rc .dw-pt-n {
+  text-align: right;
+}
 :where([dir="rtl"]) .dw-sub {
   border-left: 0;
   border-right: 3px solid var(--c);
@@ -1546,10 +1549,6 @@
 :where([dir="rtl"]) .dw-fine-n {
   margin-left: 0;
   margin-right: 8px;
-}
-:where([dir="rtl"]) .lf-frz-tag {
-  right: auto;
-  left: 8px;
 }
 :where([dir="rtl"]) .mq-n {
   text-align: left;

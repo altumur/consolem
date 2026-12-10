@@ -28,6 +28,8 @@ export function StreamEdit({ stream, streams, schema, get, set, url, send }: Pro
   const t = useT();
   const intl = useIntl();
   const has = (name: string) => schema.properties?.[name] !== undefined;
+  // Поле только для чтения — текстом: сервер правку не примет
+  const can = (name: string) => has(name) && schema.properties?.[name]?.readOnly !== true;
   const profiles = optionsOf(get, "deviceProfileOptions");
   const resolutions = optionsOf(get, "resOptions").map(String);
   const gop = Number(get("gopFrames"));
@@ -46,7 +48,7 @@ export function StreamEdit({ stream, streams, schema, get, set, url, send }: Pro
     <NumberField label={t(label)} value={Number(get(name)) || 0} min={min} unit={unit} onChange={(v) => set(name, v)} />
   );
   const check = (name: string, label: MessageKey, hint: MessageKey) =>
-    has(name) && (
+    can(name) && (
       <div className="cv-f cv-f-chk">
         <label>
           <input type="checkbox" checked={get(name) === true} onChange={(e) => set(name, e.target.checked)} />
@@ -67,10 +69,10 @@ export function StreamEdit({ stream, streams, schema, get, set, url, send }: Pro
         ])}
       {send ? (
         <>
-          {has("codec") && select("codec", "cam.stream.codec", CODECS.map(same))}
-          {!mjpeg && select("codecProfile", "cam.stream.codecProfile", PROFILES)}
+          {can("codec") && select("codec", "cam.stream.codec", CODECS.map(same))}
+          {!mjpeg && can("codecProfile") && select("codecProfile", "cam.stream.codecProfile", PROFILES)}
           {!mjpeg && check("smartCodec", "cam.stream.smart", "cam.stream.smartHint")}
-          {has("res") &&
+          {can("res") &&
             (resolutions.length ? (
               select("res", "cam.stream.res", [
                 ["", "—"],
@@ -88,29 +90,34 @@ export function StreamEdit({ stream, streams, schema, get, set, url, send }: Pro
                 )}
               </Labelled>
             ))}
-          {has("fps") && number("fps", "cam.stream.fps", 1, t("cam.stream.fpsUnit"))}
-          {select("bitrateMode", "cam.stream.mode", [
-            ["vbr", t("cam.stream.vbr")],
-            ["cbr", t("cam.stream.cbr")],
-          ])}
-          {number("bitrateKbps", vbr ? "cam.stream.maxBitrate" : "cam.stream.bitrate", 64, t("cam.stream.kbpsUnit"))}
+          {can("fps") && number("fps", "cam.stream.fps", 1, t("cam.stream.fpsUnit"))}
+          {can("bitrateMode") &&
+            select("bitrateMode", "cam.stream.mode", [
+              ["vbr", t("cam.stream.vbr")],
+              ["cbr", t("cam.stream.cbr")],
+            ])}
+          {can("bitrateKbps") &&
+            number("bitrateKbps", vbr ? "cam.stream.maxBitrate" : "cam.stream.bitrate", 64, t("cam.stream.kbpsUnit"))}
           {vbr &&
+            can("quality") &&
             select(
               "quality",
               "cam.stream.quality",
               QUALITY.map((q) => [q, t(`cam.stream.quality.${q}`)]),
             )}
-          {number(
-            "gopFrames",
-            "cam.stream.gopEvery",
-            1,
-            seconds
-              ? t("cam.stream.gopSec", { n: intl.formatNumber(seconds, { maximumFractionDigits: 1 }) })
-              : t("cam.stream.gopUnit"),
-          )}
+          {can("gopFrames") &&
+            number(
+              "gopFrames",
+              "cam.stream.gopEvery",
+              1,
+              seconds
+                ? t("cam.stream.gopSec", { n: intl.formatNumber(seconds, { maximumFractionDigits: 1 }) })
+                : t("cam.stream.gopUnit"),
+            )}
+          <DeviceValues get={get} shown={(name) => has(name) && !can(name)} />
         </>
       ) : (
-        <DeviceValues get={get} />
+        <DeviceValues get={get} shown={has} />
       )}
       {check("liveUse", "cam.stream.live", "cam.stream.liveHint")}
     </div>
