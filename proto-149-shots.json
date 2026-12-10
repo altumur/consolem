@@ -6,7 +6,7 @@
    "name": "f264-skud-gruppy",
    "w": 1366,
    "h": 680,
-   "js": "await __evwin();await __tw(__evrow(\"СКУД: выходы\"));const ev=[...document.querySelectorAll(\"#evpList [aria-level='2']\")][0];ev.click();await __sl(300);__mk([[[__evrow(\"СКУД: входы\"),__evrow(\"СКУД: выходы\"),__evrow(\"СКУД: события\")],\"F264: группы СКУД\"]]);return\"ok\""
+   "js": "await __evwin();await __tw(__evrow(\"СКУД: выходы\"));const ev=[...document.querySelectorAll(\"#evpList [aria-level='2']\")][0];ev.click();await __sl(1500);__mk([[[__evrow(\"СКУД: входы\"),__evrow(\"СКУД: выходы\"),__evrow(\"СКУД: события\")],\"F264: группы СКУД\"]]);return\"ok\""
   },
   {
    "name": "f268-rabotosposobnost",

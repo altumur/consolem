@@ -481,6 +481,7 @@ async function ruleTypesNeed(dt){
     fresh.forEach(hwAddRow);
     ruleIdxDrop();
     if(app==="rules")paint();
+    if(evp)evpSummary();   // окно «Выбрать события» открыто: итог «Где» считает дочитанные устройства
   }catch(e){ruleTypesRead.delete(k)}
 }
 // Цели правил: устройства, на которые они ссылаются, должны быть в кэше
