@@ -898,6 +898,8 @@ function ruleSummary(r,bare,full){
 }
 // Имя для правила «с нуля» берётся из первого события и первого действия, пока
 // человек не придумал своё: коротко, без чисел — «Главный вход: движение → запись».
+// Событий несколько — имя по их группе и числу: «Работоспособность системы (10) → письмо»; область не пишется,
+// у каждой строки «Если» она своя (тупик прохода 2026-12-10: «весь домен «Домен 1» (32 тома): Архив: ош… +9»).
 const RULE_KIND_SHORT={"io.input":"вход","motion":"движение","linecross":"пересечение линии","lpr":"номер","silent":"обрыв потока","segment.lost":"пропал сегмент"};
 const RULE_ACT_SHORT={output:"реле",preset:"пресет",record:"запись",disable:"выключение камеры",arm:"охрана",disarm:"снятие с охраны",alarm:"тревога",alarmclose:"закрытие тревоги",
   layout:"раскладка",wall:"видеостена",email:"письмо",tg:"Telegram",http:"веб-запрос",runrule:"запуск правила"};
@@ -907,7 +909,11 @@ function ruleAutoName(r){
   const td=t?dev(t.ref,triggerKind(t).devTypes):"",ad=a?dev(a.ref,actionKind(a).devTypes):"";
   if(r.start==="event"?!td:!ad&&!(a&&!actionKind(a).devTypes.length))return i18n("Новое правило");
   let head;
-  if(t){
+  if(t&&r.when.length>1){
+    const subs=new Set(TRIG_HEALTH_SUBS.map(x=>x[0])),gs=new Set(r.when.map(x=>{const g=trigGroup(triggerKind(x));return subs.has(g)?TRIG_HEALTH:g}));
+    const cnt=i18n(plural(r.when.length,"{n} событие|{n} события|{n} событий")).replace("{n}",r.when.length);
+    head=gs.size===1?`${i18n([...gs][0])} (${r.when.length})`:cnt;
+  }else if(t){
     const k=triggerKind(t),v=(t.match||{}).value;
     head=`${td}: ${i18n(k.kind==="io.input"&&v?(k.match[0].names[v]||v):RULE_KIND_SHORT[k.kind]||k.label)}`;
   }else head=i18n(r.start==="sched"?"По расписанию":"Вручную");
@@ -916,7 +922,7 @@ function ruleAutoName(r){
     const w=i18n(RULE_ACT_SHORT[a.action]||actionKind(a).label);
     tail=a.action==="output"?(ad||w):(ad&&ad!==td?`${w} ${ad}`:w);
   }
-  const more=Math.max(0,r.when.length-1)+Math.max(0,acts.length-1),sfx=more?` +${more}`:"";
+  const more=(r.when.length>1?0:Math.max(0,r.when.length-1))+Math.max(0,acts.length-1),sfx=more?` +${more}`:"";
   let s=`${head} → ${tail}`;
   if(s.length+sfx.length>45)s=s.slice(0,44-sfx.length)+"…";
   return s+sfx;
