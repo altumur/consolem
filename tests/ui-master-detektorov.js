@@ -2,8 +2,8 @@
    вид по умолчанию «Движение», поток камеры и повтор на шаге «Что создать», причины в столбце камер («уже есть», «будет ещё
    один: 2 из 10», «предел N из N», «мешает «…»»), поток в теле создания и в плане, форма свойств по схеме семейства,
    маскирование по людям, правило ONVIF Profile M в мастере и в окне детектора.
-   Страница: index_147_master-detektorov.html. На странице без этих функций (index.html до переноса) проверять нечего.
-   Запуск: python3 tools/check_ui.py --page index_147_master-detektorov.html tests/ui-master-detektorov.js */
+   Страница: index.html (перенесено из прототипа 147). На странице без этих функций проверять нечего.
+   Запуск: python3 tools/check_ui.py tests/ui-master-detektorov.js */
 with (appScope) {
 UiCheck(async ({ ok, until }) => {
   let has = false;
