@@ -355,7 +355,10 @@
     const env = await makeEnv();
     const was = await env.ok("GET", U(cam.id));
     const res = await env.ok("POST", "/operations", await longPlan(env));
-    const free = FX.devices.find((d) => d.type === "camera" && !res.items.some((x) => x.targetId === d.id));
+    // Свободная камера — на сервере со связью: без связи ответ у систем законно разный — удалить или failed SERVER_OFFLINE
+    // (BACKEND.md, «Отказы по шагу»; запрос ngp 203241Z)
+    const online = new Set(FX.servers.filter((s) => s.online).map((s) => s.id));
+    const free = FX.devices.find((d) => d.type === "camera" && online.has(d.serverId) && !res.items.some((x) => x.targetId === d.id));
     const h = at(was.version);
     const patch = await env.call("PATCH", U(cam.id), { properties: { short: "1h" } }, h);
     assert.status(patch, 409, "BUSY", "одиночная правка");
