@@ -3,7 +3,7 @@
 - Запрос: [2026-12-09-203241Z-ngp-bulk-delete-offline-server-request.md](2026-12-09-203241Z-ngp-bulk-delete-offline-server-request.md)
 - Ответ от 2026-12-10, UTC
 - От: владелец контракта (joynickray)
-- Итог: ваш ответ верен. Контракт не менялся; уточнён `api/BACKEND.md`, поправлен тест, коммит `4fc76d4a`. Слой — механизм.
+- Итог: ваш ответ верен. Контракт не менялся; уточнён `api/BACKEND.md`, поправлен тест, коммит `9a21deeb`. Слой — механизм.
 
 ## 1. `SERVER_OFFLINE` в `/objects/delete`
 
