@@ -235,9 +235,16 @@ function dwRuleTarget(id){
 // Объект детектора → модель окна. Нет поля — прежнее поведение: без ограничения размера, все классы, умолчания сервера
 function dwFromUnit(d){
   const z=d.zone,line=(z?.shape==="line"||z?.shape==="polyline")&&z.points?.length>1,zm=dwZm(d),lc=dwKindOf(d)==="linecross"||!!zm?.line,vc=dwKindOf(d)==="visitors",poly=z&&!line&&!lc?dwPolyOf(z):null,areas=[];
+  // Запрещённое направление: область из мастера лежит в zone (прямоугольник или многоугольник) — окно показывает её областью, линии нет;
+  // есть своя область в extraZones — она одна, zone-область не добавляется. Драка: многоугольник из мастера окно берёт охватывающим прямоугольником
+  const wdz=zm?.line&&z&&!line&&z.points?.length>1&&!(d.extraZones||[]).some(x=>x.type==="in")?dwPolyOf(z):null;
+  let fz=null;
+  if(zm?.rect==="only"&&poly&&z.shape!=="rect"){const xs=poly.map(q=>q[0]),ys=poly.map(q=>q[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);fz=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]}
   // Режим «прямоугольники»: прямоугольник помнит, что он прямоугольник (rect), углы идут по порядку
   const rc=(x,p)=>({...(zm?.area?{ar:true}:{}),...(zm?.rect&&x?.shape==="rect"?{rect:true,pts:dwRectPts(p)}:{})});
-  if(poly)areas.push(vc?{id:"z0",type:"in",n:1,sec:1,pts:poly}:{id:"z0",type:"in",n:1,pts:poly,...dwZoneMetaOf(z),...rc(z,poly)});
+  if(wdz)areas.push({id:"z0",type:"in",n:1,adj:{zother:z},pts:wdz,...dwZoneMetaOf(z),...rc({shape:"polygon"},wdz)});
+  else if(fz)areas.push({id:"z0",type:"in",n:1,adj:{pts:poly},pts:fz,...dwZoneMetaOf(z),...rc({shape:"rect"},fz)});
+  else if(poly)areas.push(vc?{id:"z0",type:"in",n:1,sec:1,pts:poly}:{id:"z0",type:"in",n:1,pts:poly,...dwZoneMetaOf(z),...rc(z,poly)});
   // Счётчик посетителей: zone — область 1, zoneTo — область 2; зон сверх них у счётчика нет
   if(vc&&d.zoneTo?.points?.length)areas.push({id:"z2",type:"s2",n:1,sec:2,pts:dwCopy(d.zoneTo.points)});
   if(!vc)(d.extraZones||[]).forEach((x,i)=>{
@@ -246,7 +253,7 @@ function dwFromUnit(d){
   });
   const os=d.objectSize||{},pw=d.plateWidth||{},has=d.sens!=null&&d.sens!==""&&Number.isFinite(+d.sens),sd=dwSensDef(d);
   // Зона, которую окно этого вида не показывает (у линии — область, у остальных — линия), остаётся как есть (zother)
-  return{areas,zraw:z?.shape==="rect"?JSON.parse(JSON.stringify(z)):null,zother:z&&(lc?!line:line)?JSON.parse(JSON.stringify(z)):null,line:line?dwCopy(z.points):null,lmeta:line?dwZoneMetaOf(z):{name:"",desc:""},dir:d.direction||"both",
+  return{areas,zraw:z?.shape==="rect"?JSON.parse(JSON.stringify(z)):null,zother:z&&!wdz&&(lc?!line:line)?JSON.parse(JSON.stringify(z)):null,line:line?dwCopy(z.points):null,lmeta:line?dwZoneMetaOf(z):{name:"",desc:""},dir:d.direction||"both",
     min:(os.min||[0,0]).slice(),max:(os.max||[1,1]).slice(),minAt:[.1,.97],maxAt:[.5,.97],
     sens:has?+d.sens:sd,sensNo:!has,sensDef:sd,delay:d.minDurationSec??0,classes:dwCls(d.classes),conf:d.confidence??60,
     count:d.crowdMin??4,hold:d.crowdHoldSec??10,stay:d.stillSec??60,pw:[pw.min??0,pw.max??1],arc:dwArcOf(d),rule:dwRuleOf(d),
@@ -274,6 +281,13 @@ function dwSubFromUnit(n){
     xin:kind!=="abandoned"?[]:(p.extraZones||[]).filter(x=>x.type!=="ex").map(x=>JSON.parse(JSON.stringify(x)))};
 }
 // Модель → свойства объекта. Лишнего нет: свойство, которое у вида не нужно или равно умолчанию, не уходит
+// Сохранённая модель такой, какой её отдал сервер: области, которые окно привело к своей фигуре (adj), возвращаются к исходной зоне
+function dwRawModel(s){
+  if(!s.areas.some(a=>a.adj))return s;
+  const m=dwClone(s);
+  m.areas=m.areas.flatMap(a=>{if(!a.adj)return[a];if(a.adj.zother){m.zother=dwClone(a.adj.zother);return[]}const b={...a,pts:dwCopy(a.adj.pts)};delete b.adj;delete b.rect;return[b]});
+  return m;
+}
 function dwDetProps(c,k,d){
   const o={};
   // Пробел F142: правило ONVIF Profile M — все значения формы одним объектом ruleParams
@@ -413,7 +427,8 @@ function dwSync(d){
   const fresh=dwFromUnit(d),was=dw.saved[id];
   if(old){fresh.minAt=old.minAt;fresh.maxAt=old.maxAt}
   dw.sig[id]=sig;dw.saved[id]=fresh;
-  if(!old||!was){dw.cfg[id]=dwClone(fresh);return}
+  // Область, которую окно привело к своей фигуре (adj), в сохранённой модели помечена, в черновике — нет: так «Применить» видит правку
+  if(!old||!was){dw.cfg[id]=dwClone(fresh);dw.cfg[id].areas.forEach(a=>{delete a.adj});return}
   // Идёт операция плана: окно только для чтения, черновик берёт то, что отдал сервер (создаваемый поддетектор
   // получит uid сервера). Иначе правки
   // пользователя остаются поверх новой сохранённой модели, а чужие изменения других полей приходят в черновик
@@ -1002,7 +1017,7 @@ function dwDiffRows(d){
     if(c.vc.on!==s.vc.on)row(["vc"],"Считать людей в помещении",i18n(s.vc.on?"вкл":"выкл"),i18n(c.vc.on?"вкл":"выкл"));
     if(c.vc.max!==s.vc.max)row(["vc"],"Порог людей в помещении",s.vc.max,c.vc.max);
     if(c.vc.start!==s.vc.start)row(["vc"],"Людей в помещении сейчас",s.vc.start,c.vc.start);
-  }else if(ne(c.areas,s.areas)){const a=zn(s.areas),b=zn(c.areas),pt=x=>JSON.stringify(x.map(y=>y.pts));if(a!==b||pt(c.areas)!==pt(s.areas))row(["areas"],"Зоны",a,a!==b?b:i18n("другие точки на кадре"))}
+  }else if(ne(c.areas,s.areas)){const a=zn(s.areas),b=zn(c.areas),pt=x=>JSON.stringify(x.map(y=>y.pts));if(a!==b||pt(c.areas)!==pt(s.areas)||s.areas.some(x=>x.adj))row(["areas"],"Зоны",a,a!==b?b:i18n("другие точки на кадре"))}
   // Название, описание, передняя сторона и пересечение границы — строка плана на каждое поле зоны: человек видит, что уйдёт
   if(dwKindOf(d)!=="visitors")c.areas.forEach(a=>{const o=s.areas.find(x=>x.id===a.id);if(!o)return;const zl=`${i18n("Зона")} «${dwAreaName(a)}»`;
     if((o.name||"")!==(a.name||""))row(["areas"],`${zl}: ${i18n("название")}`,o.name||"—",a.name||"—");
@@ -1072,10 +1087,10 @@ function dwPlan(id){
 function dwSteps(n,cr){
   const id=n.id,k=dwKindOf(n),c=dwC(n),s=dwSaved(n);
   // Свойства детектора: что отличается от сохранённых. Зоны уходят вместе: zone — первая зона, extraZones — остальные
-  const np=dwDetProps(c,k,n),pp=dwPropsPatch(np,dwDetProps(s,k,n));
+  const np=dwDetProps(c,k,n),pp=dwPropsPatch(np,dwDetProps(dwRawModel(s),k,n));
   if("zone" in pp||"extraZones" in pp){pp.zone=np.zone;if("extraZones" in np)pp.extraZones=np.extraZones}
   // Сервер сливает zone по JSON Merge Patch: поле, которое было у зоны и которого теперь нет (пустое название), уходит как null
-  const sz=dwDetProps(s,k,n).zone;if(pp.zone&&sz)Object.keys(sz).forEach(f=>{if(!(f in pp.zone))pp.zone[f]=null});
+  const sz=dwDetProps(dwRawModel(s),k,n).zone;if(pp.zone&&sz)Object.keys(sz).forEach(f=>{if(!(f in pp.zone))pp.zone[f]=null});
   if("zoneTo" in pp)pp.zoneTo=np.zoneTo;
   if(k==="meta")Object.assign(pp,metaPatch(n));
   const items=[],names=[],made=[];
@@ -2127,17 +2142,17 @@ export {camTreeCtx,detAll,detBackCam,detBackSet,detCols,detEnter,detF,detFacet,d
   dwFrontText,dwGeoSvg,dwHas,dwHasSubs,dwHdSvg,dwHelp,dwHidden,dwHsSec,dwHsSet,dwIn,dwKindOf,dwLayerAbove,dwLicGo,
   dwLicHtml,dwLineSvg,dwListsText,dwLoaded,dwM,dwMasked,dwMidSvg,dwNoFrame,dwNoMax,dwNoMin,dwNum,dwObjFires,dwObjSvg,
   dwOcal,dwP,dwPaintGeo,dwPaintObj,dwPcA,dwPcDef,dwPcHtml,dwPcOf,dwPer,dwPlan,dwPolyOf,dwPolySvg,dwPrevHtml,
-  dwPropsPatch,dwPtab,dwPtabSet,dwPtNumSvg,dwPtsOf,dwPv,dwPwText,dwRange,dwRebase,dwRectCorner,dwRectPts,dwRefresh,
-  dwRevert,dwRng,dwRodAdd,dwRodDel,dwRodH,dwRodPick,dwRodsLine,dwRodsOf,dwRodsOn,dwRodsSec,dwRoot,dwRoRefuse,dwRuleOf,
-  dwRuleOpt,dwRuleRows,dwRuleSchemaOf,dwRuleSecHtml,dwRuleTarget,dwRuleVals,dwRun,dwSaved,dwScene,dwSceneCache,
-  dwSceneInner,dwSceneSvg,dwSec,dwSensDef,dwSensUi,dwSet,dwShapeBtn,dwShapeLive,dwShapeMove,dwShapeRows,dwShapeSet,
-  dwShapesSvg,dwShapeWarn,dwSide,dwSig,dwSilSvg,dwSizeHtml,dwSoon,dwStageShow,dwStateHtml,dwSteps,dwStripHtml,
-  dwSubBack,dwSubCreate,dwSubCtx,dwSubDel,dwSubFromUnit,dwSubHost,dwSubMenu,dwSubNew,dwSubOf,dwSubOkKey,dwSubOkLoad,
-  dwSubOkOf,dwSubOn,dwSubPick,dwSubProps,dwSubsEnsure,dwSubsOk,dwSubStep,dwSubToolDrop,dwSubTreeDel,dwSubTreeOn,
-  dwSubUnits,dwSubX,dwSync,dwThumb,dwVcProps,dwVcSec,dwWhenList,dwWhy,dwWlDef,dwWlHtml,dwWlLevel,dwWlLv,dwWlN,dwWlOf,
-  dwXY,dwZm,dwZoneDecoSvg,dwZoneMetaOf,dwZoneMetaPut,facetHit,facetRowsHtml,isSubdetKind,listsTabHtml,LST_COMBO_MS,
-  LST_KINDS,LST_LAT,LST_PL,LST_SRC,LST_T,lstById,lstComboFetch,lstComboRows,lstCount,lstEnsure,lstEnt,lstEntGet,
-  lstEntLast,lstEntNm,lstEntOne,lstEntPath,lstEntriesCard,lstEntriesSrv,lstEntRow,lstEntryOpts,lstEntText,
+  dwPropsPatch,dwPtab,dwPtabSet,dwPtNumSvg,dwPtsOf,dwPv,dwPwText,dwRange,dwRawModel,dwRebase,dwRectCorner,dwRectPts,
+  dwRefresh,dwRevert,dwRng,dwRodAdd,dwRodDel,dwRodH,dwRodPick,dwRodsLine,dwRodsOf,dwRodsOn,dwRodsSec,dwRoot,
+  dwRoRefuse,dwRuleOf,dwRuleOpt,dwRuleRows,dwRuleSchemaOf,dwRuleSecHtml,dwRuleTarget,dwRuleVals,dwRun,dwSaved,dwScene,
+  dwSceneCache,dwSceneInner,dwSceneSvg,dwSec,dwSensDef,dwSensUi,dwSet,dwShapeBtn,dwShapeLive,dwShapeMove,dwShapeRows,
+  dwShapeSet,dwShapesSvg,dwShapeWarn,dwSide,dwSig,dwSilSvg,dwSizeHtml,dwSoon,dwStageShow,dwStateHtml,dwSteps,
+  dwStripHtml,dwSubBack,dwSubCreate,dwSubCtx,dwSubDel,dwSubFromUnit,dwSubHost,dwSubMenu,dwSubNew,dwSubOf,dwSubOkKey,
+  dwSubOkLoad,dwSubOkOf,dwSubOn,dwSubPick,dwSubProps,dwSubsEnsure,dwSubsOk,dwSubStep,dwSubToolDrop,dwSubTreeDel,
+  dwSubTreeOn,dwSubUnits,dwSubX,dwSync,dwThumb,dwVcProps,dwVcSec,dwWhenList,dwWhy,dwWlDef,dwWlHtml,dwWlLevel,dwWlLv,
+  dwWlN,dwWlOf,dwXY,dwZm,dwZoneDecoSvg,dwZoneMetaOf,dwZoneMetaPut,facetHit,facetRowsHtml,isSubdetKind,listsTabHtml,
+  LST_COMBO_MS,LST_KINDS,LST_LAT,LST_PL,LST_SRC,LST_T,lstById,lstComboFetch,lstComboRows,lstCount,lstEnsure,lstEnt,
+  lstEntGet,lstEntLast,lstEntNm,lstEntOne,lstEntPath,lstEntriesCard,lstEntriesSrv,lstEntRow,lstEntryOpts,lstEntText,
   lstKindOfDet,lstKindSet,lstNum,lstOf,lstOn,lstPick,lstPlateKeys,lstRowHtml,lstStore,lstUsers,lstWhen,META_BASE,
   META_DEF,META_DRAFT,META_LBL,META_UNIT,metaDiffRows,metaDrop,metaPatch,metaQs,metaRebase,metaSaved,metaVal,nn,
   NN_FILES,NN_PROC,NN_STDK,nnBase,nnCommit,nnD,nnDiffRows,nnFile,nnInit,nnPickText,nnProblem,nnProcName,nnRevert,nnS,

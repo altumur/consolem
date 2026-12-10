@@ -174,5 +174,28 @@ UiCheck(async ({ ok, until, sleep }) => {
   await apply(WRONG);
   p = await srv(WRONG);
   ok(p.zone?.shape === "line" && p.direction === "ab" && p.extraZones?.length === 1 && p.extraZones[0].type === "in", "сервер: запрещённое направление — zone line, direction ab, extraZones[0] in");
+
+  // ── Область из мастера (zone rect/polygon у запрещённого направления и драки): окно берёт её, «Применить» ничего не теряет ──
+  const mk = async (name, analyticsKind, zone) => (await API.post("/units", { idempotencyKey: opKey(), items: [{ kind: "det", parentId: `${CAM}00-4000-8000-000000000000`, name, properties: { detectorKind: "other", analyticsKind, enabled: true, zone } }] })).done[0].units[0];
+  const wz = await mk("Запрещённое направление из мастера", "wrongDirection", { shape: "rect", points: [[0.1, 0.5], [0.9, 0.95]] });
+  const fz = await mk("Драка из мастера", "fight", { shape: "polygon", points: [[0.2, 0.2], [0.7, 0.3], [0.6, 0.8], [0.3, 0.7]] });
+  await hwEnsure([wz.uid, fz.uid]);
+  await open(wz.uid);
+  const wm = model(wz.uid);
+  ok(wm.areas.filter((a) => a.type === "in").length === 1 && !wm.line, "запрещённое направление из мастера: окно показывает область zone, линии нет");
+  ok(/Линия не нарисована/.test(main().querySelector("#dwRight").textContent), "запрещённое направление из мастера: «Линия не нарисована»");
+  btn(/^Нарисовать линию$/).click();
+  await until(() => dw.tool === "line");
+  await dragOn(stage(), [0.2, 0.7], [0.8, 0.7]);
+  ok(model(wz.uid).line?.length === 2 && model(wz.uid).areas.length === 1, "запрещённое направление из мастера: линия протянута, область осталась");
+  await apply(wz.uid);
+  p = await srv(wz.uid);
+  ok(p.zone?.shape === "line" && p.extraZones?.length === 1 && p.extraZones[0].type === "in" && p.extraZones[0].points.length === 4, "сервер: область из мастера ушла в extraZones in, zone — линия");
+  await open(fz.uid);
+  const fm = model(fz.uid);
+  ok(fm.areas.length === 1 && fm.areas[0].rect && axis(fm.areas[0].pts), "драка из мастера: многоугольник окно показывает охватывающим прямоугольником");
+  await apply(fz.uid);
+  p = await srv(fz.uid);
+  ok(p.zone?.shape === "rect" && p.zone.points.length === 2, "сервер: у драки после «Применить» zone — rect");
 });
 }
