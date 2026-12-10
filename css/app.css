@@ -1287,7 +1287,7 @@ select:not([multiple]){white-space:nowrap;overflow:hidden}:root select:not([mult
 .rl-tn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rl-tw{flex:none;display:inline-flex;width:16px;border:0;background:none;color:var(--mu);cursor:pointer;padding:0;font:inherit}
 .rl-cb{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;box-sizing:border-box;border:1px solid var(--one-selection-outline);border-radius:var(--one-radius-control);background:var(--one-editor-bg);font-size:11px;line-height:1}
-.rl-cb.on{background:var(--one-accent);border-color:var(--one-accent);color:var(--one-accent-on)}
+.rl-cb.on,.rl-cb.part{background:var(--one-accent);border-color:var(--one-accent);color:var(--one-accent-on)}
 .rl-cb .ic-svg{width:12px;height:12px}
 .rl-pk:disabled{color:var(--mu);cursor:default}
 .rl-chips2{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
