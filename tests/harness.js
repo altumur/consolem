@@ -85,12 +85,16 @@
     return raw(method, path, body, headers);
   }
   const fmt = (v) => JSON.stringify(v);
+  // assert.eq сравнивает значения, а не запись: порядок ключей объекта в JSON ничего не значит (бэкенд на Go отдаёт их по
+  // алфавиту), порядок элементов массива — значит (запрос ngp 202940Z). Ключи объектов — по алфавиту, на любой глубине
+  const canon = (v) => v && typeof v.toJSON === "function" ? canon(v.toJSON()) : Array.isArray(v) ? v.map(canon)
+    : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v;
   const assert = {
     ok(cond, msg) {
       if (!cond) throw new Failure(msg || "условие не выполнено");
     },
     eq(actual, expected, msg) {
-      if (fmt(actual) !== fmt(expected)) throw new Failure(`${msg || "значение"}: ${fmt(actual)} вместо ${fmt(expected)}`);
+      if (fmt(canon(actual)) !== fmt(canon(expected))) throw new Failure(`${msg || "значение"}: ${fmt(actual)} вместо ${fmt(expected)}`);
     },
     status(res, status, code, msg) {
       const got = `${res.status}${res.body && res.body.code ? " " + res.body.code : ""}`;
