@@ -35,9 +35,9 @@ UiCheck(async ({ ok }) => {
   ruleSrvOpenSet("");
   show({ state: "unchecked", reason: rs(15) });
   const p = box.querySelector("[data-rule-status]").textContent;
-  ok(/15 устройств: «Камера 1», «Вход: улица», «Север; ворота» и ещё 12\./.test(p), "коротко, имена с «: » и «; » целые: " + p);
+  ok(/15 устройств без связи: «Камера 1», «Вход: улица», «Север; ворота» и ещё 12\./.test(p), "коротко, имена с «: » и «; » целые: " + p);
   const btn = box.querySelector("button[aria-expanded]"), sec = box.querySelector(".cs-sec");
-  ok(btn && btn.textContent === "Показать все" && sec.classList.contains("closed") && sec.textContent.includes("«Камера 15»"), "список скрыт, кнопка «Показать все»");
+  ok(btn && btn.textContent === "Показать все" && sec.classList.contains("closed") && sec.firstElementChild.inert && sec.textContent.includes("«Камера 15»"), "список скрыт, кнопка «Показать все»");
   document.body.append(box); btn.click(); box.remove();   // щелчок идёт через data-on-click, как у человека
   ok(!sec.classList.contains("closed") && btn.textContent === "Свернуть" && btn.getAttribute("aria-expanded") === "true", "«Показать все» раскрывает список без перерисовки");
   show({ state: "unchecked", reason: rs(15) }, "r-other");
@@ -46,7 +46,7 @@ UiCheck(async ({ ok }) => {
   show({ state: "unchecked", reason: rs(3) });
   ok(!box.querySelector("button") && box.textContent.includes("«Север; ворота»: нет связи"), "три устройства — причина как есть");
   show({ state: "unchecked", reason: rs(4) });
-  ok(/4 устройства: .* и ещё 1\./.test(box.textContent), "четыре устройства — коротко: " + box.querySelector("p").textContent);
+  ok(/4 устройства без связи: .* и ещё 1\./.test(box.textContent), "четыре устройства — коротко: " + box.querySelector("p").textContent);
   const unfit = Array.from({ length: 5 }, (_, i) => `«Камера ${i + 1}»: нет пресета 5, предел 3`).join("; ");
   show({ state: "unfit", reason: unfit });
   ok(box.textContent.includes("«Камера 5»: нет пресета 5") && !box.querySelector("button"), "«не годится» — причина как есть, со словами о том, что исправить");
