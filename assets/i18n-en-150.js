@@ -34,4 +34,7 @@ Object.assign(window.I18N_EN,{
 "исключений":"exclusions",
 "линия":"line",
 "нужна линия. Без линии детекторы не сработают.":"need a line. Without a line, the detectors do not trigger.",
+"Область необязательна. Без области детектор смотрит весь кадр.":"The area is optional. Without an area, the detector looks at the whole frame.",
+"Область: прямоугольник":"Area: rectangle",
+"Область: многоугольник":"Area: polygon",
 });

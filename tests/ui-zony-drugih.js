@@ -269,7 +269,7 @@ UiCheck(async ({ ok, until, sleep }) => {
   dcStepGo(dcSteps().findIndex((x) => x.k === "zones")); await sleep(150);
   const wrow = dcRows()[0];
   ok(wrow.line && zoneDraw?.shape === "line", "мастер: запрещённому направлению нужна линия — рисование линии включено сразу");
-  ok([...wbox().querySelectorAll("[data-zone-shape]")].map((b) => b.dataset.zoneShape).join() === "line", "мастер: форма зоны одна — линия");
+  ok([...wbox().querySelectorAll("[data-zone-shape]")].map((b) => b.dataset.zoneShape).join() === "line,rect,polygon", "мастер: у запрещённого направления линия и область (прямоугольник или многоугольник)");
   ok(!wbox().querySelector(".dc-z-dir") && /нужна линия/.test(wbox().textContent), "мастер: без линии направления нет, есть предупреждение «нужна линия»");
   await dragSvg([0.2, 0.7], [0.8, 0.7]);
   ok(dcZoneOf(wrow.id)?.shape === "line", "мастер: линия протянута мышью");
@@ -281,12 +281,59 @@ UiCheck(async ({ ok, until, sleep }) => {
   const btn0 = [...wbox().querySelectorAll("[data-zone-shape]")][0]; btn0.click(); await sleep(80);
   await dragSvg([0.5, 0.1], [0.5, 0.9]);
   ok(dc.zoneBy[wrow.id].dir === "ba" && wdir()[1] === "B → A: слева направо", "мастер: линию перерисовали — направление осталось, подписи по новой линии: " + wdir().join("|"));
+  // Область: прямоугольник протянут — линия и направление остались, строка называет обе фигуры
+  const wshape = (x) => wbox().querySelector(`[data-zone-shape="${x}"]`);
+  ok(/Область необязательна\. Без области детектор смотрит весь кадр\./.test(wbox().textContent), "мастер: подсказка «Область необязательна…»");
+  wshape("rect").click(); await sleep(80);
+  await dragSvg([0.1, 0.15], [0.5, 0.5]);
+  ok(dc.zoneBy[wrow.id].area?.shape === "rect" && dcZoneOf(wrow.id)?.shape === "line" && dc.zoneBy[wrow.id].dir === "ba", "мастер: область-прямоугольник нарисована, линия и направление остались");
+  ok(/Линия и область/.test(wbox().querySelector(".dc-z-row.on")?.textContent || "") && wbox().querySelectorAll("svg.zone-svg g:not([data-zone-draft]) > line, svg.zone-svg g:not([data-zone-draft]) > rect").length >= 2, "мастер: строка называет «Линия и область», на кадре видны обе фигуры");
+  // Область перерисована многоугольником щелчками: линия осталась
+  wshape("polygon").click(); await sleep(80);
+  const svgClick = async (f) => { const sv = wbox().querySelector("svg.zone-svg"), r = sv.getBoundingClientRect(); sv.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, detail: 1, clientX: r.x + r.width * f[0], clientY: r.y + r.height * f[1] })); await sleep(40); };
+  await svgClick([0.1, 0.1]); await svgClick([0.9, 0.1]); await svgClick([0.8, 0.5]);
+  wbox().querySelector("[data-zone-close]").disabled = false;
+  wbox().querySelector("[data-zone-close]").click(); await sleep(150);
+  ok(dc.zoneBy[wrow.id].area?.shape === "polygon" && dc.zoneBy[wrow.id].area.points.length === 3 && dcZoneOf(wrow.id)?.shape === "line", "мастер: область перерисована многоугольником, линия осталась");
+  // Линию перерисовали — область осталась
+  wshape("line").click(); await sleep(80);
+  await dragSvg([0.5, 0.1], [0.5, 0.9]);
+  ok(dc.zoneBy[wrow.id].area?.shape === "polygon" && dc.zoneBy[wrow.id].dir === "ba", "мастер: линию перерисовали — область и направление остались");
   const wd = await wcreate();
   const wsrv = await srv(wd.id);
-  ok(wsrv.zone?.shape === "line" && wsrv.direction === "ba" && !wsrv.extraZones?.length, "сервер: из мастера — zone line и direction ba");
+  ok(wsrv.zone?.shape === "line" && wsrv.direction === "ba" && wsrv.extraZones?.length === 1 && wsrv.extraZones[0].type === "in" && wsrv.extraZones[0].shape === "polygon" && wsrv.extraZones[0].points.length === 3 && wsrv.extraZones[0].name === "Область 1", "сервер: из мастера — zone line, direction ba, extraZones in polygon");
   await open(wd.id);
   ok(!/Не применено/.test(main().querySelector("#dwRight").textContent) && /Детектор работает с этими настройками/.test(main().querySelector("#dwRight").textContent), "запрещённое направление из мастера: окно сразу «Детектор работает с этими настройками», без «Не применено»");
-  ok(model(wd.id).line?.length === 2 && model(wd.id).dir === "ba", "запрещённое направление из мастера: окно показывает линию и направление");
+  ok(model(wd.id).line?.length === 2 && model(wd.id).dir === "ba" && model(wd.id).areas.length === 1 && !!main().querySelector(`[data-dw-zone="${model(wd.id).areas[0].id}"]`) && !dwChanged(find(wd.id).n), "запрещённое направление из мастера: окно показывает линию, направление и область в списке, правок нет");
+
+  // Две камеры: линия, направление и область рисуются на первой и копируются на вторую
+  localStorage.removeItem(WKEY); dcDrop(); closeBulkModal(); detCreateOpen(); await until(() => dc && dc.ready); await sleep(80);
+  kindRow(/запрещённом направлении/).querySelector("input").click(); await sleep(80);
+  const two = detCams().filter((c) => !dcWhy(c, "a:wrongDirection")).slice(0, 2);
+  if (two.length === 2) {
+    two.forEach((c) => dc.cams.add(c.id)); renderDetCreate(); await sleep(80);
+    dcStepGo(dcSteps().findIndex((x) => x.k === "zones")); await sleep(150);
+    const r0 = dcRows().find((x) => x.cam.id === two[0].id), r1 = dcRows().find((x) => x.cam.id === two[1].id);
+    dcZonePick(r0.id); await sleep(100);
+    await dragSvg([0.2, 0.7], [0.8, 0.7]);
+    [...wbox().querySelectorAll(".dc-z-dir .dw-seg button")][0].click(); await sleep(80);
+    wbox().querySelector('[data-zone-shape="rect"]').click(); await sleep(80);
+    await dragSvg([0.1, 0.15], [0.5, 0.5]);
+    const copy = [...wbox().querySelectorAll(".dc-z-acts button")].find((b) => /^Такую же остальным/.test(b.textContent.trim()));
+    ok(!!copy, "мастер: есть «Такую же остальным»");
+    copy.click(); await sleep(150);
+    const c1 = dc.zoneBy[r1.id];
+    ok(c1?.z?.shape === "line" && c1.dir === "ab" && c1.area?.shape === "rect" && c1.from, "мастер: копия на вторую камеру — линия, направление и область");
+    const b1 = dcCreateBody(r1.key, r1.cam, dc._tpl, c1.z, c1.dir, c1.area);
+    ok(b1.zone.shape === "line" && b1.direction === "ab" && b1.extraZones?.length === 1 && b1.extraZones[0].shape === "rect" && b1.extraZones[0].points.length === 4 && b1.extraZones[0].type === "in", "тело создания: zone line, direction, extraZones in rect из четырёх углов");
+    const b0 = dcCreateBody(r1.key, r1.cam, dc._tpl, c1.z, c1.dir, null);
+    ok(!("extraZones" in b0), "тело создания: без области extraZones нет");
+    dcStepGo(dcSteps().findIndex((x) => x.k === "zones")); await sleep(150);
+    dcZonePick(r0.id); await sleep(100);
+    wbox().querySelector(".dc-z-acts button:not([data-zone-shape]):not([data-zone-close])").click(); await sleep(120);
+    ok(!dc.zoneBy[r0.id], "мастер: «Сбросить» убирает линию и область");
+  } else ok(true, "на демо-наборе нет двух камер для копии зон");
+  dcDrop(); closeBulkModal(); localStorage.removeItem(WKEY);
 
   // Без линии мастер ведёт себя как у пересечения линии: создать можно, детектор без линии
   await wopen();
