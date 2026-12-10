@@ -402,7 +402,14 @@
     const trig = (event) => [{ source: "unit", kinds: ["camera"], event, target: dev(cam.id), match: {} }];
     const steps = [{ type: "unitAction", action: "alarm", target: dev(cam.id), params: {} }];
     assert.status(await env.call("POST", "/rules", blank({ name: "Брошенный предмет", enabled: true, start: "event", triggers: trig("abandoned"), steps })), 201, null, "abandoned — триггер");
-    // Механизм rule:false остаётся: событие с этой отметкой включённое правило не берёт, выключенное хранится
+  }, { needs: ["kind:camera"] });
+
+  // Механизм rule:false остаётся: событие с этой отметкой включённое правило не берёт, выключенное хранится. Отдельно от
+  // триггеров детекторов: нужна служебная операция стенда PUT /test/kinds (запрос ngp 204606Z, п. 4)
+  test("Событие с rule:false — не триггер включённого правила (422 NOT_SUPPORTED, field triggers); выключенное правило хранится", async () => {
+    const env = await makeEnv();
+    const trig = (event) => [{ source: "unit", kinds: ["camera"], event, target: dev(cam.id), match: {} }];
+    const steps = [{ type: "unitAction", action: "alarm", target: dev(cam.id), params: {} }];
     const desc = await env.ok("GET", "/kinds/camera");
     desc.events.find((e) => e.id === "silent").rule = false;
     assert.status(await env.call("PUT", "/test/kinds/camera", desc), 200, null, "стенд отметил silent rule:false");
@@ -410,7 +417,7 @@
     assert.status(off, 422, "NOT_SUPPORTED", "событие rule:false — не триггер");
     assert.eq(off.body.field, "triggers", "field — раздел triggers");
     assert.status(await env.call("POST", "/rules", blank({ name: "Тишина", enabled: false, start: "event", triggers: trig("silent"), steps })), 201, null, "выключенное правило хранится как есть");
-  }, { needs: ["kind:camera"] });
+  }, { needs: ["kind:camera", "testPutKind"] });
 
   ApiTest.loaded("api-rules.js");
 })();

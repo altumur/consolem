@@ -790,16 +790,26 @@
   const recB = () => act("record", dev(camB.id), { duration: "min", minutes: 3 });
   const unitEvent = (env, deviceId, eventId, match) => env.call("POST", "/test/events", { type: "unit.event", deviceId, eventId, match: match || {} });
 
-  test("«Или» между событиями: whenLogic any — любое событие запускает правило, окна нет; без any нужно окно", async () => {
+  // Окно и значение whenLogic — без возможности whenAny; «или» само — только у системы, которая объявила whenAny
+  // в reference.ruleFeatures (запрос ngp 204606Z, п. 2)
+  test("«И» между событиями: all без окна — 422 rule.noWindow; whenLogic вне any и all — 422; пробный запуск all ждёт второе событие", async () => {
     const env = await makeEnv();
     const t2 = [trig("motion", camA.id), trig("linecross", camA.id)];
     const noWin = await env.call("POST", "/rules", onEvent({ triggers: t2 }));
     assert.status(noWin, 422, "RULE_INVALID");
     assert.eq(issue(noWin), "rule.noWindow", "all без окна");
+    assert.status(await env.call("POST", "/rules", onEvent({ triggers: t2, whenLogic: "some" })), 422, "VALIDATION_FAILED", "значение вне any и all");
+    const one = { source: "unit", event: "motion", match: {}, deviceId: camA.id };
+    const all = await env.ok("POST", "/rules/test", { ruleId: null, rule: onEvent({ triggers: t2, windowSec: 30 }), events: [one], at: null, branches: {}, log: false });
+    assert.ok(all.checks.some((c) => c.code === "event.missing" && !c.ok), "пробный запуск all: второго события нет");
+  }, { needs: ["kind:camera", "testRule"] });
+
+  test("«Или» между событиями: whenLogic any — любое событие запускает правило, окна нет; any с окном — 422 rule.extraWindow", async () => {
+    const env = await makeEnv();
+    const t2 = [trig("motion", camA.id), trig("linecross", camA.id)];
     const win = await env.call("POST", "/rules", onEvent({ triggers: t2, whenLogic: "any", windowSec: 30 }));
     assert.status(win, 422, "RULE_INVALID");
     assert.eq(issue(win), "rule.extraWindow", "any с окном");
-    assert.status(await env.call("POST", "/rules", onEvent({ triggers: t2, whenLogic: "some" })), 422, "VALIDATION_FAILED", "значение вне any и all");
     const made = await env.ok("POST", "/rules", onEvent({ triggers: t2, whenLogic: "any" }));
     assert.eq([made.whenLogic, made.windowSec], ["any", 0], "сохранено");
     const n = (await fireList(env, made.id)).length;
@@ -818,9 +828,7 @@
     assert.ok(any.checks.length > 0 && any.checks.every((c) => c.ok) && any.checks.some((c) => c.code === "event.came"), "пробный запуск: одного события хватает");
     const second = await env.ok("POST", "/rules/test", { ruleId: null, rule: onEvent({ triggers: t2, whenLogic: "any" }), events: [{ source: "unit", event: "linecross", match: {}, deviceId: camA.id }], at: null, branches: {}, log: false });
     assert.ok(second.checks.every((c) => c.ok) && second.checks.some((c) => c.code === "event.came" && c.params.trigger.event === "linecross") && !second.checks.some((c) => c.code === "event.other"), "пробный запуск any: подошло событие второго триггера");
-    const all = await test(onEvent({ triggers: t2, windowSec: 30 }));
-    assert.ok(all.checks.some((c) => c.code === "event.missing" && !c.ok), "пробный запуск all: второго события нет");
-  }, { needs: ["kind:camera", "testRule"] });
+  }, { needs: ["kind:camera", "testRule", "ruleFeature:whenAny"] });
 
   test("«Или» между условиями: condLogic any — достаточно одного, all — нужны все; ни одно не выполнено — запуск пропущен", async () => {
     const env = await makeEnv();
@@ -841,7 +849,7 @@
     f = await run(none);
     assert.eq([f.result, f.checks.filter((c) => !c.ok).length, f.steps.every((s) => s.state === "skip")], ["skip", 2, true], "any: оба условия не выполнены — запуск пропущен");
     assert.status(await env.call("POST", "/rules", blank({ conditions: [armed(true)], condLogic: "both" })), 422, "VALIDATION_FAILED", "значение вне any и all");
-  }, { needs: ["kind:camera"] });
+  }, { needs: ["kind:camera", "ruleFeature:condAny"] });
 
   test("Шаг check: проверка по состоянию сервера — ветка yes или no, исход видно в трассе; пробный запуск задаёт исход сам", async () => {
     const env = await makeEnv();
@@ -1180,9 +1188,7 @@
 
   test("Что система не объявила в reference.ruleFeatures, того включённое правило не получает: 422 NOT_SUPPORTED", async () => {
     const t2 = [trig("motion", camA.id), trig("linecross", camA.id)];
-    const run0 = await makeEnv();
-    const r0f = (await run0.ok("GET", "/reference")).ruleFeatures;
-    assert.ok(["whenAny", "condAny", "every"].every((f) => (r0f || []).includes(f)), "эталонный набор объявляет все три");
+    // Что объявляет сама система, тест не сравнивает с эталоном: проверяется отказ после fixturePatch (запрос ngp 204606Z, п. 1)
     const env = await makeEnv({ fixturePatch: { reference: { ruleFeatures: [] } } });
     const expect = async (rule, field, feature, why) => {
       const res = await env.call("POST", "/rules", rule);
