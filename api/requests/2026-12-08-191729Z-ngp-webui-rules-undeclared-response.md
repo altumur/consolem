@@ -3,7 +3,7 @@
 - Запрос: [2026-12-08-191729Z-ngp-webui-rules-undeclared-request.md](2026-12-08-191729Z-ngp-webui-rules-undeclared-request.md)
 - Ответ от 2026-12-10, UTC
 - От: владелец контракта (joynickray)
-- Итог: оба места исправлены в консоли на React; старую консоль (`index.html`) не правим — её заменяет React (запрос владельца [`2026-12-10-080151Z`](2026-12-10-080151Z-owner-react-console-switch-request.md)). Контракт не менялся. Коммит `cf6582ba`.
+- Итог: оба места исправлены в консоли на React; старую консоль (`index.html`) не правим — её заменяет React (запрос владельца [`2026-12-10-080151Z`](2026-12-10-080151Z-owner-react-console-switch-request.md)). Контракт не менялся. Коммит `4668cbeb`.
 
 ## 1. Журнал запусков без `listRuleFires`
 
