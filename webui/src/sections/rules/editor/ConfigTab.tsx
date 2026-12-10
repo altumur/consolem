@@ -5,7 +5,8 @@ import { useT } from "../../../core/i18n/I18n";
 import { todayIso } from "../../../core/zone";
 import { modeOf, modeSet, type RuleMode } from "../model";
 import { Card, NumberInput, Segment, SwitchLine } from "../parts";
-import { useIssueText, type RuleWords } from "../words";
+import { useReference } from "../queries";
+import { useStatusText, type RuleWords } from "../words";
 import { ConditionsCard } from "./ConditionsCard";
 import { RunAtCard } from "./RunAtCard";
 import { StepList } from "./StepList";
@@ -54,7 +55,11 @@ const NO_CHECKS: readonly string[] = [];
 function MainCard({ content: c, rule, onChange }: Omit<EditProps, "error">) {
   const t = useT();
   const intl = useIntl();
-  const issueText = useIssueText();
+  const statusText = useStatusText();
+  // Поля, которые система хранит, но не исполняет (с 0.78.0): у NGP правило исполняет сама VMS
+  const storedOnly = useReference()?.ruleStoredOnly ?? [];
+  const idle = (field: "ratePerMinute" | "repeat") =>
+    storedOnly.includes(field) && <p className="sub">{t("rules.storedOnly")}</p>;
   const id = useId();
   const mode = modeOf(c);
   const byEvent = c.start === "event";
@@ -80,6 +85,7 @@ function MainCard({ content: c, rule, onChange }: Omit<EditProps, "error">) {
             />{" "}
             {t("rules.rate.after")}
           </div>
+          {idle("ratePerMinute")}
         </div>
         {byEvent && (
           <div>
@@ -95,6 +101,7 @@ function MainCard({ content: c, rule, onChange }: Omit<EditProps, "error">) {
                 </option>
               ))}
             </select>
+            {idle("repeat")}
           </div>
         )}
         <div>
@@ -137,8 +144,8 @@ function MainCard({ content: c, rule, onChange }: Omit<EditProps, "error">) {
         <p className="sub">
           {t("rules.server", {
             state: t(`rules.server.${status.state}`),
-            has: status.reason ? "yes" : "no",
-            reason: issueText(status.reason),
+            has: status.reason || status.code ? "yes" : "no",
+            reason: statusText(status),
           })}
           {status.state === "unchecked" && ` ${t("rules.server.todo")}`}
         </p>
