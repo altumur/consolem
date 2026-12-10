@@ -1957,12 +1957,6 @@ function setWevKind(ps,v){
     c.ev={sub:k.sub,kind:k.kind,ref:refFits(old.ref,k.devTypes,"when")?old.ref:"",match:{}}});
 }
 function setWevField(ps,f,v,b){ruleEdit(r=>{const c=ruleThenAt(r,ps);if(!c||!c.ev)return;c.ev.match=c.ev.match||{};evPut(triggerKind(c.ev),c.ev.match,f,v,b)})}
-// Одна кнопка на уровень: добавляет пункт и ставит фокус на выбор его вида (там же выбирается действие или шаг).
-function addItem(lp){
-  let ps="";
-  ruleEdit(r=>{const l=ruleListAt(r,lp);if(l){l.push(ruleNewAct(ruleActAdd(),null,r));ps=lp?`${lp}.${l.length-1}`:String(l.length-1)}});
-  if(ps)document.querySelector(`select[data-ks="${ps}"]`)?.focus();
-}
 // Пункт выбранного вида из списка «Добавить действие…»; фокус — на его списке вида
 function addItemKind(lp,v){
   if(!v)return;
@@ -1971,6 +1965,7 @@ function addItemKind(lp,v){
   let ps="";
   ruleEdit(r=>{const l=ruleListAt(r,lp);if(l){l.push(toK?toK.make():ruleNewAct(ak,null,r));ps=lp?`${lp}.${l.length-1}`:String(l.length-1)}});
   if(ps)document.querySelector(`select[data-ks="${ps}"]`)?.focus();
+  else paint();   // правку не приняли (черновик другого правила) — список снова «Добавить действие…»
 }
 function delAction(ps){
   const cr=curRule(),o=cr&&ruleThenAt(cr,ps),n=o?ruleNestCount(o):0;
@@ -2042,18 +2037,17 @@ function trigFind(k){
   const ms=k?.match||[],sch=ms.some(m=>m.ft==="sched")?SCHEDS.filter(s=>!s._gone&&!s.own).map(s=>s.name):[];
   // Имена объектов — не у камер: имя камеры нашло бы все события камер
   const kn=(k?.kinds||[]).filter(x=>KINDS.has(x)),names=kn.length?trigKindNames():null;
-  const own=kn.flatMap(x=>[kindText(x),...(x==="camera"?[]:names.get(x)||[])]);
+  const own=kn.filter(x=>x!=="camera").flatMap(x=>[kindText(x),...names.get(x)||[]]);
   return[...new Set([...ms.flatMap(m=>Object.values(m.names||{})).filter(x=>typeof x==="string").map(x=>i18n(x)),...sch,...own].filter(x=>typeof x==="string"&&x.length>1))].join("|");
 }
-// Имена загруженных объектов по виду, до TRIG_FIND_MAX на вид: один обход дерева на перерисовку, а не на каждый список
-const TRIG_FIND_MAX=30;
-let trigNamesMemo=null;
+// Имена загруженных объектов по виду: память правил (ruleMemo) — сброс при смене дерева (ruleIdxDrop), не на каждую
+// перерисовку (ревью прототипа 146)
 function trigKindNames(){
-  if(trigNamesMemo)return trigNamesMemo;
-  const m=new Map();
-  walkAll(n=>{const kn=nodeKind(n);if(!kn)return;const l=m.get(kn)||[];if(l.length<TRIG_FIND_MAX){l.push(locName(n));m.set(kn,l)}});
-  trigNamesMemo=m;queueMicrotask(()=>{trigNamesMemo=null});
-  return m;
+  return ruleMemo("kindNames",()=>{
+    const m=new Map();
+    ruleIdxGet().byId.forEach(({n})=>{const kn=nodeKind(n);if(!kn||kn==="camera")return;const l=m.get(kn)||[];l.push(locName(n));m.set(kn,l)});
+    return m;
+  });
 }
 // Значение поля в списке — с подписью поля: «Пол: мужской», как пункт «Пол: любое»
 function evOptName(k,m,o){const t=matchOptLabel(m,o);return k.gen&&m.label!==m.id?`${i18n(m.label)}: ${t}`:t}
@@ -2192,7 +2186,7 @@ function actFieldsHtml(a,ps){
     }
     return`<div class="rl-f"><input type="text" placeholder="${i18n(ruleFLabel(f))}" aria-label="${i18n(ruleFLabel(f))}" data-tip="${i18n(ruleFLabel(f))}" value="${escHtml(v)}" ${onEv("change",on)}></div>`;
   }).join("");
-  return h+actAlarmSrvNote(r,k)+actAlarmCamNote(r,k)+ruleParamsHtml(a,ps,k)+(via?`<div class="rl-f sub">${i18n("через")} «${escHtml(locName(via))}»</div>`:"");
+  return h+actAlarmSrvNote(r,k)+actAlarmCamNote(r,k,a)+ruleParamsHtml(a,ps,k)+(via?`<div class="rl-f sub">${i18n("через")} «${escHtml(locName(via))}»</div>`:"");
 }
 // Тревога в правиле с событием сервера: тревога — на камере, по одной на каждую камеру цели. Одно сообщение о сервере —
 // уведомление (проход за человека 2026-12-08: «на сервер — 20 тревог»)
@@ -2204,11 +2198,11 @@ function actAlarmSrvNote(r,k){
 // Тревога в правиле, где ни одно событие не от камеры (реле, источник событий, хранилище): тревогу поднимает камера,
 // как в Axxon One (RaiseAlertAction.zone — камера). Подсказка говорит, какую камеру выбрать и что делать без камеры
 // (проход за человека 2026-12-08: сбой репликации — тревога «на камеры наугад»)
-function actAlarmCamNote(r,k){
+function actAlarmCamNote(r,k,a){
   const w=r?.when||[];
-  if(k.action!=="alarm"||!w.length||w.some(x=>{const d=triggerKind(x).devTypes||[];return d.includes("camera")||rulePkSrvDt(d)}))return"";
+  if(k.action!=="alarm"||a?.ref&&a.ref!=="$src"||!w.length||w.some(x=>{const d=triggerKind(x).devTypes||[];return!d.length||d.includes("camera")||rulePkSrvDt(d)}))return"";
   const ntf=ACTION_KINDS.filter(x=>x.sub==="ntf"&&["push","email","tg"].includes(x.action)&&actDeclared(x)).map(x=>`«${i18n(x.label)}»`);
-  return`<div class="sub rl-cond-sub">${escHtml(i18n("Тревогу поднимает камера. Выберите камеру, которая видит место события."))}${ntf.length?` ${escHtml(i18n("Для события без камеры выберите уведомление"))}: ${escHtml(ntf.join(", "))}.`:""}</div>`;
+  return`<div class="sub rl-cond-sub">${escHtml(i18n("Тревогу поднимает камера. Выбрать камеру, которая видит место события."))}${ntf.length?` ${escHtml(i18n("Если камеры там нет, выбрать уведомление: {list}.").replace("{list}",ntf.join(", ")))}`:""}</div>`;
 }
 // Параметры команды из описания вида — форма по ActionDescriptor.params (те же поля, что у кнопки команды в карточке);
 // значения — в пункте (args), правка — черновиком правила
@@ -2416,7 +2410,7 @@ function ruleDevLink(ref,modal,t){
   const n=refNode(ref),go=modal?["closeBulkModal"]:null;
   if(!n)return`<span class="${ref&&ref!=="$src"&&refBroken(ref)?"rl-bad":""}">${escHtml(refLabel(ref)||"—")}</span>`;
   return`<button type="button" class="lk" ${onEv("click",go,["ruleGoDevice",n.id])}>${escHtml(locName(n))}</button>`
-    +(handCam(n)&&t?` <button type="button" class="lk" ${onEv("click",go,["ruleGoArchive",n.id,t])}>${i18n("Открыть архив в")} ${escHtml(t)}</button>`:"");
+    +(handCam(n)&&t?` <button type="button" class="lk" ${onEv("click",go,["ruleGoArchive",n.id,t])}>${escHtml(i18n("Открыть архив в {time}").replace("{time}",t))}</button>`:"");
 }
 const RULE_STEP_SYM={waiting:["clock","ждёт ответа"],ok:["check","выполнено"],fail:["x","не выполнено"],skip:["minus","пропущено"],would:["eye","выполнилось бы"]};
 function ruleTraceHtml(f,modal){
@@ -3343,9 +3337,11 @@ function evBounds(m,match){
 }
 // Слова фразы поля «содержит», как в Axxon One: каждое {…}; скобок нет — вся фраза. Скобки разбирает форма: в контракте
 // с 0.75.0 {contains} — список слов (запрос владельца 174900Z)
+// Текст вне скобок — тоже слово (фраза), а не пропадает молча: «чек {отмена}» — ["чек", "отмена"]; поле потом
+// показывает «{чек} {отмена}» (ревью прототипа 146)
 function evWords(t){
-  const x=typeof t==="string"?t:"",b=[...x.matchAll(/\{\s*(.*?)\s*\}/g)];
-  return(b.length?b.map(y=>y[1]):[x]).map(w=>w.trim()).filter(Boolean);
+  const x=typeof t==="string"?t:"";
+  return x.split(/\{\s*(.*?)\s*\}/).map(w=>(w??"").trim()).filter(Boolean);
 }
 // Слова значения {contains} с сервера: список строк; слово пустое или не строка — значение неверное, слов нет
 function evList(c){
@@ -3359,7 +3355,7 @@ function evWordsPhrase(c){
 }
 function evErr(m,match){
   const v=match[m.id];if(!evSet(v))return"";
-  if(m.ft==="contains")return evList(v.contains).length?"":i18n("Введите слово или фразу.");
+  if(m.ft==="contains")return evList(v.contains).length?"":i18n("Ввести слово или фразу.");
   const r=evRangeOf(v),lo=m.sch?.minimum,hi=m.sch?.maximum;
   if([r.min,r.max].some(x=>x!=null&&(lo!=null&&x<lo||hi!=null&&x>hi)))
     return lo!=null&&hi!=null?i18n("Введите число от {min} до {max}.").replace("{min}",lo).replace("{max}",hi):lo!=null?i18n("Введите число не меньше {min}.").replace("{min}",lo):i18n("Введите число не больше {max}.").replace("{max}",hi);
@@ -3399,13 +3395,13 @@ function evFieldHtml(k,m,match,on,ref){
   const v=match[m.id],lb=i18n(m.label),any=`${lb}: ${i18n(m.ft==="ref"?"любой":"любое")}`;
   if(m.ft==="ref"){
     // Цель — одна камера, поле — архив: только архивы этой камеры; камера не выбрана — все архивы
-    const hint=(m.sch["x-ref"].implements||[]).includes("vms.archive/1")&&(k.kinds||[]).includes("camera")?`<div class="sub rl-cond-sub">${i18n("Только архивы выбранной камеры. Камера не выбрана — все архивы.")}</div>`:"";
+    const hint=(m.sch["x-ref"].implements||[]).includes("vms.archive/1")&&(k.kinds||[]).includes("camera")?`<div class="sub rl-cond-sub">${i18n("Список показывает только архивы выбранных камер. Если камеры не выбрали, список показывает все архивы.")}</div>`:"";
     return`<div class="rl-f">${evRefSel(m,v,ref,on(m.id),any)}</div>${hint}`;
   }
   if(m.ft==="contains"){
     // Фраза «содержит»: слова в {…} — каждое должно быть в тексте; без скобок — вся фраза. Подсказки — слова источника
     const id=`evdl${++evDlN}`,words=ruleWordOpts(ref).map(x=>x[0]),err=evErr(m,match);
-    return`<div class="rl-f rl-fn rl-params"><span class="rl-lb">${escHtml(lb)}</span><input type="text" list="${id}" aria-label="${escHtml(lb)}" placeholder="${escHtml(words.slice(0,2).map(x=>`{${x}}`).join(" "))}" value="${escHtml(v&&typeof v==="object"?evWordsPhrase(v.contains):"")}" ${onEv("change",on(m.id))}><datalist id="${id}">${words.map(x=>`<option value="{${escHtml(x)}}">`).join("")}</datalist>${err?`<div class="sub rl-err" role="alert">${escHtml(err)}</div>`:""}</div><div class="sub rl-cond-sub">${i18n("Каждое слово в фигурных скобках должно быть в тексте. Без скобок — вся фраза.")}</div>`;
+    return`<div class="rl-f rl-fn rl-params"><span class="rl-lb">${escHtml(lb)}</span><input type="text" list="${id}" aria-label="${escHtml(lb)}" placeholder="${escHtml(words.slice(0,2).map(x=>`{${x}}`).join(" "))}" value="${escHtml(v&&typeof v==="object"?evWordsPhrase(v.contains):"")}" ${onEv("change",on(m.id))}><datalist id="${id}">${words.map(x=>`<option value="{${escHtml(x)}}">`).join("")}</datalist>${err?`<div class="sub rl-err" role="alert">${escHtml(err)}</div>`:""}</div><div class="sub rl-cond-sub">${i18n("Правило сработает, если в тексте есть каждое слово в фигурных скобках. Если скобок нет, правило ищет всю фразу. Заглавные и строчные буквы правило не различает.")}</div>`;
   }
   if(m.ft==="bool")return`<div class="rl-f">${selHtml([["",any],["true",evBoolName(m,true)],["false",evBoolName(m,false)]],v==null?"":String(v),on(m.id),m.label)}</div>`;
   if(m.ft==="text"){
@@ -3428,13 +3424,15 @@ function evFieldHtml(k,m,match,on,ref){
 // Объекты, из которых выбирает поле-ссылка события (x-ref, механизм sfRefOpts). Цель — одна камера, а ссылка на архивы:
 // только архивы этой камеры. Цель — другой объект: он сам из списка уходит (источник репликации — не сама цель)
 function evRefOpts(m,ref){
-  const one=ref?refNode(ref):null,cam=!!one&&handCam(one),isArch=(m.sch["x-ref"].implements||[]).includes("vms.archive/1");
-  const all=sfRefOpts(m.sch,null,one&&!cam?one:null);
+  const one=ref?refNode(ref):null,isArch=(m.sch["x-ref"].implements||[]).includes("vms.archive/1");
+  // Камеры цели: одна, набор, папка или сервер — архивы всех выбранных камер (ревью прототипа 146)
+  const cams=ref&&ref!=="$src"?refNodes(ref,["camera"]).filter(handCam):[],cam=cams.length>0;
+  const all=sfRefOpts(m.sch,null,one&&!handCam(one)?one:null);
   if(!isArch)return all;
   // Хранилища лежат не в дереве устройств (walkAll), а в таблице arch: sfRefOpts их не видит
   arch.filter(a=>archRowOk(a)&&a!==one&&!all.some(x=>x[0]===a.id)).forEach(a=>all.push([a.id,locName(a)]));
   if(!cam)return all;
-  const mine=new Set(camArchs(one).map(x=>x.arch));
+  const mine=new Set(cams.flatMap(c=>camArchs(c).map(x=>x.arch)));
   return all.filter(([id])=>mine.has(id));
 }
 // Имя объекта по ссылке поля события (архив — в таблице arch, остальное — в дереве); нет объекта — пусто
@@ -3518,7 +3516,7 @@ import {promptNow} from "./assistant.js";
 import {opKey,pendingDel,pendingLabel,pendingLeft,removeToastAction,toastAction} from "./queue.js";
 import {CBX_MIN} from "./long-list.js";
 export {ACT_ADD,ACT_DEFAULT,actAlarmCamNote,actAlarmSrvNote,actDeclared,actFieldsHtml,ACTION_KINDS,actionHead,
-  actionKind,actionLabel,actionLabelBare,actionRest,addBarHtml,addCond,addItem,addItemKind,addTrigger,addTriggerKind,
+  actionKind,actionLabel,actionLabelBare,actionRest,addBarHtml,addCond,addItemKind,addTrigger,addTriggerKind,
   CHECK_WHAT,ckArchOpts,ckCat,ckDepth,ckDesc,ckEmpty,ckExtraHtml,ckFieldLabel,ckFields,ckIsArch,ckParamHtml,
   ckParamText,COND_KINDS,condDeclared,condDevText,condKind,condKindSet,condLabel,condNew,condRowHtml,condSched,
   condSchedEdit,condSet,CTL_KINDS,ctlBranches,ctlDeclared,ctlKind,ctlOuts,ctlSecHtml,curRule,delAction,delCond,
@@ -3572,5 +3570,5 @@ export {ACT_ADD,ACT_DEFAULT,actAlarmCamNote,actAlarmSrvNote,actDeclared,actField
   scenStateHtml,scenUI,scenWrite,selHtml,setActionField,setCondLogic,setCtlField,setCtlParam,setRuleField,
   setRuleState,setStepKind,setTriggerExtra,setTriggerField,setTriggerKind,setWevExtra,setWevField,setWevKind,
   setWhenLogic,srcDeclared,startDeclared,STEP_GROUPS,stepKindSel,stepRowHtml,thenListHtml,tplAttach,tplFieldHtml,
-  tplNightCond,treeRules,TRIG_FIND_MAX,TRIG_GROUPS,trigDeclared,trigFind,TRIGGER_KINDS,triggerBare,triggerKind,
-  triggerLabel,triggerRowHtml,trigGroup,trigKindNames,trigNamesMemo,trigSelHtml};
+  tplNightCond,treeRules,TRIG_GROUPS,trigDeclared,trigFind,TRIGGER_KINDS,triggerBare,triggerKind,triggerLabel,
+  triggerRowHtml,trigGroup,trigKindNames,trigSelHtml};

@@ -29,6 +29,14 @@ UiCheck(async ({ ok, until }) => {
   const cam = find(CAM)?.n;
   const mine = camArchs(cam).map((x) => x.arch);
   ok(mine.length > 0 && arch.length > mine.length, "в наборе у камеры есть архив, и есть чужие архивы: " + mine.length + " из " + arch.length);
+  // Две камеры в цели — архивы обеих (ревью прототипа 146)
+  const m260 = TRIGGER_KINDS.find((x) => x.kind === "rec.started").match.find((x) => x.ft === "ref");
+  const cam2 = []; walkAll((n) => { if (handCam(n) && n.id !== CAM && camArchs(n).some((y) => !mine.includes(y.arch))) cam2.push(n); });
+  if (cam2[0]) {
+    const u = new Set([...mine, ...camArchs(cam2[0]).map((x) => x.arch)]);
+    const ids = evRefOpts(m260, refMake([CAM, cam2[0].id], [])).map((x) => x[0]);
+    ok(ids.length === u.size && ids.every((i) => u.has(i)), "две камеры: в списке архивы обеих камер: " + ids.length + " из " + u.size);
+  }
 
   // F259: «Выход: выключился» — рядом с «Выход: включился»
   const kinds = TRIGGER_KINDS.map((x) => x.label);
@@ -42,7 +50,7 @@ UiCheck(async ({ ok, until }) => {
   ok(!!sel, "архив: первый пункт «Архив: любой»");
   ok(sel && sel.options[0].textContent === "Архив: любой" && sel.value === "", "«любой» стоит первым и выбран");
   ok(sel && [...sel.options].slice(1).map((o) => o.value).sort().join() === [...mine].sort().join(), "в списке только архивы камеры: " + (sel && [...sel.options].map((o) => o.textContent).join(" | ")));
-  ok(/Только архивы выбранной камеры\. Камера не выбрана — все архивы\./.test(main().textContent), "подсказка под полем");
+  ok(/Список показывает только архивы выбранных камер\. Если камеры не выбрали, список показывает все архивы\./.test(main().textContent), "подсказка под полем");
   const aid = mine[0];
   fire(sel, aid); paint();
   ok(mt().archiveId === aid, "выбор пишет id архива: " + JSON.stringify(mt()));
@@ -99,7 +107,7 @@ UiCheck(async ({ ok, until }) => {
   ok(matchOptLabel(lm, "чек отмена кофе", {}) === "текст «чек отмена кофе»", "значение события (пробный запуск) — строка, без undefined: " + matchOptLabel(lm, "чек отмена кофе", {}));
   ok(![...main().querySelectorAll("select")].some((x) => x.options[0]?.textContent === "любое"), "новому правилу выбор слова не показывается");
   ok(line && line.closest(".rl-params") && line.closest(".rl-params").getBoundingClientRect().width > main().getBoundingClientRect().width * 0.5, "поле — во всю ширину блока");
-  ok(/Каждое слово в фигурных скобках должно быть в тексте\. Без скобок — вся фраза\./.test(main().textContent), "подсказка под полем");
+  ok(/Правило сработает, если в тексте есть каждое слово в фигурных скобках\. Если скобок нет, правило ищет всю фразу\. Заглавные и строчные буквы правило не различает\./.test(main().textContent), "подсказка под полем");
   const dl = line && document.getElementById(line.getAttribute("list"));
   ok(!!dl, "у поля есть подсказки datalist: " + (dl ? dl.options.length : 0));
   fire(line, "{ОТМЕНА} {СКИДКА}"); paint();
@@ -109,15 +117,18 @@ UiCheck(async ({ ok, until }) => {
   fire(byLabel("Текст содержит"), "  итого к оплате "); paint();
   ok(JSON.stringify(mt().line) === '{"contains":["итого к оплате"]}', "без скобок — вся фраза одним словом: " + JSON.stringify(mt()));
   ok(byLabel("Текст содержит").value === "итого к оплате", "одно слово видно без скобок: " + byLabel("Текст содержит").value);
+  fire(byLabel("Текст содержит"), "чек {отмена}"); paint();
+  ok(JSON.stringify(mt().line) === '{"contains":["чек","отмена"]}', "текст вне скобок не пропадает: " + JSON.stringify(mt()));
+  ok(byLabel("Текст содержит").value === "{чек} {отмена}", "текст вне скобок видно словом в скобках: " + byLabel("Текст содержит").value);
   fire(byLabel("Текст содержит"), "{ }"); paint();
-  ok(err() === "Введите слово или фразу.", "пустые скобки: " + err());
-  ok(ruleProblem(curRule()).includes("Введите слово или фразу."), "правило с пустой фразой не включить");
+  ok(err() === "Ввести слово или фразу.", "пустые скобки: " + err());
+  ok(ruleProblem(curRule()).includes("Ввести слово или фразу."), "правило с пустой фразой не включить");
   fire(byLabel("Текст содержит"), "   "); paint();
   ok(!("line" in mt()), "пусто — поля нет («Текст: любой»)");
   close();
   // Старое правило со словом word: его выбор остаётся, поле «Текст содержит» рядом
   open("text", SRC, { word: "ОТМЕНА" });
-  ok(!!byLabel("Текст содержит") && ruleProblem(curRule()) !== "Введите слово или фразу.", "правило со словом: поле фразы есть");
+  ok(!!byLabel("Текст содержит") && ruleProblem(curRule()) !== "Ввести слово или фразу.", "правило со словом: поле фразы есть");
   ok(/ОТМЕНА/.test(phrase()), "правило со словом: итог держит слово: " + phrase());
   close();
 
@@ -132,7 +143,9 @@ UiCheck(async ({ ok, until }) => {
     ok(!!add && add.options[0].textContent === "Добавить действие…" && add.value === "", "«То»: список «Добавить действие…» без выбранного действия");
     fire(add, [...add.options].find((o) => o.textContent === "Поднять тревогу").value); paint();
     ok(curRule().then.length === 1 && curRule().then[0].action === "alarm", "из списка добавлено выбранное действие, а не «Записывать»");
-    ok(/Тревогу поднимает камера\. Выберите камеру, которая видит место события\./.test(main().textContent), "тревога на событии реле: подсказка о камере");
+    ok(/Тревогу поднимает камера\. Выбрать камеру, которая видит место события\./.test(main().textContent), "тревога на событии реле: подсказка о камере");
+    ruleEdit((x) => { x.then[0].ref = CAM; }); paint();
+    ok(!/Тревогу поднимает камера/.test(main().textContent), "камеру тревоги выбрали: подсказки нет");
     const evAdd = main().querySelector('select[aria-label="Добавить событие"]');
     const findBy = (re) => [...evAdd.options].filter((o) => re.test(o.dataset.find || "")).map((o) => o.textContent);
     ok(findBy(/Реле/).includes("Выход: выключился"), "поиск события по виду: «реле» находит «Выход: выключился»");
