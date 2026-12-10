@@ -568,7 +568,10 @@ const dwP=([x,y])=>`${(x*DW_X).toFixed(1)},${(y*DW_Y).toFixed(1)}`;
 // dir "off" — направления нет в версии сервера (правило 2 версии профиля): только линия, без стрелки и сторон A и B.
 // Пробелы F131, F132, F200, F201: линия из 2 и больше точек (zone.shape polyline). Стрелки направления — у каждого
 // отрезка, стороны A и B подписаны у каждого отрезка: так видно, куда «вперёд» на каждом изгибе. У выбранной линии детектора — «+» в середине каждого отрезка
-function dwLineSvg(l,dir,id,col,name){
+// st — состояние редактора вне окна (мастер: dweHtml карточки детектора): sel — ключ выбранной фигуры, pt — {b,i}, tool, noMid.
+// Без st — окно детектора (dw)
+function dwLineSvg(l,dir,id,col,name,st){
+  const S=st||dw;
   const P=l.map(([x,y])=>[x*DW_X,y*DW_Y]),s=7;
   const head=(p,q)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1])||1,ux=(q[0]-p[0])/L,uy=(q[1]-p[1])/L;return`<path d="M${q[0]-ux*3-uy*2} ${q[1]-uy*3+ux*2} L${q[0]} ${q[1]} L${q[0]-ux*3+uy*2} ${q[1]-uy*3-ux*2}" fill="none" stroke="${col}" stroke-width=".9"/>`};
   let dirs="";
@@ -578,18 +581,18 @@ function dwLineSvg(l,dir,id,col,name){
     const lb=(p,t,sg)=>`<text class="dw-tx" x="${(p[0]+sg*nx*3).toFixed(1)}" y="${(p[1]+sg*ny*3+1).toFixed(1)}" text-anchor="middle">${t}</text>`;
     dirs+=`<line x1="${p0[0]}" y1="${p0[1]}" x2="${p1[0]}" y2="${p1[1]}" stroke="${col}" stroke-width=".9" stroke-dasharray="1.5 1"/>${arr}${lb(p0,"A",-1)+lb(p1,"B",1)}`;
   }
-  const z=P[P.length-1],lsel=id==="line"&&dw.sel==="line",pk=id==="line"?"line:L":id;
-  const mids=lsel&&!dw.tool&&l.length<DW_PMAX?P.slice(0,-1).map((p,i)=>{const q=P[i+1],x=(p[0]+q[0])/2,y=(p[1]+q[1])/2;
-    return`<g class="dw-mid" data-m="line:L:${i}" style="--c:${col}"><title>${i18n("Добавить точку: щёлкнуть или тянуть")}</title><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.3"/><path d="M${(x-.75).toFixed(2)} ${y.toFixed(2)}h1.5M${x.toFixed(2)} ${(y-.75).toFixed(2)}v1.5"/></g>`}).join(""):"";
+  const z=P[P.length-1],lsel=st?st.sel===id:id==="line"&&dw.sel==="line",pk=st||id!=="line"?id:"line:L";
+  const mids=lsel&&!S.tool&&!S.noMid&&l.length<DW_PMAX?P.slice(0,-1).map((p,i)=>{const q=P[i+1],x=(p[0]+q[0])/2,y=(p[1]+q[1])/2;
+    return`<g class="dw-mid" data-m="${st?pk:"line:L"}:${i}" style="--c:${col}"><title>${i18n("Добавить точку: щёлкнуть или тянуть")}</title><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.3"/><path d="M${(x-.75).toFixed(2)} ${y.toFixed(2)}h1.5M${x.toFixed(2)} ${(y-.75).toFixed(2)}v1.5"/></g>`}).join(""):"";
   return`<polyline class="dw-l${lsel?" sel":""}" data-b="${id}" points="${P.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ")}" fill="none" stroke="${col}"/>
     ${dirs}
     ${name?`<text class="dw-tx" x="${(z[0]+1.5).toFixed(1)}" y="${(z[1]-1).toFixed(1)}">${escHtml(name)}</text>`:""}${mids}
-    ${dw.tool?"":P.map((p,i)=>{const on=dw.pt&&dw.pt.b===pk&&dw.pt.i===i;return`<circle class="dw-hd${on?" on":""}" data-h="${pk}:${i}" cx="${p[0]}" cy="${p[1]}" r="${on?2.3:1.7}" style="--c:${col}"/>`}).join("")}`;
+    ${S.tool?"":P.map((p,i)=>{const on=S.pt&&S.pt.b===pk&&S.pt.i===i;return`<circle class="dw-hd${on?" on":""}" data-h="${pk}:${i}" cx="${p[0]}" cy="${p[1]}" r="${on?2.3:1.7}" style="--c:${col}"/>`}).join("")}`;
 }
 // Правка точек зоны (пробел C2 против Axxon One). Точек — от 3 до 64: столько принимает схема вида det (extraZones)
 const DW_PMAX=64;
-function dwHdSvg(b,i,p,col,r){
-  const on=dw.pt&&dw.pt.b===b&&dw.pt.i===i;
+function dwHdSvg(b,i,p,col,r,st){
+  const S=st||dw,on=S.pt&&S.pt.b===b&&S.pt.i===i;
   return`<circle class="dw-hd${on?" on":""}" data-h="${b}:${i}" cx="${(p[0]*DW_X).toFixed(1)}" cy="${(p[1]*DW_Y).toFixed(1)}" r="${on?r+.6:r}" style="--c:${col}"><title>${i18n("Точка")} ${i+1}. ${i18n("Правый щелчок удаляет точку.")}</title></circle>`;
 }
 // «+» в середине каждой стороны выбранной зоны: щелчок или протяжка добавляет точку
@@ -599,8 +602,8 @@ function dwMidSvg(pts,b,col){
     return`<g class="dw-mid" data-m="${b}:${i}" style="--c:${col}"><title>${i18n("Добавить точку: щёлкнуть или тянуть")}</title><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.3"/><path d="M${(x-.75).toFixed(2)} ${y.toFixed(2)}h1.5M${x.toFixed(2)} ${(y-.75).toFixed(2)}v1.5"/></g>`}).join("");
 }
 // Многоугольник, который пользователь рисует щелчками: точки, стороны и сторона к курсору
-function dwPolySvg(){
-  const p=dw.poly,col=p.type==="line"?"var(--dw-ln)":p.type==="ex"||p.type==="subx"?"var(--dw-ex)":p.type==="cal"?"var(--dw-cal)":p.type==="s2"?"var(--dw-s2)":"var(--dw-in)",all=p.q?[...p.pts,p.q]:p.pts,close=p.type!=="cal"&&p.type!=="line"&&p.pts.length>=3;
+function dwPolySvg(st){
+  const p=(st||dw).poly,col=p.type==="line"?"var(--dw-ln)":p.type==="ex"||p.type==="subx"?"var(--dw-ex)":p.type==="cal"?"var(--dw-cal)":p.type==="s2"?"var(--dw-s2)":"var(--dw-in)",all=p.q?[...p.pts,p.q]:p.pts,close=p.type!=="cal"&&p.type!=="line"&&p.pts.length>=3;
   return`<polyline class="dw-pl" points="${all.map(dwP).join(" ")}" style="--c:${col}"/>`+
     p.pts.map((q,i)=>`<circle class="dw-pd${i===0&&close?" first":""}" cx="${(q[0]*DW_X).toFixed(1)}" cy="${(q[1]*DW_Y).toFixed(1)}" r="${i===0&&close?2.2:1.3}" style="--c:${col}"/>`).join("");
 }

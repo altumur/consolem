@@ -126,10 +126,6 @@
     },
     {
       "from": "cards/vms.camera.js",
-      "to": "dwP"
-    },
-    {
-      "from": "cards/vms.camera.js",
       "to": "dwSceneSvg"
     },
     {

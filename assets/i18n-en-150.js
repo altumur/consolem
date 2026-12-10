@@ -35,4 +35,6 @@ Object.assign(window.I18N_EN,{
 "линия":"line",
 "нужна линия. Без линии детекторы не сработают.":"need a line. Without a line, the detectors do not trigger.",
 "Область необязательна. Без области детектор смотрит весь кадр.":"The area is optional. Without an area, the detector looks at the whole frame.",
+"Чтобы изменить линию, тянуть её концы или саму линию мышью.":"To change the line, drag its ends or the line itself with the mouse.",
+"Зону рисуют в окне детектора после создания.":"Draw the zone in the detector window after you create the detector.",
 });

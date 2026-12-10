@@ -1,7 +1,8 @@
 /* Зоны других видов детекторов (прототип 150, пробелы F129, F180, F226, F134, F135 против Axxon One): поза и остановившийся
    объект — зона и исключение; драка — одна область-прямоугольник; нейроклассификатор — прямоугольники и многоугольники;
    запрещённое направление — линия A–B, направление и одна область. Фигуры тянет мышь (события на кадре), тело запроса — по
-   серверу после «Применить». Прямоугольник остаётся прямоугольником: угол тянется — соседние углы идут за ним.
+   серверу после «Применить». Прямоугольник остаётся прямоугольником: угол тянется — соседние углы идут за ним. Мастер рисует
+   и правит фигуры редактором окна детектора (frame.edit карточки vms.detector): ручки, «+», правый щелчок, подписи.
    Страница: index_150_zony-drugih-detektorov.html. На странице без режимов зон проверять нечего.
    Запуск: python3 tools/check_ui.py --page index_150_zony-drugih-detektorov.html tests/ui-zony-drugih.js */
 with (appScope) {
@@ -242,6 +243,20 @@ UiCheck(async ({ ok, until, sleep }) => {
     await sleep(150);
   };
   const dets = () => camDetectors(find(CAMID).n);
+  // Редактор кадра мастера — тот же, что в окне детектора (карточка vms.detector, frame.edit): ручки, «+», подписи
+  const wsv = () => wbox().querySelector("svg[data-dwe]");
+  const wpt = (f) => { const r = wsv().getBoundingClientRect(); return { clientX: r.x + r.width * f[0], clientY: r.y + r.height * f[1] }; };
+  const wev = (t, f, o = {}) => new MouseEvent(t, { bubbles: true, cancelable: true, button: 0, detail: 1, ...wpt(f), ...o });
+  const wdrag = async (sel, from, to) => {
+    const el = wsv().querySelector(sel);
+    if (!el) { ok(false, "мастер: на кадре нет " + sel); return; }
+    el.dispatchEvent(wev("mousedown", from));
+    window.dispatchEvent(wev("mousemove", [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]));
+    window.dispatchEvent(wev("mousemove", to));
+    window.dispatchEvent(wev("mouseup", to));
+    await sleep(150);
+  };
+  const wtx = () => [...wsv().querySelectorAll(".dw-tx")].map((t) => t.textContent.trim());
   const wcreate = async (re) => {
     const before = new Set(dets().map((x) => x.id));
     dc.rule.mode = "none"; dcStepGo(dcSteps().length - 1); await sleep(120);
@@ -268,7 +283,7 @@ UiCheck(async ({ ok, until, sleep }) => {
   kindRow(/запрещённом направлении/).querySelector("input").click(); await sleep(80);
   dcStepGo(dcSteps().findIndex((x) => x.k === "zones")); await sleep(150);
   const wrow = dcRows()[0];
-  ok(wrow.line && zoneDraw?.shape === "line", "мастер: запрещённому направлению нужна линия — рисование линии включено сразу");
+  ok(wrow.line && dc.draw?.shape === "line", "мастер: запрещённому направлению нужна линия — рисование линии включено сразу");
   ok([...wbox().querySelectorAll("[data-zone-shape]")].map((b) => b.dataset.zoneShape).join() === "line,rect,polygon", "мастер: у запрещённого направления линия и область (прямоугольник или многоугольник)");
   ok(!wbox().querySelector(".dc-z-dir") && /нужна линия/.test(wbox().textContent), "мастер: без линии направления нет, есть предупреждение «нужна линия»");
   await dragSvg([0.2, 0.7], [0.8, 0.7]);
@@ -287,7 +302,12 @@ UiCheck(async ({ ok, until, sleep }) => {
   wshape("rect").click(); await sleep(80);
   await dragSvg([0.1, 0.15], [0.5, 0.5]);
   ok(dc.zoneBy[wrow.id].area?.shape === "rect" && dcZoneOf(wrow.id)?.shape === "line" && dc.zoneBy[wrow.id].dir === "ba", "мастер: область-прямоугольник нарисована, линия и направление остались");
-  ok(/Линия и область/.test(wbox().querySelector(".dc-z-row.on")?.textContent || "") && wbox().querySelectorAll("svg.zone-svg g:not([data-zone-draft]) > line, svg.zone-svg g:not([data-zone-draft]) > rect").length >= 2, "мастер: строка называет «Линия и область», на кадре видны обе фигуры");
+  ok(/Линия и область/.test(wbox().querySelector(".dc-z-row.on")?.textContent || "") && !!wsv().querySelector('.dw-l[data-b="z"]') && !!wsv().querySelector('.dw-a[data-b="area"]'), "мастер: строка называет «Линия и область», на кадре видны обе фигуры");
+  ok(wsv().querySelector('.dw-l[data-b="z"]').getAttribute("stroke") === "var(--dw-ln)" && wtx().includes("Область 1") && wtx().includes("A") && wtx().includes("B") && wsv().querySelectorAll('[data-h^="area:"]').length === 4 && wsv().querySelectorAll('[data-h^="z:"]').length === 2, "мастер: как в окне детектора — жёлтая линия со сторонами A и B, «Область 1», ручки у углов и концов: " + wtx().join(","));
+  // Угол прямоугольника тянется: противоположный угол стоит, фигура остаётся прямоугольником
+  await wdrag('[data-h="area:2"]', [0.5, 0.5], [0.6, 0.65]);
+  const war = dc.zoneBy[wrow.id].area;
+  ok(war?.shape === "rect" && near(war.points[0][0], 0.1) && near(war.points[0][1], 0.15) && near(war.points[1][0], 0.6) && near(war.points[1][1], 0.65), "мастер: угол области протянут мышью, прямоугольник из двух углов: " + JSON.stringify(war?.points));
   // Область перерисована многоугольником щелчками: линия осталась
   wshape("polygon").click(); await sleep(80);
   const svgClick = async (f) => { const sv = wbox().querySelector("svg.zone-svg"), r = sv.getBoundingClientRect(); sv.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, detail: 1, clientX: r.x + r.width * f[0], clientY: r.y + r.height * f[1] })); await sleep(40); };
@@ -295,10 +315,25 @@ UiCheck(async ({ ok, until, sleep }) => {
   wbox().querySelector("[data-zone-close]").disabled = false;
   wbox().querySelector("[data-zone-close]").click(); await sleep(150);
   ok(dc.zoneBy[wrow.id].area?.shape === "polygon" && dc.zoneBy[wrow.id].area.points.length === 3 && dcZoneOf(wrow.id)?.shape === "line", "мастер: область перерисована многоугольником, линия осталась");
+  // У выбранного многоугольника — номера точек и «+» на сторонах; «+» тянут — новая точка, правый щелчок по точке удаляет её
+  ok(wsv().querySelectorAll('[data-m^="area:"]').length === 3 && ["1", "2", "3"].every((n) => wtx().includes(n)), "мастер: у многоугольника «+» на трёх сторонах и номера точек");
+  await wdrag('[data-m="area:0"]', [0.5, 0.1], [0.5, 0.03]);
+  const ap = () => dc.zoneBy[wrow.id].area.points;
+  ok(ap().length === 4 && near(ap()[1][0], 0.5) && near(ap()[1][1], 0.03), "мастер: «+» протянут — точка 2 добавлена там, куда её дотянули: " + JSON.stringify(ap()));
+  await wdrag('[data-h="area:3"]', [0.8, 0.5], [0.7, 0.6]);
+  ok(near(ap()[3][0], 0.7) && near(ap()[3][1], 0.6) && dc.zoneBy[wrow.id].area.shape === "polygon", "мастер: точка 4 протянута мышью: " + JSON.stringify(ap()[3]));
+  wsv().querySelector('[data-h="area:1"]').dispatchEvent(wev("contextmenu", [0.5, 0.03], { button: 2 })); await sleep(150);
+  ok(ap().length === 3 && near(ap()[2][0], 0.7), "мастер: правый щелчок по точке 2 удаляет её: " + JSON.stringify(ap()));
   // Линию перерисовали — область осталась
   wshape("line").click(); await sleep(80);
   await dragSvg([0.5, 0.1], [0.5, 0.9]);
   ok(dc.zoneBy[wrow.id].area?.shape === "polygon" && dc.zoneBy[wrow.id].dir === "ba", "мастер: линию перерисовали — область и направление остались");
+  // Конец линии тянется мышью; направление и область остаются, подписи направления — по новой линии
+  await wdrag('[data-h="z:1"]', [0.5, 0.9], [0.9, 0.9]);
+  ok(near(dcZoneOf(wrow.id).points[1][0], 0.9) && near(dcZoneOf(wrow.id).points[1][1], 0.9) && dc.zoneBy[wrow.id].dir === "ba" && dc.zoneBy[wrow.id].area?.points.length === 3, "мастер: конец линии протянут мышью, направление и область остались");
+  [...wbox().querySelectorAll(".dc-z-dir .dw-seg button")][0].click(); await sleep(100);
+  ok(dc.zoneBy[wrow.id].dir === "ab" && wtx().includes("A") && wtx().includes("B"), "мастер: направление сменили на «A → B», стрелки на кадре");
+  [...wbox().querySelectorAll(".dc-z-dir .dw-seg button")][1].click(); await sleep(100);
   const wd = await wcreate();
   const wsrv = await srv(wd.id);
   ok(wsrv.zone?.shape === "line" && wsrv.direction === "ba" && wsrv.extraZones?.length === 1 && wsrv.extraZones[0].type === "in" && wsrv.extraZones[0].shape === "polygon" && wsrv.extraZones[0].points.length === 3 && wsrv.extraZones[0].name === "Область 1", "сервер: из мастера — zone line, direction ba, extraZones in polygon");
@@ -347,10 +382,15 @@ UiCheck(async ({ ok, until, sleep }) => {
   kindRow(/драки/i).querySelector("input").click(); await sleep(80);
   dcStepGo(dcSteps().findIndex((x) => x.k === "zones")); await sleep(150);
   const frow = dcRows()[0];
-  ok([...wbox().querySelectorAll("[data-zone-shape]")].map((b) => b.dataset.zoneShape).join() === "rect" && zoneDraw?.shape === "rect", "мастер: у драки одна форма — прямоугольник");
+  ok([...wbox().querySelectorAll("[data-zone-shape]")].map((b) => b.dataset.zoneShape).join() === "rect" && dc.draw?.shape === "rect", "мастер: у драки одна форма — прямоугольник");
   await dragSvg([0.2, 0.3], [0.7, 0.8]);
   ok(dcZoneOf(frow.id)?.shape === "rect", "мастер: прямоугольник протянут мышью");
+  ok(wtx().includes("Область 1") && wsv().querySelectorAll('[data-h^="z:"]').length === 4 && !wsv().querySelector("[data-m]"), "мастер: драка — «Область 1», четыре угла, без «+»");
+  await wdrag('[data-h="z:2"]', [0.7, 0.8], [0.9, 0.85]);
+  ok(near(dcZoneOf(frow.id).points[1][0], 0.9) && near(dcZoneOf(frow.id).points[1][1], 0.85) && near(dcZoneOf(frow.id).points[0][0], 0.2), "мастер: угол прямоугольника протянут: " + JSON.stringify(dcZoneOf(frow.id).points));
   const fd = await wcreate();
+  const fsrv = await srv(fd.id);
+  ok(fsrv.zone?.shape === "rect" && fsrv.zone.points.length === 2 && near(fsrv.zone.points[1][0], 0.9) && near(fsrv.zone.points[1][1], 0.85), "сервер: драка из мастера — zone rect с протянутым углом: " + JSON.stringify(fsrv.zone));
   await open(fd.id);
   ok(!/Не применено/.test(main().querySelector("#dwRight").textContent) && /Детектор работает с этими настройками/.test(main().querySelector("#dwRight").textContent), "драка из мастера: окно сразу «Детектор работает с этими настройками», без «Не применено»");
   ok(model(fd.id).areas.length === 1 && model(fd.id).areas[0].rect && !!main().querySelector(".dw-pts .dw-pt-rc"), "драка из мастера: область — прямоугольник, поля углов раскрыты");

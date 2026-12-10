@@ -1005,15 +1005,214 @@ function detServerNoteHtml(cam,d){
   const g=serverGpu(sv);
   return`<p class="sub">${i18n("Считается на сервере")} <b>${escHtml(locName(sv))}</b>${g?` · <button class="lk" ${onEv("click",["goApp","hw"],["setSrvView","cam"],["pick",`${gpuId(sv.id)}`])}>${escHtml(g.model)} →</button>`:` · ${i18n("без видеоускорителя, расчёт на процессоре")}`}</p>`;
 }
+// ── Карточка детектора: редактор фигур кадра для мастера (frame.edit, frame.close) ──
+// Мастер создания рисует и правит зоны по камерам теми же фигурами, что окно детектора: линия, зона, область, точки,
+// «+» на сторонах, стрелки A и B. Состояние каждого редактора (выбранная фигура, точка, недорисованный многоугольник)
+// лежит в этом файле, по id редактора; мастер хранит только готовые фигуры и получает их обратно через ed.change.
+// ed: {id, figs:[{key,type:"in"|"ex"|"line",shape:"rect"|"polygon"|"line",points,name,dir}], draw:null|{key,type,shape},
+//      change(key,fig|null), poly(n)}; прямоугольник в мастере — два угла, внутри редактора — четыре
+const dwe=new Map();
+const dweKI=v=>{const j=v.lastIndexOf(":");return[v.slice(0,j),+v.slice(j+1)]};
+const dweFig=(s,key)=>s.ed.figs.find(f=>f.key===key);
+// Внутренние точки фигуры: у прямоугольника четыре угла по порядку, у остальных — копия точек
+function dweFigPts(f){return f.shape==="rect"?dwRectPts(f.points):f.points.map(p=>[p[0],p[1]])}
+function dweIn(s,f){return s.live?.key===f.key?s.live.pts:dweFigPts(f)}
+// Фигура в формате мастера: прямоугольник — два угла
+function dweOut(f,pts){
+  if(f.shape==="rect"){const r=dwRectPts(pts);return{shape:"rect",points:[r[0],r[2]]}}
+  return{shape:f.shape,points:pts.map(p=>[p[0],p[1]])};
+}
+// Состояние для общих примитивов окна (dwLineSvg, dwHdSvg): выбранная фигура, точка, режим рисования
+function dweSt(s){return{sel:s.sel,pt:s.pt?{b:s.pt.key,i:s.pt.i}:null,tool:s.ed.draw?1:null,noMid:true}}
+function dweFigSvg(s,f,pts,S){
+  const key=f.key;
+  if(f.type==="line")return dwLineSvg(pts,f.dir||"off",key,"var(--dw-ln)",f.name,S);
+  const ex=f.type==="ex",col=ex?"var(--dw-ex)":"var(--dw-in)",rect=f.shape==="rect",sel=s.sel===key;
+  let h=`<polygon class="dw-a${ex?" ex":""}${sel?" sel":""}" data-b="${key}" points="${pts.map(dwP).join(" ")}"/>`;
+  if(f.name){
+    const top=pts.reduce((m,p)=>p[1]<m[1]||(p[1]===m[1]&&p[0]<m[0])?p:m,pts[0]);
+    h+=`<text class="dw-tx" x="${(top[0]*DW_X+1.5).toFixed(1)}" y="${(top[1]*DW_Y+4).toFixed(1)}">${escHtml(f.name)}</text>`;
+  }
+  if(!s.ed.draw){
+    if(sel&&!rect)h+=dwMidSvg(pts,key,col);
+    pts.forEach((p,i)=>h+=dwHdSvg(key,i,p,col,1.7,S));
+    if(sel&&!rect)h+=dwPtNumSvg(pts);
+  }
+  return h;
+}
+function dweGeoSvg(id){
+  const s=dwe.get(id);if(!s)return"";
+  const S=dweSt(s);let h="";
+  // Фигуру, которую рисуют заново, не показываем: новая заменит её
+  s.ed.figs.forEach(f=>{if(s.ed.draw?.key!==f.key)h+=dweFigSvg(s,f,dweIn(s,f),S)});
+  if(s.tmp)h+=dweFigSvg(s,{key:s.tmp.key,type:s.tmp.type,shape:s.tmp.shape,name:""},s.tmp.pts,S);
+  if(s.poly)h+=dwPolySvg(s);
+  return h;
+}
+function dweRepaint(id){const g=document.querySelector(`[data-dwe="${CSS.escape(id)}"] [data-dwe-geo]`);if(g)g.innerHTML=dweGeoSvg(id)}
+function dweHtml(n,ed){
+  const s=dwe.get(ed.id)||{};dwe.set(ed.id,s);s.ed=ed;
+  const dk=ed.draw?ed.draw.key+":"+ed.draw.shape:"";
+  if(dk!==(s.dk||"")){s.poly=null;s.tmp=null}
+  s.dk=dk;
+  if(s.sel&&!ed.figs.some(f=>f.key===s.sel)){s.sel=null;s.pt=null}
+  setTimeout(()=>dweHoverBind(ed.id),0);
+  return`<svg class="zone-svg dw-ov dwe${ed.draw?" on":""}" data-zone="${escHtml(ed.id)}" data-dwe="${escHtml(ed.id)}" viewBox="0 0 ${DW_X} ${DW_Y}" preserveAspectRatio="none" ${onEv("mousedown",["dweDown",onEv.el,onEv.event,`${ed.id}`])} ${onEv("contextmenu",["dweCtx",onEv.el,onEv.event,`${ed.id}`])}>
+    <defs><pattern id="dwHatch" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.2" height="3" fill="rgba(255,120,120,.55)"/></pattern></defs>
+    <g data-dwe-geo>${dweGeoSvg(ed.id)}</g></svg>`;
+}
+// Протяжка: move(q) меняет рабочие точки, done(moved) вызывается один раз на отпускании кнопки
+function dweDrag(st,id,p0,move,done){
+  let mv=false;
+  const mm=ev=>{const q=st.isConnected?dwXY(st,ev):null;if(!q){up();return}
+    if(Math.hypot((q[0]-p0[0])*DW_X,(q[1]-p0[1])*DW_Y)>.3)mv=true;
+    move(q);dweRepaint(id)};
+  const up=()=>{window.removeEventListener("mousemove",mm);window.removeEventListener("mouseup",up);done(mv)};
+  window.addEventListener("mousemove",mm);window.addEventListener("mouseup",up);
+}
+function dweDown(st,e,id){
+  const s=dwe.get(id);if(!s||e.button)return;
+  const ed=s.ed,p0=dwXY(st,e);if(!p0)return;
+  const h=e.target.dataset?.h,b=e.target.dataset?.b,mid=e.target.closest?.("[data-m]")?.dataset.m;
+  if(ed.draw){
+    e.preventDefault();
+    if(s.poly){dwePolyClick(id,p0,e.detail);return}
+    const dr=ed.draw;
+    if(dr.shape==="polygon"){s.poly={type:dr.type==="ex"?"ex":"in",pts:[p0]};dweRepaint(id);ed.poly(1);return}
+    const rect=dr.shape==="rect",mk=q=>rect?[[p0[0],p0[1]],[q[0],p0[1]],[q[0],q[1]],[p0[0],q[1]]]:[p0,q];
+    s.tmp={key:dr.key,type:dr.type,shape:dr.shape,pts:mk(p0)};
+    dweDrag(st,id,p0,q=>{s.tmp.pts=mk(q)},()=>{
+      const pts=s.tmp.pts;s.tmp=null;
+      const bad=rect?Math.abs(pts[2][0]-p0[0])<.02||Math.abs(pts[2][1]-p0[1])<.02:Math.hypot(pts[1][0]-p0[0],pts[1][1]-p0[1])<.02;
+      if(bad){dweRepaint(id);if(rect)toast("Протянуть мышью по кадру, чтобы нарисовать прямоугольник");return}
+      s.sel=dr.key;s.pt=null;
+      ed.change(dr.key,rect?{shape:"rect",points:[[Math.min(p0[0],pts[2][0]),Math.min(p0[1],pts[2][1])],[Math.max(p0[0],pts[2][0]),Math.max(p0[1],pts[2][1])]]}:{shape:"line",points:pts});
+      dweRepaint(id);
+    });
+    return;
+  }
+  // Захват фигуры: рабочая копия точек, на отпускании — ed.change, если фигура сдвинулась
+  const grab=(f,pts,move,force)=>{
+    e.preventDefault();
+    s.live={key:f.key,pts};dweRepaint(id);
+    dweDrag(st,id,p0,q=>move(q),mv=>{
+      s.live=null;
+      if(f.shape==="rect")s.pt=null;
+      if(mv||force)ed.change(f.key,dweOut(f,pts));
+      dweRepaint(id);
+    });
+  };
+  if(mid){
+    const[key,i]=dweKI(mid),f=dweFig(s,key);if(!f||f.shape!=="polygon")return;
+    const pts=dweFigPts(f);
+    if(pts.length>=DW_PMAX){e.preventDefault();toast("В зоне не может быть больше 64 точек");return}
+    const p=pts[i],q=pts[(i+1)%pts.length];
+    pts.splice(i+1,0,[+((p[0]+q[0])/2).toFixed(4),+((p[1]+q[1])/2).toFixed(4)]);
+    s.sel=key;s.pt={key,i:i+1};
+    grab(f,pts,r=>{pts[i+1]=r},true);return;
+  }
+  if(h){
+    const[key,i]=dweKI(h),f=dweFig(s,key);if(!f)return;
+    const pts=dweFigPts(f);
+    s.sel=key;s.pt={key,i};
+    grab(f,pts,f.shape==="rect"?r=>dwRectCorner(pts,i,r):r=>{pts[i]=r});return;
+  }
+  if(b){
+    const f=dweFig(s,b);if(!f)return;
+    const pts=dweFigPts(f),orig=pts.map(p=>p.slice());
+    s.sel=b;s.pt=null;
+    grab(f,pts,r=>{const dx=r[0]-p0[0],dy=r[1]-p0[1];orig.forEach((p,k)=>{pts[k]=[+Math.min(1,Math.max(0,p[0]+dx)).toFixed(4),+Math.min(1,Math.max(0,p[1]+dy)).toFixed(4)]})});return;
+  }
+  if(s.sel||s.pt){s.sel=null;s.pt=null;dweRepaint(id)}
+}
+function dwePolyClick(id,p0,detail){
+  const s=dwe.get(id),p=s?.poly;if(!p)return;
+  const near=(a,b)=>Math.hypot((a[0]-b[0])*DW_X,(a[1]-b[1])*DW_Y)<2.5;
+  if(detail>=2){dweClose(id);return}
+  if(p.pts.length>=3&&near(p0,p.pts[0])){dweClose(id);return}
+  if(near(p0,p.pts[p.pts.length-1]))return;
+  if(p.pts.length>=DW_PMAX){toast("В зоне не может быть больше 64 точек");return}
+  p.pts.push(p0);dweRepaint(id);s.ed.poly(p.pts.length);
+}
+// Замкнуть многоугольник: кнопка мастера, Enter, двойной щелчок или щелчок в первую точку
+function dweClose(id){
+  const s=dwe.get(id),p=s?.poly;if(!p)return;
+  if(p.pts.length<3){toast("Чтобы замкнуть зону, поставить не меньше трёх точек");return}
+  const key=s.ed.draw?.key;if(!key)return;
+  s.poly=null;s.sel=key;s.pt=null;s.ed.poly(0);
+  s.ed.change(key,{shape:"polygon",points:p.pts.map(q=>[q[0],q[1]])});
+  dweRepaint(id);
+}
+// Убрать последнюю точку недорисованного многоугольника
+function dweUndo(id){
+  const s=dwe.get(id);if(!s?.poly)return;
+  s.poly.pts.pop();if(!s.poly.pts.length)s.poly=null;
+  dweRepaint(id);s.ed.poly(s.poly?s.poly.pts.length:0);
+}
+function dweDel(id,key,i){
+  const s=dwe.get(id),f=s&&dweFig(s,key);if(!f)return;
+  if(f.shape==="rect"){toast("У прямоугольника четыре угла: точку удалить нельзя");return}
+  if(f.shape==="line"){toast("В линии должно быть не меньше двух точек");return}
+  if(f.points.length<=3){toast("В зоне должно быть не меньше трёх точек");return}
+  const pts=dweFigPts(f);pts.splice(i,1);
+  s.sel=key;s.pt=null;s.ed.change(key,dweOut(f,pts));dweRepaint(id);
+}
+// Новая точка после точки i; at — место на стороне (правый щелчок), без него — середина стороны
+function dweIns(id,key,i,at){
+  const s=dwe.get(id),f=s&&dweFig(s,key);if(!f||f.shape!=="polygon")return;
+  const pts=dweFigPts(f);
+  if(pts.length>=DW_PMAX){toast("В зоне не может быть больше 64 точек");return}
+  const p=pts[i],q=pts[(i+1)%pts.length],m=at||[(p[0]+q[0])/2,(p[1]+q[1])/2];
+  pts.splice(i+1,0,[+m[0].toFixed(4),+m[1].toFixed(4)]);
+  s.sel=key;s.pt={key,i:i+1};s.ed.change(key,dweOut(f,pts));dweRepaint(id);
+}
+// Правый щелчок: при рисовании — убрать последнюю точку; по точке — удалить её; по «+» или по стороне зоны — добавить точку
+function dweCtx(st,e,id){
+  e.preventDefault();
+  const s=dwe.get(id);if(!s)return;
+  if(s.poly){dweUndo(id);return}
+  if(s.ed.draw)return;
+  const h=e.target.dataset?.h,mid=e.target.closest?.("[data-m]")?.dataset.m;
+  if(h){const[key,i]=dweKI(h);dweDel(id,key,i);return}
+  if(mid){const[key,i]=dweKI(mid);dweIns(id,key,i);return}
+  // Ближайшая сторона в пределах 2,5 единицы кадра (кадр — 160 × 90): сначала выбранная зона, потом остальные
+  const q=dwXY(st,e);if(!q)return;
+  const cand=s.ed.figs.filter(f=>f.shape==="polygon").sort((a,b)=>(b.key===s.sel)-(a.key===s.sel));
+  let best=null;
+  for(const f of cand){for(let i=0;i<f.points.length;i++){
+    const a=f.points[i],c=f.points[(i+1)%f.points.length],ax=a[0]*DW_X,ay=a[1]*DW_Y,bx=c[0]*DW_X,by=c[1]*DW_Y,px=q[0]*DW_X,py=q[1]*DW_Y;
+    const L=(bx-ax)**2+(by-ay)**2||1,t=Math.max(0,Math.min(1,((px-ax)*(bx-ax)+(py-ay)*(by-ay))/L)),dist=Math.hypot(ax+t*(bx-ax)-px,ay+t*(by-ay)-py);
+    if(dist<2.5&&(!best||dist<best.dist))best={key:f.key,i,dist,at:[(ax+t*(bx-ax))/DW_X,(ay+t*(by-ay))/DW_Y]};
+  }if(best)break}
+  if(best)dweIns(id,best.key,best.i,best.at);
+}
+// Сторона к курсору при рисовании многоугольника: onEv не слушает mousemove, поэтому слушатель — прямо на кадре
+function dweHoverBind(id){
+  const svg=document.querySelector(`[data-dwe="${CSS.escape(id)}"]`);
+  if(svg&&!svg._dweHover){svg._dweHover=true;svg.addEventListener("mousemove",e=>{
+    const s=dwe.get(id);if(!s?.poly)return;
+    const q=dwXY(svg,e);if(q){s.poly.q=q;dweRepaint(id)}})}
+}
+// Клавиши мастера: Enter замыкает многоугольник, Backspace убирает его последнюю точку, Delete удаляет выбранную точку
+onListen(import.meta.url,window,"keydown",e=>{
+  const sv=document.querySelector("#bmodal.open [data-dwe]");if(!sv)return;
+  const id=sv.dataset.dwe,s=dwe.get(id);if(!s||!(s.poly||s.pt))return;
+  const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;
+  if(s.poly){
+    if(e.key==="Enter"){e.preventDefault();e.stopPropagation();dweClose(id);return}
+    if(e.key==="Backspace"){e.preventDefault();e.stopPropagation();dweUndo(id);return}
+  }
+  if(s.pt&&(e.key==="Delete"||e.key==="Backspace")){e.preventDefault();e.stopPropagation();dweDel(id,s.pt.key,s.pt.i)}
+},true);
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
-cardRegister("vms.detector/1",{screen:"det",base:detFormBase});
+cardRegister("vms.detector/1",{screen:"det",base:detFormBase,frame:{edit:dweHtml,close:dweClose}});
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
-onReg({detBack,detEnable,detPlace,dwAllGo,dwAreaDel,dwBioSw,dwCtx,dwDown,dwDrawOff,dwExtRecSet,dwFocus,dwFocusNav,
-  dwFreeze,dwGripDown,dwGripKey,dwGripReset,dwLay,dwLineMeta,dwListsFilter,dwListsMark,dwListsMode,dwListsPick,
-  dwListsSw,dwPtAdd,dwPtDelBtn,dwPtPick,dwPtSet,dwRcSet,dwSelect,dwSizeGo,dwSubAdd,dwSubClass,dwSubDir,dwSubExDel,
-  dwSubExTool,dwSubFilter,dwSubGrp,dwSubKey,dwSubLost,dwSubMode,dwSubName,dwSubNewOpen,dwSubSel,dwSubSet,dwSubSz,
-  dwSubSzMode,dwSubZoneSel,dwTool,dwUnattOn,dwVcOn,dwVcSet,dwVcSwapBtn,dwZoneMeta,dwZTool,metaFix,metaQ,metaSet,
-  nnBrowsed,nnCheck,nnCurFile,nnPath,nnPickA,nnProc,nnScan,nnSet});
+onReg({detBack,detEnable,detPlace,dwAllGo,dwAreaDel,dwBioSw,dwCtx,dwDown,dwDrawOff,dweCtx,dweDown,dwExtRecSet,dwFocus,
+  dwFocusNav,dwFreeze,dwGripDown,dwGripKey,dwGripReset,dwLay,dwLineMeta,dwListsFilter,dwListsMark,dwListsMode,
+  dwListsPick,dwListsSw,dwPtAdd,dwPtDelBtn,dwPtPick,dwPtSet,dwRcSet,dwSelect,dwSizeGo,dwSubAdd,dwSubClass,dwSubDir,
+  dwSubExDel,dwSubExTool,dwSubFilter,dwSubGrp,dwSubKey,dwSubLost,dwSubMode,dwSubName,dwSubNewOpen,dwSubSel,dwSubSet,
+  dwSubSz,dwSubSzMode,dwSubZoneSel,dwTool,dwUnattOn,dwVcOn,dwVcSet,dwVcSwapBtn,dwZoneMeta,dwZTool,metaFix,metaQ,
+  metaSet,nnBrowsed,nnCheck,nnCurFile,nnPath,nnPickA,nnProc,nnScan,nnSet});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {app,i18n,locName,lu,onEv,onListen,onReg,open,sel,slice,TW_OPEN,TW_SHUT} from "../js/boot.js";
 import {can,cardRegister,DET_AK,DET_KIND_RU,detAkClash,detAkClashText,detSrvOf,hwVer,kindHasProp,KINDS,nodeKind,
@@ -1030,12 +1229,12 @@ import {IC_FIND} from "../js/tables.js";
 import {camDetectors,detKindText,detNodeOf,detOption,detTitle} from "../js/folders.js";
 import {detBackCam,detBackSet,detKindPick,detToCam,dl,dw,DW_FINE,DW_KINDS,DW_PMAX,DW_SIZE,DW_SUBC,DW_SUBK,DW_SUBN,
   DW_SUBP,DW_X,DW_Y,dwArcHtml,dwAreaName,dwBarHtml,dwC,dwChips,dwD,dwDirHtml,dwEval,dwFineHtml,dwFinePut,dwFocusKey,
-  dwGeoSvg,dwHas,dwHasSubs,dwHelp,dwHsSec,dwKindOf,dwLayerAbove,dwLoaded,dwNoMax,dwNoMin,dwPaintGeo,dwPaintObj,
-  dwPcHtml,dwPrevHtml,dwPtab,dwPtabSet,dwPtsOf,dwRectCorner,dwRectPts,dwRefresh,dwRodsSec,dwRoot,dwRoRefuse,
-  dwSceneSvg,dwSec,dwSensUi,dwShapeMove,dwSizeHtml,dwSoon,dwStateHtml,dwSubNew,dwSubOf,dwSubOkLoad,dwSubOkOf,
-  dwSubsEnsure,dwSubToolDrop,dwSubUnits,dwSubX,dwWhenList,dwWlHtml,dwXY,dwZm,LST_T,lstCount,lstKindOfDet,lstNum,lstOf,
-  lstStore,META_BASE,META_DEF,META_DRAFT,metaRebase,metaSaved,nn,NN_FILES,NN_PROC,NN_STDK,nnBase,nnD,nnFile,nnProblem,
-  nnProcName,nnSlotOf,recExtList,recExtName} from "../js/detectors.js";
+  dwGeoSvg,dwHas,dwHasSubs,dwHdSvg,dwHelp,dwHsSec,dwKindOf,dwLayerAbove,dwLineSvg,dwLoaded,dwMidSvg,dwNoMax,dwNoMin,
+  dwP,dwPaintGeo,dwPaintObj,dwPcHtml,dwPolySvg,dwPrevHtml,dwPtab,dwPtabSet,dwPtNumSvg,dwPtsOf,dwRectCorner,dwRectPts,
+  dwRefresh,dwRodsSec,dwRoot,dwRoRefuse,dwSceneSvg,dwSec,dwSensUi,dwShapeMove,dwSizeHtml,dwSoon,dwStateHtml,dwSubNew,
+  dwSubOf,dwSubOkLoad,dwSubOkOf,dwSubsEnsure,dwSubToolDrop,dwSubUnits,dwSubX,dwWhenList,dwWlHtml,dwXY,dwZm,LST_T,
+  lstCount,lstKindOfDet,lstNum,lstOf,lstStore,META_BASE,META_DEF,META_DRAFT,metaRebase,metaSaved,nn,NN_FILES,NN_PROC,
+  NN_STDK,nnBase,nnD,nnFile,nnProblem,nnProcName,nnSlotOf,recExtList,recExtName} from "../js/detectors.js";
 import {dz} from "../js/detector-wizard.js";
 import {camStreams} from "../js/video.js";
 import {chipsHtml} from "../js/server-props.js";
@@ -1045,15 +1244,16 @@ import {spBtn} from "../js/storage.js";
 import {serverNameOf} from "../js/bulk-ops.js";
 export {detBack,detBackHtml,detBackIsCam,detEnable,detFieldsHtml,detFormBase,detPlace,detServerNoteHtml,detWindowHtml,
   DW_ALL_ONLY,DW_RW_KEY,DW_SUB_ONLY,dwAllCardHtml,dwAllGo,dwAreaDel,dwAreasHtml,dwArToggle,dwBioHtml,dwBioOn,dwBioSw,
-  dwCalClose,dwCalCopy,dwCtx,dwDown,dwDrawOff,dwExtRecSecHtml,dwExtRecSet,dwFocus,dwFocusHtml,dwFocusNav,dwFreeze,
-  dwFreezeHtml,dwGripDown,dwGripKey,dwGripReset,dwHintSet,dwHintText,dwHover,dwHoverBind,dwLand,dwLay,dwLayHtml,
-  dwLineMeta,dwListsFilter,dwListsMark,dwListsMode,dwListsPick,dwListsPickHtml,dwListsSecHtml,dwListsSw,dwLoop,
-  dwLstHit,dwLstQ,dwNoPrev,dwPanelHtml,dwPolyClick,dwPolyClose,dwPolyUndo,dwPtAdd,dwPtDel,dwPtDelBtn,dwPtIns,dwPtPick,
-  dwPtSet,dwPtsHtml,dwRcSet,dwRwAria,dwRwCss,dwRwNow,dwRwSet,dwSelect,dwSizeGo,dwSizeSec,dwStart,dwStubHtml,dwSubAdd,
-  dwSubBodyHtml,dwSubClass,dwSubDir,dwSubExDel,dwSubExOk,dwSubExTool,dwSubFilter,dwSubGrp,dwSubKey,dwSubKinds,
-  dwSubLost,dwSubMode,dwSubName,dwSubNewHtml,dwSubNewOpen,dwSubPf,dwSubSel,dwSubSet,dwSubsHtml,dwSubSizeHtml,dwSubSz,
-  dwSubSzMode,dwSubSzOk,dwSubXId,dwSubZoneSel,dwSubZonesHtml,dwTagHtml,dwTool,dwToolsHtml,dwUnattOn,dwVcAreasHtml,
-  dwVcCountHtml,dwVcNew,dwVcOn,dwVcSet,dwVcSwap,dwVcSwapBtn,dwZKey,dwZoneFocus,dwZoneFormHtml,dwZoneMeta,
-  dwZoneTitleSet,dwZTool,faceClashHtml,META_LIM,metaEdit,metaFix,metaNum,metaOf,metaPanelHtml,metaQ,metaQPaint,
-  metaRange,metaSet,metaSw,NN_DIR,nnBrowsed,nnCardHtml,nnCheck,nnCurFile,nnErrHtml,nnField,nnPath,nnPathHtml,nnPickA,
-  nnProc,nnProcHtml,nnScan,nnSecHtml,nnSet,nnSrv,nnStdFile};
+  dwCalClose,dwCalCopy,dwCtx,dwDown,dwDrawOff,dwe,dweClose,dweCtx,dweDel,dweDown,dweDrag,dweFig,dweFigPts,dweFigSvg,
+  dweGeoSvg,dweHoverBind,dweHtml,dweIn,dweIns,dweKI,dweOut,dwePolyClick,dweRepaint,dweSt,dweUndo,dwExtRecSecHtml,
+  dwExtRecSet,dwFocus,dwFocusHtml,dwFocusNav,dwFreeze,dwFreezeHtml,dwGripDown,dwGripKey,dwGripReset,dwHintSet,
+  dwHintText,dwHover,dwHoverBind,dwLand,dwLay,dwLayHtml,dwLineMeta,dwListsFilter,dwListsMark,dwListsMode,dwListsPick,
+  dwListsPickHtml,dwListsSecHtml,dwListsSw,dwLoop,dwLstHit,dwLstQ,dwNoPrev,dwPanelHtml,dwPolyClick,dwPolyClose,
+  dwPolyUndo,dwPtAdd,dwPtDel,dwPtDelBtn,dwPtIns,dwPtPick,dwPtSet,dwPtsHtml,dwRcSet,dwRwAria,dwRwCss,dwRwNow,dwRwSet,
+  dwSelect,dwSizeGo,dwSizeSec,dwStart,dwStubHtml,dwSubAdd,dwSubBodyHtml,dwSubClass,dwSubDir,dwSubExDel,dwSubExOk,
+  dwSubExTool,dwSubFilter,dwSubGrp,dwSubKey,dwSubKinds,dwSubLost,dwSubMode,dwSubName,dwSubNewHtml,dwSubNewOpen,
+  dwSubPf,dwSubSel,dwSubSet,dwSubsHtml,dwSubSizeHtml,dwSubSz,dwSubSzMode,dwSubSzOk,dwSubXId,dwSubZoneSel,
+  dwSubZonesHtml,dwTagHtml,dwTool,dwToolsHtml,dwUnattOn,dwVcAreasHtml,dwVcCountHtml,dwVcNew,dwVcOn,dwVcSet,dwVcSwap,
+  dwVcSwapBtn,dwZKey,dwZoneFocus,dwZoneFormHtml,dwZoneMeta,dwZoneTitleSet,dwZTool,faceClashHtml,META_LIM,metaEdit,
+  metaFix,metaNum,metaOf,metaPanelHtml,metaQ,metaQPaint,metaRange,metaSet,metaSw,NN_DIR,nnBrowsed,nnCardHtml,nnCheck,
+  nnCurFile,nnErrHtml,nnField,nnPath,nnPathHtml,nnPickA,nnProc,nnProcHtml,nnScan,nnSecHtml,nnSet,nnSrv,nnStdFile};

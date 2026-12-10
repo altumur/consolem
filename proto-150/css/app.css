@@ -3683,7 +3683,7 @@ body.pj-hdlog .gojump{display:none}
 @container (max-width:900px){.vw-b{grid-template-columns:minmax(0,1fr)}.vw-b .vw-panel{max-height:none;position:static}}
 @media (prefers-reduced-motion:reduce){.vw *{transition:none!important}}
 /* Окно детектора (прототип 55): слева кадр и превью сработок, справа настройки по типам */
-.dw{--dw-in:#4ea1ff;--dw-ex:#ff7a7a;--dw-ln:#fde047;--dw-cal:#5eead4;--dw-s2:var(--one-palette-amber)}
+.dw,.dwe{--dw-in:#4ea1ff;--dw-ex:#ff7a7a;--dw-ln:#fde047;--dw-cal:#5eead4;--dw-s2:var(--one-palette-amber)}
 /* Столбец настроек — доля ширины карточки (на широком экране шире), разделитель тянется мышью и стрелками */
 .dw-grid{display:grid;grid-template-columns:minmax(0,1fr) 12px var(--dw-rw,clamp(320px,44%,calc(100% - 400px)));column-gap:2px;row-gap:12px;align-items:start}
 .dw-grip{align-self:stretch;position:relative;cursor:col-resize;touch-action:none;border-radius:var(--one-radius-control);outline:0;min-height:120px}
@@ -4041,6 +4041,7 @@ body.dw-resizing,body.dw-resizing *{cursor:col-resize!important;user-select:none
 .lf-wrap{position:relative}
 .lf-wrap.frz .live-frame *{animation-play-state:paused!important}
 .lf-wrap.geo-off .zone-svg>g:first-child{display:none}
+.lf-wrap.geo-off [data-dwe-geo]{display:none}
 .lf-frz-tag{position:absolute;top:8px;right:8px;z-index:2;display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:var(--one-radius-container);background:rgba(0,0,0,.62);color:#fff;font-size:12px;font-weight:600;pointer-events:none}
 .dc-z-frz{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px}
 .dw-frz.on{background:var(--bl);color:#fff;border-color:var(--bl)}
