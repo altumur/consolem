@@ -68,7 +68,7 @@ function kindOpts(list,ok,cur,val){
 // Домены целей правила: цели из нескольких доменов исполняют только объявленные шаги
 function ruleDomains(r){
   const out=new Set(),one=ref=>{if(!ref||ref==="$src")return;refParts(ref).inc.forEach(t=>{const a=t.indexOf(":"),k=a>0?t.slice(0,a):"",id=a>0?t.slice(a+1):t;
-    if(k==="gone")return;const d=k==="domain"?id:k==="folder"?folderDomain(id):k==="server"?domainOf(id)?.id:deviceDomain(id);if(d)out.add(d)})};
+    if(k==="gone")return;const d=k==="domain"?id:k==="folder"?folderDomain(id):k==="server"?domainOf(id)?.id:k==="archive"?(arch.find(a=>a.id===id)&&ruleDevDom(arch.find(a=>a.id===id))):deviceDomain(id);if(d)out.add(d)})};
   (r.when||[]).forEach(t=>one(t.ref));(r.cond||[]).forEach(c=>one(c.ref));
   ruleItems(r).forEach(({it})=>{one(it.ref);if(it.ev)one(it.ev.ref)});
   return out;
@@ -560,7 +560,7 @@ function ruleFolderDevs(fid){
 }
 function refToks(ref){return!ref?[]:ref.startsWith("set:")?ref.slice(4).split(",").filter(Boolean):[ref]}
 function refParts(ref){const t=refToks(ref);return{inc:t.filter(x=>x[0]!=="-"),ex:t.filter(x=>x[0]==="-").map(x=>x.slice(1))}}
-function refIsArea(t){return/^(folder|server|domain):/.test(t||"")}
+function refIsArea(t){return/^(folder|server|domain|archive):/.test(t||"")}
 function refIsGroup(ref){return!!ref&&(ref.startsWith("set:")||refIsArea(ref))}
 // Из элементов — строку: один элемент без исключений хранится сам, без «set:».
 // Элементы и исключения сортируются: перестановка при выборе не должна выглядеть правкой.
@@ -578,6 +578,7 @@ function ruleTokNodes(tok,dt){
     if(k==="folder")return[...ruleFolderDevs(v).values()].filter(n=>ruleDtHit(n,dt));
     if(k==="server")return ruleUniverse(dt).filter(n=>n.id!==v&&ruleDevSrv(n,true)===v);   // сам сервер в свою область не входит (движок: потомки раскладки)
     if(k==="domain")return ruleUniverse(dt).filter(n=>ruleDevDom(n)===v);
+    if(k==="archive"){const a=arch.find(x=>x.id===v);return a?archVols(a).filter(n=>ruleDtHit(n,dt)):[]}   // том — ребёнок хранилища; тома, добавленные позже, входят сами
     if(k==="gone"||tok==="$src"||!tok)return[];
     const n=ruleNodeById(tok);return n?[n]:[];
   });
@@ -596,6 +597,7 @@ function refGoneName(ref){
   if(ref.startsWith("folder:"))return i18n("папка");
   if(ref.startsWith("server:"))return i18n("сервер");
   if(ref.startsWith("domain:"))return i18n("домен");
+  if(ref.startsWith("archive:"))return i18n("хранилище");
   return i18n("неизвестное устройство");
 }
 // Связь с доменом потеряна: чужая цель пропала из ответов, но она не удалена
@@ -607,6 +609,7 @@ function refTokBroken(t){
   if(t.startsWith("folder:"))return!folderById(t.slice(7));
   if(t.startsWith("server:"))return!servers.some(s=>s.id===t.slice(7));
   if(t.startsWith("domain:"))return!domains.some(d=>d.id===t.slice(7));
+  if(t.startsWith("archive:"))return!arch.some(a=>a.id===t.slice(8));
   return!(ruleNodeById(t)||find(t));
 }
 // Битые элементы ссылки: удалённые устройства, папки, серверы, домены.
@@ -620,11 +623,11 @@ function refNode(ref){
 // Существительные по типу пункта: «6 камер», «3 реле». Формы: [один, два-четыре, много, «новые …», им. мн. числа, род «любой»].
 const RULE_NOUNS={camera:["камера","камеры","камер","новые камеры","камеры","любая"],relay:["реле","реле","реле","новые реле","реле","любое"],
   sensor:["датчик","датчика","датчиков","новые датчики","датчики","любой"],server:["сервер","сервера","серверов","новые серверы","серверы","любой"],dev:["устройство","устройства","устройств","новые устройства","устройства","любое"],
-  archive:["хранилище","хранилища","хранилищ","новые хранилища","хранилища","любое"]};
+  archive:["хранилище","хранилища","хранилищ","новые хранилища","хранилища","любое"],vol:["том","тома","томов","новые тома","тома","любой"]};
 // RULE_NOUNS[k][3] — «новые камеры»; [4] — «камеры» (заголовок окна выбора); индексы выше сдвинуты, см. ruleNounOf.
 function ruleNounOf(dt){
   dt=ruleDtReal(dt||RULE_DEVTYPES);
-  const k=dt.every(t=>t==="camera")?"camera":dt.every(t=>t==="relay")?"relay":dt.every(t=>/sensor/.test(t))?"sensor":dt.length&&dt.every(t=>t==="server")?"server":dt.length&&dt.every(t=>t==="archive"||t==="storage")?"archive":"dev",f=RULE_NOUNS[k];
+  const k=dt.every(t=>t==="camera")?"camera":dt.every(t=>t==="relay")?"relay":dt.every(t=>/sensor/.test(t))?"sensor":dt.length&&dt.every(t=>t==="server")?"server":dt.length&&dt.every(t=>t==="archive"||t==="storage")?"archive":dt.length&&dt.every(t=>t==="vol")?"vol":"dev",f=RULE_NOUNS[k];
   return[f[0],f[1],f[2],"",f[3],f[4],f[5],k];                                // [0..2] числа, [4] «новые …», [5] им. мн., [6] род, [7] ключ
 }
 function ruleCnt(n,dt){const f=ruleNounOf(dt);return`${n} ${i18n(plural(n,f.slice(0,3).join("|")))}`}
@@ -638,6 +641,7 @@ function ruleAreaName(tok){
   const k=tok.split(":")[0],v=tok.slice(k.length+1);
   if(k==="domain"){const d=domains.find(x=>x.id===v);return d?`${i18n("весь домен")} «${locName(d)}»`:i18n("домен удалён")}
   if(k==="server"){const s=servers.find(x=>x.id===v);return s?`${i18n("сервер")} «${ruleSrvShort(s)}»`:i18n("сервер удалён")}
+  if(k==="archive"){const a=arch.find(x=>x.id===v);return a?`${i18n("хранилище")} «${locName(a)}»`:i18n("хранилище удалено")}
   const f=folderById(v);return f?`${i18n("папка")} «${folderPathName(v)}»`:i18n("папка удалена");
 }
 // То же в родительном падеже — для «любая камера домена «Домен 1»».
@@ -645,6 +649,7 @@ function ruleAreaOf(tok){
   const k=tok.split(":")[0],v=tok.slice(k.length+1);
   if(k==="domain"){const d=domains.find(x=>x.id===v);return d?`${i18n("домена")} «${locName(d)}»`:i18n("домен удалён")}
   if(k==="server"){const s=servers.find(x=>x.id===v);return s?`${i18n("сервера")} «${ruleSrvShort(s)}»`:i18n("сервер удалён")}
+  if(k==="archive"){const a=arch.find(x=>x.id===v);return a?`${i18n("хранилища")} «${locName(a)}»`:i18n("хранилище удалено")}
   const f=folderById(v);return f?`${i18n("папки")} «${folderPathName(v)}»`:i18n("папка удалена");
 }
 // «папка «Склад»: сейчас 6 камер, новые войдут сами»: область живая, это говорим прямо.
@@ -659,6 +664,7 @@ function ruleCountsText(areas,devs,dt){
   if(c("domain"))parts.push(`${c("domain")} ${i18n(plural(c("domain"),"домен|домена|доменов"))}`);
   if(c("server"))parts.push(`${c("server")} ${i18n(plural(c("server"),"сервер|сервера|серверов"))}`);
   if(c("folder"))parts.push(`${c("folder")} ${i18n(plural(c("folder"),"папка|папки|папок"))}`);
+  if(c("archive"))parts.push(`${c("archive")} ${i18n(plural(c("archive"),"хранилище|хранилища|хранилищ"))}`);
   if(devs.length)parts.push(ruleCnt(devs.length,dt));
   return parts.length>1?`${parts.slice(0,-1).join(", ")} ${i18n("и")} ${parts[parts.length-1]}`:(parts[0]||"");
 }
@@ -985,7 +991,7 @@ function ruleIssues(r){
     const bad=b.flatMap(x=>refBrokenToks(x.ref)),areas=bad.filter(refIsArea),names=[...new Set(bad.filter(t=>!refIsArea(t)).map(t=>`«${refGoneName(t)}»`))];
     if(names.length===1)out.push(`Правило ссылается на удалённое устройство ${names[0]}. Выбрать другое устройство, иначе правило не будет работать`);
     else if(names.length)out.push(`Правило ссылается на удалённые устройства: ${names.join(", ")}. Выбрать другие устройства, иначе правило не будет работать`);
-    if(areas.length)out.push(areas.every(t=>t.startsWith("folder:"))?"Правило ссылается на удалённую папку. Выбрать другую папку, иначе правило не будет работать":"Правило ссылается на удалённую область (папку, сервер или домен). Выбрать другую область, иначе правило не будет работать");
+    if(areas.length)out.push(areas.every(t=>t.startsWith("folder:"))?"Правило ссылается на удалённую папку. Выбрать другую папку, иначе правило не будет работать":"Правило ссылается на удалённую область (папку, сервер, домен или хранилище). Выбрать другую область, иначе правило не будет работать");
   }
   return out;
 }
@@ -1498,12 +1504,14 @@ function rulePkShown(tok){
   const k=tok.split(":")[0],v=tok.slice(k.length+1),ids=new Set(rulePkDomains().map(d=>d.id));
   if(k==="domain")return ids.has(v);
   if(k==="server")return rulePkDomains().some(d=>(d.servers||[]).some(s=>s.id===v));
+  if(k==="archive"){const a=arch.find(x=>x.id===v);return!!a&&ids.has(ruleDevDom(a))}
   return ids.has(folderDomain(v));
 }
 // Область уже входит в другую выбранную: сервер и папка домена — в домен, вложенная папка — в родительскую.
 function rulePkAreaInc(tok){
   const toks=rulePk.toks,k=tok.split(":")[0],v=tok.slice(k.length+1);
   if(k==="domain")return false;
+  if(k==="archive"){const a=arch.find(x=>x.id===v);return!!a&&toks.includes("domain:"+ruleDevDom(a))}
   if(k==="server"){const d=domainOf(v);return!!d&&toks.includes("domain:"+d.id)}
   if(toks.includes("domain:"+folderDomain(v)))return true;
   return folderPath(v).slice(0,-1).some(f=>toks.includes("folder:"+f.id));
@@ -1544,18 +1552,27 @@ function rulePkAreaCover(){
   pk.toks.filter(refIsArea).forEach(t=>ruleTokNodes(t,pk.dt).forEach(n=>ids.add(n.id)));
   return ids;
 }
+// Часть устройств области выбрана отдельно (F270): «Выбрано N из M». Нет таких — null
+function rulePkPartial(tok){
+  const pk=rulePk,ind=pk.toks.filter(t=>t&&!refIsArea(t)&&!t.startsWith("gone:")&&t!=="$src");
+  if(!ind.length)return null;
+  const ids=ruleMemo("ids|"+tok+"|"+pk.dt.join(),()=>new Set(ruleTokNodes(tok,pk.dt).map(n=>n.id)));
+  const k=ind.filter(t=>ids.has(t)).length;
+  return k?{k,m:ids.size}:null;
+}
 // Строка дерева областей. tok — что отмечается ("" — узел-заголовок без галочки).
 function rulePkRow(o){
   // Объект конца записи — одно устройство: области в окне только раскрываются, отметить их нельзя
   if(rulePk.single&&o.tok&&refIsArea(o.tok))o={...o,tok:"",cnt:undefined,inc:false};
   const pk=rulePk,checked=!!o.tok&&pk.toks.includes(o.tok),zero=!!o.tok&&o.cnt!==undefined&&!o.cnt&&!checked;
   const dis=!!o.tok&&!checked&&(o.inc||zero),shown=checked||!!o.inc;
-  const cb=o.tok?`<span class="rl-cb ${shown?"on":""}" aria-hidden="true">${shown?lu("check"):""}</span>`:"";
+  const part=o.tok&&refIsArea(o.tok)&&!shown?rulePkPartial(o.tok):null,partTip=part?i18n("Выбрано {k} из {m}").replace("{k}",part.k).replace("{m}",part.m):"";
+  const cb=o.tok?`<span class="rl-cb ${shown?"on":part?"part":""}" aria-hidden="true">${shown?lu("check"):part?lu("minus"):""}</span>`:"";
   const tw=o.exp===undefined?`<span class="rl-tw"></span>`
     :`<button type="button" class="rl-tw" tabindex="-1" aria-hidden="true" ${onEv("mousedown",onEv.prevent)} ${onEv("click",onEv.stop,["rulePkFold",`${o.key}`])}>${o.exp?TW_OPEN:TW_SHUT}</button>`;
   const cnt=o.cnt===undefined?"":o.cnt?ruleCnt(o.cnt,pk.dt):`0 ${i18n(ruleNounOf(pk.dt)[2])}`;
   const small=[cnt?`${cnt}${o.tok&&refIsArea(o.tok)&&o.cnt>1?`: ${rulePkAreaNames(o.tok,pk.dt)}`:""}`:"",o.inc?i18n("уже входит в область"):"",o.note||""].filter(Boolean).join(" · ");
-  return`<div class="rl-ti ${checked?"on":""} ${dis?"dis":""} ${zero?"zero":""} ${o.tok?"":o.plain?"dv":"hd"}" role="treeitem" aria-level="${o.lvl}" ${o.tok?`aria-checked="${shown}"`:""} ${o.exp===undefined?"":`aria-expanded="${o.exp}"`} ${dis?`aria-disabled="true"`:""} tabindex="${pk.focus===o.key?0:-1}" data-key="${escHtml(o.key)}" data-tok="${escHtml(o.tok||"")}" style="padding-left:${8+(o.lvl-1)*18}px" ${onEv("click",["rulePkClick",onEv.el])}${o.title?` data-tip="${escHtml(o.title)}"`:""}>${tw}${cb}<span class="rl-tn">${escHtml(o.label)}</span><small>${escHtml(small)}</small></div>`;
+  return`<div class="rl-ti ${checked?"on":""} ${dis?"dis":""} ${zero?"zero":""} ${o.tok?"":o.plain?"dv":"hd"}" role="treeitem" aria-level="${o.lvl}" ${o.tok?`aria-checked="${shown?"true":part?"mixed":"false"}"`:""} ${o.exp===undefined?"":`aria-expanded="${o.exp}"`} ${dis?`aria-disabled="true"`:""} tabindex="${pk.focus===o.key?0:-1}" data-key="${escHtml(o.key)}" data-tok="${escHtml(o.tok||"")}" style="padding-left:${8+(o.lvl-1)*18}px" ${onEv("click",["rulePkClick",onEv.el])}${o.title||partTip?` data-tip="${escHtml([o.title,partTip].filter(Boolean).join("\n"))}"`:""}>${tw}${cb}<span class="rl-tn">${escHtml(o.label)}</span><small>${escHtml(small)}</small></div>`;
 }
 // Дерево: домен → «Серверы» и «Папки» (с вложенными). Области без подходящих устройств не прячутся,
 // а серые, чтобы дерево не перестраивалось от типа пункта.
@@ -1575,8 +1592,24 @@ function rulePkTree(){
     if(sopen)(d.servers||[]).forEach(s=>{const t="server:"+s.id;rows.push(srvDt?rulePkSrvRow(s,3,srvCover):rulePkRow({tok:ruleAreaOff("server")?"":t,key:t,lvl:3,label:ruleSrvShort(s),cnt:cnt(t),inc:covered,title:ruleAreaNote(t,dt)}))});
     rows.push(rulePkRow({tok:"",key:fk,lvl:2,label:i18n("Папки"),exp:fopen}));
     if(fopen)folderRows(domainFolders(d.id),3,covered);
+    rows.push(...rulePkArchRows(d,2,covered));
   });
   return rows.join("")||`<p class="sub">${i18n("Ничего не найдено")}</p>`;
+}
+// События тома: «Хранилища» домена — хранилище выбирается целиком (область: все его тома, новые войдут сами),
+// тома внутри — по одному. Том внутри выбранного хранилища уже входит в область (прототип 149, F269)
+function rulePkArchRows(d,lvl,covered){
+  const pk=rulePk,dt=pk.dt;if(pk.single||!dt.includes("vol"))return[];
+  const list=arch.filter(a=>ruleDevDom(a)===d.id&&archVols(a).length);
+  if(!list.length)return[];
+  const gk="dt:sg:"+d.id,go=pk.open.has(gk),rows=[rulePkRow({tok:"",key:gk,lvl,label:i18n("Хранилища"),exp:go,plain:true})];
+  if(!go)return rows;
+  [...list].sort((a,b)=>locName(a).localeCompare(locName(b),undefined,{numeric:true})).forEach(a=>{
+    const tok="archive:"+a.id,key="dt:ar:"+a.id,open=pk.open.has(key),vols=archVols(a).filter(v=>ruleDtHit(v,dt)),on=pk.toks.includes(tok);
+    rows.push(rulePkRow({tok:ruleAreaOff("archive")?"":tok,key,lvl:lvl+1,label:locName(a),cnt:vols.length,inc:covered,exp:vols.length?open:undefined,title:ruleAreaNote(tok,dt)}));
+    if(vols.length&&open)vols.forEach(v=>{const ex=pk.ex.has(v.id);rows.push(rulePkRow({tok:v.id,key:"dt:av:"+v.id,lvl:lvl+2,label:locName(v),inc:!pk.toks.includes(v.id)&&!ex&&(covered||on),note:ex?i18n("исключено"):""}))});
+  });
+  return rows;
 }
 // События сервера: сервер в окне выбора — сам объект (uid), а не область «server:»: в своей области сервера нет
 function rulePkSrvDt(dt){return ruleNounOf(dt)[7]==="server"}
@@ -1595,6 +1628,7 @@ function rulePkSearch(q){
   rulePkDomains().forEach(d=>{
     if(matchesText(q,locName(d),i18n("домен"),rulePkDomLabel(d,dt)))area("domain:"+d.id,rulePkDomLabel(d,dt),"dom:"+d.id);
     if(!rulePkSrvDt(dt))(d.servers||[]).forEach(s=>{if(matchesText(q,locName(s),i18n("сервер")))area("server:"+s.id,`${i18n("Сервер")} «${ruleSrvShort(s)}»`,"server:"+s.id)});
+    if(dt.includes("vol"))arch.forEach(a=>{if(ruleDevDom(a)===d.id&&archVols(a).length&&matchesText(q,locName(a),i18n("хранилище")))area("archive:"+a.id,`${i18n("Хранилище")} «${locName(a)}»`,"dt:ar:"+a.id)});
     domainFolders(d.id).forEach(function walkF(f){
       if(matchesText(q,locName(f),folderPathName(f.id),i18n("папка")))area("folder:"+f.id,`${i18n("Папка")} «${folderPathName(f.id)}»`,"fol:"+f.id);
       (f.folders||[]).forEach(walkF);
@@ -1755,6 +1789,7 @@ function rulePkOpenOf(toks){
   toks.filter(t=>t&&!refIsArea(t)&&!t.startsWith("gone:")&&t!=="$src").forEach(t=>{
     const n=ruleNodeById(t);if(!n)return;
     if(n.type==="archive"){open.add("dt:st:"+ruleDevDom(n));return}
+    if(n.type==="vol"){const a=arch.find(x=>archVols(x).some(v=>v.id===n.id));if(a){open.add("dt:sg:"+ruleDevDom(a));open.add("dt:ar:"+a.id)}}
     open.add("dt:s:"+(ruleDevSrv(n)||"-:"+ruleDevDom(n)));
     rulePkPath(n).slice(0,-1).forEach(x=>open.add("dt:"+x.id));
   });
@@ -1813,6 +1848,7 @@ function rulePkDevTree(){
       rows.push(rulePkRow({tok:"",key:k,lvl:2,label:i18n("Хранилища"),exp:so,plain:true}));
       if(so)st.sort((a,b)=>locName(a).localeCompare(locName(b),undefined,{numeric:true})).forEach(n=>rows.push(rulePkRow({tok:n.id,key:"dt:"+n.id,lvl:3,label:locName(n)})));
     }
+    rows.push(...rulePkArchRows(d,2,covered));
     // Устройства без сервера (сервер не найден): своей областью их не отметить, только по одному
     const lost=bySrv.get("-:"+d.id);
     if(lost){
@@ -2015,7 +2051,7 @@ function refFieldHtml(slot,i,ref,ph){
   const it=ruleSlotItem(slot,i),dt=it?ruleSlotKind(slot,it).devTypes:RULE_DEVTYPES;
   const bad=refBroken(ref),group=refIsGroup(ref);
   // «↗» — к единственному устройству или к самой области; у набора — «Состав (N)».
-  const go=ref&&!bad?(group?(/^(folder|server|domain):/.test(ref)?ref.slice(ref.indexOf(":")+1):""):(refNode(ref)?.id||"")):"";
+  const go=ref&&!bad?(group?(/^(folder|server|domain|archive):/.test(ref)?ref.slice(ref.indexOf(":")+1):""):(refNode(ref)?.id||"")):"";
   const hint=`${rulePickTitle(slot,it||{})}…`,live=group&&!bad&&refParts(ref).inc.some(refIsArea);
   return`<div class="rl-f"><div class="rl-ref"><button type="button" class="btn s rl-pick ${bad?"bad":""}" ${onEv("click",["rulePickRef",`${slot}`,`${i}`])} data-tip="${escHtml(ref?ruleRefTitle(ref,dt):hint)}">${escHtml(ref?refLabel(ref,dt,slot):hint)}</button>${go?`<button type="button" class="lk rl-go" data-tip="${i18n("Открыть в «Оборудовании»")}" ${onEv("click",["ruleGoDevice",`${go}`])}>${lu("square-arrow-out-up-right")}</button>`:""}${group?`<button type="button" class="lk lk-act rl-comp-lk" ${onEv("click",["ruleCompOpen",`${slot}`,`${i}`])}>${i18n("Состав")} (${refNodes(ref,dt).length})</button>`:""}</div>${live?`<div class="sub rl-live">${i18n(ruleNounOf(dt)[4])} ${i18n("области войдут сами")}</div>`:""}</div>`;
 }
@@ -3630,23 +3666,24 @@ export {ACT_ADD,ACT_DEFAULT,actAlarmCamNote,actAlarmSrvNote,actDeclared,actField
   ruleNestCount,ruleNewAct,ruleNewCreate,ruleNewGo,ruleNewId,ruleNewMerge,ruleNewOpen,ruleNewRender,ruleNewReturn,
   ruleNewSet,ruleNewStartDef,ruleNodeById,ruleNounOf,ruleNow,ruleNumPath,ruleOpen,ruleOrd,ruleOrderHtml,ruleOrderMove,
   ruleOrdList,ruleOutOfCat,ruleParamSet,ruleParamsHtml,rulePickDone,rulePickList,rulePickRef,rulePickSet,
-  rulePickTitle,rulePickType,rulePk,rulePkAll,rulePkAreaCover,rulePkAreaInc,rulePkAreaNames,rulePkChips,rulePkClear,
-  rulePkClick,rulePkComposition,rulePkDevices,rulePkDevShown,rulePkDevTree,rulePkDomains,rulePkDomLabel,rulePkDrop,
-  rulePkEdgeNote,rulePkEx,rulePkFold,rulePkFoldBtn,rulePkFolders,rulePkFoldersToggle,rulePkKey,rulePkOpenOf,
-  rulePkPath,rulePkPrune,rulePkRow,rulePkSearch,rulePkShown,rulePkSrc,rulePkSrvDt,rulePkSrvRow,rulePkSummary,
-  rulePkTail,rulePkTok,rulePkTree,rulePkWinKey,rulePlan,ruleProblem,rulePtzOnly,ruleRecipAsked,ruleRecipHtml,
-  ruleRecipName,ruleRefField,ruleRefNoun,ruleRefsMeet,ruleRefTitle,ruleReset,ruleResInfo,ruleRestore,ruleRetryable,
-  ruleRetryWhy,ruleRoleDef,ruleRoleName,ruleRowHtml,ruleSameEvent,rulesApplied,ruleSaving,ruleScanArchOpts,
-  ruleSchedText,ruleSearchFields,ruleSegFocus,ruleSegKey,ruleSeq,ruleSetManual,ruleSiblings,ruleSlotItem,
-  ruleSlotItemOf,ruleSlotKind,ruleSpecial,ruleSrcOk,ruleSrcReplicates,ruleSrvName,ruleSrvShort,ruleStamp,ruleState,
-  ruleStateName,ruleStateSegHtml,ruleStepGood,ruleStepPathText,rulesUI,ruleSummary,ruleTokNodes,ruleTplDeclared,
-  ruleTplFilter,ruleTplIns,ruleTplType,ruleTraceFilt,ruleTraceFiltPick,ruleTraceFiltSet,ruleTraceHtml,ruleTraceKeep,
-  ruleTraceKeepSet,ruleTraceKey,ruleTraceOpen,ruleTraceRetry,ruleTraceToggle,ruleTrigAdd,ruleTypesNeed,ruleTypesRead,
-  ruleUnitOps,ruleUnitWords,ruleUniverse,ruleUnqueue,ruleUsersOf,ruleUsersOfId,ruleUsesCardHtml,ruleUsesFor,
-  ruleVarMenu,ruleWordOpts,SCEN,scenAct,scenCam,scenCamFind,scenCamFld,scenCamSet,scenCancel,scenDelAsk,scenDelRun,
-  scenDid,scenEdit,scenFindT,scenFormHtml,scenLoad,scenNew,scenPick,scenSave,scenSet,scenStateHtml,scenUI,scenWrite,
-  selHtml,setActionField,setCondLogic,setCtlField,setCtlParam,setRuleField,setRuleState,setStepKind,setTriggerExtra,
-  setTriggerField,setTriggerKind,setWevExtra,setWevField,setWevKind,setWhenLogic,srcDeclared,startDeclared,
-  STEP_GROUPS,stepKindSel,stepRowHtml,thenListHtml,tplAttach,tplFieldHtml,tplNightCond,treeRules,TRIG_FIND_WORDS,
-  TRIG_GROUPS,TRIG_HEALTH,TRIG_HEALTH_SUBS,TRIG_SYS,TRIG_SYS_PREFIX,trigDeclared,trigFind,trigFindAlias,TRIGGER_KINDS,
-  triggerBare,triggerKind,triggerLabel,triggerRowHtml,trigGroup,trigGroupList,trigKindNames,trigSelHtml};
+  rulePickTitle,rulePickType,rulePk,rulePkAll,rulePkArchRows,rulePkAreaCover,rulePkAreaInc,rulePkAreaNames,
+  rulePkChips,rulePkClear,rulePkClick,rulePkComposition,rulePkDevices,rulePkDevShown,rulePkDevTree,rulePkDomains,
+  rulePkDomLabel,rulePkDrop,rulePkEdgeNote,rulePkEx,rulePkFold,rulePkFoldBtn,rulePkFolders,rulePkFoldersToggle,
+  rulePkKey,rulePkOpenOf,rulePkPartial,rulePkPath,rulePkPrune,rulePkRow,rulePkSearch,rulePkShown,rulePkSrc,
+  rulePkSrvDt,rulePkSrvRow,rulePkSummary,rulePkTail,rulePkTok,rulePkTree,rulePkWinKey,rulePlan,ruleProblem,
+  rulePtzOnly,ruleRecipAsked,ruleRecipHtml,ruleRecipName,ruleRefField,ruleRefNoun,ruleRefsMeet,ruleRefTitle,ruleReset,
+  ruleResInfo,ruleRestore,ruleRetryable,ruleRetryWhy,ruleRoleDef,ruleRoleName,ruleRowHtml,ruleSameEvent,rulesApplied,
+  ruleSaving,ruleScanArchOpts,ruleSchedText,ruleSearchFields,ruleSegFocus,ruleSegKey,ruleSeq,ruleSetManual,
+  ruleSiblings,ruleSlotItem,ruleSlotItemOf,ruleSlotKind,ruleSpecial,ruleSrcOk,ruleSrcReplicates,ruleSrvName,
+  ruleSrvShort,ruleStamp,ruleState,ruleStateName,ruleStateSegHtml,ruleStepGood,ruleStepPathText,rulesUI,ruleSummary,
+  ruleTokNodes,ruleTplDeclared,ruleTplFilter,ruleTplIns,ruleTplType,ruleTraceFilt,ruleTraceFiltPick,ruleTraceFiltSet,
+  ruleTraceHtml,ruleTraceKeep,ruleTraceKeepSet,ruleTraceKey,ruleTraceOpen,ruleTraceRetry,ruleTraceToggle,ruleTrigAdd,
+  ruleTypesNeed,ruleTypesRead,ruleUnitOps,ruleUnitWords,ruleUniverse,ruleUnqueue,ruleUsersOf,ruleUsersOfId,
+  ruleUsesCardHtml,ruleUsesFor,ruleVarMenu,ruleWordOpts,SCEN,scenAct,scenCam,scenCamFind,scenCamFld,scenCamSet,
+  scenCancel,scenDelAsk,scenDelRun,scenDid,scenEdit,scenFindT,scenFormHtml,scenLoad,scenNew,scenPick,scenSave,scenSet,
+  scenStateHtml,scenUI,scenWrite,selHtml,setActionField,setCondLogic,setCtlField,setCtlParam,setRuleField,
+  setRuleState,setStepKind,setTriggerExtra,setTriggerField,setTriggerKind,setWevExtra,setWevField,setWevKind,
+  setWhenLogic,srcDeclared,startDeclared,STEP_GROUPS,stepKindSel,stepRowHtml,thenListHtml,tplAttach,tplFieldHtml,
+  tplNightCond,treeRules,TRIG_FIND_WORDS,TRIG_GROUPS,TRIG_HEALTH,TRIG_HEALTH_SUBS,TRIG_SYS,TRIG_SYS_PREFIX,
+  trigDeclared,trigFind,trigFindAlias,TRIGGER_KINDS,triggerBare,triggerKind,triggerLabel,triggerRowHtml,trigGroup,
+  trigGroupList,trigKindNames,trigSelHtml};
