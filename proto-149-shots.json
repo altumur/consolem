@@ -18,7 +18,7 @@
    "name": "f269-hranilishche-celikom",
    "w": 1366,
    "h": 680,
-   "js": "await __stor();__pkrow(\"Сетевое хранилище — NAS\").click();await __sl(400);const rows=[...document.querySelectorAll(\"#rpList [role=treeitem]\")];const i=rows.indexOf(__pkrow(\"Сетевое хранилище — NAS\"));__mk([[rows.slice(i,i+3),\"F269: хранилище целиком\"]]);return\"ok\""
+   "js": "await __stor();__pkrow(\"Сетевое хранилище — NAS\").click();await __sl(400);__pkrow(\"Сетевое хранилище — NAS\").scrollIntoView({block:\"center\"});await __sl(300);const rows=[...document.querySelectorAll(\"#rpList [role=treeitem]\")];const i=rows.indexOf(__pkrow(\"Сетевое хранилище — NAS\"));__mk([[rows.slice(i,i+3),\"F269: хранилище целиком\"]]);return\"ok\""
   },
   {
    "name": "f269-pole-arhiv",

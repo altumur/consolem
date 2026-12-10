@@ -3702,6 +3702,12 @@ function evpClick(el){
     free.forEach(k=>{if(all)evp.sel.delete(k);else evp.sel.add(k)});
   }
   evpPaint();
+  evpNeed();
+}
+// Устройства отмеченных событий кэш читает не сразу (ruleTypesNeed): после дочитки итог «Где» считается заново
+function evpNeed(){
+  const dts=[...new Set([...evp.sel].map(k=>(k.devTypes||[]).join()))].filter(Boolean);
+  Promise.all(dts.map(d=>ruleTypesNeed(d.split(",")))).then(()=>{if(evp)evpSummary()});
 }
 function evpFold(key){if(!evp)return;if(evp.open.has(key))evp.open.delete(key);else evp.open.add(key);evp.focus=key;evpPaint()}
 // Стрелки и Пробел — как в окне выбора устройств (rulePkKey)
@@ -3797,11 +3803,11 @@ export {ACT_ADD,ACT_DEFAULT,actAlarmCamNote,actAlarmSrvNote,actDeclared,actField
   condSchedEdit,condSet,CTL_KINDS,ctlBranches,ctlDeclared,ctlKind,ctlOuts,ctlSecHtml,curRule,delAction,delCond,
   delTrigger,detTrig,domainLost,edgeRuleArchOpts,escAdd,escDel,escSet,EV_LOAD,evBoolName,evBounds,evCoerce,evDlN,
   evEntry,evErr,evFieldHtml,evFt,evIfHolds,evList,evMatchProblem,evOptName,evp,evpAdd,evpBtnHtml,evpClick,evpEvHtml,
-  evpFilter,evpFold,evpHay,evPhrase,evpKey,evpKinds,evpOpen,evpPaint,evpRef,evProps,evpRowHtml,evpState,evpSummary,
-  evpTree,evpType,evPut,evpVis,evpWhereHtml,evpWhereSet,evRangeOf,evRefName,evRefOpts,evRefSel,evSample,evSampleMatch,
-  evSchedSel,evSchedView,evSet,evThen,evTrendFix,evUnit,evWords,evWordsPhrase,HC_CAM_PAGES,hcAddSource,hcArgs,hcCam,
-  hcCamBulk,hcCamFilter,hcCamMode,hcCamOnly,hcCamPages,hcCamQ,hcCamsAll,hcCamsFind,hcCamShown,hcCamsHtml,hcCamsRead,
-  hcCamType,hcDepth,hcFailHtml,hcFailRule,hcFailRuleNew,hcHeld,hcPeriod,hcQ,hcSource,hcSourceOk,hcStepHtml,
+  evpFilter,evpFold,evpHay,evPhrase,evpKey,evpKinds,evpNeed,evpOpen,evpPaint,evpRef,evProps,evpRowHtml,evpState,
+  evpSummary,evpTree,evpType,evPut,evpVis,evpWhereHtml,evpWhereSet,evRangeOf,evRefName,evRefOpts,evRefSel,evSample,
+  evSampleMatch,evSchedSel,evSchedView,evSet,evThen,evTrendFix,evUnit,evWords,evWordsPhrase,HC_CAM_PAGES,hcAddSource,
+  hcArgs,hcCam,hcCamBulk,hcCamFilter,hcCamMode,hcCamOnly,hcCamPages,hcCamQ,hcCamsAll,hcCamsFind,hcCamShown,hcCamsHtml,
+  hcCamsRead,hcCamType,hcDepth,hcFailHtml,hcFailRule,hcFailRuleNew,hcHeld,hcPeriod,hcQ,hcSource,hcSourceOk,hcStepHtml,
   hcStepProblem,hcStepRest,hcTarget,hcTargetOk,hcWin,heldCopyHtml,heldCopyNew,heldCopyOk,heldCopyRowHtml,
   heldCopyRules,heldCopySteps,itemText,kindOpts,matchExtra,matchExtraHtml,matchExtraParse,matchKey,matchOptLabel,
   matchPhrase,matchSelsHtml,moveStep,ra,raApply,raCam,raCancel,raCands,raNew,raOpen,raQ,raQPaint,raRender,raSet,
