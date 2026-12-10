@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useT } from "../../core/i18n/I18n";
+import { useSystem } from "../../core/kinds/SystemProvider";
 import { Button } from "../../ui/Button";
 import { toast } from "../../ui/toasts";
 import { useAccess } from "./AccessProvider";
@@ -25,6 +26,7 @@ interface Props {
 /** Роль, «Назначения»: кому она назначена лично и через группы. */
 export function Members({ role, locked }: Props) {
   const t = useT();
+  const { feature } = useSystem();
   const { state, today, myId, change } = useAccess();
   const people = holders(state, role.id);
   const active = activeHolders(state, role.id, today).length;
@@ -37,7 +39,7 @@ export function Members({ role, locked }: Props) {
   const picked = [...selection.ids];
   return (
     <>
-      <p className="acc-hint">{t("access.membersHint")}</p>
+      {feature("accessRoleUntil") && <p className="acc-hint">{t("access.membersHint")}</p>}
       <ViaGroups role={role} />
       <Card
         title={
@@ -74,9 +76,11 @@ export function Members({ role, locked }: Props) {
                     >
                       {t("access.dropRole")}
                     </Button>
-                    <Button small disabled={!picked.length} onClick={() => setOpen("term")}>
-                      {t("access.roleTerm")}
-                    </Button>
+                    {feature("accessRoleUntil") && (
+                      <Button small disabled={!picked.length} onClick={() => setOpen("term")}>
+                        {t("access.roleTerm")}
+                      </Button>
+                    )}
                     <Button
                       small
                       title={t("access.allOfRole", { n: people.length })}
@@ -98,7 +102,7 @@ export function Members({ role, locked }: Props) {
               <th>{t("access.name")}</th>
               <th>{t("access.state")}</th>
               <th>{t("access.from")}</th>
-              <th>{t("access.roleUntil")}</th>
+              {feature("accessRoleUntil") && <th>{t("access.roleUntil")}</th>}
               <th>{t("access.otherRoles")}</th>
               <th />
             </tr>
@@ -135,6 +139,7 @@ interface RowProps extends Props {
 function MemberRow({ role, user, locked, selection, pickable }: RowProps) {
   const t = useT();
   const go = useGo();
+  const { feature } = useSystem();
   const { state, server, today, myId, change } = useAccess();
   const end = roleEnd(state, user, role.id);
   const was = userOf(server, user.id);
@@ -153,15 +158,17 @@ function MemberRow({ role, user, locked, selection, pickable }: RowProps) {
         <UserState user={user} />
       </td>
       <td className="sub">{source && <Via source={source} />}</td>
-      <td>
-        <EndDate
-          label={t("access.roleUntil")}
-          value={direct ? (user.roleUntil[role.id] ?? null) : end}
-          disabled={locked || mine || !direct}
-          quick
-          onChange={(date) => change(setRoleEnd(user.id, role.id, date))}
-        />
-      </td>
+      {feature("accessRoleUntil") && (
+        <td>
+          <EndDate
+            label={t("access.roleUntil")}
+            value={direct ? (user.roleUntil[role.id] ?? null) : end}
+            disabled={locked || mine || !direct}
+            quick
+            onChange={(date) => change(setRoleEnd(user.id, role.id, date))}
+          />
+        </td>
+      )}
       <td className="sub">
         {allRoleIds(state, user)
           .filter((id) => id !== role.id)

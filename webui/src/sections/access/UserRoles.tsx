@@ -44,9 +44,11 @@ function Section({
 export function UserRoles({ user }: { user: User }) {
   const t = useT();
   const words = useWords();
-  const { can } = useSystem();
+  const { can, feature } = useSystem();
   const { state, today, myId, change } = useAccess();
   const write = can("applyAccess") && user.id !== myId;
+  // Система без сроков назначений (с 0.77.0): столбца срока нет
+  const until = feature("accessRoleUntil");
   const list = roleSources(state, user);
   const give = (id: string) => {
     // Пароль задал не администратор — сервер откажет назначить такого администратором
@@ -65,7 +67,7 @@ export function UserRoles({ user }: { user: User }) {
           <th>{t("access.from")}</th>
           <th>{t("access.functions")}</th>
           <th>{t("access.scheduleAndBoss")}</th>
-          <th>{t("access.roleUntil")}</th>
+          {until && <th>{t("access.roleUntil")}</th>}
           <th />
         </tr>
       }
@@ -93,20 +95,22 @@ export function UserRoles({ user }: { user: User }) {
                 </>
               )}
             </td>
-            <td>
-              <EndDate
-                label={t("access.roleUntil")}
-                value={source.via ? end : (user.roleUntil[role.id] ?? null)}
-                disabled={!write || !!source.via}
-                title={
-                  source.via
-                    ? t("access.termAtGroup", { name: groupOf(state, source.via)?.name ?? "" })
-                    : t("access.termTip")
-                }
-                quick
-                onChange={(date) => change(setRoleEnd(user.id, role.id, date))}
-              />
-            </td>
+            {until && (
+              <td>
+                <EndDate
+                  label={t("access.roleUntil")}
+                  value={source.via ? end : (user.roleUntil[role.id] ?? null)}
+                  disabled={!write || !!source.via}
+                  title={
+                    source.via
+                      ? t("access.termAtGroup", { name: groupOf(state, source.via)?.name ?? "" })
+                      : t("access.termTip")
+                  }
+                  quick
+                  onChange={(date) => change(setRoleEnd(user.id, role.id, date))}
+                />
+              </td>
+            )}
             <td style={{ textAlign: "end" }}>
               {write && !source.via && (
                 <Button small onClick={() => change(unassign(user.id, role.id))}>
@@ -123,7 +127,8 @@ export function UserRoles({ user }: { user: User }) {
 
 export function UserGroups({ user }: { user: User }) {
   const t = useT();
-  const { can } = useSystem();
+  const { can, feature } = useSystem();
+  const until = feature("accessRoleUntil");
   const { state, myId, change } = useAccess();
   const write = can("applyAccess") && user.id !== myId;
   const mine = groupsOf(state, user.id);
@@ -157,7 +162,7 @@ export function UserGroups({ user }: { user: User }) {
           <th>{t("access.group")}</th>
           <th>{t("access.composition")}</th>
           <th>{t("access.groupRoles")}</th>
-          <th>{t("access.term")}</th>
+          {until && <th>{t("access.term")}</th>}
           <th />
         </tr>
       }
@@ -173,9 +178,11 @@ export function UserGroups({ user }: { user: User }) {
           <td>
             <GroupRoles group={g} />
           </td>
-          <td>
-            <GroupTerm group={g} />
-          </td>
+          {until && (
+            <td>
+              <GroupTerm group={g} />
+            </td>
+          )}
           <td style={{ textAlign: "end" }}>
             <Button
               small

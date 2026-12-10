@@ -14,14 +14,14 @@ import { useAccessReference, useAgo, useDate } from "./useWords";
 
 /** Пользователь, «Учётная запись». Себя выключить и свои роли менять нельзя. */
 export function UserAccount({ user }: { user: User }) {
-  const { feature } = useSystem();
+  const { can, feature } = useSystem();
   return (
     <>
       <Warnings user={user} />
       <Account user={user} />
       {feature("accessSessions") && <Sessions user={user} />}
       <UserRoles user={user} />
-      <UserGroups user={user} />
+      {can("listAccessGroups") && <UserGroups user={user} />}
     </>
   );
 }

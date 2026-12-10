@@ -1,4 +1,5 @@
 import { useT } from "../../core/i18n/I18n";
+import { useSystem } from "../../core/kinds/SystemProvider";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { useAccess } from "./AccessProvider";
@@ -16,15 +17,18 @@ interface Props {
 }
 export function RoleWizardWho({ value, base, onChange }: Props) {
   const t = useT();
+  const { can, feature } = useSystem();
   const { today } = useAccess();
-  const term = (label: string) => (
-    <TermField
-      label={label}
-      value={value.until}
-      error={isPast(value.until, today) && t("access.datePast")}
-      onChange={(until) => onChange({ until })}
-    />
-  );
+  // Система без сроков назначений (с 0.77.0): срока не спрашивают
+  const term = (label: string) =>
+    feature("accessRoleUntil") && (
+      <TermField
+        label={label}
+        value={value.until}
+        error={isPast(value.until, today) && t("access.datePast")}
+        onChange={(until) => onChange({ until })}
+      />
+    );
   return (
     <>
       <SameAs value={value} base={base} onChange={onChange} />
@@ -55,9 +59,11 @@ export function RoleWizardWho({ value, base, onChange }: Props) {
       {value.mode === "pick" && (
         <RoleWizardPick value={value} onChange={onChange}>
           {term(t("access.who.term"))}
-          <p className="acc-hint" style={{ marginBlockStart: 6 }}>
-            {t("access.who.groupTerm")}
-          </p>
+          {can("listAccessGroups") && feature("accessRoleUntil") && (
+            <p className="acc-hint" style={{ marginBlockStart: 6 }}>
+              {t("access.who.groupTerm")}
+            </p>
+          )}
         </RoleWizardPick>
       )}
     </>

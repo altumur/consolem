@@ -48,8 +48,8 @@ export function useAccess(): AccessContext {
 export function AccessProvider({ wait, children }: { wait: ReactNode; children: ReactNode }) {
   const t = useT();
   const problemText = useProblemText();
-  const { limits } = useSystem();
-  const access = useQuery(accessQuery(limits.pageMax));
+  const system = useSystem();
+  const access = useQuery(accessQuery(system));
   const { folders, error: foldersError, refetch: readFolders } = useFolders();
   if (access.data && folders)
     return (

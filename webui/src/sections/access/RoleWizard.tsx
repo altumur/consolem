@@ -25,9 +25,16 @@ export function RoleWizard() {
   const go = useGo();
   const problem = useProblem();
   const rightsOf = useBaseRights();
+  const { can, feature } = useSystem();
   const { state, today, change } = useAccess();
   const form = useForm("role", { step: 0, base: "", role: rightsOf(""), who: NO_ONE });
-  const { step, base, role, who } = form.value;
+  const { step, base, role, who: asked } = form.value;
+  // Чего система не объявила (с 0.77.0), того нет и в черновике: групп и срока назначения
+  const who = {
+    ...asked,
+    until: feature("accessRoleUntil") ? asked.until : "",
+    groupIds: can("listAccessGroups") ? asked.groupIds : [],
+  };
   const userWhy = useUserProblem(who.user);
   const put = (patch: Partial<AccessRole>) => form.put({ role: { ...role, ...patch } });
   const named = nameProblem(state.roles, role.name);

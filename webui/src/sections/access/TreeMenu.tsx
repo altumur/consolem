@@ -29,7 +29,7 @@ function NodeMenu({ node, draw }: Props) {
   if (role) return <RoleMenu role={role} draw={draw} />;
   const user = can("applyAccess") && what === "user" && userOf(state, id);
   if (user) return <UserMenu user={user} draw={draw} />;
-  const group = can("applyAccess") && what === "ug" && groupOf(state, id);
+  const group = can("applyAccess") && can("listAccessGroups") && what === "ug" && groupOf(state, id);
   if (group) return <GroupMenu group={group} draw={draw} />;
   return draw([], null);
 }
@@ -153,7 +153,7 @@ export function CreateMenu({ area }: { area: ReactElement }) {
       items={[
         item("role", t("access.newRole"), () => startWizard("role")),
         item("user", t("access.newUser"), () => startWizard("user")),
-        item("group", t("access.newGroupShort"), () => startGroup()),
+        ...(can("listAccessGroups") ? [item("group", t("access.newGroupShort"), () => startGroup())] : []),
       ]}
       area={area}
     />

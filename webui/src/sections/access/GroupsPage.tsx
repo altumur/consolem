@@ -79,7 +79,7 @@ export function GroupsPage() {
               <th>{t("access.group")}</th>
               <th>{t("access.groupMembers")}</th>
               <th>{t("access.roles")}</th>
-              <th>{t("access.term")}</th>
+              {feature("accessRoleUntil") && <th>{t("access.term")}</th>}
               {catalogs && <th>{t("access.sync")}</th>}
             </tr>
           )}
@@ -105,9 +105,11 @@ export function GroupsPage() {
                   <td>
                     <GroupRoles group={g} />
                   </td>
-                  <td>
-                    <GroupTerm group={g} />
-                  </td>
+                  {feature("accessRoleUntil") && (
+                    <td>
+                      <GroupTerm group={g} />
+                    </td>
+                  )}
                   {catalogs && (
                     <td>
                       {g.source ? (

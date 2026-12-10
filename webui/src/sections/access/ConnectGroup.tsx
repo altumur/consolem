@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useT } from "../../core/i18n/I18n";
+import { useSystem } from "../../core/kinds/SystemProvider";
 import type { CatalogEntry } from "../../core/api/gen/contract.schemas";
 import { toast } from "../../ui/toasts";
 import { useAccess } from "./AccessProvider";
@@ -45,9 +46,12 @@ function Connect({ catalog, entry }: { catalog: Catalog; entry: CatalogEntry }) 
   const t = useT();
   const rich = useRich();
   const problem = useProblem();
+  const { feature } = useSystem();
   const { state, today, change } = useAccess();
   const { value, put } = useForm("connect", EMPTY);
-  const { step, name, roleIds, until } = value;
+  const { step, name, roleIds, until: asked } = value;
+  // Система без сроков назначений (с 0.77.0): срока нет и в запросе
+  const until = feature("accessRoleUntil") ? asked : "";
   const [tried, setTried] = useState(false);
   const known = new Set(state.users.map((u) => u.login.toLowerCase()));
   const all = entry.logins.length;
@@ -131,12 +135,14 @@ function Connect({ catalog, entry }: { catalog: Catalog; entry: CatalogEntry }) 
                 )}
                 {!roleIds.length && <div className="nt">{t("access.warn.noRolesPicked")}</div>}
               </div>
-              <TermField
-                label={t("access.rolesUntil")}
-                value={until}
-                error={tried && past && t("access.datePast")}
-                onChange={(v) => put({ until: v })}
-              />
+              {feature("accessRoleUntil") && (
+                <TermField
+                  label={t("access.rolesUntil")}
+                  value={until}
+                  error={tried && past && t("access.datePast")}
+                  onChange={(v) => put({ until: v })}
+                />
+              )}
             </>
           ),
         },

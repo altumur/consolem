@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
+import { useSystem } from "../../core/kinds/SystemProvider";
 import { Icon } from "../../ui/Icon";
 import { useRich } from "./useRich";
 import { useAccess } from "./AccessProvider";
@@ -20,8 +21,11 @@ type Chip = "all" | "picked" | "none" | "ldap";
 /** Мастер роли, «Группы и пользователи»: слева — кого выбрать, справа — выбранные. */
 export function RoleWizardPick({ value, onChange, children }: Props) {
   const t = useT();
+  const { can } = useSystem();
   const { state, myId } = useAccess();
-  const [users, setUsers] = useState(!value.groupIds.length && value.userIds.length > 0);
+  // Система без групп (с 0.77.0): выбирают только пользователей
+  const groupsOn = can("listAccessGroups");
+  const [users, setUsers] = useState(!groupsOn || (!value.groupIds.length && value.userIds.length > 0));
   const [chip, setChip] = useState<Chip>("all");
   const [q, setQ] = useState("");
   const pool = state.users.filter((u) => u.id !== myId);
@@ -81,10 +85,12 @@ export function RoleWizardPick({ value, onChange, children }: Props) {
   return (
     <div className="wz-cols" style={{ marginBlockStart: 12 }}>
       <div className="wz-col wz-col-fill">
-        <div className="acc-filts" style={{ margin: "0 0 8px" }}>
-          {tab(false, t("access.groups"), state.groups.length, value.groupIds.length)}
-          {tab(true, t("access.users"), pool.length, value.userIds.length)}
-        </div>
+        {groupsOn && (
+          <div className="acc-filts" style={{ margin: "0 0 8px" }}>
+            {tab(false, t("access.groups"), state.groups.length, value.groupIds.length)}
+            {tab(true, t("access.users"), pool.length, value.userIds.length)}
+          </div>
+        )}
         <PickSearch value={q} placeholder={t(users ? "access.loginOrName" : "access.groupNameHint")} onChange={setQ} />
         {users && (
           <div className="acc-filts" style={{ marginBlockEnd: 8 }}>

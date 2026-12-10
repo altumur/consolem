@@ -53,7 +53,7 @@ function Create() {
       <div className="acc-create" role="toolbar" aria-label={t("access.add")}>
         {button(t("access.role"), t("access.newRole"), () => startWizard("role"))}
         {button(t("access.user"), t("access.newUser"), () => startWizard("user"))}
-        {button(t("access.group"), t("access.newGroup"), () => startGroup())}
+        {can("listAccessGroups") && button(t("access.group"), t("access.newGroup"), () => startGroup())}
       </div>
     </div>
   );
@@ -101,7 +101,9 @@ function Tree() {
   // Без запроса — первые; открытый пользователь остаётся на виду
   const shown = foundUsers.filter((u, i) => q || i < USERS_SHOWN || at === `user:${u.id}`);
   const foundGroups = state.groups.filter((g) => matches(q, g.name));
-  const withCatalogs = feature("accessCatalogs") && matches(q, t("access.catalogs"));
+  // Система без групп (с 0.77.0): нет ни групп, ни каталогов, откуда их берут; ключи — своей строкой
+  const groupsOn = can("listAccessGroups");
+  const withCatalogs = groupsOn && feature("accessCatalogs") && matches(q, t("access.catalogs"));
   const withKeys = can("listAccessKeys") && matches(q, t("access.keys"));
   const folders = [...world.folders.values()].filter((f) => !domain || f.domain === domain);
   const hidden = (id: string) => chain(world.folders, id).some((f, i) => i > 0 && shut.has(f));
@@ -109,12 +111,12 @@ function Tree() {
     f.parent === null ? t("access.rootFolder", { name: f.name }) : f.name;
   const foundFolders = folders.filter((f) => !hidden(f.id) && matches(q, f.name));
   const places = [
-    ...["roles", "users", "ugroups", "folders", "check"],
+    ...["roles", "users", ...(groupsOn ? ["ugroups"] : []), "folders", "check"],
     ...(open("roles") ? foundRoles.map((r) => `role:${r.id}`) : []),
     ...(open("users") ? shown.map((u) => `user:${u.id}`) : []),
     ...(open("ugroups") ? foundGroups.map((g) => `ug:${g.id}`) : []),
     ...(open("ugroups") && withCatalogs ? ["cats"] : []),
-    ...(open("ugroups") && withKeys ? ["keys"] : []),
+    ...((open("ugroups") || !groupsOn) && withKeys ? ["keys"] : []),
     ...(open("folders") ? foundFolders.map((f) => `grp:${f.id}`) : []),
   ];
   useFoundHere(places.length, places);
@@ -164,8 +166,13 @@ function Tree() {
           )}
         </>
       )}
-      {section("ugroups", t("access.groups"), "users", state.groups.length)}
-      {open("ugroups") && (
+      {groupsOn && section("ugroups", t("access.groups"), "users", state.groups.length)}
+      {!groupsOn && withKeys && (
+        <Row node="keys" icon="key-round" bare count={keys.data?.items.length}>
+          <b>{t("access.keys")}</b>
+        </Row>
+      )}
+      {groupsOn && open("ugroups") && (
         <>
           {foundGroups.map((g) => (
             <Row
