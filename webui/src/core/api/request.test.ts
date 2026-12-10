@@ -123,6 +123,13 @@ describe("слова для отказа", () => {
   test("принято, но не применено", () => {
     expect(problemKeys(p("SERVER_OFFLINE", { params: { kept: "x" } })).keys[0]).toBe("problem.SERVER_OFFLINE.kept");
   });
+  test("не хватает права класса — слова этого класса", () => {
+    expect(problemKeys(p("PERMISSION_DENIED", { params: { right: { class: "macro", level: "FULL" } } })).keys).toEqual([
+      "problem.PERMISSION_DENIED.macro",
+      "problem.PERMISSION_DENIED",
+      "problem.other",
+    ]);
+  });
   test("сервер не меняет имя", () => {
     expect(problemKeys(p("NOT_SUPPORTED", { field: "/name" })).keys[0]).toBe("problem.NOT_SUPPORTED.name");
   });

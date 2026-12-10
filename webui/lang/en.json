@@ -5960,6 +5960,7 @@
   "problem.PASSWORD_NOT_ADMIN": "A non-administrator set the password of this user. First change the password",
   "problem.PASSWORD_POLICY": "The password does not agree with the password policy",
   "problem.PERMISSION_DENIED": "No rights for this action",
+  "problem.PERMISSION_DENIED.macro": "You have no right to run this rule manually. A role with the level “Execute” on this rule gives this right",
   "problem.PORT_TAKEN": "Another port of the server already uses this port",
   "problem.RULE_INVALID": "The server did not accept the rule: the rule has an error. Correct the error",
   "problem.SCHEDULE_OVERLAP": "The schedule overlaps the schedule of another mode. The mode did not change. Choose a different schedule.",

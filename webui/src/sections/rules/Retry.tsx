@@ -10,6 +10,7 @@ import { toast } from "../../ui/toasts";
 import { allSteps } from "./model";
 import { useAct } from "./queries";
 import { same } from "./rebase";
+import { useMayRun } from "./runRight";
 import { doneOf } from "./useFires";
 import type { TraceText } from "./useTraceText";
 import { showFire } from "./view";
@@ -31,12 +32,14 @@ export function Retry({ rule, fire, text, whyNot, at }: Props) {
   const t = useT();
   const { can } = useSystem();
   const act = useAct();
+  // Повтор — тот же ручной запуск: без «Выполнения» на правило его нет (0.79.0)
+  const mayRun = useMayRun(rule.id);
   const [asking, setAsking] = useState(false);
   const [retry] = useState(() =>
     createAction<RuleRetryRequest, RuleFire>((body) => retryRuleFire(rule.id, fire.id, body)),
   );
   const failed = fire.steps.filter(retryable);
-  if (!can("retryRuleFire")) return null;
+  if (!can("retryRuleFire") || !mayRun) return null;
   const steps = allSteps(rule.steps);
   const changed = failed.some((s) => !steps.some((x) => same(x, s.action)));
   const run = async () => {
