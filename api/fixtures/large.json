@@ -13916,134 +13916,6 @@
       },
       "description": "С профиля vms.detector/1 1.10. Маскирование по людям (detectorKind: privacy): какие части тела закрывать, когда сервер нашёл человека. Нет поля — только голова. Запись recordMask — писать ли маску в архив. У другого вида детектора — 422 VALIDATION_FAILED, params.reason: notPrivacy"
      },
-     "peopleZone": {
-      "x-label": {
-       "key": "field.peopleZone",
-       "text": "Прямоугольник и сектора",
-       "lang": "ru"
-      },
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-       "rect",
-       "entryDeg"
-      ],
-      "properties": {
-       "rect": {
-        "type": "array",
-        "minItems": 2,
-        "maxItems": 2,
-        "items": {
-         "type": "array",
-         "minItems": 2,
-         "maxItems": 2,
-         "items": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1
-         }
-        }
-       },
-       "entryDeg": {
-        "type": "array",
-        "minItems": 2,
-        "maxItems": 2,
-        "items": {
-         "type": "integer",
-         "minimum": 0,
-         "maximum": 359
-        }
-       }
-      },
-      "description": "С профиля vms.detector/1 1.15. Счётчик людей (analyticsKind: peopleCounter), в Axxon One — прямоугольник с секторами (SectoredRectangle): rect — два противоположных угла прямоугольника [x, y] в долях кадра; entryDeg — два луча из центра прямоугольника, углы в градусах от направления вверх (−Y) по часовой стрелке (к +X), от 0 до 359. Сектор «Вход» — от первого луча до второго по часовой стрелке (событие visitor.in), остальные направления — «Выход» (visitor.out). У другого семейства — 422 VALIDATION_FAILED, field /properties/peopleZone, params.reason: notPeopleCounter; прямоугольник нулевой ширины или высоты — params.reason: emptyRect; равные лучи — field /properties/peopleZone/entryDeg, params.reason: sameRays. Нет поля — прямоугольника нет, детектор не считает"
-     },
-     "waterGauge": {
-      "x-label": {
-       "key": "field.waterGauge",
-       "text": "Шкала и линии уровня воды",
-       "lang": "ru"
-      },
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-       "scale",
-       "eventLine",
-       "warningLine"
-      ],
-      "properties": {
-       "scale": {
-        "type": "array",
-        "minItems": 4,
-        "maxItems": 4,
-        "items": {
-         "type": "array",
-         "minItems": 2,
-         "maxItems": 2,
-         "items": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1
-         }
-        }
-       },
-       "eventLine": {
-        "type": "array",
-        "minItems": 2,
-        "maxItems": 2,
-        "items": {
-         "type": "array",
-         "minItems": 2,
-         "maxItems": 2,
-         "items": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1
-         }
-        }
-       },
-       "warningLine": {
-        "type": "array",
-        "minItems": 2,
-        "maxItems": 2,
-        "items": {
-         "type": "array",
-         "minItems": 2,
-         "maxItems": 2,
-         "items": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1
-         }
-        }
-       },
-       "max": {
-        "type": "number",
-        "minimum": -1000,
-        "maximum": 1000
-       },
-       "min": {
-        "type": "number",
-        "minimum": -1000,
-        "maximum": 1000
-       },
-       "step": {
-        "type": "number",
-        "minimum": 0.001,
-        "maximum": 1000
-       },
-       "visibleMin": {
-        "type": "number",
-        "minimum": -1000,
-        "maximum": 1000
-       },
-       "visibleMax": {
-        "type": "number",
-        "minimum": -1000,
-        "maximum": 1000
-       }
-      },
-      "description": "С профиля vms.detector/1 1.15. Детектор уровня воды (analyticsKind: waterLevel), в Axxon One — Water level detector: scale — четыре угла мерной шкалы в кадре [x, y] в долях кадра; eventLine — верхняя линия (вода выше — событие water), warningLine — нижняя линия (вода выше — предупреждение); max и min — наибольшее и наименьшее значение шкалы (от −1000 до 1000, нет — 20 и 0); step — цена деления (от 0,001 до 1000, нет — 1); visibleMin и visibleMax — значения шкалы, которые видно в кадре при обычном уровне воды (нет — 0 и 1). У другого семейства — 422 VALIDATION_FAILED, field /properties/waterGauge, params.reason: notWater; min не меньше max — field /properties/waterGauge/min, params.reason: minAboveMax; visibleMin больше visibleMax — field /properties/waterGauge/visibleMin, params.reason: visibleAboveMax. Нет поля — шкалы нет, детектор не меряет"
-     },
      "ruleParams": {
       "x-label": {
        "key": "field.ruleParams",
@@ -14279,24 +14151,6 @@
         "x-ui-order": 1090,
         "description": "Какие части тела закрывать."
        },
-       "peopleZone": {
-        "x-ui-group": {
-         "key": "group.det.zone",
-         "text": "Зоны",
-         "lang": "ru"
-        },
-        "x-ui-order": 111,
-        "description": ""
-       },
-       "waterGauge": {
-        "x-ui-group": {
-         "key": "group.det.zone",
-         "text": "Зоны",
-         "lang": "ru"
-        },
-        "x-ui-order": 111,
-        "description": ""
-       },
        "ruleParams": {
         "x-ui-group": {
          "key": "group.det.more",
@@ -14354,12 +14208,6 @@
         "maskParts": {
          "x-hidden": true
         },
-        "peopleZone": {
-         "x-hidden": true
-        },
-        "waterGauge": {
-         "x-hidden": true
-        },
         "ruleParams": {
          "x-hidden": true
         }
@@ -14415,12 +14263,6 @@
         "maskParts": {
          "x-hidden": true
         },
-        "peopleZone": {
-         "x-hidden": true
-        },
-        "waterGauge": {
-         "x-hidden": true
-        },
         "ruleParams": {
          "x-hidden": true
         }
@@ -14462,12 +14304,6 @@
          "x-hidden": true
         },
         "maskParts": {
-         "x-hidden": true
-        },
-        "peopleZone": {
-         "x-hidden": true
-        },
-        "waterGauge": {
          "x-hidden": true
         },
         "ruleParams": {
@@ -14525,12 +14361,6 @@
         "maskParts": {
          "x-hidden": true
         },
-        "peopleZone": {
-         "x-hidden": true
-        },
-        "waterGauge": {
-         "x-hidden": true
-        },
         "ruleParams": {
          "x-hidden": true
         }
@@ -14581,12 +14411,6 @@
          "x-hidden": true
         },
         "maskParts": {
-         "x-hidden": true
-        },
-        "peopleZone": {
-         "x-hidden": true
-        },
-        "waterGauge": {
          "x-hidden": true
         },
         "ruleParams": {
@@ -14641,12 +14465,6 @@
         "maskParts": {
          "x-hidden": true
         },
-        "peopleZone": {
-         "x-hidden": true
-        },
-        "waterGauge": {
-         "x-hidden": true
-        },
         "ruleParams": {
          "x-hidden": true
         }
@@ -14697,12 +14515,6 @@
          "x-hidden": true
         },
         "repeatFilter": {
-         "x-hidden": true
-        },
-        "peopleZone": {
-         "x-hidden": true
-        },
-        "waterGauge": {
          "x-hidden": true
         },
         "ruleParams": {
@@ -16963,8 +16775,6 @@
     "vehicleAttributes",
     "repeatFilter",
     "maskParts",
-    "peopleZone",
-    "waterGauge",
     "ruleParams"
    ]
   },

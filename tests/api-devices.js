@@ -1270,7 +1270,7 @@
     // Смена семейства хранимое не трогает
     const moved = await env.ok("PATCH", U(turned.uid), { properties: { analyticsKind: "queue" } }, v(turned));
     assert.eq(moved.properties.peopleZone.entryDeg, [300, 60], "семейство сменено, peopleZone на месте");
-  }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:camera", "prop:det.peopleZone", "prop:det.waterGauge"], layer: "profile:vms.detector/1", since: "1.15" });
+  }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:camera", "prop:det.analyticsKind", "prop:det.peopleZone", "prop:det.waterGauge"], layer: "profile:vms.detector/1", since: "1.15" });
 
   // С профиля vms.detector/1 1.9 (пробел CX2): файл нейросети. neuralNet — у нейросетевого трекера, neuralFilter — у трекера объектов.
   // Файлы и проверка пути — команды вида server neural.listModels и neural.checkModel (профиль vms.server/1 1.4)
@@ -2723,7 +2723,8 @@
     const noList = (c.properties.detectorOptions || []).find((x) => !(x.serverConflicts || []).length && !(x.conflicts || []).length && x.template !== o.template);
     if (noList) assert.eq((await addDet(env, c, "Шаблон без serverConflicts", { builtin: true, template: noList.template, detectorKind: noList.kind })).properties.enabled !== false, true, "шаблон без поля — без проверки");
     return `шаблон ${o.template}, серверный ${sv}`;
-  }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:camera", "prop:camera.detectorOptions"], since: "1.17" });
+  // Серверный детектор из списка заводится с analyticsKind: системе без семейств аналитики проверять нечего
+  }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:camera", "prop:camera.detectorOptions", "prop:det.analyticsKind"], since: "1.17" });
 
   // С профиля vms.detector/1 1.16: ruleParams — настройки правила ONVIF Profile M по ruleSchema шаблона камеры
   test("Настройки правила Profile M (1.16): ruleParams по ruleSchema шаблона; вне схемы — 422 с ключом; у детектора не Profile M — notProfileM", async () => {
