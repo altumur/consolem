@@ -2019,21 +2019,36 @@ function refFieldHtml(slot,i,ref,ph){
   const hint=`${rulePickTitle(slot,it||{})}…`,live=group&&!bad&&refParts(ref).inc.some(refIsArea);
   return`<div class="rl-f"><div class="rl-ref"><button type="button" class="btn s rl-pick ${bad?"bad":""}" ${onEv("click",["rulePickRef",`${slot}`,`${i}`])} data-tip="${escHtml(ref?ruleRefTitle(ref,dt):hint)}">${escHtml(ref?refLabel(ref,dt,slot):hint)}</button>${go?`<button type="button" class="lk rl-go" data-tip="${i18n("Открыть в «Оборудовании»")}" ${onEv("click",["ruleGoDevice",`${go}`])}>${lu("square-arrow-out-up-right")}</button>`:""}${group?`<button type="button" class="lk lk-act rl-comp-lk" ${onEv("click",["ruleCompOpen",`${slot}`,`${i}`])}>${i18n("Состав")} (${refNodes(ref,dt).length})</button>`:""}</div>${live?`<div class="sub rl-live">${i18n(ruleNounOf(dt)[4])} ${i18n("области войдут сами")}</div>`:""}</div>`;
 }
-// Группы в списке событий: длинный плоский список читать трудно
+// Группы в списке событий: длинный плоский список читать трудно. Группу задаёт вид источника события и таблица кодов
+// системных событий, а не шаблон кода: событие детектора камеры не попадает в группы СКУД (прототип 149, F264, F268)
+const TRIG_SYS={"io.input":"СКУД: входы","output.on":"СКУД: выходы","output.off":"СКУД: выходы","unit":"СКУД: события",
+  "volume.error":"Работоспособность: архивы","volume.ok":"Работоспособность: архивы",
+  "device.lost":"Работоспособность: камеры, связь","device.restored":"Работоспособность: камеры, связь","device.auth":"Работоспособность: камеры, связь","silent":"Работоспособность: камеры, связь",
+  "load.high":"Работоспособность: серверы, нагрузка",
+  "server.down":"Работоспособность: серверы, связь и лицензия","server.up":"Работоспособность: серверы, связь и лицензия","license.lost":"Работоспособность: серверы, связь и лицензия","license.ok":"Работоспособность: серверы, связь и лицензия",
+  "device.enabled":"Камера: состояние","device.disabled":"Камера: состояние","segment.lost":"Запись и архив",
+  "text":"Источники событий","sched.edge":"Расписание","TAMPER":"Детекторы и распознавание"};
+const TRIG_SYS_PREFIX=[["arm.","Камера: состояние"],["ptz.","Камера: состояние"],["rec.","Запись и архив"],["replication.","Запись и архив"],["alarm.","Тревоги"]];
 function trigGroup(k){
-  const c=k.kind.toLowerCase();
-  if(k.sub==="det"||/^(tamper|fire|smoke|face|plate)/.test(c))return"Детекторы и распознавание";
-  if(/^alarm/.test(c))return"Тревоги";
-  if(/^(device|silent|arm|ptz)/.test(c))return"Камера: связь и состояние";
-  if(/^(rec|segment|volume)/.test(c))return"Запись и архив";
-  if(/^(server|load|license|sched)/.test(c))return"Сервер и система";
-  return"Входы, выходы, СКУД";
+  const c=String(k.kind||""),g=TRIG_SYS[c]||(TRIG_SYS_PREFIX.find(([p])=>c.startsWith(p))||[])[1];
+  if(g)return g;
+  const ks=k.kinds||[];
+  if(ks.some(x=>/^(security_controller|acfa_)/.test(x)))return"СКУД: события";
+  if(k.sub==="det"||ks.some(x=>/^(camera|det|subdet)$/.test(x)))return"Детекторы и распознавание";
+  return ks.length?kindText(ks[0]):"Детекторы и распознавание";
 }
-const TRIG_GROUPS=["Детекторы и распознавание","Входы, выходы, СКУД","Тревоги","Камера: связь и состояние","Запись и архив","Сервер и система"];
+const TRIG_GROUPS=["Детекторы и распознавание","Тревоги","СКУД: входы","СКУД: выходы","СКУД: события",
+  "Работоспособность: архивы","Работоспособность: камеры, связь","Работоспособность: серверы, нагрузка","Работоспособность: серверы, связь и лицензия",
+  "Камера: состояние","Запись и архив","Источники событий","Расписание"];
+// Родитель «Работоспособность системы» и четыре подгруппы (в списке optgroup не вкладывается — там они плоские)
+const TRIG_HEALTH="Работоспособность системы";
+const TRIG_HEALTH_SUBS=[["Работоспособность: архивы","Архивы"],["Работоспособность: камеры, связь","Камеры: связь"],["Работоспособность: серверы, нагрузка","Серверы: нагрузка"],["Работоспособность: серверы, связь и лицензия","Серверы: связь и лицензия"]];
+// Известные группы по порядку, затем группы незнакомых видов (по подписи вида) в порядке появления
+function trigGroupList(groups){return[...TRIG_GROUPS,...new Set(groups.filter(g=>!TRIG_GROUPS.includes(g)))]}
 // first — пустой первый пункт (список «Добавить событие…»): k тогда не выбран
 function trigSelHtml(k,on,label,first){
   const cur=k?TRIGGER_KINDS.indexOf(k):-1,opts=kindOpts(TRIGGER_KINDS,trigDeclared,k).map(([v,l])=>({v,l,g:trigGroup(TRIGGER_KINDS[v])}));
-  return`<select aria-label="${escHtml(i18n(label))}" ${onEv("change",on)}>${first?`<option value="" selected>${escHtml(i18n(first))}</option>`:""}${TRIG_GROUPS.map(g=>{const o=opts.filter(x=>x.g===g);return o.length?`<optgroup label="${escHtml(i18n(g))}">${o.map(x=>`<option value="${x.v}" ${x.v===cur?"selected":""} data-find="${escHtml(trigFind(TRIGGER_KINDS[x.v]))}"${trigFindAlias(TRIGGER_KINDS[x.v])?` data-find-alias="${escHtml(trigFindAlias(TRIGGER_KINDS[x.v]))}"`:""}>${escHtml(i18n(x.l))}</option>`).join("")}</optgroup>`:""}).join("")}</select>`;
+  return`<select aria-label="${escHtml(i18n(label))}" ${onEv("change",on)}>${first?`<option value="" selected>${escHtml(i18n(first))}</option>`:""}${trigGroupList(opts.map(x=>x.g)).map(g=>{const o=opts.filter(x=>x.g===g);return o.length?`<optgroup label="${escHtml(i18n(g))}">${o.map(x=>`<option value="${x.v}" ${x.v===cur?"selected":""} data-find="${escHtml(trigFind(TRIGGER_KINDS[x.v]))}"${trigFindAlias(TRIGGER_KINDS[x.v])?` data-find-alias="${escHtml(trigFindAlias(TRIGGER_KINDS[x.v]))}"`:""}>${escHtml(i18n(x.l))}</option>`).join("")}</optgroup>`:""}).join("")}</select>`;
 }
 // Слова для поиска события: значения его полей («диск» находит «Сервер: порог нагрузки»), у поля расписания — имена
 // общих и встроенных расписаний («ночь» находит «Расписание: начало или конец»). Подписи полей («С», «По») не берём:
@@ -2162,7 +2177,7 @@ function ruleEndFieldHtml(k,a,ps){
   const evSel=(e,j)=>{
     const opts=codes.map(x=>({v:x.kind,l:x.label,g:trigGroup(x)})),cur=e.event;
     if(cur&&!opts.some(x=>x.v===cur))opts.push({v:cur,l:cur,g:TRIG_GROUPS[0]});
-    return`<select class="rl-end-ev" aria-label="${i18n("Событие конца")} ${j+1}" ${onEv("change",["ruleEndSet",`${ps}`,`${j}`,"event",onEv.value])}>${TRIG_GROUPS.map(g=>{const o=opts.filter(x=>x.g===g);return o.length?`<optgroup label="${escHtml(i18n(g))}">${o.map(x=>`<option value="${escHtml(x.v)}" ${x.v===cur?"selected":""}>${escHtml(i18n(x.l))}</option>`).join("")}</optgroup>`:""}).join("")}</select>`;
+    return`<select class="rl-end-ev" aria-label="${i18n("Событие конца")} ${j+1}" ${onEv("change",["ruleEndSet",`${ps}`,`${j}`,"event",onEv.value])}>${trigGroupList(opts.map(x=>x.g)).map(g=>{const o=opts.filter(x=>x.g===g);return o.length?`<optgroup label="${escHtml(i18n(g))}">${o.map(x=>`<option value="${escHtml(x.v)}" ${x.v===cur?"selected":""}>${escHtml(i18n(x.l))}</option>`).join("")}</optgroup>`:""}).join("")}</select>`;
   };
   const rows=list.map((e,j)=>{
     const n=e.ref?ruleNodeById(e.ref):null,bad=!!e.ref&&!n,need=ruleEndNoObj(e),lab=n?locName(n):bad?`⚠ ${i18n("удалено")}`:need?i18n("Выберите объект"):i18n("Камера этого шага");
@@ -3633,5 +3648,5 @@ export {ACT_ADD,ACT_DEFAULT,actAlarmCamNote,actAlarmSrvNote,actDeclared,actField
   selHtml,setActionField,setCondLogic,setCtlField,setCtlParam,setRuleField,setRuleState,setStepKind,setTriggerExtra,
   setTriggerField,setTriggerKind,setWevExtra,setWevField,setWevKind,setWhenLogic,srcDeclared,startDeclared,
   STEP_GROUPS,stepKindSel,stepRowHtml,thenListHtml,tplAttach,tplFieldHtml,tplNightCond,treeRules,TRIG_FIND_WORDS,
-  TRIG_GROUPS,trigDeclared,trigFind,trigFindAlias,TRIGGER_KINDS,triggerBare,triggerKind,triggerLabel,triggerRowHtml,
-  trigGroup,trigKindNames,trigSelHtml};
+  TRIG_GROUPS,TRIG_HEALTH,TRIG_HEALTH_SUBS,TRIG_SYS,TRIG_SYS_PREFIX,trigDeclared,trigFind,trigFindAlias,TRIGGER_KINDS,
+  triggerBare,triggerKind,triggerLabel,triggerRowHtml,trigGroup,trigGroupList,trigKindNames,trigSelHtml};
