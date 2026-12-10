@@ -1005,18 +1005,18 @@ function renderDetCreate(){
       <div class="dc-z-head"><b>${escHtml(locName(r.cam))}</b> · ${escHtml(r.name)}</div>
       <div class="dc-z-frz">${dcFrzHtml(draw)}</div>
       <div class="lf-wrap${dc.frz?" frz":""}${dc.geoOff&&!draw?" geo-off":""}">${liveFrameHtml(r.cam,svg)}${dc.frz?`<span class="lf-frz-tag">${lu("pause",12)}${i18n("Стоп-кадр")}</span>`:""}</div>
-      ${r.key==="a:wrongDirection"&&z?.shape==="line"?`<div class="dc-z-dir"><span class="sub">${i18n("Направление")}</span>${dwDirHtml(r.id,dcZoneDirOf(r.id),"dcZoneDir","",z.points)}</div>`:""}
       ${dcNeedsLine(r)?`<div class="nt">${i18n("Детектору линии нужна линия. Без линии детектор не сработает.")}</div>`:""}
-      <p class="sub">${draw?i18n(draw.shape==="polygon"?"Нажимать на кадр, чтобы поставить точки. Чтобы замкнуть контур, нажать на первую точку или на кнопку.":"Проведите мышью по кадру."):`${i18n("Зона")}: ${escHtml(wd?dcZoneLabel(ent):zoneText(z))}`}</p>
-      ${wd?`<p class="sub dc-note">${i18n("Область необязательна. Без области детектор смотрит весь кадр.")}</p>`:""}
       <div class="dc-z-acts">
-        ${(wd?["line","rect","polygon"].map(x=>ZONE_SHAPES.find(y=>y[0]===x)):ZONE_SHAPES.filter(([x])=>dcShapes(r,tpl).includes(x))).map(([x,l])=>{const bid=wd&&x!=="line"?r.id+"@a":r.id;return`<button type="button" class="btn s${draw?.id===bid&&draw.shape===x?" pri":""}" data-zone-shape="${x}" ${onEv("click",["zoneMode",bid,`${x}`])}>${i18n(wd&&x==="line"&&z?"Нарисовать линию заново":wd&&x==="rect"?"Область: прямоугольник":wd&&x==="polygon"?"Область: многоугольник":l)}</button>`}).join("")}
+        ${(wd?["line","rect","polygon"].map(x=>ZONE_SHAPES.find(y=>y[0]===x)):ZONE_SHAPES.filter(([x])=>dcShapes(r,tpl).includes(x))).map(([x,l])=>{const bid=wd&&x!=="line"?r.id+"@a":r.id;return`<button type="button" class="btn s${draw?.id===bid&&draw.shape===x?" pri":""}" data-zone-shape="${x}" ${onEv("click",["zoneMode",bid,`${x}`])}>${i18n(l)}</button>`}).join("")}
         ${draw?.shape==="polygon"?`<button type="button" class="btn s" data-zone-close disabled ${onEv("click",["zoneClose",`${draw.id}`])}>${i18n("Замкнуть")}</button>`:""}
         <button type="button" class="btn s" ${z||area?"":"disabled"} ${onEv("click",["zoneClear",`${r.id}`])}>${i18n("Сбросить")}</button>
         <span class="tfoot-gap"></span>
         ${same?`<button type="button" class="btn s" ${onEv("click",["dcZoneCopy"])}>${i18n("Такую же остальным")} (${same})</button>`:""}
         ${more?`<button type="button" class="btn s ${z?"pri":""}" ${onEv("click",["dcZoneNext"])}>${i18n(z?"Следующая камера":"Пропустить камеру")}</button>`:""}
       </div>
+      ${r.key==="a:wrongDirection"&&z?.shape==="line"?`<div class="dc-z-dir"><span class="sub">${i18n("Направление")}</span>${dwDirHtml(r.id,dcZoneDirOf(r.id),"dcZoneDir","",z.points)}</div>`:""}
+      <p class="sub">${draw?i18n(draw.shape==="polygon"?"Нажимать на кадр, чтобы поставить точки. Чтобы замкнуть контур, нажать на первую точку или на кнопку.":"Проведите мышью по кадру."):`${i18n("Зона")}: ${escHtml(wd?dcZoneLabel(ent):zoneText(z))}`}</p>
+      ${wd?`<p class="sub dc-note">${i18n("Область необязательна. Без области детектор смотрит весь кадр.")}</p>`:""}
       ${same?`<p class="sub dc-note">${i18n("У камер разные кадры. Консоль поставит зону на то же место кадра, а не на тот же объект. Консоль не заменит зоны, нарисованные вручную.")}</p>`:""}
     </div>${dcGripHtml("v","Ширина кадра")}${dcSetHtml(r,rows,tpl)}</div></section>`;
   };
