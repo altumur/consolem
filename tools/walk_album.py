@@ -2,18 +2,19 @@
 """Альбом прохода за человека (скилл ui-walkthrough): снимки экрана, которые агент прохода сделал сам,
 в одну HTML-страницу — владелец листает их потом, как ролик.
 
-  python3 tools/walk_album.py ТРАНСКРИПТ ВЫХОД.html [--title "Цель"]
+  python3 tools/walk_album.py ТРАНСКРИПТ ВЫХОД.html [--verdict "Вердикт после сверки"] [--title "Цель"]
 
-ТРАНСКРИПТ — JSONL агента прохода: `<проект>/<сессия>/subagents/agent-<id>.jsonl` или файл
-`…/tasks/<id>.output`. Скрипт идёт по вызовам инструментов агента по порядку. Каждая картинка в
+ТРАНСКРИПТ — JSONL агента прохода: `~/.claude/projects/<проект>/<сессия>/subagents/agent-<id>.jsonl`
+или ссылка на него `/private/tmp/claude-<uid>/<проект>/<сессия>/tasks/<id>.output`. Скрипт идёт по вызовам инструментов агента по порядку. Каждая картинка в
 результате инструмента (снимок `screenshot`, `zoom`, в том числе внутри `browser_batch`) — кадр.
 Картинку скрипт берёт из файла `[Image: source: <путь>.jpg]` (папка tool-results), а нет файла —
 из base64 в самом транскрипте. Подпись кадра — `action_summary` и описание действий перед снимком
-и текст агента между вызовами. Внизу — итоговый отчёт агента (SubagentHandback или последний текст).
+и текст агента между вызовами. Наверху — вердикт сессии после сверки с сервером (`--verdict`); внизу,
+свёрнутым, — отчёт агента до сверки (SubagentHandback или последний текст): его вердикт — заявление.
 
 Агенту прохода для альбома ничего не нужно: альбом строится только из того, что он и так делает.
 Выход — один самодостаточный HTML (картинки встроены base64): листание ← →, автопоказ, «шаг N из M».
-Код выхода 1 — в транскрипте нет ни одного снимка или файл не читается.
+Код выхода 1 — в транскрипте нет ни одного снимка, транскрипт не читается или выход не пишется.
 """
 import base64
 import html
@@ -210,11 +211,13 @@ button:disabled{opacity:.4;cursor:default}
 .cap h2{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:0 0 4px}
 .cap ol{margin:0 0 10px;padding-left:20px}
 .cap p{margin:0 0 6px;white-space:pre-wrap}
+.verdict{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:6px;padding:8px 12px;margin:0 0 12px}
+.verdict b{color:var(--mut);font-weight:600}
 .empty{color:var(--mut)}
 #report{margin-top:12px}
 </style></head><body><main>
 <h1>__TITLE__</h1>
-<details><summary>Задание агенту</summary><pre>__GOAL__</pre></details>
+__VERDICT__<details><summary>Задание агенту</summary><pre>__GOAL__</pre></details>
 <div class="bar">
 <button id="prev" title="Предыдущий шаг (←)">←</button>
 <button id="play" title="Автопоказ (пробел)">▶ Автопоказ</button>
@@ -224,7 +227,7 @@ button:disabled{opacity:.4;cursor:default}
 </div>
 <div class="stage"><div class="shot"><img id="img" alt=""></div>
 <div class="cap"><h2>Действия перед снимком</h2><ol id="acts"></ol><h2>Агент пишет</h2><div id="notes"></div></div></div>
-<details id="report" open><summary>Итоговый отчёт агента</summary><pre>__REPORT__</pre></details>
+<details id="report"><summary>Отчёт агента — до сверки с сервером</summary><pre>__REPORT__</pre></details>
 </main>
 <script id="frames" type="application/json">__FRAMES__</script>
 <script>
@@ -268,7 +271,7 @@ show(0);
 
 def meta_title(path):
     """Описание агента из соседнего agent-<id>.meta.json, если он есть."""
-    m = re.sub(r"\.jsonl$", ".meta.json", path)
+    m = re.sub(r"\.jsonl$", ".meta.json", os.path.realpath(path))
     if m != path and os.path.isfile(m):
         try:
             with open(m, encoding="utf-8") as f:
@@ -279,11 +282,13 @@ def meta_title(path):
 
 
 def main(argv):
-    args, title = [], ""
+    args, title, verdict = [], "", ""
     it = iter(argv)
     for a in it:
         if a == "--title":
             title = next(it, "")
+        elif a == "--verdict":
+            verdict = next(it, "")
         elif a in ("-h", "--help"):
             print(__doc__)
             return 0
@@ -308,13 +313,18 @@ def main(argv):
     # </script> внутри JSON закрыл бы тег: экранируем «<».
     frames_json = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
     vals = {"TITLE": html.escape(title), "GOAL": html.escape(goal or "—"),
-            "REPORT": html.escape(report or "Отчёта нет."), "FRAMES": frames_json}
+            "REPORT": html.escape(report or "Отчёта нет."), "FRAMES": frames_json,
+            "VERDICT": (f'<div class="verdict"><b>Вердикт после сверки с сервером:</b> {html.escape(verdict)}</div>\n'
+                        if verdict else "")}
     # Одна замена за проход: текст отчёта с «__FRAMES__» не задевает данные.
-    page = re.sub(r"__(TITLE|GOAL|REPORT|FRAMES)__", lambda m: vals[m.group(1)], PAGE)
-    d = os.path.dirname(os.path.abspath(out))
-    os.makedirs(d, exist_ok=True)
-    with open(out, "w", encoding="utf-8") as f:
-        f.write(page)
+    page = re.sub(r"__(TITLE|GOAL|REPORT|FRAMES|VERDICT)__", lambda m: vals[m.group(1)], PAGE)
+    try:
+        os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+        with open(out, "w", encoding="utf-8") as f:
+            f.write(page)
+    except OSError as e:
+        print(f"walk_album: не пишется {out}: {e}", file=sys.stderr)
+        return 1
     print(f"walk_album: {len(frames)} кадров → {out} ({os.path.getsize(out) // 1024} КБ)")
     return 0
 
