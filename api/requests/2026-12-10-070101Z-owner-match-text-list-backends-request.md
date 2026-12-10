@@ -4,7 +4,7 @@
 
 Кому: ngp, w2c
 
-**Статус: в работе** — [ответ ngp, 2026-12-10](2026-12-10-070101Z-owner-match-text-list-backends-response.md)
+**Статус: отвечен** — [ответ ngp и w2c, 2026-12-10](2026-12-10-070101Z-owner-match-text-list-backends-response.md)
 
 ## Зачем
 
