@@ -1,6 +1,7 @@
 window.I18N_EN={
 // Мастер «Добавить детекторы»: тупики прохода за человека 2026-12-10
 "уже есть: {n}":"existing: {n}",
+"уже есть: {n}, на потоке «{s}»: {m}":"existing: {n}, on stream «{s}»: {m}",
 "Консоль создаст это правило вместе с детекторами.":"The console creates this rule together with the detectors.",
 "Консоль создаст эти правила вместе с детекторами.":"The console creates these rules together with the detectors.",
 "Изменить правило":"Change the rule",

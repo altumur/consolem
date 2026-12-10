@@ -361,11 +361,12 @@ function dcStreamSet(v){
   renderDetCreate();
 }
 // Сколько таких детекторов на камере: серверные — того же вида и на том же потоке, встроенные — того же шаблона
-function dcSameN(cam,key,own){
+// any — на всех потоках камеры
+function dcSameN(cam,key,own,any){
   const sid=dcStreamAt(cam,dc?.streamNo||0).id,st=d=>d.stream||camStreams(cam)[0].id;
-  if(key.startsWith("s:")){const kind=key.slice(2);return own.filter(d=>!d.builtin&&(d.kind||DET_TYPES[0])===kind&&st(d)===sid).length}
+  if(key.startsWith("s:")){const kind=key.slice(2);return own.filter(d=>!d.builtin&&(d.kind||DET_TYPES[0])===kind&&(any||st(d)===sid)).length}
   // analyticsKind считается только у вида other: сервер хранит старое значение после смены вида, но не считает его
-  if(key.startsWith("a:"))return own.filter(d=>!d.builtin&&DET_KIND_CODE[d.kind]==="other"&&d.analyticsKind===key.slice(2)&&st(d)===sid).length;
+  if(key.startsWith("a:"))return own.filter(d=>!d.builtin&&DET_KIND_CODE[d.kind]==="other"&&d.analyticsKind===key.slice(2)&&(any||st(d)===sid)).length;
   return own.filter(d=>d.template===key.slice(2)).length;
 }
 // Встроенный и серверный детектор, которые камера сообщила как несовместимые (serverConflicts шаблона), в обе стороны.
@@ -901,7 +902,15 @@ function renderDetCreate(){
   const lockAt=key=>lock&&dc.ready?dcWhyAt(lock,key,dcLimit(lock,key)!==1):null;
   const lockWhy=key=>lockAt(key)?.t||"";
   // На одной камере строка вида говорит, сколько таких уже есть: выбор значит «ещё один»
-  const have=key=>{const n=lock&&dc.ready?dcSameN(lock,key,camDetectors(lock)):0;return n?i18n("уже есть: {n}").replace("{n}",n):""};
+  // Серверный вид считается по потоку: на другом потоке такой же детектор повтором не считается, подпись говорит об обоих числах
+  const have=key=>{
+    if(!lock||!dc.ready)return"";
+    const own=camDetectors(lock),all=dcSameN(lock,key,own,true),n=dcSameN(lock,key,own);
+    if(!all)return"";
+    if(all===n)return i18n("уже есть: {n}").replace("{n}",all);
+    const so=dcStreamOpts().find(([i])=>i===(dc.streamNo||0))?.[1]||"";
+    return i18n("уже есть: {n}, на потоке «{s}»: {m}").replace("{n}",all).replace("{s}",so).replace("{m}",n);
+  };
   const plan=dcPlan(cams,tpl),total=plan.reduce((s,p)=>s+p.fit.length,0),camsHit=new Set(plan.flatMap(p=>p.fit.map(c=>c.id))).size;
   const gs=dcTrigs(plan,tpl);dc._tpl=tpl;
   // Выбранные детекторы не поднимают событий (тепловая карта, контроль оператора): правило не из чего строить —

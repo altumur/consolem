@@ -60,8 +60,9 @@ UiCheck(async ({ ok, until }) => {
   ok(await pickKind("Оставленный предмет"), "строка «Оставленный предмет» есть в мастере камеры");
   ok(!box().querySelector(".dc-wo .sw"), "у вида с пределом 1 переключателя повтора нет");
   // Проход за человека 2026-12-10: на одной камере вид, который уже есть, помечен, и повтор включается сам
-  const motionHave = dcSameN(CAM("30000013"), "s:Движение", camDetectors(CAM("30000013")));
-  ok(motionHave > 0 && (kindRow("Движение")?.querySelector("small")?.textContent || "") === "уже есть: " + motionHave, "строка «Движение» говорит «уже есть: " + motionHave + "»: " + (kindRow("Движение")?.querySelector("small")?.textContent || ""));
+  const motionHave = dcSameN(CAM("30000013"), "s:Движение", camDetectors(CAM("30000013"))), motionAll = dcSameN(CAM("30000013"), "s:Движение", camDetectors(CAM("30000013")), true);
+  const motionTxt = motionAll === motionHave ? "уже есть: " + motionAll : "уже есть: " + motionAll + ", на потоке «Основной»: " + motionHave;
+  ok(motionHave > 0 && (kindRow("Движение")?.querySelector("small")?.textContent || "") === motionTxt, "строка «Движение» говорит «" + motionTxt + "»: " + (kindRow("Движение")?.querySelector("small")?.textContent || ""));
   await pickKind("Движение");
   ok(box().querySelector(".dc-wo .sw")?.getAttribute("aria-checked") === "true", "выбор вида, который уже есть, включает «Создать ещё один»");
   const swOn = () => box().querySelector(".dc-wo .sw")?.getAttribute("aria-checked") === "true";
