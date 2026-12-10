@@ -371,11 +371,12 @@
     function tokBroken(tok) {
       if (tok.startsWith("gone:")) return true;
       const i = tok.indexOf(":");
-      // Код области — вид узла или семейство видов: область archive — хранилище любого вида archive.* (контракт 0.75.0 без новой версии,
-      // прототип 149: события томов хранилища целиком); у папки, сервера и домена вид равен коду, как раньше
+      // Код области — вид узла; вида с таким кодом нет — семейство видов: область archive — хранилище любого вида archive.*
+      // (прототип 149: события томов хранилища целиком). Вид с кодом области есть (folder, server, domain) — только он, как раньше:
+      // {area: domain, uid: <domain.shared>} по-прежнему битая цель
       if (i > 0) {
         const area = tok.slice(0, i), u = store().get(tok.slice(i + 1));
-        return !(u && (u.kind === area || String(u.kind).startsWith(area + ".")));
+        return !(u && (u.kind === area || (!kindsNow().get(area) && String(u.kind).startsWith(area + "."))));
       }
       return !store().get(tok);
     }

@@ -2011,6 +2011,8 @@
       const p = props(cam), parent = cam.parentId ? store.get(cam.parentId) : null;
       if (x.area === "server") return (p.serverId || (parent && props(parent).serverId)) === x.uid;
       if (x.area === "folder") return (cam.folders || []).includes(x.uid);
+      // Хранилище — камеры, которые в него пишут (основной архив или строка extraArchives): движок берёт их по ссылке на хранилище
+      if (x.area === "archive") return p.archiveId === x.uid || (p.extraArchives || []).some((e) => e.archiveId === x.uid);
       return x.area === "domain" && cam.domainId === x.uid;
     };
     // Выполнить шаги запуска, которые движок счёл выполненными: команды объектов (unitAction) — как POST /units/{uid}/actions/…

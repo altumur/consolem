@@ -55,6 +55,12 @@
     assert.eq(made.triggers[0].target.include, [{ area: "archive", uid: st.uid }], "область хранилища сохранена");
     const bad = await env.call("POST", "/rules", rule(area("archive", cam.id)));
     assert.eq(bad.status, 422, "камера — не хранилище: область archive с ней — ошибка, как у чужого вида раньше");
+    assert.ok(JSON.stringify(bad.body).includes("rule.targetGone"), "причина — битая цель: " + JSON.stringify(bad.body).slice(0, 200));
+    const shared = units.find((u) => u.kind === "domain.shared");
+    if (shared) {
+      const old = await env.call("POST", "/rules", rule(area("domain", shared.uid)));
+      assert.ok(old.status === 422 && JSON.stringify(old.body).includes("rule.targetGone"), "вид domain.shared в области domain — битая цель, как раньше");
+    }
   }, { needs: ["kind:camera", "kind:volume"] });
 
   test("Каталог: включённое вне каталога — 422 NOT_SUPPORTED с полем и причиной, выключенное хранится и читается", async () => {
