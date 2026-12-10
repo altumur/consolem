@@ -1149,6 +1149,8 @@ function dweClose(id){
   s.ed.change(key,{shape:"polygon",points:p.pts.map(q=>[q[0],q[1]])});
   dweRepaint(id);
 }
+// Мастер закрыт или начат заново: состояние редакторов (выбранная точка, недорисованный многоугольник) больше не нужно
+function dweDrop(id){if(id)dwe.delete(id);else dwe.clear()}
 // Убрать последнюю точку недорисованного многоугольника
 function dweUndo(id){
   const s=dwe.get(id);if(!s?.poly)return;
@@ -1199,19 +1201,21 @@ function dweHoverBind(id){
     const s=dwe.get(id);if(!s?.poly)return;
     const q=dwXY(svg,e);if(q){s.poly.q=q;dweRepaint(id)}})}
 }
-// Клавиши мастера: Enter замыкает многоугольник, Backspace убирает его последнюю точку, Delete удаляет выбранную точку
+// Клавиши мастера: Enter замыкает многоугольник (на кнопке Enter нажимает кнопку), Escape бросает недорисованный многоугольник,
+// Backspace убирает его последнюю точку, Delete удаляет выбранную точку
 onListen(import.meta.url,window,"keydown",e=>{
   const sv=document.querySelector("#bmodal.open [data-dwe]");if(!sv)return;
   const id=sv.dataset.dwe,s=dwe.get(id);if(!s||!(s.poly||s.pt))return;
   const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;
   if(s.poly){
-    if(e.key==="Enter"){e.preventDefault();e.stopPropagation();dweClose(id);return}
+    if(e.key==="Enter"&&!/^(BUTTON|A)$/.test(t?.tagName||"")){e.preventDefault();e.stopPropagation();dweClose(id);return}
+    if(e.key==="Escape"){e.preventDefault();e.stopPropagation();s.poly=null;dweRepaint(id);s.ed.poly(0);return}
     if(e.key==="Backspace"){e.preventDefault();e.stopPropagation();dweUndo(id);return}
   }
   if(s.pt&&(e.key==="Delete"||e.key==="Backspace")){e.preventDefault();e.stopPropagation();dweDel(id,s.pt.key,s.pt.i)}
 },true);
 // ── Регистрация карточки (cardRegister, js/data-kinds.js) ──
-cardRegister("vms.detector/1",{screen:"det",base:detFormBase,frame:{edit:dweHtml,close:dweClose}});
+cardRegister("vms.detector/1",{screen:"det",base:detFormBase,frame:{edit:dweHtml,close:dweClose,drop:dweDrop}});
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({detBack,detEnable,detPlace,dwAllGo,dwAreaDel,dwBioSw,dwCtx,dwDown,dwDrawOff,dweCtx,dweDown,dwExtRecSet,dwFocus,
   dwFocusNav,dwFreeze,dwGripDown,dwGripKey,dwGripReset,dwLay,dwLineMeta,dwListsFilter,dwListsMark,dwListsMode,
@@ -1250,16 +1254,17 @@ import {spBtn} from "../js/storage.js";
 import {serverNameOf} from "../js/bulk-ops.js";
 export {detBack,detBackHtml,detBackIsCam,detEnable,detFieldsHtml,detFormBase,detPlace,detServerNoteHtml,detWindowHtml,
   DW_ALL_ONLY,DW_RW_KEY,DW_SUB_ONLY,dwAllCardHtml,dwAllGo,dwAreaDel,dwAreasHtml,dwArToggle,dwBioHtml,dwBioOn,dwBioSw,
-  dwCalClose,dwCalCopy,dwCtx,dwDown,dwDrawOff,dwe,dweClose,dweCtx,dweDel,dweDown,dweDrag,dweFig,dweFigPts,dweFigSvg,
-  dweGeoSvg,dweHoverBind,dweHtml,dweIn,dweIns,dweKI,dweOut,dwePolyClick,dweRepaint,dweSt,dweUndo,dwExtRecSecHtml,
-  dwExtRecSet,dwFocus,dwFocusHtml,dwFocusNav,dwFreeze,dwFreezeHtml,dwGripDown,dwGripKey,dwGripReset,dwHintSet,
-  dwHintText,dwHover,dwHoverBind,dwLand,dwLay,dwLayHtml,dwLineMeta,dwListsFilter,dwListsMark,dwListsMode,dwListsPick,
-  dwListsPickHtml,dwListsSecHtml,dwListsSw,dwLoop,dwLstHit,dwLstQ,dwNoPrev,dwPanelHtml,dwPolyClick,dwPolyClose,
-  dwPolyUndo,dwPtAdd,dwPtDel,dwPtDelBtn,dwPtIns,dwPtPick,dwPtSet,dwPtsHtml,dwRcSet,dwRwAria,dwRwCss,dwRwNow,dwRwSet,
-  dwSelect,dwSizeGo,dwSizeSec,dwStart,dwStubHtml,dwSubAdd,dwSubBodyHtml,dwSubClass,dwSubDir,dwSubExDel,dwSubExOk,
-  dwSubExTool,dwSubFilter,dwSubGrp,dwSubKey,dwSubKinds,dwSubLost,dwSubMode,dwSubName,dwSubNewHtml,dwSubNewOpen,
-  dwSubPf,dwSubSel,dwSubSet,dwSubsHtml,dwSubSizeHtml,dwSubSz,dwSubSzMode,dwSubSzOk,dwSubXId,dwSubZoneSel,
-  dwSubZonesHtml,dwTagHtml,dwTool,dwToolsHtml,dwUnattOn,dwVcAreasHtml,dwVcCountHtml,dwVcNew,dwVcOn,dwVcSet,dwVcSwap,
-  dwVcSwapBtn,dwZKey,dwZoneFocus,dwZoneFormHtml,dwZoneMeta,dwZoneTitleSet,dwZTool,faceClashHtml,META_LIM,metaEdit,
-  metaFix,metaNum,metaOf,metaPanelHtml,metaQ,metaQPaint,metaRange,metaSet,metaSw,NN_DIR,nnBrowsed,nnCardHtml,nnCheck,
-  nnCurFile,nnErrHtml,nnField,nnPath,nnPathHtml,nnPickA,nnProc,nnProcHtml,nnScan,nnSecHtml,nnSet,nnSrv,nnStdFile};
+  dwCalClose,dwCalCopy,dwCtx,dwDown,dwDrawOff,dwe,dweClose,dweCtx,dweDel,dweDown,dweDrag,dweDrop,dweFig,dweFigPts,
+  dweFigSvg,dweGeoSvg,dweHoverBind,dweHtml,dweIn,dweIns,dweKI,dweOut,dwePolyClick,dweRepaint,dweSt,dweUndo,
+  dwExtRecSecHtml,dwExtRecSet,dwFocus,dwFocusHtml,dwFocusNav,dwFreeze,dwFreezeHtml,dwGripDown,dwGripKey,dwGripReset,
+  dwHintSet,dwHintText,dwHover,dwHoverBind,dwLand,dwLay,dwLayHtml,dwLineMeta,dwListsFilter,dwListsMark,dwListsMode,
+  dwListsPick,dwListsPickHtml,dwListsSecHtml,dwListsSw,dwLoop,dwLstHit,dwLstQ,dwNoPrev,dwPanelHtml,dwPolyClick,
+  dwPolyClose,dwPolyUndo,dwPtAdd,dwPtDel,dwPtDelBtn,dwPtIns,dwPtPick,dwPtSet,dwPtsHtml,dwRcSet,dwRwAria,dwRwCss,
+  dwRwNow,dwRwSet,dwSelect,dwSizeGo,dwSizeSec,dwStart,dwStubHtml,dwSubAdd,dwSubBodyHtml,dwSubClass,dwSubDir,
+  dwSubExDel,dwSubExOk,dwSubExTool,dwSubFilter,dwSubGrp,dwSubKey,dwSubKinds,dwSubLost,dwSubMode,dwSubName,
+  dwSubNewHtml,dwSubNewOpen,dwSubPf,dwSubSel,dwSubSet,dwSubsHtml,dwSubSizeHtml,dwSubSz,dwSubSzMode,dwSubSzOk,dwSubXId,
+  dwSubZoneSel,dwSubZonesHtml,dwTagHtml,dwTool,dwToolsHtml,dwUnattOn,dwVcAreasHtml,dwVcCountHtml,dwVcNew,dwVcOn,
+  dwVcSet,dwVcSwap,dwVcSwapBtn,dwZKey,dwZoneFocus,dwZoneFormHtml,dwZoneMeta,dwZoneTitleSet,dwZTool,faceClashHtml,
+  META_LIM,metaEdit,metaFix,metaNum,metaOf,metaPanelHtml,metaQ,metaQPaint,metaRange,metaSet,metaSw,NN_DIR,nnBrowsed,
+  nnCardHtml,nnCheck,nnCurFile,nnErrHtml,nnField,nnPath,nnPathHtml,nnPickA,nnProc,nnProcHtml,nnScan,nnSecHtml,nnSet,
+  nnSrv,nnStdFile};

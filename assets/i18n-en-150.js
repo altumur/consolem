@@ -18,6 +18,8 @@ Object.assign(window.I18N_EN,{
 "Детектор сработает, когда объект пересечёт линию в этом направлении. Стрелки на кадре показывают направление.":"The detector triggers when an object crosses the line in this direction. The arrows on the frame show the direction.",
 "Протянуть мышью по кадру, чтобы нарисовать прямоугольник. Новая область заменит прежнюю.":"Drag on the frame to draw a rectangle. The new area replaces the old one.",
 "Протянуть мышью по кадру, чтобы нарисовать прямоугольник.":"Drag on the frame to draw a rectangle.",
+"Протянуть мышью по кадру, чтобы нарисовать линию.":"Drag on the frame to draw a line.",
+"зона":"zone",
 "Щёлкать по кадру точку за точкой, чтобы нарисовать многоугольник. Чтобы замкнуть его, щёлкнуть первую точку.":"Click on the frame point by point to draw a polygon. To close it, click the first point.",
 "Чтобы изменить прямоугольник, тянуть его угол или сам прямоугольник мышью. Прямоугольник остаётся прямоугольником.":"To change the rectangle, drag its corner or the rectangle itself. The rectangle stays a rectangle.",
 "Чтобы изменить зону, тянуть её или её точки мышью. Чтобы нарисовать зону, нажать кнопку в панели справа.":"To change the zone, drag it or its points. To draw a zone, press the button in the panel on the right.",

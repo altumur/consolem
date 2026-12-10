@@ -283,7 +283,13 @@ UiCheck(async ({ ok, until }) => {
     const mev = (t, f) => new MouseEvent(t, { bubbles: true, cancelable: true, button: 0, detail: 1, ...at(f) });
     const near = (a, b) => Math.abs(a - b) < 0.011;
     ok(!!fr() && dc.draw?.id === zrow.id && dc.draw.shape === "rect", "шаг «Настройка»: кадр с редактором окна детектора, сразу рисуется прямоугольник");
+    box().querySelector('[data-zone-shape="rect"]').click(); await wait(80);
+    ok(dc.draw?.shape === "rect", "зоны ещё нет: щелчок по выбранной «Прямоугольник» рисование не выключает");
     box().querySelector('[data-zone-shape="polygon"]').click(); await wait(80);
+    // Escape бросает недорисованный многоугольник, рисование остаётся
+    for (const f of [[0.3, 0.3], [0.4, 0.3]]) { fr().dispatchEvent(mev("mousedown", f)); window.dispatchEvent(mev("mouseup", f)); await wait(40); }
+    fr().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); await wait(60);
+    ok(!!box() && !dcZoneOf(zrow.id) && dc.draw?.shape === "polygon" && !fr().querySelector(".dw-tmp, [data-dwe-geo] circle"), "Escape бросил недорисованный многоугольник, мастер открыт");
     for (const f of [[0.1, 0.2], [0.6, 0.2], [0.5, 0.7]]) { fr().dispatchEvent(mev("mousedown", f)); window.dispatchEvent(mev("mouseup", f)); await wait(40); }
     const close = box().querySelector("[data-zone-close]");
     ok(!!close && !close.disabled, "после трёх точек «Замкнуть» доступна");
