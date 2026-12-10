@@ -3942,6 +3942,9 @@ body.dw-resizing,body.dw-resizing *{cursor:col-resize!important;user-select:none
 .dw-pt input{width:4.6em}
 .dw-pt .sub{margin:0;flex:1;white-space:nowrap}
 .dw-pt-n{min-width:1.6em;text-align:right;font-variant-numeric:tabular-nums}
+/* Прототип 150: у прямоугольника подпись угла — своей строкой над парой X / Y */
+.dw-pt-rc{flex-wrap:wrap;row-gap:2px}
+.dw-pt-rc .dw-pt-n{flex:0 0 100%;text-align:left}
 .dw-pts .dw-row{margin-top:4px}
 @keyframes dwPtsIn{from{opacity:0;transform:translateY(-3px)}}
 .dw-del{padding:3px 6px;display:inline-grid;place-items:center}
@@ -4140,3 +4143,8 @@ body:has(.ttu) #tst:not(.in-fs){bottom:144px}
 .dc-form select,.dc-form input[type=text],.dc-form input[type=number]{max-width:100%}
 .dc-set>.dw-sec .ln-sw{justify-content:flex-start;gap:12px;padding:0}
 @media(max-height:800px){.dc-wo{gap:4px;margin-top:8px;padding-top:8px}.dc-form{gap:8px}}
+/* Прототип 150: направление линии на шаге зон мастера — в строку, при нехватке места кнопки переносятся */
+.dc-z-dir{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.dc-z-dir .dw-seg{flex-wrap:wrap}
+/* Прототип 150: три кнопки направления с подписями не обрезаются в узкой панели окна — переносятся */
+.dw-seg{flex-wrap:wrap}

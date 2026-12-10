@@ -62,6 +62,7 @@ UiCheck(async ({ ok, until, sleep }) => {
   ok(await until(() => main().querySelector(`[data-dw-zone="${poseAreas[0].id}"] + .dw-zf`)), "поза: у раскрытой зоны — название и описание");
   ok(!main().querySelector(".dw-zf select"), "поза: передней стороны и пересечения границы у зоны нет");
   ok(/Зоны/.test(planText(POSE)), "поза: в плане строка «Зоны»");
+  ok(/2 зоны, 2 исключения/.test(planText(POSE)) && !/исключ\./.test(planText(POSE)), "поза: в плане «2 зоны, 2 исключения»: " + planText(POSE));
   closePlan();
   await apply(POSE);
   let p = await srv(POSE);
@@ -70,6 +71,11 @@ UiCheck(async ({ ok, until, sleep }) => {
   // ── Драка (F180): одна область-прямоугольник ──
   await open(FIGHT);
   ok(secTitle().includes("Область детектирования"), "драка: раздел «Область детектирования»");
+  // Пункт 5: единственная область раскрыта сразу; подпись угла — своей строкой над парой X / Y
+  const rc = main().querySelector(".dw-pts .dw-pt-rc");
+  ok(!!rc && main().querySelectorAll(".dw-pts .dw-pt-rc").length === 2, "драка: поля углов видны сразу, без щелчка по области");
+  const rcN = rc.querySelector(".dw-pt-n").getBoundingClientRect(), rcX = rc.querySelector("label").getBoundingClientRect();
+  ok(rcN.bottom <= rcX.top + 1 && rcN.height < 24, "драка: подпись угла — строкой над полями X и Y, не в три строки: " + Math.round(rcN.height) + " px");
   ok(!!btn(/^Нарисовать область заново$/) && !btn(/^Исключение$/) && !btn(/^Зона$/), "драка: кнопка «Нарисовать область заново», исключений нет");
   btn(/^Нарисовать область заново$/).click();
   ok(await until(() => dw.tool === "in"), "драка: кнопка включает рисование");
@@ -97,6 +103,8 @@ UiCheck(async ({ ok, until, sleep }) => {
   inp.value = "10"; inp.dispatchEvent(new Event("input", { bubbles: true }));
   ok(await until(() => near(model(FIGHT).areas[0].pts[0][0], 0.1) && axis(model(FIGHT).areas[0].pts)), "драка: поле угла двигает угол и оставляет прямоугольник");
   ok(/Зоны/.test(planText(FIGHT)), "драка: в плане строка «Зоны»");
+  // Пункт 6: форма числа и имя зоны с другими точками, когда число зон не изменилось
+  ok(/Область 1: другие точки/.test(planText(FIGHT)) && /1 область/.test(planText(FIGHT)) && !/исключ\.|другие точки на кадре/.test(planText(FIGHT)), "драка: в плане «1 область» и «Область 1: другие точки»: " + planText(FIGHT));
   closePlan();
   await apply(FIGHT);
   p = await srv(FIGHT);
@@ -155,8 +163,11 @@ UiCheck(async ({ ok, until, sleep }) => {
   await until(() => dw.tool === "line");
   await dragOn(stage(), [0.2, 0.7], [0.8, 0.7]);
   ok(model(WRONG).line?.length === 2, "запрещённое направление: линия протянута мышью");
-  const dirBtn = [...main().querySelectorAll("#dwRight .dw-seg button")].find((b) => b.textContent.trim() === "A → B");
+  const dirBtn = [...main().querySelectorAll("#dwRight .dw-seg button")].find((b) => /^A → B/.test(b.textContent.trim()));
   ok(!!dirBtn, "запрещённое направление: выбор направления — как у пересечения линии");
+  // Пункт 4: подпись по геометрии линии. Линия слева направо: сторона A сверху, объект идёт сверху вниз
+  const dirTexts = () => [...main().querySelectorAll("#dwRight .dw-seg button")].map((b) => b.textContent.trim());
+  ok(dirTexts().join("|") === "A → B: сверху вниз|B → A: снизу вверх|В обе стороны", "запрещённое направление: подписи кнопок направления — " + dirTexts().join("|"));
   dirBtn.click();
   ok(await until(() => model(WRONG).dir === "ab"), "запрещённое направление: направление A → B");
   ok(!!btn(/^Область$/), "запрещённое направление: кнопка «Область»");
@@ -169,6 +180,17 @@ UiCheck(async ({ ok, until, sleep }) => {
   await until(() => dw.tool === "in");
   await dragOn(stage(), [0.15, 0.3], [0.85, 0.6]);
   ok(model(WRONG).areas.filter((a) => a.type === "in").length === 1, "запрещённое направление: новая область заменила прежнюю");
+  // Линия поменялась — подписи поменялись; перерисованная линия снизу вверх меняет стороны местами
+  const lineWas = model(WRONG).line.map((q) => q.slice());
+  ok(dwDirWords([[0.5, 0.1], [0.5, 0.9]], "ab") === "справа налево" && dwDirWords([[0.5, 0.1], [0.5, 0.9]], "ba") === "слева направо" && dwDirWords([[0.2, 0.7], [0.8, 0.7]], "ab") === "сверху вниз" && dwDirWords([[0.8, 0.7], [0.2, 0.7]], "ab") === "снизу вверх" && dwDirWords(null, "ab") === "" && dwDirWords([[0, 0], [1, 1]], "both") === "", "подпись направления: слева направо, справа налево, сверху вниз, снизу вверх; без линии и у «В обе стороны» её нет");
+  btn(/^Нарисовать линию заново$/).click();
+  await until(() => dw.tool === "line");
+  await dragOn(stage(), [0.5, 0.1], [0.5, 0.9]);
+  ok(await until(() => dirTexts()[0] === "A → B: справа налево" && dirTexts()[1] === "B → A: слева направо" && dirTexts()[2] === "В обе стороны"), "запрещённое направление: линия поменялась — подписи поменялись: " + dirTexts().join("|"));
+  btn(/^Нарисовать линию заново$/).click();
+  await until(() => dw.tool === "line");
+  await dragOn(stage(), [lineWas[0][0], lineWas[0][1]], [lineWas[1][0], lineWas[1][1]]);
+  ok(await until(() => dirTexts()[0] === "A → B: сверху вниз"), "запрещённое направление: линия вернулась — подписи вернулись");
   ok(/Линия A → B/.test(planText(WRONG)) && /Направление/.test(planText(WRONG)), "запрещённое направление: в плане строки линии и направления");
   closePlan();
   await apply(WRONG);
@@ -197,5 +219,93 @@ UiCheck(async ({ ok, until, sleep }) => {
   await apply(fz.uid);
   p = await srv(fz.uid);
   ok(p.zone?.shape === "rect" && p.zone.points.length === 2, "сервер: у драки после «Применить» zone — rect");
+
+  // ── Пункт 7: подпись зон в списке детекторов камеры ──
+  const zt = (d) => detZoneText({ id: "x", ...d });
+  const ln2 = { shape: "line", points: [[0.1, 0.5], [0.9, 0.5]] }, rc2 = { shape: "rect", points: [[0.1, 0.1], [0.5, 0.5]] };
+  ok(zt({}) === "Вся картинка" && zt({ zone: rc2 }) === "Область" && zt({ zone: ln2 }) === "Линия", "список: «Вся картинка», «Область», «Линия»: " + [zt({}), zt({ zone: rc2 }), zt({ zone: ln2 })]);
+  ok(zt({ zone: ln2, extraZones: [{ type: "in" }] }) === "Линия и область", "список: «Линия и область»: " + zt({ zone: ln2, extraZones: [{ type: "in" }] }));
+  ok(zt({ zone: rc2, extraZones: [{ type: "in" }] }) === "2 области" && zt({ extraZones: [{ type: "in" }, { type: "in" }, { type: "in" }] }) === "3 области", "список: «2 области», «3 области»");
+  ok(zt({ zone: rc2, extraZones: [{ type: "ex" }] }) === "Зона и 1 исключение" && zt({ zone: rc2, extraZones: [{ type: "ex" }, { type: "ex" }] }) === "Зона и 2 исключения", "список: «Зона и 1 исключение», «Зона и 2 исключения»");
+
+  // ── Мастер: запрещённое направление и драка (пункты 1, 2, 3, 4, 8) ──
+  const CAMID = `${CAM}00-4000-8000-000000000000`, WKEY = "cfg.detCreate";
+  const wbox = () => document.querySelector("#bmodal.open .dc-box");
+  const wopen = async () => { dcDrop(); closeBulkModal(); localStorage.removeItem(WKEY); detCreateOpen(CAMID); await until(() => dc && dc.ready); await sleep(80); };
+  const kindRow = (re) => [...wbox().querySelectorAll(".cp-det")].find((l) => re.test(l.querySelector(".cp-det-nm")?.textContent || ""));
+  const dragSvg = async (from, to) => {
+    const sv = wbox().querySelector("svg.zone-svg"), r = sv.getBoundingClientRect(), ev = (t, f) => new MouseEvent(t, { bubbles: true, cancelable: true, button: 0, detail: 1, clientX: r.x + r.width * f[0], clientY: r.y + r.height * f[1] });
+    sv.dispatchEvent(ev("mousedown", from));
+    window.dispatchEvent(ev("mousemove", [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]));
+    window.dispatchEvent(ev("mousemove", to));
+    window.dispatchEvent(ev("mouseup", to));
+    await sleep(150);
+  };
+  const dets = () => camDetectors(find(CAMID).n);
+  const wcreate = async (re) => {
+    const before = new Set(dets().map((x) => x.id));
+    dc.rule.mode = "none"; dcStepGo(dcSteps().length - 1); await sleep(120);
+    const go = [...wbox().querySelectorAll(".btn.pri")].find((b) => /^Создать/.test(b.textContent.trim()));
+    go.click();
+    ok(await until(() => dets().some((x) => !before.has(x.id)), 8000), "мастер: детектор создан");
+    return dets().find((x) => !before.has(x.id));
+  };
+
+  // Пункт 8: запрос «направление» находит «Движение в запрещённом направлении»
+  await wopen();
+  const wq = wbox().querySelector(".rl-tpl-q");
+  if (wq) {
+    wq.value = "направление"; wq.dispatchEvent(new Event("input", { bubbles: true })); await sleep(120);
+    const shown = [...wbox().querySelectorAll(".cp-det")].filter((l) => !l.hidden && !l.closest("[hidden]")).map((l) => l.querySelector(".cp-det-nm")?.textContent.trim());
+    ok(shown.some((t) => /запрещённом направлении/.test(t)), "мастер: запрос «направление» находит «Движение в запрещённом направлении»: " + shown.join("; "));
+    wq.value = "драк"; wq.dispatchEvent(new Event("input", { bubbles: true })); await sleep(120);
+    ok([...wbox().querySelectorAll(".cp-det")].some((l) => !l.hidden && /драки/i.test(l.textContent)), "мастер: запрос «драк» по-прежнему находит «Детектор драки» (подстрока)");
+    wq.value = ""; wq.dispatchEvent(new Event("input", { bubbles: true })); await sleep(80);
+  } else ok(false, "мастер: у списка видов нет поля поиска");
+
+  // Запрещённое направление: линия A–B и направление
+  ok(!!kindRow(/запрещённом направлении/), "мастер: вид «Движение в запрещённом направлении» есть");
+  kindRow(/запрещённом направлении/).querySelector("input").click(); await sleep(80);
+  dcStepGo(dcSteps().findIndex((x) => x.k === "zones")); await sleep(150);
+  const wrow = dcRows()[0];
+  ok(wrow.line && zoneDraw?.shape === "line", "мастер: запрещённому направлению нужна линия — рисование линии включено сразу");
+  ok([...wbox().querySelectorAll("[data-zone-shape]")].map((b) => b.dataset.zoneShape).join() === "line", "мастер: форма зоны одна — линия");
+  ok(!wbox().querySelector(".dc-z-dir") && /нужна линия/.test(wbox().textContent), "мастер: без линии направления нет, есть предупреждение «нужна линия»");
+  await dragSvg([0.2, 0.7], [0.8, 0.7]);
+  ok(dcZoneOf(wrow.id)?.shape === "line", "мастер: линия протянута мышью");
+  const wdir = () => [...wbox().querySelectorAll(".dc-z-dir .dw-seg button")].map((b) => b.textContent.trim());
+  ok(wdir().join("|") === "A → B: сверху вниз|B → A: снизу вверх|В обе стороны" && wbox().querySelector(".dc-z-dir .dw-seg .on")?.textContent.trim() === "В обе стороны", "мастер: три кнопки направления с подписями, по умолчанию «В обе стороны»: " + wdir().join("|"));
+  [...wbox().querySelectorAll(".dc-z-dir .dw-seg button")][1].click(); await sleep(100);
+  ok(dc.zoneBy[wrow.id].dir === "ba" && wbox().querySelector(".dc-z-dir .dw-seg .on")?.textContent.startsWith("B → A"), "мастер: «B → A» выбрана");
+  // Линию перерисовали — направление осталось, подписи по новой линии
+  const btn0 = [...wbox().querySelectorAll("[data-zone-shape]")][0]; btn0.click(); await sleep(80);
+  await dragSvg([0.5, 0.1], [0.5, 0.9]);
+  ok(dc.zoneBy[wrow.id].dir === "ba" && wdir()[1] === "B → A: слева направо", "мастер: линию перерисовали — направление осталось, подписи по новой линии: " + wdir().join("|"));
+  const wd = await wcreate();
+  const wsrv = await srv(wd.id);
+  ok(wsrv.zone?.shape === "line" && wsrv.direction === "ba" && !wsrv.extraZones?.length, "сервер: из мастера — zone line и direction ba");
+  await open(wd.id);
+  ok(!/Не применено/.test(main().querySelector("#dwRight").textContent) && /Детектор работает с этими настройками/.test(main().querySelector("#dwRight").textContent), "запрещённое направление из мастера: окно сразу «Детектор работает с этими настройками», без «Не применено»");
+  ok(model(wd.id).line?.length === 2 && model(wd.id).dir === "ba", "запрещённое направление из мастера: окно показывает линию и направление");
+
+  // Без линии мастер ведёт себя как у пересечения линии: создать можно, детектор без линии
+  await wopen();
+  kindRow(/запрещённом направлении/).querySelector("input").click(); await sleep(80);
+  dcStepGo(dcSteps().findIndex((x) => x.k === "zones")); await sleep(150);
+  ok(dcNeedsLine(dcRows()[0]) && /нужна линия/.test(wbox().textContent), "мастер: без линии — предупреждение «нужна линия»");
+  dcDrop(); closeBulkModal(); localStorage.removeItem(WKEY);
+
+  // Драка: одна форма — прямоугольник
+  await wopen();
+  kindRow(/драки/i).querySelector("input").click(); await sleep(80);
+  dcStepGo(dcSteps().findIndex((x) => x.k === "zones")); await sleep(150);
+  const frow = dcRows()[0];
+  ok([...wbox().querySelectorAll("[data-zone-shape]")].map((b) => b.dataset.zoneShape).join() === "rect" && zoneDraw?.shape === "rect", "мастер: у драки одна форма — прямоугольник");
+  await dragSvg([0.2, 0.3], [0.7, 0.8]);
+  ok(dcZoneOf(frow.id)?.shape === "rect", "мастер: прямоугольник протянут мышью");
+  const fd = await wcreate();
+  await open(fd.id);
+  ok(!/Не применено/.test(main().querySelector("#dwRight").textContent) && /Детектор работает с этими настройками/.test(main().querySelector("#dwRight").textContent), "драка из мастера: окно сразу «Детектор работает с этими настройками», без «Не применено»");
+  ok(model(fd.id).areas.length === 1 && model(fd.id).areas[0].rect && !!main().querySelector(".dw-pts .dw-pt-rc"), "драка из мастера: область — прямоугольник, поля углов раскрыты");
 });
 }

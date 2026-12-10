@@ -269,7 +269,7 @@ function dwPtsHtml(id,kd,zid,pts){
   const b=`${kd}:${zid}`,pc=v=>Math.round(v*1000)/10,few=pts.length<=(kd==="line"?2:3);
   // Прямоугольник: два угла вместо списка точек, точек нельзя ни добавить, ни удалить
   if(kd==="area"&&dwC(detNodeOf(id)).areas.find(x=>x.id===zid)?.rect){
-    const corner=(i,l)=>`<div class="dw-pt${dw.pt&&dw.pt.b===b&&dw.pt.i===i?" sel":""}"><button type="button" class="lk dw-pt-n" data-tip="${i18n("Выбрать угол на кадре")}" ${onEv("click",["dwPtPick",id,kd,zid,i])}>${i18n(l)}</button>
+    const corner=(i,l)=>`<div class="dw-pt dw-pt-rc${dw.pt&&dw.pt.b===b&&dw.pt.i===i?" sel":""}"><button type="button" class="lk dw-pt-n" data-tip="${i18n("Выбрать угол на кадре")}" ${onEv("click",["dwPtPick",id,kd,zid,i])}>${i18n(l)}</button>
       <label>X <input type="number" min="0" max="100" step="0.5" value="${pc(pts[i][0])}" data-dw-pt="${b}:${i}:0" aria-label="${i18n(l)}: X" ${onEv("input",["dwRcSet",id,zid,i,0,onEv.value])}></label>
       <label>Y <input type="number" min="0" max="100" step="0.5" value="${pc(pts[i][1])}" data-dw-pt="${b}:${i}:1" aria-label="${i18n(l)}: Y" ${onEv("input",["dwRcSet",id,zid,i,1,onEv.value])}></label><span class="sub">% ${i18n("кадра")}</span></div>`;
     return`<div class="dw-pts">${corner(0,"Левый верхний угол")}${corner(2,"Правый нижний угол")}</div>`;
@@ -328,6 +328,8 @@ function dwAreasHtml(id,k,c){
     if(zm?.rect==="pick")return`${i18n("многоугольник")} · ${pn(a.pts.length)}`;
     return`${look} · ${pn(a.pts.length)}`;
   };
+  // Единственная область-прямоугольник (драка) раскрыта сразу: поля углов не надо искать. Раскрывается один раз на область, закрыть её можно
+  if(zm?.rect==="only"&&c.areas.length===1&&dw.sel==null&&dw.autoOpen!==`${id}:${c.areas[0].id}`){dw.autoOpen=`${id}:${c.areas[0].id}`;dw.sel=c.areas[0].id}
   const rows=c.areas.map(a=>`<div class="dw-ar${dw.sel===a.id?" sel":""}" data-dw-zone="${escHtml(a.id)}">${dwArToggle(dw.sel===a.id,["dwSelect",a.id],`var(--dw-${a.type})`,escHtml(dwAreaName(a)),meta(a))}
       <button type="button" class="btn s dw-del" aria-label="${i18n("Удалить")}" ${onEv("click",["dwAreaDel",id,a.id])}>${lu("trash",14)}</button></div>${dw.sel===a.id?dwZoneFormHtml(id,a,"area")+dwPtsHtml(id,"area",a.id,a.pts):""}`).join("");
   const lo=dw.sel==="line",ln=k==="linecross"||!!zm?.line;
@@ -346,7 +348,7 @@ function dwAreasHtml(id,k,c){
   else if(zm?.line)btns=tb(c.line?"Нарисовать линию заново":"Нарисовать линию",["dwTool","line"],on("line"),!c.line)+(more?tb(noArea?"Область":"Нарисовать область заново",["dwTool","in"],on("in"),noArea):"");
   else btns=(k!=="linecross"?tb("Зона",["dwTool","in"],on("in"),true):"")+(more?tb("Исключение",["dwTool","ex"],on("ex"),true):"")+(k==="linecross"?`<button type="button" class="btn s" ${onEv("click",["dwTool","line"])}>${c.line?i18n("Нарисовать линию заново"):lu("plus",14)+i18n("Нарисовать линию")}</button>`:"");
   const help=zm?.rect==="pick"?dwHelp("Прямоугольник: детектор разбирает только его. Многоугольник: детектор разбирает весь кадр, а часть вне многоугольников закрашивает чёрным."):"";
-  const dir=zm?.line&&dwHas(d,"direction")?`<div class="dw-f"><label>${i18n("Направление")}</label>${dwDirHtml(id,c.dir,"dwDir")}${dwHelp("Детектор сработает, когда объект пересечёт линию в этом направлении. Стрелки на кадре показывают направление.")}</div>`:"";
+  const dir=zm?.line&&dwHas(d,"direction")?`<div class="dw-f"><label>${i18n("Направление")}</label>${dwDirHtml(id,c.dir,"dwDir","",c.line)}${dwHelp("Детектор сработает, когда объект пересечёт линию в этом направлении. Стрелки на кадре показывают направление.")}</div>`:"";
   return rows+line+dir+empty+`<div class="dw-row">${btns}</div>`+help;
 }
 // Зоны других видов (нейроклассификатор): рисовать прямоугольник протяжкой или многоугольник щелчками
@@ -431,7 +433,7 @@ function dwSubBodyHtml(id,k,s){
   if(s.kind==="abandoned"&&dd&&dwHas(dd,"detectUnattendedObjects")&&dwC(dd).fine?.detectUnattendedObjects===false)
     f.unshift(`<div class="dw-warn" role="status" data-dw-unatt>${lu("triangle-alert",14)}<div><b>${i18n("Трекер не ищет оставленные предметы")}</b><p class="sub">${i18n("У трекера выключен параметр «Искать оставленные предметы». Поддетектор не сработает, пока поиск выключен.")}</p>
       <div class="dw-row"><button type="button" class="btn s" ${onEv("click",["dwUnattOn",id])}>${i18n("Включить поиск у трекера")}</button></div></div></div>`);
-  if(s.kind==="line")f.push(`<div class="dw-f"><label>${i18n("Направление")}</label>${dwDirHtml(id,s.dir,"dwSubDir",s.id)}${dwHelp("Линия поддетектора показана на кадре. Чтобы изменить линию, тянуть её концы мышью.")}</div>`);
+  if(s.kind==="line")f.push(`<div class="dw-f"><label>${i18n("Направление")}</label>${dwDirHtml(id,s.dir,"dwSubDir",s.id,s.line)}${dwHelp("Линия поддетектора показана на кадре. Чтобы изменить линию, тянуть её концы мышью.")}</div>`);
   else{const c=dwC(detNodeOf(id)),col=DW_SUBC[c.subs.indexOf(s)%DW_SUBC.length];f.push(dwSubZonesHtml(id,s,col)+dwHelp(dwSubExOk(s)?"Область и исключения поддетектора показаны на кадре. Чтобы изменить их, тянуть их или их точки мышью. Исключения детектора тоже действуют на этот поддетектор.":s.kind==="a2a"?"Области 1 и 2 показаны на кадре. Чтобы изменить область, тянуть её или её точки мышью.":"Область поддетектора показана на кадре. Чтобы изменить область, тянуть её или её точки мышью."))}
   if(s.kind==="dwell")f.push(`<div class="dw-f"><label>${i18n("Сработать, если объект в области")}</label>${seg([["gt","дольше"],["lt","меньше"],["eq","ровно"]])}</div>`,
     num("time","Время",0,172800,"с",s.mode==="gt"?"Поддетектор сработает, когда объект пробудет в области это время.":"Поддетектор сработает, когда объект выйдет из области."));
