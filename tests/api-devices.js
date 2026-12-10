@@ -2855,6 +2855,7 @@
     assert.eq(skew.body.params.reason, "rectZone", "reason rectZone");
     field(await props(env, d, { extraZones: [{ type: "in", shape: "rect", points: TRI }] }), "VALIDATION_FAILED", P("extraZones/0"), "rect из трёх точек");
     field(await props(env, d, { extraZones: [{ type: "in", shape: "rect", points: [[0.1, 0.1], [0.1, 0.1], [0.5, 0.5], [0.5, 0.5]] }] }), "VALIDATION_FAILED", P("extraZones/0"), "rect не по осям: углы совпали");
+    field(await props(env, d, { extraZones: [{ type: "in", shape: "rect", points: [[0.1, 0.1], [0.5, 0.1], [0.5, 0.5], [0.5, 0.1]] }] }), "VALIDATION_FAILED", P("extraZones/0"), "rect: третий угол повторяет второй");
     // Незнакомое shape — отказ схемы; многоугольник из четырёх точек не по осям без shape — как раньше
     assert.ok((await props(env, d, { extraZones: [{ type: "in", shape: "circle", points: RECT }] })).status >= 400, "shape: circle — отказ");
     const old = await env.ok("PATCH", U(d.uid), { properties: { extraZones: [{ type: "ex", points: [[0.1, 0.1], [0.5, 0.2], [0.5, 0.5], [0.1, 0.6]] }] } }, v(d));

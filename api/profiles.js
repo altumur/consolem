@@ -2054,7 +2054,9 @@
   };
   // С профиля 1.18: прямоугольник в extraZones (shape: rect) — 4 точки по осям: две пары углов с общими x и y. Нет shape — многоугольник, как раньше
   const rectZoneErr = (whole) => {
-    const axis = (z) => z && z.shape === "rect" && Array.isArray(z.points) && !(z.points.length === 4 && z.points.every((q, i) => { const n = z.points[(i + 1) % 4]; return q[0] === n[0] || q[1] === n[1]; }) && z.points[0][0] !== z.points[2][0] && z.points[0][1] !== z.points[2][1]);
+    // Ровно два x и два y, четыре разных угла, соседние точки делят x или y: углы идут по кругу
+    const ok = (p) => p.length === 4 && new Set(p.map((q) => q[0])).size === 2 && new Set(p.map((q) => q[1])).size === 2 && new Set(p.map((q) => `${q[0]},${q[1]}`)).size === 4 && p.every((q, i) => { const n = p[(i + 1) % 4]; return q[0] === n[0] || q[1] === n[1]; });
+    const axis = (z) => z && z.shape === "rect" && Array.isArray(z.points) && !ok(z.points);
     const i = (whole.extraZones || []).findIndex(axis);
     return i >= 0 ? { field: `/properties/extraZones/${i}`, params: { reason: "rectZone" } } : null;
   };
