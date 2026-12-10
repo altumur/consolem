@@ -5,6 +5,7 @@ import { listUnits } from "../../core/api/gen/contract";
 import type {
   RuleCondition,
   RuleContent,
+  RuleStatus,
   RuleStep,
   RuleTarget,
   RuleTrigger,
@@ -51,6 +52,17 @@ export function useIssueText() {
   return useCallback(
     (code: string) => word(`rules.issue.${code}`, /^[\w.]+$/.test(code) ? t("rules.issue.other", { code }) : code),
     [t, word],
+  );
+}
+
+/** Причина в статусе правила: известный код (с 0.78.0) — своя подпись, незнакомый — текст reason, как его прислала система. */
+export function useStatusText() {
+  const word = useWord();
+  const issueText = useIssueText();
+  return useCallback(
+    ({ code, reason }: Pick<RuleStatus, "code" | "reason">) =>
+      code ? word(`rules.issue.${code}`, issueText(reason)) : issueText(reason),
+    [word, issueText],
   );
 }
 

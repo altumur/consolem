@@ -4,7 +4,7 @@
 
 Кому: w2c, ngp, владелец контракта
 
-**Статус: в работе** — [ответ владельца](2026-12-10-102851Z-mockup-tracker-maps-biometric-done-response.md); ждём ngp, w2c
+**Статус: отвечен** — [ответ владельца контракта, ngp и w2c, 2026-12-10](2026-12-10-102851Z-mockup-tracker-maps-biometric-done-response.md)
 
 ## Что мы сделали
 

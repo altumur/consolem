@@ -13,7 +13,7 @@ import { allSteps, goneNames, isBroken, isSystemStep, lostTargets } from "./mode
 import { ruleServersQuery } from "./PassportTab";
 import { useLists, useReference, useRoles } from "./queries";
 import { useView } from "./view";
-import { useIssueText, type RuleWords } from "./words";
+import { useStatusText, type RuleWords } from "./words";
 
 /** Правило ссылается на то, чего больше нет. */
 function useGoneTexts(words?: RuleWords) {
@@ -83,12 +83,12 @@ export function useIssues(words: RuleWords, rules: readonly Rule[]) {
 }
 /** Сервер знает больше: его слово о правиле, которое он не исполняет. */
 export function useServerWord() {
-  const issueText = useIssueText();
+  const statusText = useStatusText();
   const goneTexts = useGoneTexts();
   return (rule: Rule): string[] => {
-    const reason = rule.status?.reason;
-    if (!isBroken(rule) || !reason) return [];
-    const gone = reason === "rule.targetGone" ? goneTexts(rule) : [];
-    return gone.length ? gone : [issueText(reason)];
+    const status = rule.status;
+    if (!status || !isBroken(rule) || !(status.reason || status.code)) return [];
+    const gone = status.reason === "rule.targetGone" ? goneTexts(rule) : [];
+    return gone.length ? gone : [statusText(status)];
   };
 }
