@@ -173,7 +173,7 @@ UiCheck(async ({ ok, until }) => {
     close();
     // Репликация: цель — хранилище
     open("replication.failed", "");
-    ok(main().querySelector(".rl-pick")?.textContent === "Выбрать хранилище…", "репликация: «Выбрать хранилище…», а не «устройства»");
+    ok(main().querySelector(".rl-pick")?.textContent === "Выбрать хранилище, куда сервер копирует записи…", "репликация: «Выбрать хранилище, куда сервер копирует записи…», а не «устройства»");
     close();
   }
 
@@ -216,6 +216,40 @@ UiCheck(async ({ ok, until }) => {
   ruleEdit((x) => { x.when[0].match = { line: { contains: ["a"] } }; });
   ok(/Текст содержит в условии события/.test(ruleOutOfCat(curRule())), "без matchText: правило с фразой вне каталога: " + ruleOutOfCat(curRule()));
   RULE_REF.features = featWas; close();
+
+  // Тупики вокруг копирования записей (проход за человека 2026-12-10)
+  const OFF = "50000001-0000-4000-8000-000000000000", RES = "50000011-0000-4000-8000-000000000000";
+  open("replication.failed", "");
+  ok(main().querySelector(".rl-pick")?.textContent.trim() === "Выбрать хранилище, куда сервер копирует записи…", "событие копирования: выбор говорит, что это хранилище, куда копируют");
+  const pushK = ACTION_KINDS.find((k) => k.action === "push");
+  ruleEdit((x) => { x.then = [ruleNewAct(pushK, null, x)]; });
+  paint();
+  const to = main().querySelector('select[aria-label="Кому"]');
+  ok(!!to && await until(() => [...to.ownerDocument.querySelectorAll('select[aria-label="Кому"] optgroup')].map((g) => g.label).join() === "Роли,Пользователи"), "Push «Кому»: список с ролями и пользователями");
+  const roleOpt = [...main().querySelectorAll('select[aria-label="Кому"] option')].find((o) => o.value.startsWith("role:"));
+  fire(main().querySelector('select[aria-label="Кому"]'), roleOpt.value);
+  ok(actionRest(curRule().then[0]).some((t) => t === "кому: роль «" + roleOpt.textContent + "»"), "Push: план называет получателя: " + actionRest(curRule().then[0]).join(" · "));
+  ruleEdit((x) => { x.then[0].to = "дежурный"; }); paint();
+  ok([...main().querySelectorAll('select[aria-label="Кому"] option')].some((o) => o.value === "дежурный" && o.selected), "Push: прежнее значение не из списка остаётся выбранным пунктом");
+  accDownSet(true); paint();
+  const toTxt = main().querySelector('input[aria-label="Кому"]');
+  ok(!!toTxt && toTxt.value === "дежурный", "Push: нет данных «Доступа» — «Кому» снова текстовое поле с прежним значением");
+  accDownSet(false); paint();
+  close();
+  // Шаг «Забрать записи»: кнопка «Создать правило о сбое» — только у применённого правила с целью
+  heldCopyNew(OFF); ruleNewCreate(); paint();
+  const failBtn = () => main().querySelector("[data-hc-fail]");
+  ok(failBtn()?.disabled, "шаг копирования без цели: кнопка о сбое недоступна");
+  ruleEdit((x) => { x.name = "Копия g2"; x.then[0].ref = RES; }); paint();
+  ok(failBtn()?.disabled && /Сначала применить это правило/.test(failBtn().parentElement.textContent), "неприменённое правило копирования: кнопка недоступна, текст говорит почему");
+  ruleApply();
+  ok(await until(() => rules.some((x) => x.name === "Копия g2" && autoVer.has(x.id))), "правило копирования сохранено");
+  paint();
+  ok(await until(() => failBtn() && !failBtn().disabled), "применённое правило: кнопка о сбое доступна");
+  failBtn().click();
+  const fr = curRule();
+  ok(fr._new && fr.when[0].kind === "replication.failed" && fr.when[0].ref === RES && fr.when[0].match.sourceId === OFF, "кнопка: новое правило — событие сбоя, хранилище-цель и источник шага: " + JSON.stringify(fr.when[0]));
+  close();
   rnw.tpl = ""; ruleNewCreate(); ruleRestore(); paint();
 });
 }
