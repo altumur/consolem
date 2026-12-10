@@ -2,7 +2,7 @@
    блок «Карты» с галочками, таблица «Источники» со статусами строк, снятие карты убирает источники её камер,
    переключатель «Биометрические данные» у детектора лиц, группа «Входы» в срезе «Детекторы».
    Сценарий щёлкает галочки на экране, как человек, а не зовёт функции. На странице без трекера проверять нечего.
-   Запуск: python3 tools/check_ui.py --page index_148_multikamernyj-treker.html tests/ui-mk-treker.js */
+   Запуск: python3 tools/check_ui.py tests/ui-mk-treker.js */
 with (appScope) {
 UiCheck(async ({ ok, until, applyDraft }) => {
   let has = false;
