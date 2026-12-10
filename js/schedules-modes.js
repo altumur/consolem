@@ -261,12 +261,40 @@ function schWhenText(t){
 // Одна полоса «Сейчас не действует»: приглушение (со «Снять сейчас»), окно обслуживания, невыполненный режим.
 // Что о правиле говорит сервер: Rule.status, слово причины — как есть
 const RULE_SRV_STATUS={watching:"следит за событиями",refused:"отказано",unfit:"не годится",unchecked:"не проверено",off:"выключено режимом"};
+// «Не проверено» о многих устройствах: число, первые три имени и «Показать все» (тупик прохода 2026-12-10: абзац
+// о 15 устройствах без связи пугал, хотя делать ничего не нужно). Только когда каждая часть причины — «имя»: …,
+// как пишет встроенный сервер; другую причину (RuleStatus.reason — слова сервера) форма показывает как есть.
+// Полный список раскрывается плавно, без перерисовки: строки ниже съезжают, а не прыгают (docs/design-rules.md).
+let ruleSrvOpen="";   // id правила, у которого список раскрыт
+function ruleSrvOpenSet(v){return ruleSrvOpen=v}
+function ruleSrvParts(s){
+  if(s.state!=="unchecked"||!s.reason)return null;
+  const parts=String(s.reason).split(/; (?=«)/);
+  return parts.length>3&&parts.every(x=>/^«[^»]+»: /.test(x))?parts:null;
+}
+function ruleSrvToggle(id,btn){
+  const sec=btn&&btn.parentElement&&btn.parentElement.nextElementSibling;if(!sec)return;
+  const open=sec.classList.toggle("closed")===false;
+  sec.firstElementChild.inert=!open;   // скрытый список не читает экранный диктор и не берёт фокус
+  ruleSrvOpen=open?id:"";
+  btn.setAttribute("aria-expanded",String(open));btn.textContent=i18n(open?"Свернуть":"Показать все");
+}
 function ruleSrvStatusHtml(r){
   const s=r.status;if(!s||s.state==="off")return"";   // «выключено режимом» уже сказано полосой «Сейчас не действует»
   // «Не проверено» говорит, что делать: правило работает, сервер проверит устройства на связи (Rule.status в контракте)
-  const todo=s.state==="unchecked"?` ${i18n("Правило работает. Сервер проверит устройства, когда связь с ними появится. Если устройство больше не нужно, уберите его из правила.")}`:"";
-  return`<p class="sub" data-rule-status="${escHtml(s.state)}">${i18n("Сервер")}: ${i18n(RULE_SRV_STATUS[s.state]||s.state)}${s.reason?` — ${escHtml(s.reason)}.`:""}${escHtml(todo)}</p>`;
+  const todo=s.state==="unchecked"?` ${i18n("Правило работает. Сервер проверит устройства, когда связь с ними появится.")}`:"";
+  const parts=ruleSrvParts(s),head=`${i18n("Сервер")}: ${i18n(RULE_SRV_STATUS[s.state]||s.state)}`;
+  if(!parts)return`<p class="sub" data-rule-status="${escHtml(s.state)}">${head}${s.reason?` — ${escHtml(s.reason)}.`:""}${escHtml(todo)}</p>`;
+  const open=ruleSrvOpen===r.id,id=`rl-srv-${escHtml(r.id)}`,names=parts.slice(0,3).map(x=>x.match(/^«[^»]+»/)[0]).join(", ");
+  // У всех частей одна причина («нет связи…», как пишет встроенный сервер) — она идёт словами в короткий вид
+  const off=parts.every(x=>/^«[^»]+»: нет связи/.test(x));
+  const short=`${rulePl(parts.length,off?"{n} устройство без связи|{n} устройства без связи|{n} устройств без связи":"{n} устройство|{n} устройства|{n} устройств")}: ${names} ${i18n("и ещё {n}").replace("{n}",parts.length-3)}`;
+  return`<p class="sub" data-rule-status="${escHtml(s.state)}">${head} — ${escHtml(short)}.${escHtml(todo)} <button type="button" class="lk lk-act" aria-expanded="${open}" aria-controls="${id}" ${onEv("click",["ruleSrvToggle",r.id,onEv.el])}>${i18n(open?"Свернуть":"Показать все")}</button></p>`+
+    `<div class="cs-sec${open?"":" closed"}" id="${id}"><div class="cs-body"${open?"":" inert"}><div class="cs-bin"><div class="sub">${parts.map(x=>`<div>${escHtml(x)}</div>`).join("")}</div></div></div></div>`;
 }
+// Число со словом: по-русски три формы, по-английски — одна вещь или много (plural() выбирает русскую форму,
+// и «21 устройство» по-английски стало бы «21 device»)
+function rulePl(n,forms){const f=String(forms).split("|");return i18n(uiLang==="ru"?plural(n,forms):n===1?f[0]:f[2]).replace("{n}",n)}
 function ruleStatusBand(r){
   const m=ruleMuteNow(r),w=ruleMaintNow(r),parts=[];
   if(m)parts.push(`${i18n("приглушено до")} ${escHtml(ruleMuteTill(m))}${m.why?` (${escHtml(m.by)}: ${escHtml(m.why)})`:""} · <button type="button" class="lk lk-act" ${onEv("click",["ruleMuteSetTo",[r.id],null])}>${i18n("Снять сейчас")}</button>`);
@@ -1725,15 +1753,15 @@ onReg({grpAdd,grpDelAsk,grpRename,grpRuleAdd,grpRuleDel,grpRuleSet,hdModeGo,hdMo
   modeRename,modeSched,modeSwAt,modeSwGo,modeSwTerm,modeToggleRule,ruleBulkApply,ruleBulkToggle,ruleCtx,ruleDeleteAsk,
   ruleDeleteAskSel,ruleDuplicate,ruleFromDevice,ruleGoRole,ruleHistCompare,ruleHistRestore,ruleModeSwitch,ruleMore,
   ruleMuteOpenSel,ruleOpenSch,ruleOvFails,ruleOvFilt,ruleRunNow,ruleSchedAt,ruleSchedDay,ruleSelClear,ruleSelToggle,
-  ruleSumToggle,ruleTabKey,ruleTabPick,ruleToggleChain,ruleToggleMenu,ruleToggleOne,ruleWideRun,rwApplyGate,schAstro,
-  schBarDown,schCalMonth,schCalPick,schCancelPage,schCopyAll,schCopyGo,schCopyOpen,schCopyTick,schCycLen,schCycStart,
-  schDateAdd,schDateDel,schDateSet,schDelAsk,schDlgCancel,schDlgOpen,schDlgToLib,schDup,schGoDays,schGoGroup,schIvAdd,
-  schIvDel,schIvSet,schLsAdd,schLsAll,schLsDay,schLsDel,schLsTime,schMore,schNew,schOvrMove,schOvrPick,schOvrSet,
-  schRedo,schSave,schSetKind,schSetMode,schSetName,schSetView,schShare,schTpl,schTreeToggle,schUndo,schValid,umDlgAll,
-  umDlgCk,umDlgKind,umDlgQ,umDlgSave,umList,umOff,umRulesOpen});
+  ruleSrvToggle,ruleSumToggle,ruleTabKey,ruleTabPick,ruleToggleChain,ruleToggleMenu,ruleToggleOne,ruleWideRun,
+  rwApplyGate,schAstro,schBarDown,schCalMonth,schCalPick,schCancelPage,schCopyAll,schCopyGo,schCopyOpen,schCopyTick,
+  schCycLen,schCycStart,schDateAdd,schDateDel,schDateSet,schDelAsk,schDlgCancel,schDlgOpen,schDlgToLib,schDup,
+  schGoDays,schGoGroup,schIvAdd,schIvDel,schIvSet,schLsAdd,schLsAll,schLsDay,schLsDel,schLsTime,schMore,schNew,
+  schOvrMove,schOvrPick,schOvrSet,schRedo,schSave,schSetKind,schSetMode,schSetName,schSetView,schShare,schTpl,
+  schTreeToggle,schUndo,schValid,umDlgAll,umDlgCk,umDlgKind,umDlgQ,umDlgSave,umList,umOff,umRulesOpen});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {afterPress,app,CHEV_BTN,dirty,i18n,ic,locName,lu,onEv,onListen,onReg,open,rule,ruleSet,ruleTab,ruleTabSet,
-  searchMatchCache,sel,tabSet,treeMatchCache,TW_OPEN,TW_SHUT} from "./boot.js";
+  searchMatchCache,sel,tabSet,treeMatchCache,TW_OPEN,TW_SHUT,uiLang} from "./boot.js";
 import {API,can,domains,handCam,handOf,servers} from "./data-kinds.js";
 import {problemText} from "./schema-forms.js";
 import {ruleActs,ruleChecksFor,ruleDevDown,ruleFireRun,ruleFires,ruleItems,ruleRealFires,rules,ruleStepDevices,
@@ -1773,26 +1801,27 @@ export {DAY_GROUPS,grpAdd,grpById,grpDelAsk,grpDelRun,grpEdit,grpHit,grpName,grp
   ruleCurSnap,ruleDeleteAsk,ruleDeleteAskSel,ruleDeleteCommit,ruleDeleteSchedule,ruleDuplicate,ruleFailFires,
   ruleFromDevice,ruleFromLink,ruleGoApp,ruleGoRole,ruleHist,ruleHistCard,ruleHistCompare,ruleHistRestore,ruleIdleNote,
   ruleLiveMsg,ruleLiveMsgSet,ruleLiveTake,ruleLk,ruleMaintNow,ruleMenuHtml,ruleModesHtml,ruleModesUI,ruleModeSwitch,
-  ruleMore,ruleMuteOpenSel,ruleOpenSch,ruleOverviewUI,ruleOvFails,ruleOvFilt,rulePassportBody,rulePendingIds,
+  ruleMore,ruleMuteOpenSel,ruleOpenSch,ruleOverviewUI,ruleOvFails,ruleOvFilt,rulePassportBody,rulePendingIds,rulePl,
   rulePresetFor,ruleQuiet,ruleRateSkips,ruleRtVars,ruleRunAsName,ruleRunners,ruleRunnersHtml,ruleRunNow,ruleSchedAt,
-  ruleSchedBody,ruleSchedDay,ruleSel,ruleSelBarHtml,ruleSelClear,ruleSelToggle,ruleServerName,ruleSetMode,
-  ruleSrvStatusHtml,ruleStatusBand,ruleSumHtml,ruleSumOpen,ruleSumToggle,ruleTabKey,ruleTabPick,ruleTabsHtml,
-  ruleToggleChain,ruleToggleMenu,ruleToggleOne,ruleUndoSeq,ruleUndoSeqSet,ruleWideActs,ruleWideGate,ruleWideGo,
-  ruleWideList,ruleWideRun,ruleWindowNow,rwApplyGate,SCH_DAY_FULL,SCH_DOW_G,SCH_KINDS,SCH_MON_SHORT,SCH_MONTHS,
-  SCH_MONTHS_GEN,SCH_NAME_MAX,SCH_NTH,SCH_TPL,schActive,schAdd,schAstro,schAstroIv,schBarDown,schBarHtml,schBase,
-  schBaseText,schBlank,schById,schCalCard,schCalMonth,schCalNav,schCalPick,schCancelPage,schCarry,schCopyAll,
-  schCopyGo,schCopyHtml,schCopyLayer,schCopyOpen,schCopyTick,schCrumb,schCycleDay,schCycLen,schCycStart,schDate,
-  schDateAdd,schDateDel,schDateSet,schDateShort,schDateText,schDay,schDaysUI,schDelAsk,schDelFinish,schDelRun,
-  schDirty,schDlg,schDlgCancel,schDlgHide,schDlgIsOpen,schDlgOpen,schDlgPaint,schDlgSeen,schDlgToLib,schDow,schDrag,
-  schDup,schDur,schE,schEd,schEditorHtml,schEdNew,SCHEDS,schEmpty,schErase,schErasing,schErr,schFill,schGoDays,
-  schGoGroup,schGroups,schGuard,schHM,schIso,schIvAdd,schIvDel,schIvList,schIvOut,schIvSet,schIvText,schKindBody,
-  schLast,schLastSet,schLen,schListHtml,schListText,schLsAdd,schLsAll,schLsDay,schLsDel,schLsPendDrop,schLsTime,
-  schMainCard,schMin,schMiniHtml,schMinText,schMonthHtml,schMore,schMut,schName,schNb,schNew,schNorm,schNotesHtml,
-  schOvrCard,schOvrIv,schOvrMove,schOvrPick,schOvrSet,schOvrShadow,schOvrText,schOwn,schOwnerBind,schOwnerPut,
-  schOwnText,schPageId,schPageUI,schPc,schPickHtml,schRaw,schRedo,schRepaint,schRO,schRowHtml,schRulerHtml,schSame,
-  schSave,schSeq,schSetKind,schSetMode,schSetName,schSetView,schShare,schSun,schSunDay,schText,schToday,schTpl,
-  schTreeHtml,schTreeIsOpen,schTreeOpen,schTreeToggle,schUndo,schUndoHtml,schUnion,schUseGo,schUses,schUsesHtml,
-  schValid,schValidCard,schValidText,schW,schWeekText,schWhenText,schWhyLines,UM_PALETTE,umActive,umById,umColor,
-  umCur,umCurrent,umCurSet,umDlg,umDlgAll,umDlgCk,umDlgKind,umDlgMeta,umDlgPaint,umDlgQ,umDlgSave,umDlgVis,umEndT,
-  umHits,umHM,umList,umManNow,umName,umNowText,UMODES,umOff,umOffText,umOverlapNow,umOverlapProblem,umOverlapText,
-  umPostBack,umReady,umReadySet,umRemindPlan,umRemindT,umRules,umRulesOpen,umSchedAt,umSetMan};
+  ruleSchedBody,ruleSchedDay,ruleSel,ruleSelBarHtml,ruleSelClear,ruleSelToggle,ruleServerName,ruleSetMode,ruleSrvOpen,
+  ruleSrvOpenSet,ruleSrvParts,ruleSrvStatusHtml,ruleSrvToggle,ruleStatusBand,ruleSumHtml,ruleSumOpen,ruleSumToggle,
+  ruleTabKey,ruleTabPick,ruleTabsHtml,ruleToggleChain,ruleToggleMenu,ruleToggleOne,ruleUndoSeq,ruleUndoSeqSet,
+  ruleWideActs,ruleWideGate,ruleWideGo,ruleWideList,ruleWideRun,ruleWindowNow,rwApplyGate,SCH_DAY_FULL,SCH_DOW_G,
+  SCH_KINDS,SCH_MON_SHORT,SCH_MONTHS,SCH_MONTHS_GEN,SCH_NAME_MAX,SCH_NTH,SCH_TPL,schActive,schAdd,schAstro,schAstroIv,
+  schBarDown,schBarHtml,schBase,schBaseText,schBlank,schById,schCalCard,schCalMonth,schCalNav,schCalPick,
+  schCancelPage,schCarry,schCopyAll,schCopyGo,schCopyHtml,schCopyLayer,schCopyOpen,schCopyTick,schCrumb,schCycleDay,
+  schCycLen,schCycStart,schDate,schDateAdd,schDateDel,schDateSet,schDateShort,schDateText,schDay,schDaysUI,schDelAsk,
+  schDelFinish,schDelRun,schDirty,schDlg,schDlgCancel,schDlgHide,schDlgIsOpen,schDlgOpen,schDlgPaint,schDlgSeen,
+  schDlgToLib,schDow,schDrag,schDup,schDur,schE,schEd,schEditorHtml,schEdNew,SCHEDS,schEmpty,schErase,schErasing,
+  schErr,schFill,schGoDays,schGoGroup,schGroups,schGuard,schHM,schIso,schIvAdd,schIvDel,schIvList,schIvOut,schIvSet,
+  schIvText,schKindBody,schLast,schLastSet,schLen,schListHtml,schListText,schLsAdd,schLsAll,schLsDay,schLsDel,
+  schLsPendDrop,schLsTime,schMainCard,schMin,schMiniHtml,schMinText,schMonthHtml,schMore,schMut,schName,schNb,schNew,
+  schNorm,schNotesHtml,schOvrCard,schOvrIv,schOvrMove,schOvrPick,schOvrSet,schOvrShadow,schOvrText,schOwn,
+  schOwnerBind,schOwnerPut,schOwnText,schPageId,schPageUI,schPc,schPickHtml,schRaw,schRedo,schRepaint,schRO,
+  schRowHtml,schRulerHtml,schSame,schSave,schSeq,schSetKind,schSetMode,schSetName,schSetView,schShare,schSun,
+  schSunDay,schText,schToday,schTpl,schTreeHtml,schTreeIsOpen,schTreeOpen,schTreeToggle,schUndo,schUndoHtml,schUnion,
+  schUseGo,schUses,schUsesHtml,schValid,schValidCard,schValidText,schW,schWeekText,schWhenText,schWhyLines,UM_PALETTE,
+  umActive,umById,umColor,umCur,umCurrent,umCurSet,umDlg,umDlgAll,umDlgCk,umDlgKind,umDlgMeta,umDlgPaint,umDlgQ,
+  umDlgSave,umDlgVis,umEndT,umHits,umHM,umList,umManNow,umName,umNowText,UMODES,umOff,umOffText,umOverlapNow,
+  umOverlapProblem,umOverlapText,umPostBack,umReady,umReadySet,umRemindPlan,umRemindT,umRules,umRulesOpen,umSchedAt,
+  umSetMan};

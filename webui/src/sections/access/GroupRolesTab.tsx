@@ -17,7 +17,7 @@ import { useDate, useWords } from "./useWords";
 export function GroupRolesTab({ group }: { group: UserGroup }) {
   const t = useT();
   const words = useWords();
-  const { can } = useSystem();
+  const { can, feature } = useSystem();
   const { state, change } = useAccess();
   const [taking, setTaking] = useState<string | null>(null);
   const until = useId();
@@ -70,28 +70,31 @@ export function GroupRolesTab({ group }: { group: UserGroup }) {
           <p className="sub">{t("access.noRolesYet")}</p>
         )}
       </Card>
-      <Card title={t("access.term")}>
-        <div className="acc-wz-f">
-          <label htmlFor={until}>{t("access.groupUntil")}</label>
-          <div className="acc-pwd">
-            <input
-              id={until}
-              type="date"
-              className="acc-date"
-              style={{ width: 200 }}
-              value={group.rolesUntil ?? ""}
-              disabled={!write}
-              onChange={(e) => change(patchGroups(group.id, () => ({ rolesUntil: e.target.value || null })))}
-            />
-            <span className="sub" style={{ alignSelf: "center" }}>
-              {t("access.emptyIsForever")}
-            </span>
+      {/* Система без сроков назначений (с 0.77.0): срока группы нет */}
+      {feature("accessRoleUntil") && (
+        <Card title={t("access.term")}>
+          <div className="acc-wz-f">
+            <label htmlFor={until}>{t("access.groupUntil")}</label>
+            <div className="acc-pwd">
+              <input
+                id={until}
+                type="date"
+                className="acc-date"
+                style={{ width: 200 }}
+                value={group.rolesUntil ?? ""}
+                disabled={!write}
+                onChange={(e) => change(patchGroups(group.id, () => ({ rolesUntil: e.target.value || null })))}
+              />
+              <span className="sub" style={{ alignSelf: "center" }}>
+                {t("access.emptyIsForever")}
+              </span>
+            </div>
           </div>
-        </div>
-        <p className="acc-hint" style={{ margin: 0 }}>
-          {t("access.groupTermHint")}
-        </p>
-      </Card>
+          <p className="acc-hint" style={{ margin: 0 }}>
+            {t("access.groupTermHint")}
+          </p>
+        </Card>
+      )}
       {taking && (
         <Confirm
           title={t("access.takeFromGroupAsk")}

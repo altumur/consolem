@@ -3907,6 +3907,15 @@
       const id = h ? h.executor(u, pctx) : null;
       return id ? byId("servers", id) : null;
     }
+    // Сервер-исполнитель без связи: правка и удаление не применяются — на всех путях одинаково (2026-12-10, запрос ngp 203241Z):
+    // одиночный PATCH и DELETE, строка POST /objects/delete, шаг операции. Правка только папок — дело центра домена, не сервера
+    const executorDown = (u, patch) => {
+      if (patch && foldersOnly(patch)) return false;
+      const via = executorOf(u);
+      return !!via && via.online === false;
+    };
+    // Без params: params {targetId, kept} у SERVER_OFFLINE значит «правка принята и применится» (камера за NAT)
+    const offlineProblem = () => problem(409, "SERVER_OFFLINE", "Сервер объекта без связи: изменение не применено");
     const kindProblem = (kind) => {
       const e = kindErrs(kind);
       return e.length ? errsProblem(e, kinds.get(kind) ? `Вид ${kind} путями ядра пока не пишется: его смысл — у своих путей` : `Описания вида ${kind} нет: объект только читается`) : null;
@@ -4594,8 +4603,7 @@
       // Изменение применяет сервер-исполнитель (хук executor): без связи — отказ. Папки — не запись на сервер устройства: их судит
       // профиль папки (центр домена на связи), как PATCH {folders}
       // Правка только папок (Unit.folders) — дело центра домена, не сервера устройства: как PATCH /units {folders}
-      const via = (r.patch && !foldersOnly(r.patch)) || r.delete ? executorOf(u) : null;
-      if (via && via.online === false) return fail("SERVER_OFFLINE");
+      if ((r.patch || r.delete) && executorDown(u, r.patch)) return fail("SERVER_OFFLINE");
       if (r.patch) {
         // Копия: хук может привести правку к виду записи (имя без пробелов по краям), исходная нужна повтору
         const patch = clone(r.patch);
@@ -5258,7 +5266,7 @@
       ["PATCH", "/units/{uid}", (p, q, body, headers) => {
         const u = store.get(p.uid);
         if (!u) return notFound("Объект");
-        const bad = unitPrecondition(u, headers) || (membersOnly(u, body) ? null : kindProblem(u.kind));
+        const bad = unitPrecondition(u, headers) || (membersOnly(u, body) ? null : kindProblem(u.kind)) || (executorDown(u, body) ? offlineProblem() : null);
         if (bad) return bad;
         // Копия: хук может привести правку к виду записи (имя без пробелов по краям)
         const patch = clone(body);
@@ -5277,7 +5285,7 @@
       ["DELETE", "/units/{uid}", (p, q, body, headers) => {
         const u = store.get(p.uid);
         if (!u) return notFound("Объект");
-        const bad = unitPrecondition(u, headers) || kindProblem(u.kind);
+        const bad = unitPrecondition(u, headers) || kindProblem(u.kind) || (executorDown(u) ? offlineProblem() : null);
         if (bad) return bad;
         // Параметры удаления — в запросе: moveTo у домена (куда перенести содержимое), остальные — по deleteOptions вида (0.44.0)
         const raw = Object.assign({}, q);
@@ -5544,6 +5552,7 @@
             if (u && (kinds.profileOf(u.kind, "vms.server/1") || isArea(u.kind))) return failed.push({ id: x.id, code: "NOT_FOUND" });
             if (u) {
               if (u.version !== x.version) return failed.push({ id: x.id, code: "VERSION_MISMATCH" });
+              if (executorDown(u)) return failed.push({ id: x.id, code: "SERVER_OFFLINE" });
               // Параметры удаления строки (0.44.0) — по deleteOptions вида, как у DELETE /units/{uid}
               const opt = deleteOptionsOf(u.kind, x.options, false, "/options/");
               if (opt.errs.length) return failed.push({ id: x.id, code: "VALIDATION_FAILED" });

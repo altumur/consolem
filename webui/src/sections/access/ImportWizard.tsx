@@ -30,12 +30,20 @@ const count = (rows: readonly ImportRow[]) => {
 /** «Импорт CSV»: источник → проверка → что будет сделано. До «В черновик» ничего не меняется. */
 export function ImportWizard() {
   const t = useT();
-  const { feature } = useSystem();
+  const { can, feature } = useSystem();
   const { state, today, myId, change } = useAccess();
   const { value, put } = useForm("import", EMPTY);
   const { text, header, existing } = value;
   const result = text.trim()
-    ? checkImport(state, text, { header, existing, sessions: feature("accessSessions"), today, myId })
+    ? checkImport(state, text, {
+        header,
+        existing,
+        sessions: feature("accessSessions"),
+        roleUntil: feature("accessRoleUntil"),
+        groups: can("listAccessGroups"),
+        today,
+        myId,
+      })
     : null;
   const fatal = result?.fatal && t(result.fatal.text, result.fatal.values);
   // Пока мастер был свёрнут, файл мог перестать проходить проверку

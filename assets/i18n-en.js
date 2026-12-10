@@ -6085,4 +6085,11 @@ window.I18N_EN={
 "новые тома":"new volumes",
 "Детекторы и распознавание":"Detectors and recognition",
 "Запись и архив":"Recording and archive",
+"Правило работает. Сервер проверит устройства, когда связь с ними появится.":"The rule works. The server checks the devices when they are back online.",
+"{n} устройство":"{n} device",
+"{n} устройства":"{n} devices",
+"{n} устройств":"{n} devices",
+"{n} устройство без связи":"{n} offline device",
+"{n} устройства без связи":"{n} offline devices",
+"{n} устройств без связи":"{n} offline devices",
 };

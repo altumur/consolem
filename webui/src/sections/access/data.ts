@@ -44,7 +44,7 @@ export async function readAll<T>(read: (ask: Ask) => Promise<Page<T>>, limit: nu
 
 export const ACCESS = ["access"] as const;
 /** Права целиком. Черновик сверяет все записи, поэтому люди и группы читаются до конца. */
-export const accessQuery = (pageMax: number) =>
+export const accessQuery = ({ can, limits: { pageMax } }: Pick<System, "can" | "limits">) =>
   queryOptions({
     queryKey: ACCESS,
     queryFn: async (): Promise<Snapshot> => {
@@ -52,7 +52,8 @@ export const accessQuery = (pageMax: number) =>
       const { version, roles, catalogs } = await getAccess();
       const [users, groups, full] = await Promise.all([
         readAll(listAccessUsers, pageMax),
-        readAll(listAccessGroups, pageMax),
+        // Система без групп не объявляет их перечня (с 0.77.0)
+        can("listAccessGroups") ? readAll(listAccessGroups, pageMax) : [],
         Promise.all(roles.map((r) => readRole(r, pageMax))),
       ]);
       const spread = roles.flatMap((r) =>

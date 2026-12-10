@@ -43,7 +43,15 @@ describe("CSV", () => {
   });
 });
 
-const rules: ImportRules = { header: true, existing: "update", sessions: true, today: "2026-06-15", myId: "root" };
+const rules: ImportRules = {
+  header: true,
+  existing: "update",
+  sessions: true,
+  roleUntil: true,
+  groups: true,
+  today: "2026-06-15",
+  myId: "root",
+};
 describe("импорт пользователей", () => {
   const check = (text: string, more: Partial<ImportRules> = {}) => checkImport(state, text, { ...rules, ...more });
   it("новые, обновлённые, пропущенные и ошибочные строки", () => {
@@ -57,6 +65,13 @@ describe("импорт пользователей", () => {
     expect(userOf(after, "ivan")).toMatchObject({ name: "Пётр", roleIds: ["grd"], roleUntil: { grd: "2027-01-01" } });
     expect(importSummary(state, after)).toMatchObject({ added: [{ login: "new" }], lostRoles: 0 });
     expect(check(text, { existing: "skip" }).rows[1]?.status).toBe("skip");
+  });
+  it("без сроков назначений и групп их столбцы не читаются", () => {
+    const text = "login;roles;role_until;groups\nnew;Охрана;Охрана=01.02.2027;Нет такой";
+    const { rows } = check(text, { roleUntil: false, groups: false });
+    expect(rows.map((r) => r.status)).toEqual(["new"]);
+    const made = importChange(rows)(state).users.find((u) => u.login === "new");
+    expect(made).toMatchObject({ roleIds: ["grd"], roleUntil: {} });
   });
   it("прошедшая дата, чужой формат и файл без логина не проходят", () => {
     expect(check("login;account_until\na;2020-01-01\nb;вчера").rows.map((r) => r.status)).toEqual(["err", "err"]);

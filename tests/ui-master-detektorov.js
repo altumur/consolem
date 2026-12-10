@@ -267,6 +267,46 @@ UiCheck(async ({ ok, until }) => {
   // Карточка камеры называет правила Profile M без детектора и кнопку, которой их включают
   ok(/Камера умеет правила ONVIF Profile M: «Rule: LineDetector»\. Чтобы включить правило, нажать «Детектор»\./.test(camDetectorsHtml(find(gate.id).n)), "вкладка «Детекторы» камеры называет правило без детектора");
 
+  // Прототип 150: зону мастера рисует и правит редактор окна детектора (frame.edit карточки vms.detector) — многоугольник
+  // щелчками, «+» на стороне, точка тянется мышью; зона уходит в тело создания. На странице без редактора проверять нечего
+  let fe = false;
+  try { fe = typeof dcZoneMode === "function"; } catch (e) { fe = false; }
+  if (fe) {
+    await reopen();
+    await pickKind("Движение");
+    const zcam = detCams().find((c) => !dcWhy(c, "s:Движение"));
+    dcStepGo(1); await wait(50); [...box().querySelectorAll(".cp-row input")].filter((x) => x.checked).forEach((x) => x.click()); camRow(zcam).querySelector("input").click(); await wait(50);
+    dcStepGo(dcSteps().findIndex((x) => x.k === "zones")); await wait(150);
+    const zrow = dcRows().find((x) => x.cam.id === zcam.id);
+    const fr = () => box().querySelector("svg[data-dwe]");
+    const at = (f) => { const r = fr().getBoundingClientRect(); return { clientX: r.x + r.width * f[0], clientY: r.y + r.height * f[1] }; };
+    const mev = (t, f) => new MouseEvent(t, { bubbles: true, cancelable: true, button: 0, detail: 1, ...at(f) });
+    const near = (a, b) => Math.abs(a - b) < 0.011;
+    ok(!!fr() && dc.draw?.id === zrow.id && dc.draw.shape === "rect", "шаг «Настройка»: кадр с редактором окна детектора, сразу рисуется прямоугольник");
+    box().querySelector('[data-zone-shape="polygon"]').click(); await wait(80);
+    for (const f of [[0.1, 0.2], [0.6, 0.2], [0.5, 0.7]]) { fr().dispatchEvent(mev("mousedown", f)); window.dispatchEvent(mev("mouseup", f)); await wait(40); }
+    const close = box().querySelector("[data-zone-close]");
+    ok(!!close && !close.disabled, "после трёх точек «Замкнуть» доступна");
+    close.click(); await wait(150);
+    const zp = () => dcZoneOf(zrow.id)?.points || [];
+    ok(dcZoneOf(zrow.id)?.shape === "polygon" && zp().length === 3, "многоугольник из трёх точек нарисован щелчками");
+    const tx = [...fr().querySelectorAll(".dw-tx")].map((t) => t.textContent.trim());
+    ok(!!fr().querySelector('.dw-a[data-b="z"]') && tx.includes("Зона 1") && ["1", "2", "3"].every((n) => tx.includes(n)) && fr().querySelectorAll('[data-m^="z:"]').length === 3, "как в окне детектора: синяя «Зона 1», номера точек, «+» на сторонах: " + tx.join(","));
+    const drag = async (sel, from, to) => { const el = fr().querySelector(sel); el.dispatchEvent(mev("mousedown", from)); window.dispatchEvent(mev("mousemove", to)); window.dispatchEvent(mev("mouseup", to)); await wait(150); };
+    await drag('[data-m="z:1"]', [0.55, 0.45], [0.75, 0.55]);
+    ok(zp().length === 4 && near(zp()[2][0], 0.75) && near(zp()[2][1], 0.55), "«+» протянут — новая точка 3: " + JSON.stringify(zp()));
+    await drag('[data-h="z:0"]', [0.1, 0.2], [0.15, 0.1]);
+    ok(near(zp()[0][0], 0.15) && near(zp()[0][1], 0.1), "точка 1 протянута мышью: " + JSON.stringify(zp()[0]));
+    ok(/Полигон, 4 точ/.test(box().querySelector(".dc-z-row.on")?.textContent || ""), "строка камеры: «Полигон, 4 точки»");
+    const want = zp().map((p) => p.slice()), before = new Set(dets(find(zcam.id).n).map((d) => d.id));
+    dc.rule.mode = "none"; dcStepGo(dcSteps().length - 1); await wait(120);
+    [...box().querySelectorAll(".btn.pri")].find((b) => /^Создать/.test(b.textContent.trim())).click();
+    ok(await until(() => dets(find(zcam.id).n).some((d) => !before.has(d.id)), 8000), "детектор с зоной создан");
+    const zd = dets(find(zcam.id).n).find((d) => !before.has(d.id));
+    const zs = zd ? (await API.get(`/units/${zd.id}`)).properties.zone : null;
+    ok(zs?.shape === "polygon" && zs.points.length === 4 && zs.points.every((p, i) => near(p[0], want[i][0]) && near(p[1], want[i][1])), "сервер: zone — многоугольник с точками из редактора: " + JSON.stringify(zs));
+  } else ok(true, "на этой странице мастер рисует зону прежним редактором: проверять нечего");
+
   dcDrop(); closeBulkModal(); localStorage.removeItem(KEY);
 });
 }

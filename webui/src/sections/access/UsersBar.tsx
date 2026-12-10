@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
+import { useSystem } from "../../core/kinds/SystemProvider";
 import { Button } from "../../ui/Button";
 import { Confirm } from "../../ui/Confirm";
 import { saveCsv } from "../../ui/csv";
@@ -23,6 +24,7 @@ const NOTHING = () => undefined;
 export function UsersBar({ found, selection }: { found: readonly User[]; selection: Selection }) {
   const t = useT();
   const words = useWords();
+  const { can, feature } = useSystem();
   const { state, change } = useAccess();
   const [open, setOpen] = useState<Open>(null);
   const close = () => setOpen(null);
@@ -103,12 +105,16 @@ export function UsersBar({ found, selection }: { found: readonly User[]; selecti
       <PickBar found={found} selection={selection}>
         {menu(t("access.giveRole"), assign)}
         {menu(t("access.dropRoleMenu"), drop, t("access.pickedNoRoles"))}
-        {button(t("access.roleTerm"), () => setOpen({ do: "term" }))}
+        {feature("accessRoleUntil") && button(t("access.roleTerm"), () => setOpen({ do: "term" }))}
         {button(t("access.turnOn"), () => turn(true))}
         {button(t("access.turnOff"), () => setOpen({ do: "off" }))}
         {button(t("access.accountTerm"), () => setOpen({ do: "expires" }))}
-        {menu(t("access.toGroup"), toGroup)}
-        {menu(t("access.fromGroup"), fromGroup, t("access.pickedNoGroups"))}
+        {can("listAccessGroups") && (
+          <>
+            {menu(t("access.toGroup"), toGroup)}
+            {menu(t("access.fromGroup"), fromGroup, t("access.pickedNoGroups"))}
+          </>
+        )}
         <Button
           small
           title={total ? t("access.exportPicked", { n: total }) : t("access.exportFound", { n: found.length })}

@@ -47,7 +47,9 @@ UiCheck(async ({ ok, until }) => {
   ok(dcStepKey() === "zones" && box().querySelector("[data-live] svg[data-zone]"), "кадр в окне мастера");
   const rows = dcRows();
   ok(rows.length === 3 && rows.every((r) => r.line), "строки: детектор линии на трёх камерах");
-  ok(zoneDraw?.id === rows[0].id && zoneDraw.shape === "line", "первая строка сразу рисует линию");
+  // Что рисуется сейчас: dc.draw — редактор окна детектора в мастере (прототип 150), иначе zoneDraw — прежний редактор
+  const drawing = () => (dc.draw !== undefined ? dc.draw : zoneDraw);
+  ok(drawing()?.id === rows[0].id && drawing().shape === "line", "первая строка сразу рисует линию");
   zoneSave(rows[0].id, { shape: "line", points: [[0.1, 0.1], [0.9, 0.9]] });
   ok(dcZoneOf(rows[0].id)?.shape === "line", "линия записана в черновик");
   const marks = () => box().querySelectorAll(".dc-z-mark.on").length;

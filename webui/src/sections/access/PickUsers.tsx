@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
+import { useSystem } from "../../core/kinds/SystemProvider";
 import { Button } from "../../ui/Button";
 import { MaskWindow } from "../../ui/MaskWindow";
 import { useAccess } from "./AccessProvider";
@@ -104,6 +105,7 @@ interface Props {
 /** «Добавить пользователей…» */
 export function PickUsersDialog({ title, pool, empty, term = false, note, onDone, onClose }: Props) {
   const t = useT();
+  const { feature } = useSystem();
   const { today } = useAccess();
   const [picked, setPicked] = useState<Ids>(new Set());
   const [until, setUntil] = useState("");
@@ -125,7 +127,7 @@ export function PickUsersDialog({ title, pool, empty, term = false, note, onDone
       }
     >
       <UserPicker pool={pool} picked={picked} onPick={setPicked} empty={empty} local={!term} />
-      {term && (
+      {term && feature("accessRoleUntil") && (
         <TermField
           label={t("access.roleUntil")}
           value={until}

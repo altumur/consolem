@@ -106,14 +106,19 @@ UiCheck(async ({ ok, until, sleep }) => {
   dcStepGo(dcSteps().findIndex((x) => x.k === "zones"));
   ok(await until(() => box()?.querySelector(".dc-z-frz")), "шаг «Зоны»: кнопки стоп-кадра");
   const hide = () => [...box().querySelectorAll(".dc-z-frz .btn")][1];
-  if (zoneDraw) ok(hide().disabled, "во время рисования «Скрыть зону» недоступна");
-  zoneDraw = null; renderDetCreate();
+  // Что рисуется сейчас: dc.draw — редактор окна детектора в мастере (прототип 150), иначе zoneDraw — прежний редактор
+  const ed = dc.draw !== undefined;
+  if (ed ? dc.draw : zoneDraw) ok(hide().disabled, "во время рисования «Скрыть зону» недоступна");
+  if (ed) dc.draw = null; else zoneDraw = null;
+  renderDetCreate();
   ok(!hide().disabled, "без рисования «Скрыть зону» доступна");
   dcFrz();
   await sleep(600);
   const v = box().querySelector(".live-frame video");
   ok(!v || v.paused, "стоп-кадр ставит видео кадра на паузу, и видео, которое пришло позже, тоже стоит");
-  ok(/Стоп-кадр/.test(box().querySelector(".lf-frz-tag")?.textContent || ""), "на кадре метка «Стоп-кадр»");
+  // Прототип 150: на кадре мастера метки нет — о стоп-кадре говорит одна кнопка «Продолжить» над кадром
+  if (ed) ok(!box().querySelector(".lf-frz-tag") && /Продолжить/.test(box().querySelector(".dc-z-frz .btn")?.textContent || ""), "стоп-кадр: одна кнопка «Продолжить» над кадром, второй метки на кадре нет");
+  else ok(/Стоп-кадр/.test(box().querySelector(".lf-frz-tag")?.textContent || ""), "на кадре метка «Стоп-кадр»");
   dcFrz(); dcCancel?.();
 });
 }

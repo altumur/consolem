@@ -104,7 +104,7 @@ export function ListPage({
   const tabs: [string, MessageKey][] = [
     ["roles", "access.roles"],
     ["users", "access.users"],
-    ["ugroups", "access.groups"],
+    ...(can("listAccessGroups") ? ([["ugroups", "access.groups"]] as [string, MessageKey][]) : []),
     ["folders", "access.folders"],
     ...(can("listAccessKeys") ? ([["keys", "access.keys"]] as [string, MessageKey][]) : []),
     ["check", "access.check"],

@@ -6,7 +6,7 @@ import { useAccess } from "./AccessProvider";
 import { editedUsers } from "./changes";
 import { Filters } from "./Controls";
 import { List } from "./List";
-import { groupsOf, roleOf, type User } from "./model";
+import { groupOf, groupsOf, roleOf, type User } from "./model";
 import { Card, ListPage } from "./Page";
 import { activeRoles, allRoleIds, isPast, isSoon, isStale, roleEnd } from "./people";
 import { RowMenu } from "./TreeMenu";
@@ -29,7 +29,9 @@ export function UsersPage() {
   const [wantedRole, setRoleId] = useKept("acc:users.role", "");
   const roleId = roleOf(state, wantedRole) ? wantedRole : "";
   const [source, setSource] = useKept("acc:users.source", "");
-  const [groupId, setGroupId] = useKept("acc:users.group", "");
+  const [wantedGroup, setGroupId] = useKept("acc:users.group", "");
+  // Группы нет (или система без групп) — отбор по ней не прячет всех
+  const groupId = groupOf(state, wantedGroup) ? wantedGroup : "";
   const ends = (u: User) => [u.expiresDate, ...allRoleIds(state, u).map((id) => roleEnd(state, u, id))];
   const tests: Record<Filter, (u: User) => boolean> = {
     all: () => true,
@@ -104,19 +106,21 @@ export function UsersPage() {
             <option value="ldap">{t("access.sourceLdap")}</option>
           </select>
         )}
-        <select
-          className="acc-fsel"
-          aria-label={t("access.group")}
-          value={groupId}
-          onChange={(e) => pick(() => setGroupId(e.target.value))}
-        >
-          <option value="">{t("access.groupAny")}</option>
-          {state.groups.map((g) => (
-            <option key={g.id} value={g.id}>
-              {t("access.groupIs", { name: g.name })}
-            </option>
-          ))}
-        </select>
+        {can("listAccessGroups") && (
+          <select
+            className="acc-fsel"
+            aria-label={t("access.group")}
+            value={groupId}
+            onChange={(e) => pick(() => setGroupId(e.target.value))}
+          >
+            <option value="">{t("access.groupAny")}</option>
+            {state.groups.map((g) => (
+              <option key={g.id} value={g.id}>
+                {t("access.groupIs", { name: g.name })}
+              </option>
+            ))}
+          </select>
+        )}
       </Filters>
       <UserTable users={base.filter(tests[filter])} selection={selection} />
     </ListPage>

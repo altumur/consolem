@@ -36,6 +36,10 @@ export interface ImportRules {
   /** Что делать с логином, который уже есть */
   existing: "skip" | "update";
   sessions: boolean;
+  /** Система объявила сроки назначений (accessRoleUntil); нет — столбец role_until не читают */
+  roleUntil: boolean;
+  /** Система объявила группы (listAccessGroups); нет — столбец groups не читают */
+  groups: boolean;
   today: string;
   myId: string;
 }
@@ -115,7 +119,8 @@ function checkRow(state: AccessState, get: (c: Column) => string, rules: ImportR
     return date;
   };
   const ends: Record<string, string> = {};
-  for (const part of split(get("role_until"))) {
+  const untilText = rules.roleUntil ? get("role_until") : "";
+  for (const part of split(untilText)) {
     const [, name = "", date = ""] = /^(.+)=([^=]*)$/.exec(part) ?? [];
     const role = byName(state.roles, name);
     if (!name) bad("access.import.badTerm", { text: part });
@@ -133,7 +138,8 @@ function checkRow(state: AccessState, get: (c: Column) => string, rules: ImportR
   const web = limit("web_limit");
   const mobile = limit("mobile_limit");
   const notes: Note[] = [];
-  const groupIds = split(get("groups")).flatMap((name) => {
+  const groupsText = rules.groups ? get("groups") : "";
+  const groupIds = split(groupsText).flatMap((name) => {
     const group =
       byName(
         state.groups.filter((g) => !g.source),
@@ -154,7 +160,7 @@ function checkRow(state: AccessState, get: (c: Column) => string, rules: ImportR
     ...(expiresDate && { expiresDate }),
     ...(rules.sessions && web !== undefined && { webSessions: web }),
     ...(rules.sessions && mobile !== undefined && { mobileSessions: mobile }),
-    ...((get("roles") || get("role_until")) && {
+    ...((get("roles") || untilText) && {
       roleIds,
       roleUntil: Object.fromEntries(
         roleIds.flatMap((id) => {
@@ -183,7 +189,7 @@ function checkRow(state: AccessState, get: (c: Column) => string, rules: ImportR
   const had = groupsOf(state, user.id)
     .filter((g) => !g.source)
     .map((g) => g.id);
-  const target = get("groups") ? groupIds : had;
+  const target = groupsText ? groupIds : had;
   const changes = [
     ...(equal({ ...user, ...fields }, user) ? [] : [patchUsers(user.id, () => fields)]),
     ...target.filter((id) => !had.includes(id)).map((id) => addMembers(id, [user.id])),

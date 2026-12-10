@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useT } from "../../core/i18n/I18n";
+import { useSystem } from "../../core/kinds/SystemProvider";
 import { MaskWindow } from "../../ui/MaskWindow";
 import { toast } from "../../ui/toasts";
 import { useAccess } from "./AccessProvider";
@@ -65,6 +66,7 @@ const useUsers = (ids: readonly string[]): User[] => {
 export function BulkAssign({ ids, roleId, onClose }: { ids: readonly string[]; roleId: string; onClose: () => void }) {
   const t = useT();
   const words = useWords();
+  const { feature } = useSystem();
   const { state } = useAccess();
   const users = useUsers(ids);
   const role = roleOf(state, roleId);
@@ -74,7 +76,8 @@ export function BulkAssign({ ids, roleId, onClose }: { ids: readonly string[]; r
   return (
     <TermDialog
       title={t("access.giveRoleTitle")}
-      label={t("access.roleUntil")}
+      // Система без сроков назначений (с 0.77.0): роль — без срока
+      label={feature("accessRoleUntil") ? t("access.roleUntil") : null}
       ids={ids}
       count={ids.length}
       make={(date) => assign(ids, roleId, date)}

@@ -1,4 +1,5 @@
 import { useT } from "../../core/i18n/I18n";
+import { useSystem } from "../../core/kinds/SystemProvider";
 import { useNav } from "../../core/nav/nav";
 import { AccessProvider, useAccess } from "./AccessProvider";
 import { CatalogPage } from "./CatalogPage";
@@ -38,9 +39,13 @@ const LISTS = {
   cats: CatalogsPage,
   cmp: ComparePage,
 };
+// Без групп (с 0.77.0) нет их страниц и каталогов, откуда группы берут
+const GROUP_PLACES = new Set(["ugroups", "ug", "cats", "cat"]);
 function Open({ node }: { node: string }) {
+  const { can } = useSystem();
   const { state, world } = useAccess();
   const [what = "", id = ""] = node.split(/:(.*)/s);
+  if (!can("listAccessGroups") && GROUP_PLACES.has(what)) return <RolesPage />;
   if (what in LISTS) {
     const List = LISTS[what as keyof typeof LISTS];
     return <List />;

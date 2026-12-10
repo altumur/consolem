@@ -136,9 +136,12 @@ export function UserWizard() {
   const go = useGo();
   const date = useDate();
   const problem = useProblem();
+  const { feature } = useSystem();
   const { state, today, change } = useAccess();
   const { value, put } = useForm("user", EMPTY);
-  const { step, roleIds, until, ...fields } = value;
+  const { step, roleIds, until: asked, ...fields } = value;
+  // Система без сроков назначений (с 0.77.0): срока нет и в запросе
+  const until = feature("accessRoleUntil") ? asked : "";
   const names = roleIds.map((id) => roleOf(state, id)?.name).join(", ");
   const past = isPast(until, today);
   const done = () => {
@@ -177,12 +180,14 @@ export function UserWizard() {
           body: (
             <>
               <RolePicks value={roleIds} onToggle={(id, on) => put({ roleIds: toggle(roleIds, id, on) })} />
-              <TermField
-                label={t("access.rolesUntil")}
-                value={until}
-                error={past && t("access.datePast")}
-                onChange={(v) => put({ until: v })}
-              />
+              {feature("accessRoleUntil") && (
+                <TermField
+                  label={t("access.rolesUntil")}
+                  value={until}
+                  error={past && t("access.datePast")}
+                  onChange={(v) => put({ until: v })}
+                />
+              )}
             </>
           ),
         },
