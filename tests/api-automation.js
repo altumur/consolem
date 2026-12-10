@@ -38,11 +38,24 @@
     const env = await makeEnv();
     const r = await env.ok("GET", "/reference");
     assert.ok(r.ruleStarts.length > 0 && r.ruleTargets.areas.length > 0 && r.ruleActions.length > 0, "каталог не пуст");
-    assert.ok(r.ruleTargets.areas.every((k) => ["folder", "server", "domain"].includes(k)), "области целей — из контракта");
+    assert.ok(r.ruleTargets.areas.every((k) => ["folder", "server", "domain", "archive"].includes(k)), "области целей — из контракта");
     assert.ok(!("ruleTriggers" in r) && !("eventKinds" in r) && r.ruleActions.every((a) => !("deviceTypes" in a)), "событий и действий устройств в справочнике нет");
     const camera = await env.ok("GET", "/kinds/camera");
     assert.ok(camera.events.some((e) => e.id === "motion" && e.ends) && camera.actions.some((a) => a.id === "record" && a.ruleAction && a.ruleOnly), "у камеры: события и действия правил");
   }, { needs: ["kind:camera"] });
+
+  test("Цель события: хранилище целиком — область archive, вид хранилища archive.*; камера в этой области — ошибка", async () => {
+    const units = FX.units || [];
+    const st = units.find((u) => /^archive\./.test(u.kind) && units.some((v) => v.kind === "volume" && v.parentId === u.uid));
+    if (!st || !(ref.ruleTargets.areas || []).includes("archive")) return assert.ok(true, "в наборе нет хранилища с томами или области archive");
+    const env = await makeEnv();
+    const trig = (target) => ({ source: "unit", kinds: ["volume"], event: "volume.error", target, match: {} });
+    const rule = (target) => blank({ start: "event", runMode: "always", triggers: [trig(target)] });
+    const made = await env.ok("POST", "/rules", rule(area("archive", st.uid)));
+    assert.eq(made.triggers[0].target.include, [{ area: "archive", uid: st.uid }], "область хранилища сохранена");
+    const bad = await env.call("POST", "/rules", rule(area("archive", cam.id)));
+    assert.eq(bad.status, 422, "камера — не хранилище: область archive с ней — ошибка, как у чужого вида раньше");
+  }, { needs: ["kind:camera", "kind:volume"] });
 
   test("Каталог: включённое вне каталога — 422 NOT_SUPPORTED с полем и причиной, выключенное хранится и читается", async () => {
     const env = await makeEnv({ fixturePatch: noAction("preset") });
