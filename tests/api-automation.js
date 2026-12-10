@@ -1675,6 +1675,8 @@
     assert.status(res, 422, "NOT_SUPPORTED", "outside без признака");
     assert.eq([res.body.params?.issue?.code, res.body.params?.issue?.params?.feature], ["rule.featureNotDeclared", "matchOutside"], "причина — признак matchOutside");
     assert.status(await env.call("POST", "/rules", loadRule(srv, { percent: { min: 20, max: 80 } })), 201, null, "диапазон без outside — как раньше");
+    // С 0.74.0 (запрос владельца 212034Z): outside: false — обычный диапазон, признак matchOutside не нужен
+    assert.status(await env.call("POST", "/rules", loadRule(srv, { percent: { min: 20, max: 80, outside: false } })), 201, null, "outside: false без признака — обычный диапазон");
     const full = await makeEnv({ fixturePatch: { kinds: numericLoad() } });
     for (const [match, msg] of [[{ percent: { outside: true } }, "outside без границ"], [{ percent: { min: 20, outside: "yes" } }, "outside не булево"]]) {
       const bad = await full.call("POST", "/rules", loadRule(srv, match));

@@ -722,8 +722,9 @@
       const eventBad = (t, field) => {
         // Диапазон {min, max} в match (с 0.45.0) — по признаку matchRange в reference.ruleFeatures (с 0.58.0)
         if (Object.values(t.match || {}).some(isRange) && !(ref.ruleFeatures || []).includes("matchRange")) return bad(field, "rule.featureNotDeclared", { feature: "matchRange" });
-        // «Вне диапазона» {min, max, outside: true} (с 0.71.0) — по признаку matchOutside
-        if (Object.values(t.match || {}).some((v) => isRange(v) && "outside" in v) && !(ref.ruleFeatures || []).includes("matchOutside")) return bad(field, "rule.featureNotDeclared", { feature: "matchOutside" });
+        // «Вне диапазона» {min, max, outside: true} (с 0.71.0) — по признаку matchOutside; outside: false — обычный диапазон,
+        // признак не нужен (с 0.74.0, запрос владельца 212034Z)
+        if (Object.values(t.match || {}).some((v) => isRange(v) && v.outside === true) && !(ref.ruleFeatures || []).includes("matchOutside")) return bad(field, "rule.featureNotDeclared", { feature: "matchOutside" });
         // «Содержит» {contains: "<фраза>"} (с 0.73.0) — по признаку matchText
         if (Object.values(t.match || {}).some(isContains) && !(ref.ruleFeatures || []).includes("matchText")) return bad(field, "rule.featureNotDeclared", { feature: "matchText" });
         if (t.source !== "unit") return (ref.ruleTriggers || TRIGGERS).some((k) => k.source === t.source && k.kind === t.kind) ? targetBad(t.target, field) : bad(field, "trigger.notDeclared", { source: t.source });
