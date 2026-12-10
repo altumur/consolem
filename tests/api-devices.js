@@ -2476,9 +2476,10 @@
     assert.eq(mk.capabilities || [], [], "карту не создать, не переименовать и не удалить");
     assert.ok(mk.schema.properties.cameras.readOnly === true, "камеры на карте — только для чтения");
     const maps = await env.pages("/units?kind=monitor.map&limit=1000");
-    assert.ok(maps.length >= 2 && maps.every((m) => Array.isArray(m.properties.cameras)), "в наборе есть карты с камерами");
+    // Данные набора у каждой системы свои: проверяем вид записи, а не число карт и калибровку стенда
+    assert.ok(maps.length >= 1 && maps.every((m) => Array.isArray(m.properties.cameras)), "в наборе есть карта со списком камер");
     const cams = maps.flatMap((m) => m.properties.cameras);
-    assert.ok(cams.some((c) => c.calibrated === true) && cams.some((c) => c.calibrated === false), "есть откалиброванные и неоткалиброванные камеры");
+    assert.ok(cams.every((c) => typeof c.camera === "string" && (c.calibrated == null || typeof c.calibrated === "boolean")), "камера на карте — uid и признак калибровки");
     const tk = await env.ok("GET", "/kinds/tracker.global");
     assert.eq(tk.schema.properties.mapIds.items["x-ref"].kinds, ["monitor.map"], "mapIds ссылается на карты");
     const dets = (await env.pages("/units?kind=det&limit=1000")).filter((u) => (u.properties.analyticsKind || "") === "neural").slice(0, 1);
@@ -2488,8 +2489,9 @@
     const two = await props(env, tr, { mapIds: maps.slice(0, 2).map((m) => m.uid) });
     assert.status(two, 200, null, "карты выбраны");
     assert.eq(two.body.properties.mapIds, maps.slice(0, 2).map((m) => m.uid), "mapIds сохранён");
-    const one = await props(env, two.body, { mapIds: [maps[1].uid] });
-    assert.eq(one.body.properties.mapIds, [maps[1].uid], "список карт заменяется целиком");
+    const last = maps[maps.length - 1].uid;
+    const one = await props(env, two.body, { mapIds: [last] });
+    assert.eq(one.body.properties.mapIds, [last], "список карт заменяется целиком");
     assert.eq(one.body.properties.sources, dets.map((d) => d.uid), "смена карт на сервере не трогает sources");
   }, { needs: ["createUnits", "patchUnit", "getKind", "kind:monitor.map", "kind:tracker.global", "kind:det"], layer: "mechanism" });
 
