@@ -34,9 +34,30 @@ UiCheck(async ({ ok }) => {
   evpOpen();
   const out = TRIGGER_KINDS.find((k) => k.kind === "output.on");
   evp.sel.add(out); evpWhereSet("");
-  ok(/выберите в правиле/.test(document.getElementById("evpSum").textContent), "итог говорит, что источник выбирают в правиле");
+  ok(/выбрать в правиле/.test(document.getElementById("evpSum").textContent), "итог говорит, что устройства выбирают в правиле");
   evpAdd(); paint();
   ok(curRule().when.length === 1 && curRule().when[0].ref === "", "событие добавлено без источника");
   ruleRestore(); paint();
+  // Связка «и»: добавить нельзя; событие из правила — отмечено и недоступно; итог считает события правила
+  const mo = TRIGGER_KINDS.find((k) => k.kind === "motion"), lost = TRIGGER_KINDS.find((k) => k.kind === "device.lost");
+  fresh();
+  ruleEdit((x) => { x.when = [{ sub: mo.sub, kind: mo.kind, ref: "", match: {} }, { sub: lost.sub, kind: lost.kind, ref: "", match: {} }]; x.whenAny = false; });
+  paint(); evpOpen();
+  const vol = TRIGGER_KINDS.find((k) => k.kind === "volume.error");
+  evpClick(document.querySelector(`#evpList [data-key="g:${TRIG_HEALTH}"]`) || { dataset: { key: "e:" + TRIGGER_KINDS.indexOf(vol) }, getAttribute: () => null });
+  ok(document.getElementById("evpOk").disabled, "связка «и» — кнопка «Добавить» недоступна");
+  const before = curRule().when.length; evpAdd();
+  ok(curRule().when.length === before, "связка «и» — evpAdd ничего не добавляет");
+  evpCancel();
+  ruleEdit((x) => { x.when = [{ sub: mo.sub, kind: mo.kind, ref: "", match: {} }]; x.whenAny = false; }); paint();
+  evpOpen();
+  ok(evp.inRule.has(mo), "событие из правила отмечено как «уже в правиле»");
+  evp.sel.add(vol); evpPaint();
+  ok(/любого из 2 событий/.test(document.getElementById("evpSum").textContent), "итог считает событие правила: " + document.getElementById("evpSum").textContent);
+  evpCancel(); ok(evp === null, "«Отменить» сбрасывает состояние окна");
+  ruleRestore(); paint();
+  // Хранилище у события другого вида не остаётся: в нём только тома
+  const a = arch.find((x) => archVols(x).length);
+  ok(!!a && refFits("archive:" + a.id, vol.devTypes, "when") && !refFits("archive:" + a.id, mo.devTypes, "when"), "хранилище подходит событию тома и не подходит событию камеры");
 });
 }
