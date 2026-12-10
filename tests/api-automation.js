@@ -390,7 +390,7 @@
     assert.eq([made.steps[1].params.beforeSec, made.steps[1].params.afterSec, made.steps[0].params.params], [30, 90, "{\"limit\":3}"], "поля");
     const f = await env.ok("POST", `/rules/${made.id}/run`, { idempotencyKey: ApiTest.key() });
     assert.eq(f.steps.map((s) => [s.action.action, s.state]), [["detect", "ok"], ["scan", "ok"]], "трасса");
-  }, { needs: ["kind:camera"] });
+  }, { needs: ["kind:camera", "ruleAction:camera.detect", "ruleAction:camera.scan"] });
 
   test("Детектор на время и проверка архива: границы и пустое окно — 422 RULE_INVALID, выключенное хранится", async () => {
     const env = await makeEnv();
@@ -403,7 +403,7 @@
     assert.status(win, 422, "RULE_INVALID");
     assert.eq(issue(win), "action.scanWindow", "окно");
     assert.status(await env.call("POST", "/rules", blank({ enabled: false, steps: [scan({ beforeSec: 0, afterSec: 0 })] })), 201, null, "незаконченное выключенное");
-  }, { needs: ["kind:camera"] });
+  }, { needs: ["kind:camera", "ruleAction:camera.detect", "ruleAction:camera.scan"] });
 
   test("Проверка архива: камере без записи нечего проверять — шаг не выполнен, правило не годится", async () => {
     const c = FX.devices.find((d) => d.type === "camera" && d.online && d.enabled && !d.archiveId && !(d.extraArchives || []).length);
@@ -413,7 +413,7 @@
     assert.eq(made.status.state, "unfit", "не годится");
     const f = await env.ok("POST", `/rules/${made.id}/run`, { idempotencyKey: ApiTest.key() });
     assert.eq([f.steps[0].state, f.steps[0].reason.code, f.result], ["fail", "target.noRecord", "fail"], "шаг");
-  }, { needs: ["kind:camera"] });
+  }, { needs: ["kind:camera", "ruleAction:camera.scan"] });
 
   /* ----- Цели и права ----- */
 
@@ -877,7 +877,7 @@
       f = await env.ok("POST", `/rules/${r2.id}/run`, { idempotencyKey: ApiTest.key() });
       assert.eq(f.steps[0].note.code, "check.yes", "камера пишет — проверка record проходит");
     }
-  }, { needs: ["kind:camera", "clock", "testRule", "testEvent"] });
+  }, { needs: ["kind:camera", "clock", "testRule", "testEvent", "ruleCheck:online"] });
 
   test("Шаг check: цель, вид и глубина проверяются — 422 RULE_INVALID у включённого, выключенное хранится", async () => {
     const env = await makeEnv();
@@ -900,7 +900,7 @@
     const res = await (await noCtl).call("POST", "/rules", blank({ steps: [check("armed", dev(camA.id))] }));
     assert.status(res, 422, "NOT_SUPPORTED");
     assert.eq([res.body.field, issue(res)], ["steps", "control.notDeclared"], "система не объявила check");
-  }, { needs: ["kind:camera"] });
+  }, { needs: ["kind:camera", "ruleCheck:online"] });
 
   // Запрос владельца 175158Z (ответ на 135751Z): параметры проверки по каталогу и переменные по итогу проверки — механизм
   test("Шаг check (0.64.0): params — по reference.ruleChecks[].fields; необъявленный — 422 NOT_SUPPORTED control.paramNotDeclared, не по schema — 422 RULE_INVALID control.params; переменная с checks — только в ветках проверки", async () => {
@@ -1024,7 +1024,7 @@
     assert.status(await env.call("POST", "/rules", blank({ steps: [{ control: "abort" }] })), 422, "RULE_INVALID", "в правиле должно быть действие");
     f = await env.ok("POST", `/rules/${only.id}/run`, { idempotencyKey: ApiTest.key() });
     assert.eq(f.steps.length, 1, "после abort в списке верхнего уровня — ничего");
-  }, { needs: ["kind:camera", "clock", "testEvent"] });
+  }, { needs: ["kind:camera", "clock", "testEvent", "ruleCheck:online"] });
 
   test("Расписание с интервалом: runAt.everyMin запускает правило по часам, randomShift сдвигает запуск в своём интервале", async () => {
     const env = await makeEnv();
@@ -1116,7 +1116,7 @@
       assert.status(await unitEvent(env, vol.uid, "volume.error"), 200);
       assert.eq((await fireList(env, r.id)).length, w + 1, "ошибка тома запускает правило на томе");
     }
-  }, { needs: ["kind:camera", "testEvent"] });
+  }, { needs: ["kind:camera", "testEvent", "ruleEvent:camera.fire", "ruleEvent:camera.face.list", "ruleEvent:camera.plate.list"] });
 
   test("Новые команды и действия: export, replicate, ptz.tour, program, service, play, push, client.* — объявлены, проверяются, пишутся в журнал запуска", async () => {
     const env = await makeEnv();
@@ -1170,7 +1170,7 @@
     assert.status(await env.call("POST", `/rule-prompts/${p.id}/answer`, { answer: "yes" }), 202);
     const now = await fireOf(env, f.id);
     assert.eq([now.steps[0].note.code, now.steps.filter((s) => s.action).map((s) => s.path)], ["check.yes", ["0.yes.0"]], "запись запуска сохранила прежнюю ветку, хотя камера уже без связи");
-  }, { needs: [...PROMPTS, "clock", "kind:camera", "testEvent"] });
+  }, { needs: [...PROMPTS, "clock", "kind:camera", "testEvent", "ruleCheck:online"] });
 
   test("Расписание с интервалом: выключенное правило не догоняет пропущенное, /test/reset очищает память", async () => {
     const env = await makeEnv();
@@ -1427,7 +1427,7 @@
     const f = await fireList(env, r.id);
     assert.eq(f.length, n + 1, "правило сработало");
     assert.eq(f[f.length - 1].events[0].match.detector, d.uid, "в событии — detector");
-  }, { needs: ["kind:camera", "kind:det", "createUnits", "prop:det.analyticsKind", "testEvent"], layer: "profile:vms.detector/1", since: "1.3" });
+  }, { needs: ["kind:camera", "kind:det", "createUnits", "prop:det.analyticsKind", "testEvent", "ruleEvent:camera.fire"], layer: "profile:vms.detector/1", since: "1.3" });
 
   test("Один детектор в правиле (с 0.23.0): match.detector при сохранении — не детектор или детектор другой камеры — 422 VALIDATION_FAILED, field match.detector", async () => {
     const env = await makeEnv();
@@ -1485,7 +1485,7 @@
     await step({ presence: "none" }, [0, 0, 1, 1], "нет ни в одном списке: правило none и правило без listId");
     const r = await env.ok("GET", `/rules/${byEntry.id}`);
     assert.eq(r.triggers[0].match, { listId: l1.uid, entryId: e0 }, "правило хранит listId и entryId как есть");
-  }, { needs: ["kind:camera", "kind:facelist"], layer: "profile:vms.detector/1", since: "1.5" });
+  }, { needs: ["kind:camera", "kind:facelist", "ruleEvent:camera.face.list"], layer: "profile:vms.detector/1", since: "1.5" });
 
   // С профиля vms.camera/1 1.8 (пробел D4, поля событий): возраст, пол, температура, живость и признаки автомобиля. Сравнение — на равенство
   test("Поля событий face.list и plate.list (camera 1.8): age, gender, temperature, liveness; vehicleMake, vehicleColor, vehicleType; правило ловит по ним", async () => {
@@ -1508,7 +1508,7 @@
     await step("plate.list", { presence: "yes", vehicleColor: "black", vehicleType: "car", vehicleMake: "Lada" }, [0, 0, 1], "чёрный легковой: правило по признакам автомобиля");
     await step("plate.list", { presence: "yes", vehicleColor: "white", vehicleType: "car" }, [0, 0, 0], "белый легковой: правило молчит");
     assert.eq((await env.ok("GET", `/rules/${young.id}`)).triggers[0].match, { age: 25, gender: 2 }, "правило хранит поля как есть");
-  }, { needs: ["kind:camera"], layer: "profile:vms.camera/1", since: "1.8" });
+  }, { needs: ["kind:camera", "ruleEvent:camera.face.list", "ruleEvent:camera.plate.list"], layer: "profile:vms.camera/1", since: "1.8" });
 
   test("Списки номеров в правиле (с 0.41.0): plate.list ловит свой список номеров; список лиц в plate.list — 422", async () => {
     const env = await makeEnv();
@@ -1525,7 +1525,7 @@
     assert.eq([wrong.body.params.uid, wrong.body.params.reason, wrong.body.params.kind], [f1.uid, "wrongKind", "platelist"], "params: что не подошло, причина, нужный вид");
     const ghost = await matchBad(env, "plate.list", { listId: "00000000-0000-4000-8000-000000000000" }, "match.listId", "нет такого списка");
     assert.eq(ghost.body.params.reason, "unknownList", "reason неизвестного списка");
-  }, { needs: ["kind:camera", "kind:facelist", "kind:platelist"], layer: "profile:vms.detector/1", since: "1.5" });
+  }, { needs: ["kind:camera", "kind:facelist", "kind:platelist", "ruleEvent:camera.plate.list"], layer: "profile:vms.detector/1", since: "1.5" });
 
   test("Списки в правиле (с 0.41.0): match.listId, match.entryId и presence none при сохранении — 422 VALIDATION_FAILED с полем; PUT проверяет так же", async () => {
     const env = await makeEnv();
@@ -1547,7 +1547,7 @@
     const wait = await env.call("POST", "/rules", onEvent({ triggers: [trig("motion", camA.id)], steps: [{ control: "waitEvent", event: { source: "unit", kinds: ["camera"], event: "face.list", target: dev(camA.id), match: { listId: ghost } }, sec: 30, yes: [], no: [] }] }));
     assert.status(wait, 422, "VALIDATION_FAILED", "шаг ожидания события");
     assert.eq(wait.body.field, "match.listId", "шаг: field");
-  }, { needs: ["kind:camera", "kind:facelist", "putRule"], layer: "profile:vms.detector/1", since: "1.5" });
+  }, { needs: ["kind:camera", "kind:facelist", "putRule", "ruleEvent:camera.face.list"], layer: "profile:vms.detector/1", since: "1.5" });
 
   test("Список удалён (с 0.41.0): правило теряет match.listId и match.entryId, имя списка — в target.gone события; правило без списка не задето", async () => {
     const env = await makeEnv();
@@ -1567,7 +1567,7 @@
     assert.eq([t.match, t.target.gone], [{ presence: "yes" }, [l1.name]], "listId и entryId сняты, presence остался, список — в gone");
     const o = (await env.ok("GET", `/rules/${other.id}`)).triggers[0];
     assert.eq([o.match, o.target.gone], [{ listId: l2.uid }, []], "правило другого списка не задето");
-  }, { needs: ["kind:camera", "kind:facelist", "deleteUnit"], layer: "profile:vms.detector/1", since: "1.5" });
+  }, { needs: ["kind:camera", "kind:facelist", "deleteUnit", "ruleEvent:camera.face.list"], layer: "profile:vms.detector/1", since: "1.5" });
 
   // Пункт B11 (профиль vms.camera/1 1.9): конец записи — таймер, событие из фильтра или что раньше; min и event — как раньше
   test("Запись record (профиль vms.camera/1 1.9): duration endEvent по фильтру endEvents, minOrEvent — таймер или событие; без minutes и без endEvents — правило не годится", async () => {
@@ -1635,7 +1635,7 @@
     const test = (age) => env.ok("POST", "/rules/test", { ruleId: null, rule: onEvent({ triggers: [trig("face.list", camA.id, { age: { min: 80, max: 95 } })] }), events: [{ source: "unit", event: "face.list", match: { age }, deviceId: camA.id }], at: null, branches: {}, log: false });
     assert.ok((await test(85)).checks.some((c) => c.code === "event.came" && c.ok), "пробный запуск: 85 подошло");
     assert.ok(!(await test(50)).checks.some((c) => c.code === "event.came"), "пробный запуск: 50 не подошло");
-  }, { needs: ["kind:camera", "testEvent", "createRule", "listRules", "testRule", "ruleFeature:matchRange"] });
+  }, { needs: ["kind:camera", "testEvent", "createRule", "listRules", "testRule", "ruleFeature:matchRange", "ruleEvent:camera.face.list"] });
 
   test("Диапазон в match (0.58.0): система без признака matchRange — включённое правило с диапазоном 422 NOT_SUPPORTED rule.featureNotDeclared; равенство — как раньше", async () => {
     const ref = await (await makeEnv()).ok("GET", "/reference");
@@ -1646,7 +1646,7 @@
     assert.status(res, 422, "NOT_SUPPORTED", "диапазон без признака");
     assert.eq([res.body.params?.issue?.code, res.body.params?.issue?.params?.feature], ["rule.featureNotDeclared", "matchRange"], "причина — признак matchRange");
     assert.status(await env.call("POST", "/rules", onEvent({ triggers: [trig("face.list", camA.id, { age: 85 })] })), 201, null, "равенство без признака — как раньше");
-  }, { needs: ["kind:camera", "createRule"] });
+  }, { needs: ["kind:camera", "createRule", "ruleEvent:camera.face.list"] });
 
   // Пункт D6: «вне диапазона» — ключ outside: true в диапазоне (0.71.0, признак matchOutside)
   const srvUnit = () => (FX.units || []).find((x) => x.kind === "server");
@@ -1776,7 +1776,7 @@
     const waitNo = await env.call("POST", "/rules", blank({ steps: [step, { control: "waitEvent", event: { source: "unit", kinds: ["eventsrc"], event: "text", target: dev(src.uid), match: { line: { contains: ["a"] } } }, sec: 30, yes: [], no: [] }] }));
     assert.status(waitNo, 422, "NOT_SUPPORTED", "{contains} в шаге waitEvent без признака");
     assert.status(await env.call("POST", "/rules", textRule(src, { line: "x" })), 201, null, "равенство без признака — как раньше");
-  }, { needs: ["kind:eventsrc", "kind:camera", "createRule", "ruleFeature:matchText"] });
+  }, { needs: ["kind:eventsrc", "kind:camera", "createRule", "ruleFeature:matchText", "ruleEvent:camera.face.list"] });
 
   // Данные видов 0.73.0: событие output.off, архив у записи, пресет у поворотной камеры, строка line у текста
   test("Данные видов (0.73.0): relay.output.off рядом с output.on; archiveId (x-ref на архивы) у rec.started и rec.stopped; preset от 1 у ptz.moved и ptz.failed, у ptz.manual нет; line у text", async () => {

@@ -87,6 +87,7 @@
 | 0.75.0 | `{contains}` в `match` — список слов вместо строки со скобками. Ломающая правка (запрос владельца 174900Z) | механизм | `RuleTrigger.match`, `Reference.ruleFeatures` — описания |
 | 0.76.0 | Возможность `accessLoginRules`: требования к логину необязательны (запрос ngp 133501Z, п. 2). Только добавление | механизм | `Feature` |
 | 0.77.0 | Группы пользователей необязательны (по `listAccessGroups`), возможность `accessRoleUntil` — сроки назначений (запрос ngp 113040Z). Только добавление | механизм | `Feature`, `/access/groups`, `AccessUser.roleUntil` — описания |
+| 0.78.0 | Правила, которые исполняет сама VMS: `Reference.ruleStoredOnly` (хранит, не исполняет `ratePerMinute`, `repeat`), код `fire.noTrace` у шага, `RuleStatus.code` (`rule.changedOutside`); условия тестов `ruleCheck:`, `ruleEvent:` (запрос ngp 231122Z). Только добавление | механизм | `Reference`, `RuleFire`, `RuleStatus` |
 
 ## Как дополнять
 

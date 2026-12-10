@@ -328,9 +328,20 @@
       if (n.startsWith("layout:")) return !KINDS || !(KINDS.layouts || []).some((l) => l.id === n.slice(7));
       // ruleAction:<source>.<action> — действие правила есть в каталоге системы (GET /reference → ruleActions): раскладки клиента
       // client.layout на системе без них — SKIP
+      // ruleAction:<вид>.<команда> (с 0.78.0) — команда вида с ruleAction: true (detect, scan камеры): система без неё — SKIP
       if (n.startsWith("ruleAction:")) {
         const [src, act] = n.slice(11).split(".");
-        return !REF || !(REF.ruleActions || []).some((a) => a.source === src && a.action === act);
+        if (REF && (REF.ruleActions || []).some((a) => a.source === src && a.action === act)) return false;
+        const k = KINDS && KINDS.items.find((i) => i.kind === src);
+        return !k || !(k.actions || []).some((a) => a.id === act && a.ruleAction);
+      }
+      // ruleCheck:<what> (с 0.78.0) — проверку шага check объявила система (GET /reference → ruleChecks)
+      if (n.startsWith("ruleCheck:")) return !REF || !(REF.ruleChecks || []).some((c) => c.what === n.slice(10));
+      // ruleEvent:<вид>.<событие> (с 0.78.0) — событие вида годится триггером правила (UnitKind.events, rule не false):
+      // система, где событие только для журнала, — SKIP
+      if (n.startsWith("ruleEvent:")) {
+        const at = n.indexOf(".", 10), k = KINDS && KINDS.items.find((i) => i.kind === n.slice(10, at));
+        return !k || !(k.events || []).some((e) => e.id === n.slice(at + 1) && e.rule !== false);
       }
       // ruleFeature:<имя> — логику правила объявила система (GET /reference → ruleFeatures): диапазон в match (matchRange, с 0.58.0)
       if (n.startsWith("ruleFeature:")) return !REF || !(REF.ruleFeatures || []).includes(n.slice(12));
