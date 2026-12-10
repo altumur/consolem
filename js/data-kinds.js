@@ -1377,7 +1377,7 @@ function schemaFormHtml(n,tabId){
   const list=schema?sfEntries(schema):Object.keys(n.props||{}).sort().map(f=>[f,{}]);
   const groups=new Map();
   list.forEach(([f,p])=>{
-    if(p["x-transient"]||(kind===TRK_KIND&&f==="sources")||(schema&&sfTab(p)!==cur))return;
+    if(p["x-transient"]||(kind===TRK_KIND&&(f==="sources"||f==="mapIds"))||(schema&&sfTab(p)!==cur))return;
     const g=sfGroup(p);(groups.get(g)||groups.set(g,[]).get(g)).push([f,p]);
   });
   const err=schemaErrs.get(n.id)||{},req=new Set(schema?.required||[]);
