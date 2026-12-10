@@ -35,4 +35,9 @@ Object.assign(window.I18N_EN,{
 "Камера: состояние":"Camera: state",
 "хранилище удалено":"storage is deleted",
 "Правило ссылается на удалённую область (папку, сервер, домен или хранилище). Выбрать другую область, иначе правило не будет работать":"The rule refers to a deleted area (folder, server, domain or storage). Select another area, otherwise the rule does not work",
+"Где":"Where",
+"Выбрать у каждого события позже":"Select for each event later",
+"Где следить за событиями":"Where to watch for the events",
+"Источник каждого события выберите в правиле.":"Select the source of each event in the rule.",
+"В этой области нет устройств для событий: {list}. Источник для них выберите в правиле.":"This area has no devices for the events: {list}. Select their source in the rule.",
 });
