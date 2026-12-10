@@ -626,9 +626,11 @@ function detAkClash(ak,selfId,withOff,sid){
   const at=sid||detSrvOf(selfId&&find(selfId)?.n);if(!at)return[];
   return allNodes().filter(n=>handOf(n,"det")&&n.id!==selfId&&bad.includes(n.analyticsKind)&&(withOff||n.enabled!==false)&&detSrvOf(n)===at);
 }
+// Причина называет камеры мешающих детекторов: без них человек не знает, где их искать (проход за человека, 2026-12-10)
 function detAkClashText(ak,list){
-  const other=DET_AK[list[0].analyticsKind];
-  return`${i18n("Нельзя вместе с")} «${i18n(other)}»: ${i18n("на сервере уже работает")} ${list.length} ${i18n(plural(list.length,"детектор|детектора|детекторов"))}`;
+  const other=DET_AK[list[0].analyticsKind],cams=[...new Set(list.map(d=>find(d.id)?.p).filter(Boolean).map(locName))];
+  const at=cams.length?` ${i18n(cams.length===1?"Камера":"Камеры")}: «${cams.slice(0,2).join("», «")}»${cams.length>2?` +${cams.length-2}`:""}.`:"";
+  return`${i18n("Нельзя вместе с")} «${i18n(other)}»: ${i18n("на сервере уже работает")} ${list.length} ${i18n(plural(list.length,"детектор|детектора|детекторов"))}.${at}`;
 }
 const EMAIL_MODE_RU={axxonnet:"Облачный AxxonNet",smtp:"SMTP сервер"};
 const EMAIL_MODE_CODE={"AxxonNet":"axxonnet","Облачный AxxonNet":"axxonnet","SMTP сервер":"smtp"};

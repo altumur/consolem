@@ -59,6 +59,42 @@ UiCheck(async ({ ok, until }) => {
   await wait(50);
   ok(await pickKind("Оставленный предмет"), "строка «Оставленный предмет» есть в мастере камеры");
   ok(!box().querySelector(".dc-wo .sw"), "у вида с пределом 1 переключателя повтора нет");
+  // Проход за человека 2026-12-10: на одной камере вид, который уже есть, помечен, и повтор включается сам
+  const motionHave = dcSameN(CAM("30000013"), "s:Движение", camDetectors(CAM("30000013")));
+  ok(motionHave > 0 && (kindRow("Движение")?.querySelector("small")?.textContent || "") === "уже есть: " + motionHave, "строка «Движение» говорит «уже есть: " + motionHave + "»: " + (kindRow("Движение")?.querySelector("small")?.textContent || ""));
+  await pickKind("Движение");
+  ok(box().querySelector(".dc-wo .sw")?.getAttribute("aria-checked") === "true", "выбор вида, который уже есть, включает «Создать ещё один»");
+  const swOn = () => box().querySelector(".dc-wo .sw")?.getAttribute("aria-checked") === "true";
+  dcStreamSet(1); await wait(50);
+  if (!dcSameN(CAM("30000013"), "s:Движение", camDetectors(CAM("30000013")))) {
+    await pickKind("Пересечение линии"); await pickKind("Движение");
+    ok(!swOn(), "на потоке без такого детектора повтор выключен");
+    dcStreamSet(0); await wait(50);
+    ok(swOn(), "смена потока на поток, где вид уже есть, включает повтор");
+    dcAgain(); dcStreamSet(1); dcStreamSet(0); await wait(50);
+    ok(!swOn(), "повтор, который выключил человек, смена потока не включает");
+    dcAgain(); await wait(50);
+  } else { ok(true, "на втором потоке «Главного входа» тоже есть «Движение»: проверку смены потока пропускаем"); dcStreamSet(0); await wait(50); }
+  const tvRow = kindRow(DET_AK.faceTV), tvWhy = tvRow?.querySelector("small")?.textContent || "";
+  ok(!!tvRow && tvRow.querySelector("input").disabled && /^Нельзя\sвместе\sс\s«.+»:\sна\sсервере\sуже\sработает\s\d+\sдетектор\S*\.\sКамер[аы]:\s«Главный\sвход»/.test(tvWhy) && !!tvRow.querySelector(".dc-go"), "причина у «" + DET_AK.faceTV + "» называет камеру и даёт кнопку: " + tvWhy);
+  ok(!tvRow.querySelector("label .dc-go"), "кнопка — рядом с подписью, не внутри <label>");
+  // «Создать» встаёт туда же, где была «Далее»: «Правило» и «Проверка» одного размера
+  const priAt = () => { const b = [...box().querySelectorAll(".btn.pri")].pop().getBoundingClientRect(); return Math.round(b.right) + "," + Math.round(b.top); };
+  const ruleI = dcSteps().findIndex((x) => x.k === "rule");
+  dcStepGo(ruleI); await wait(400);
+  const atRule = priAt();
+  dcStepGo(ruleI + 1); await wait(400);
+  ok(priAt() === atRule, "кнопка подвала на шагах «Правило» и «Проверка» на одном месте: " + atRule + " и " + priAt());
+  const chg = [...box().querySelectorAll("button.lk")].find((x) => x.textContent === "Изменить правило");
+  ok(!!chg && /Консоль создаст это правило вместе с детекторами\./.test(box().textContent), "«Проверка» говорит о новом правиле и даёт «Изменить правило»");
+  chg?.click(); await wait(100);
+  ok(dcStepKey() === "rule", "«Изменить правило» ведёт на шаг «Правило»");
+  // Подробный вид правила: «Проверка» после него того же размера
+  dcRuleAdv(true); await wait(400);
+  const atAdv = priAt();
+  dcStepGo(ruleI + 1); await wait(400);
+  ok(priAt() === atAdv, "в подробном виде правила кнопка подвала на «Правило» и «Проверка» на одном месте: " + atAdv + " и " + priAt());
+  dcRuleAdv(false); await wait(50);
   // Мастер одной камеры: недоступный вид пишет причину под именем, а не только в подсказке (проход за человека, F387)
   dcDrop(); closeBulkModal(); localStorage.removeItem(KEY);
   detCreateOpen(CAM("30000044").id);
@@ -66,6 +102,10 @@ UiCheck(async ({ ok, until }) => {
   await wait(50);
   const vaRow = kindRow(DET_AK.faceVA), vaWhy = vaRow?.querySelector("small")?.textContent || "";
   ok(!!vaRow && vaRow.querySelector("input").disabled && /^мешает «.+» — выключите его$/.test(vaWhy), "«" + DET_AK.faceVA + "» на Складе офиса недоступен, причина под именем: " + vaWhy);
+  const vaGo = vaRow?.querySelector(".dc-go");
+  ok(!!vaGo && /^Открыть «.+»$/.test(vaGo.textContent), "у причины есть кнопка к мешающему детектору: " + (vaGo?.textContent || ""));
+  vaGo?.click(); await wait(300);
+  ok(!document.querySelector("#bmodal.open .dc-box") && !!document.querySelector(".dw-sec"), "кнопка закрывает мастер и открывает окно детектора");
   // Камера без detectorLimits — предела нет, как на сервере: в общем мастере переключатель есть
   await reopen();
   await pickKind("Оставленный предмет");
@@ -223,6 +263,8 @@ UiCheck(async ({ ok, until }) => {
   ok(/Не применено: 1/.test(document.getElementById("cardFoot")?.textContent || ""), "правка правила уходит в черновик окна: " + document.getElementById("cardFoot")?.textContent);
   ok(dwDiffRows(detNodeOf(made.id)).some((r) => r.label === sc.MinCount.title && r.toT === "9"), "строка плана — «" + sc.MinCount.title + "»: 9");
   ok(dwDetProps(dwC(detNodeOf(made.id)), "motion", detNodeOf(made.id)).ruleParams?.MinCount === 9, "в «Применить» уходит ruleParams");
+  // Карточка камеры называет правила Profile M без детектора и кнопку, которой их включают
+  ok(/Камера умеет правила ONVIF Profile M: «Rule: LineDetector»\. Чтобы включить правило, нажать «Детектор»\./.test(camDetectorsHtml(find(gate.id).n)), "вкладка «Детекторы» камеры называет правило без детектора");
 
   dcDrop(); closeBulkModal(); localStorage.removeItem(KEY);
 });

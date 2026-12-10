@@ -1,4 +1,11 @@
 window.I18N_EN={
+// Мастер «Добавить детекторы»: тупики прохода за человека 2026-12-10
+"уже есть: {n}":"existing: {n}",
+"Консоль создаст это правило вместе с детекторами.":"The console creates this rule together with the detectors.",
+"Консоль создаст эти правила вместе с детекторами.":"The console creates these rules together with the detectors.",
+"Изменить правило":"Change the rule",
+"Камера умеет правила ONVIF Profile M":"The camera supports ONVIF Profile M rules",
+"Чтобы включить правило, нажать «Детектор».":"To turn on a rule, click «Detector».",
 // Мастер «Добавить детекторы»: поток, повтор и предел, свойства вида, маскирование, правила ONVIF Profile M (F127, F146, F138, C25, F152, F142, F387; из прототипа 147)
 "предел {n} из {max}":"limit {n} of {max}",
 "будет ещё один: {n} из {max}":"one more: {n} of {max}",
