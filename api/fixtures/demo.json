@@ -18168,6 +18168,15 @@
       },
       "description": "Только у детектора лиц. Внешний распознаватель (recognizer.ext) того же сервера, который сверяет лица в реальном времени вместо встроенного; null — встроенный. Axxon One: «Внешний сервер распознавания» (External recognition server)"
      },
+     "biometricData": {
+      "x-label": {
+       "key": "field.biometricData",
+       "text": "Биометрические данные",
+       "lang": "ru"
+      },
+      "type": "boolean",
+      "description": "С профиля vms.detector/1 1.17. Только у детектора лиц (faceVA, faceTV, faceVL): детектор собирает признаки лиц для поиска лиц и для мультикамерного трекера. false — признаки не собирает: поиск по фото и мультикамерный трекер его не берут. Нет поля — true. Axxon One: «Биометрические данные» (Biometric data, recognitionEnable)"
+     },
      "peopleZone": {
       "x-label": {
        "key": "field.peopleZone",
@@ -18945,6 +18954,15 @@
         "x-ui-order": 1061,
         "description": "Какой внешний распознаватель сверяет лица."
        },
+       "biometricData": {
+        "x-ui-group": {
+         "key": "group.det.face",
+         "text": "Лица",
+         "lang": "ru"
+        },
+        "x-ui-order": 1062,
+        "description": "Собирать ли признаки лиц для поиска и мультикамерного трекера."
+       },
        "peopleZone": {
         "x-ui-group": {
          "key": "group.det.zone",
@@ -19123,6 +19141,9 @@
          "x-hidden": true
         },
         "externalRecognizer": {
+         "x-hidden": true
+        },
+        "biometricData": {
          "x-hidden": true
         },
         "peopleZone": {
@@ -19306,6 +19327,9 @@
         "externalRecognizer": {
          "x-hidden": true
         },
+        "biometricData": {
+         "x-hidden": true
+        },
         "peopleZone": {
          "x-hidden": true
         },
@@ -19473,6 +19497,9 @@
          "x-hidden": true
         },
         "externalRecognizer": {
+         "x-hidden": true
+        },
+        "biometricData": {
          "x-hidden": true
         },
         "peopleZone": {
@@ -19662,6 +19689,9 @@
         "externalRecognizer": {
          "x-hidden": true
         },
+        "biometricData": {
+         "x-hidden": true
+        },
         "peopleZone": {
          "x-hidden": true
         },
@@ -19844,6 +19874,9 @@
          "x-hidden": true
         },
         "externalRecognizer": {
+         "x-hidden": true
+        },
+        "biometricData": {
          "x-hidden": true
         },
         "peopleZone": {
@@ -20030,6 +20063,9 @@
         "externalRecognizer": {
          "x-hidden": true
         },
+        "biometricData": {
+         "x-hidden": true
+        },
         "peopleZone": {
          "x-hidden": true
         },
@@ -20168,6 +20204,9 @@
          "x-hidden": true
         },
         "externalRecognizer": {
+         "x-hidden": true
+        },
+        "biometricData": {
          "x-hidden": true
         },
         "peopleZone": {
@@ -20311,6 +20350,9 @@
          "x-hidden": true
         },
         "externalRecognizer": {
+         "x-hidden": true
+        },
+        "biometricData": {
          "x-hidden": true
         },
         "peopleZone": {
@@ -20487,6 +20529,9 @@
          "x-hidden": true
         },
         "externalRecognizer": {
+         "x-hidden": true
+        },
+        "biometricData": {
          "x-hidden": true
         },
         "peopleZone": {
@@ -20857,6 +20902,9 @@
         "externalRecognizer": {
          "x-hidden": true
         },
+        "biometricData": {
+         "x-hidden": true
+        },
         "peopleZone": {
          "x-hidden": true
         },
@@ -21037,6 +21085,9 @@
          "x-hidden": true
         },
         "externalRecognizer": {
+         "x-hidden": true
+        },
+        "biometricData": {
          "x-hidden": true
         },
         "peopleZone": {
@@ -21223,6 +21274,9 @@
         "externalRecognizer": {
          "x-hidden": true
         },
+        "biometricData": {
+         "x-hidden": true
+        },
         "peopleZone": {
          "x-hidden": true
         },
@@ -21368,6 +21422,9 @@
          "x-hidden": true
         },
         "externalRecognizer": {
+         "x-hidden": true
+        },
+        "biometricData": {
          "x-hidden": true
         },
         "faceAttributes": {
@@ -28480,6 +28537,25 @@
       "default": true,
       "x-ui-order": 1
      },
+     "mapIds": {
+      "x-label": {
+       "key": "field.tracker.global.mapIds",
+       "text": "Карты",
+       "lang": "ru"
+      },
+      "type": "array",
+      "items": {
+       "type": "string",
+       "x-ref": {
+        "kinds": [
+         "monitor.map"
+        ]
+       }
+      },
+      "x-ui-order": 2,
+      "x-hidden": true,
+      "description": "Карты, на которых трекер показывает треки (вид monitor.map того же домена). Источниками бывают детекторы камер этих карт; клиент, который снимает карту, убирает из sources детекторы её камер, как Axxon One. Нет поля — карты не выбраны. Список заменяется целиком (JSON Merge Patch). Пункт F197; Axxon One: «Список карт» (MapsIds). Форма по схеме поле не рисует (x-hidden): список карт с галочками рисует экран трекера"
+     },
      "sources": {
       "x-label": {
        "key": "field.tracker.global.sources",
@@ -28495,7 +28571,7 @@
         ]
        }
       },
-      "description": "Детекторы, чьи треки объединяет трекер: трекер объектов, нейротрекер, трекер людей и детекторы лиц камер этого сервера. Готов ли источник, определяет камера: без координат (lat, lon) трек не лечь на карту. Axxon One: «Мультикамерный трекер» (GlobalTracker), дочерние объекты Source. Список заменяется целиком (JSON Merge Patch)"
+      "description": "Детекторы, чьи треки объединяет трекер. Подходит детектор с распознаванием: нейротрекер с similarSearch: true или детектор лиц без biometricData: false — правило клиента, сервер его не проверяет (пункт F233). Состояние строки клиент считает по карте: камера на карте и calibrated (пункт F232). Axxon One: «Мультикамерный трекер» (GlobalTracker), дочерние объекты Source. Список заменяется целиком (JSON Merge Patch)"
      }
     }
    },
@@ -28505,6 +28581,74 @@
      "view": "sys"
     }
    ]
+  },
+  {
+   "kind": "monitor.map",
+   "label": {
+    "key": "kind.monitor.map",
+    "text": "Карта",
+    "lang": "ru"
+   },
+   "labelPlural": {
+    "key": "kind.monitor.map.plural",
+    "text": "Карты",
+    "lang": "ru"
+   },
+   "icon": "settings",
+   "parents": [
+    null
+   ],
+   "implements": [],
+   "capabilities": [],
+   "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "cameras": {
+      "x-label": {
+       "key": "field.monitor.map.cameras",
+       "text": "Камеры на карте",
+       "lang": "ru"
+      },
+      "type": "array",
+      "readOnly": true,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "camera"
+       ],
+       "properties": {
+        "camera": {
+         "x-label": {
+          "key": "field.monitor.map.cameras.camera",
+          "text": "Камера",
+          "lang": "ru"
+         },
+         "type": "string",
+         "x-ref": {
+          "kinds": [
+           "camera"
+          ]
+         }
+        },
+        "calibrated": {
+         "x-label": {
+          "key": "field.monitor.map.cameras.calibrated",
+          "text": "Камера откалибрована",
+          "lang": "ru"
+         },
+         "type": "boolean",
+         "default": false,
+         "description": "Калибровка камеры на карте закончена: точки кадра связаны с точками карты (режим погружения). Без калибровки мультикамерный трекер не кладёт трек на карту. Axxon One: ImmersionData.IsCompleteLinkList"
+        }
+       }
+      },
+      "description": "Камеры, которые стоят на карте. Карту рисуют и камеры калибруют в клиенте мониторинга: конфигуратор карту только читает. Камеру удалили — строка уходит. Пункт F197; Axxon One: карта раскладки (IMap.Markers, VideoCameraMarker)"
+     }
+    }
+   },
+   "description": "Карта домена (план этажа или карта местности). Её рисуют в клиенте мониторинга; конфигуратор читает список карт и камеры на них — для мультикамерного трекера (пункты F197, F232). Axxon One: карты раскладок (MapManager.MapsMeta)"
   }
  ],
  "accessKeys": [
@@ -28731,7 +28875,7 @@
     "text": "Детектор",
     "lang": "ru"
    },
-   "version": "1.16",
+   "version": "1.17",
    "uses": [
     {
      "id": "vms.camera/1",
@@ -28816,6 +28960,7 @@
     "repeatFilter",
     "maskParts",
     "externalRecognizer",
+    "biometricData",
     "peopleZone",
     "waterGauge",
     "ruleParams"
@@ -29369,7 +29514,8 @@
      "what": {
       "kinds": [
        "facelist",
-       "platelist"
+       "platelist",
+       "monitor.map"
       ]
      },
      "by": "none"
@@ -29463,7 +29609,8 @@
        "facelist",
        "platelist",
        "recognizer.ext",
-       "tracker.global"
+       "tracker.global",
+       "monitor.map"
       ]
      },
      "by": "none"
@@ -49540,7 +49687,8 @@
      ]
     },
     "showTracks": true,
-    "showTrackLifespan": true
+    "showTrackLifespan": true,
+    "similarSearch": true
    },
    "status": {
     "link": "online"
@@ -51776,6 +51924,10 @@
    "version": "1",
    "properties": {
     "enabled": true,
+    "mapIds": [
+     "30000400-0000-4000-8000-000000000000",
+     "30000401-0000-4000-8000-000000000000"
+    ],
     "sources": [
      "30000027-0001-4000-8000-000000000000",
      "30000043-0072-4000-8000-000000000003",
@@ -51785,6 +51937,64 @@
    "status": {
     "link": "online"
    }
+  },
+  {
+   "uid": "30000400-0000-4000-8000-000000000000",
+   "kind": "monitor.map",
+   "parentId": null,
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "План 1 этажа",
+   "version": "1",
+   "properties": {
+    "cameras": [
+     {
+      "camera": "30000041-0000-4000-8000-000000000000",
+      "calibrated": true
+     },
+     {
+      "camera": "30000043-0000-4000-8000-000000000000",
+      "calibrated": false
+     },
+     {
+      "camera": "30000013-0000-4000-8000-000000000000",
+      "calibrated": true
+     },
+     {
+      "camera": "30000044-0000-4000-8000-000000000000",
+      "calibrated": true
+     }
+    ]
+   },
+   "status": {}
+  },
+  {
+   "uid": "30000401-0000-4000-8000-000000000000",
+   "kind": "monitor.map",
+   "parentId": null,
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Парковка",
+   "version": "1",
+   "properties": {
+    "cameras": []
+   },
+   "status": {}
+  },
+  {
+   "uid": "30000402-0000-4000-8000-000000000000",
+   "kind": "monitor.map",
+   "parentId": null,
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Склад",
+   "version": "1",
+   "properties": {
+    "cameras": [
+     {
+      "camera": "30000044-0000-4000-8000-000000000000",
+      "calibrated": false
+     }
+    ]
+   },
+   "status": {}
   },
   {
    "uid": "30000339-0000-4000-8000-000000000000",

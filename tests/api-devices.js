@@ -2469,6 +2469,43 @@
     assert.eq([!!sf.properties.externalRecognizer["x-hidden"], !!sm.properties.externalRecognizer["x-hidden"]], [false, true], "поле видно только детектору лиц");
   }, { needs: ["createUnits", "patchUnit", "getUnitSchema", "kind:det", "kind:recognizer.ext", "prop:det.externalRecognizer"], layer: "profile:vms.detector/1", since: "1.12" });
 
+  // Пробелы F197, F232 (прототип 148): карты домена — только чтение; трекер хранит mapIds; старый запрос без mapIds — как раньше
+  test("Карты и мультикамерный трекер (F197): вид monitor.map только для чтения, камеры с калибровкой; mapIds хранится и заменяется целиком; sources без mapIds — как раньше", async () => {
+    const env = await makeEnv();
+    const mk = await env.ok("GET", "/kinds/monitor.map");
+    assert.eq(mk.capabilities || [], [], "карту не создать, не переименовать и не удалить");
+    assert.ok(mk.schema.properties.cameras.readOnly === true, "камеры на карте — только для чтения");
+    const maps = await env.pages("/units?kind=monitor.map&limit=1000");
+    assert.ok(maps.length >= 2 && maps.every((m) => Array.isArray(m.properties.cameras)), "в наборе есть карты с камерами");
+    const cams = maps.flatMap((m) => m.properties.cameras);
+    assert.ok(cams.some((c) => c.calibrated === true) && cams.some((c) => c.calibrated === false), "есть откалиброванные и неоткалиброванные камеры");
+    const tk = await env.ok("GET", "/kinds/tracker.global");
+    assert.eq(tk.schema.properties.mapIds.items["x-ref"].kinds, ["monitor.map"], "mapIds ссылается на карты");
+    const dets = (await env.pages("/units?kind=det&limit=1000")).filter((u) => (u.properties.analyticsKind || "") === "neural").slice(0, 1);
+    const tr = (await made(env, { kind: "tracker.global", name: "Трекер карты", parentId: server1.id, properties: { sources: dets.map((d) => d.uid) } }))[0];
+    assert.ok(tr.properties.mapIds == null || tr.properties.mapIds.length === 0, "без mapIds карт нет");
+    assert.eq(tr.properties.sources, dets.map((d) => d.uid), "sources без mapIds — как раньше");
+    const two = await props(env, tr, { mapIds: maps.slice(0, 2).map((m) => m.uid) });
+    assert.status(two, 200, null, "карты выбраны");
+    assert.eq(two.body.properties.mapIds, maps.slice(0, 2).map((m) => m.uid), "mapIds сохранён");
+    const one = await props(env, two.body, { mapIds: [maps[1].uid] });
+    assert.eq(one.body.properties.mapIds, [maps[1].uid], "список карт заменяется целиком");
+    assert.eq(one.body.properties.sources, dets.map((d) => d.uid), "смена карт на сервере не трогает sources");
+  }, { needs: ["createUnits", "patchUnit", "getKind", "kind:monitor.map", "kind:tracker.global", "kind:det"], layer: "mechanism" });
+
+  // С профиля vms.detector/1 1.17 (пробел F233): biometricData — собирает ли детектор лиц признаки
+  test("Биометрические данные у детектора лиц (1.17): нет поля — true; false хранится; поле видно только детектору лиц", async () => {
+    const env = await makeEnv();
+    const face = await addDet(env, camU, "Лица", { detectorKind: "other", analyticsKind: "faceVA" });
+    assert.ok(face.properties.biometricData == null || face.properties.biometricData === true, "по умолчанию признаки собирает");
+    const off = await props(env, face, { biometricData: false });
+    assert.status(off, 200, null, "false принят");
+    assert.eq(off.body.properties.biometricData, false, "значение сохранено");
+    const mo = await addDet(env, camU, "Движение", { detectorKind: "motion", sensitivity: 10 });
+    const sf = await env.ok("GET", U(face.uid) + "/schema"), sm = await env.ok("GET", U(mo.uid) + "/schema");
+    assert.eq([!!sf.properties.biometricData["x-hidden"], !!sm.properties.biometricData["x-hidden"]], [false, true], "поле видно только детектору лиц");
+  }, { needs: ["createUnits", "patchUnit", "getUnitSchema", "kind:det", "prop:det.biometricData"], layer: "profile:vms.detector/1", since: "1.17" });
+
   // Пробел F57: источник событий под IP-сервером
   test("Текстовый источник под IP-сервером (F57): его заводит сервер по признаку модели hasTextEventSources; вручную под IP-сервер не создать", async () => {
     const env = await makeEnv();
