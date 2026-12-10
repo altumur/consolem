@@ -204,8 +204,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok((await API.raw("GET", "/units/" + v2.id)).status === 404, "на сервере — нет");
   ok(sent.some(([m, p]) => m === "DELETE" && p === `/units/${v2.id}?keepFiles=true`), "DELETE тома с «Оставить» несёт keepFiles=true: " + JSON.stringify(sent.map((x) => x[1])));
   ok(/оставила/.test(toastText()), "тост называет оставленные файлы: " + toastText());
-  // Удалить хранилище, в которое пишут камеры
-  const busy = arch.find((x) => archCameras(x.id).length >= 2);
+  // Удалить хранилище, в которое пишут камеры. Сервер хранилища — со связью: без неё удаление — 409 SERVER_OFFLINE
+  const busy = arch.find((x) => archCameras(x.id).length >= 2 && servers.find((v) => v.id === x.server)?.online !== false);
   const cams = archCameras(busy.id).map((c) => c.id);
   deleteArchive(busy.id);
   radio("drop").checked = true;
