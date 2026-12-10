@@ -164,7 +164,9 @@
       // Права целиком: снимок и его перечни. Для проверок, которые смотрят всё сразу
       async access() {
         const a = JSON.parse(JSON.stringify(await env.ok("GET", "/access")));
-        const [users, groups, history, cellHistory] = await Promise.all(["users", "groups", "history", "cell-history"].map((k) => env.pages(`/access/${k}`)));
+        // Группы — только у системы, которая объявила listAccessGroups (с 0.77.0): без неё групп нет
+        const [users, groups, history, cellHistory] = await Promise.all(["users", "groups", "history", "cell-history"]
+          .map((k) => (k === "groups" && !can("listAccessGroups") ? [] : env.pages(`/access/${k}`))));
         const roles = await Promise.all(a.roles.map(async ({ objectAccessCount, ...r }) => {
           const objs = await env.pages(`/access/roles/${r.id}/objects`);
           return Object.assign(r, { objectAccess: Object.fromEntries(objs.map((x) => [x.objectId, x.levels])) });

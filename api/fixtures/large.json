@@ -26834,6 +26834,7 @@
    ],
    "features": [
     "assist",
+    "accessRoleUntil",
     "exportVideo",
     "exportFrame",
     "exportLiveFrame",

@@ -3,7 +3,7 @@
  * Do not edit manually.
  * Конфигуратор — API
  * Контракт конфигуратора: всё, что интерфейс читает и меняет. Источник истины: встроенный сервер прототипа (api/server.js) и бэкенд отвечают по нему. Договорённости — api/README.md: версии записей (ETag / If-Match, 428, 412), ошибки application/problem+json с машинным code, групповые операции с частичным успехом и idempotencyKey, поток событий SSE. Система может поддерживать не весь контракт: что она умеет — GET /reference → capabilities; остальные операции отвечают 404 NO_ROUTE, неподдержанные виды устройств и настройки — 422 NOT_SUPPORTED. Операции с тегом test-support есть только на тестовом стенде. Форма работает с одним адресом входа, другой — только если этот недоступен. Список операций, откат и память idempotencyKey у каждого адреса свои: после 5xx и смены адреса запись сперва перечитывается. Версия одной записи на разных адресах может отличаться: 412 и перечитывание. У изменений чужого кластера at — время, когда их увидели.
- * OpenAPI spec version: 0.76.0
+ * OpenAPI spec version: 0.77.0
  */
 /**
  * Подстановки к тексту ошибки: имя, число, лимит. Причина отказа — params.reason (notLast у отката, starting у 503 прогрева); при 503 — params.retryAfter, секунды, как заголовок Retry-After (с 0.51.0)
@@ -1133,7 +1133,7 @@ export interface Role {
 }
 
 /**
- * Срок назначения: id роли → дата
+ * Срок назначения: id роли → дата. Только у системы с возможностью accessRoleUntil (с 0.77.0); без неё — пустой объект, непустой — 422 NOT_SUPPORTED, field: roleUntil
  */
 export type AccessUserRoleUntil = {[key: string]: string};
 
@@ -1146,7 +1146,7 @@ export interface AccessUser {
   enabled: boolean;
   /** Личные назначения; роли групп — у групп */
   roleIds: string[];
-  /** Срок назначения: id роли → дата */
+  /** Срок назначения: id роли → дата. Только у системы с возможностью accessRoleUntil (с 0.77.0); без неё — пустой объект, непустой — 422 NOT_SUPPORTED, field: roleUntil */
   roleUntil: AccessUserRoleUntil;
   /** @nullable */
   lastLoginDate: string | null;
@@ -1799,6 +1799,8 @@ export const Feature = {
   accessUserRights: 'accessUserRights',
   /** Требования к логину (с 0.76.0): AccessPolicy.loginMinLength, loginMinDigits, loginNotRoleName. Без неё поля только по умолчанию (0, 0, false), другое значение в PATCH \/access\/policy — 422 NOT_SUPPORTED, field — имя поля */
   accessLoginRules: 'accessLoginRules',
+  /** Сроки назначений ролей (с 0.77.0): AccessUser.roleUntil, UserGroup.rolesUntil. Без неё roleUntil пуст, rolesUntil — null; другое значение в POST \/access\/apply — 422 NOT_SUPPORTED, field — имя поля */
+  accessRoleUntil: 'accessRoleUntil',
   /** Выгрузка видео: видеоформаты и отрезки */
   exportVideo: 'exportVideo',
   /** Кадр архива и печать */
@@ -2931,7 +2933,7 @@ export const AccessChangeOp = {
 } as const;
 
 /**
- * Срок назначения: id роли → дата
+ * Срок назначения: id роли → дата. Только у системы с возможностью accessRoleUntil (с 0.77.0); без неё — пустой объект, непустой — 422 NOT_SUPPORTED, field: roleUntil
  */
 export type AccessUserWriteRoleUntil = {[key: string]: string};
 
@@ -2948,7 +2950,7 @@ export interface AccessUserWrite {
   enabled: boolean;
   /** Личные назначения; роли групп — у групп */
   roleIds: string[];
-  /** Срок назначения: id роли → дата */
+  /** Срок назначения: id роли → дата. Только у системы с возможностью accessRoleUntil (с 0.77.0); без неё — пустой объект, непустой — 422 NOT_SUPPORTED, field: roleUntil */
   roleUntil: AccessUserWriteRoleUntil;
   /** @nullable */
   lastLoginDate: string | null;

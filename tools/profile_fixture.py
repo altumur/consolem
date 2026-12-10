@@ -103,6 +103,8 @@ MISSING = ["startTalk", "listArchiveWatches", "createArchiveWatch", "patchArchiv
 FEATURES = ["exportVideo", "exportFrame", "exportLiveFrame", "exportArea", "exportMultiCamera", "exportMultiPeriod", "exportSingleFile", "exportTranscode", "exportTitles", "exportAudio", "exportPassword"]
 # Поиск в журнале (контракт 0.8.0): q, списки и «скрыть», счётчики по полям
 FEATURES += ["journalSearch"]
+# Сроки назначений ролей (контракт 0.77.0): в наборе они есть у пользователей и у группы
+FEATURES += ["accessRoleUntil"]
 # Аудит в журнале (контракт 0.9.0): автор у каждой записи, запись на каждое изменение через API, prevCursor и offset
 FEATURES += ["journalAudit"]
 # Автоправило записи по движению по флагу autoRules (контракт 0.57.0): встроенный сервер его ведёт во всех наборах с камерами

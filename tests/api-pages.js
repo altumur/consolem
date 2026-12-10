@@ -9,7 +9,7 @@
   // Перечень → как читается. У каждого из таблицы предложения: limit, cursor, порядок не меняется, чужой курсор отвергается
   const LISTS = [
     ["/units"], ["/units?kind=folder"], ["/units?kind=archive.network"], ["/units?kind=volume"], ["/journal"], ["/operations"],
-    ["/access/users"], ["/access/groups"], ["/access/history"], ["/access/cell-history"],
+    ["/access/users"], ["/access/groups", "listAccessGroups"], ["/access/history"], ["/access/cell-history"],
     ["/archive-watches", "listArchiveWatches"], ["/archive-scans", "listArchiveScans"],
   ];
   async function allPages(env, path, limit) {

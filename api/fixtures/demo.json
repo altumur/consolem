@@ -74368,6 +74368,7 @@
     "accessRestrictions",
     "accessUserRights",
     "accessLoginRules",
+    "accessRoleUntil",
     "exportVideo",
     "exportFrame",
     "exportLiveFrame",

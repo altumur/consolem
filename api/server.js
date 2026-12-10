@@ -2247,6 +2247,15 @@
         const u = a.users.find((x) => x.webSessions || x.mobileSessions);
         if (u) return no(u.webSessions ? "webSessions" : "mobileSessions", u.id, "лимиты сессий");
       }
+      // Группы — по операции listAccessGroups (с 0.77.0): система без групп её не объявляет
+      if (a.groups.length && !db.reference.capabilities.operations.includes("listAccessGroups")) return no("changes", a.groups[0].id, "группы пользователей");
+      // Сроки назначений — по возможности accessRoleUntil (с 0.77.0)
+      if (!on("accessRoleUntil")) {
+        const u = a.users.find((x) => Object.keys(x.roleUntil || {}).length);
+        if (u) return no("roleUntil", u.id, "срок назначения роли");
+        const g = a.groups.find((x) => x.rolesUntil);
+        if (g) return no("rolesUntil", g.id, "срок ролей группы");
+      }
       if (!on("accessCatalogs")) {
         if (a.catalogs.length) return no("catalogs", a.catalogs[0].id, "каталоги");
         const g = a.groups.find((x) => x.source);

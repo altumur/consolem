@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Конфигуратор — API",
-    "version": "0.76.0",
+    "version": "0.77.0",
     "description": "Контракт конфигуратора: всё, что интерфейс читает и меняет. Источник истины: встроенный сервер прототипа (api/server.js) и бэкенд отвечают по нему. Договорённости — api/README.md: версии записей (ETag / If-Match, 428, 412), ошибки application/problem+json с машинным code, групповые операции с частичным успехом и idempotencyKey, поток событий SSE. Система может поддерживать не весь контракт: что она умеет — GET /reference → capabilities; остальные операции отвечают 404 NO_ROUTE, неподдержанные виды устройств и настройки — 422 NOT_SUPPORTED. Операции с тегом test-support есть только на тестовом стенде. Форма работает с одним адресом входа, другой — только если этот недоступен. Список операций, откат и память idempotencyKey у каждого адреса свои: после 5xx и смены адреса запись сперва перечитывается. Версия одной записи на разных адресах может отличаться: 412 и перечитывание. У изменений чужого кластера at — время, когда их увидели.",
     "license": {
       "name": "Внутренний документ",
@@ -4843,7 +4843,7 @@
           "access"
         ],
         "summary": "Группы: страницы",
-        "description": "Общее правило страницы: limit, cursor, ответ {items, nextCursor?, total?}, пустые items при живом nextCursor законны.",
+        "description": "Общее правило страницы: limit, cursor, ответ {items, nextCursor?, total?}, пустые items при живом nextCursor законны. Группы пользователей необязательны (с 0.77.0): система без групп эту операцию не объявляет, тогда Access.groups пуст, клиент групп не показывает и /access/groups не читает, а изменение kind: group в POST /access/apply — 422 NOT_SUPPORTED, field: changes.",
         "parameters": [
           {
             "name": "limit",
@@ -10191,7 +10191,7 @@
               "type": "string",
               "format": "date"
             },
-            "description": "Срок назначения: id роли → дата"
+            "description": "Срок назначения: id роли → дата. Только у системы с возможностью accessRoleUntil (с 0.77.0); без неё — пустой объект, непустой — 422 NOT_SUPPORTED, field: roleUntil"
           },
           "lastLoginDate": {
             "type": [
@@ -11371,6 +11371,7 @@
           "accessRestrictions",
           "accessUserRights",
           "accessLoginRules",
+          "accessRoleUntil",
           "exportVideo",
           "exportFrame",
           "exportLiveFrame",
@@ -11407,6 +11408,7 @@
           "accessDepth": "Глубина просмотра архива: RoleGlobal.depth. Без неё значение не 0 — 422 NOT_SUPPORTED",
           "accessRestrictions": "Запреты роли: RoleGlobal.restr. Без неё непустое значение — 422 NOT_SUPPORTED",
           "accessUserRights": "Права на права пользователей: выбор RoleGlobal.ur. Без неё ur следует за функцией: ALL при USERS_RIGHTS_SETUP, иначе NO; другое значение — 422 NOT_SUPPORTED",
+          "accessRoleUntil": "Сроки назначений ролей (с 0.77.0): AccessUser.roleUntil, UserGroup.rolesUntil. Без неё roleUntil пуст, rolesUntil — null; другое значение в POST /access/apply — 422 NOT_SUPPORTED, field — имя поля",
           "accessLoginRules": "Требования к логину (с 0.76.0): AccessPolicy.loginMinLength, loginMinDigits, loginNotRoleName. Без неё поля только по умолчанию (0, 0, false), другое значение в PATCH /access/policy — 422 NOT_SUPPORTED, field — имя поля",
           "exportVideo": "Выгрузка видео: видеоформаты и отрезки",
           "exportFrame": "Кадр архива и печать",
@@ -15926,7 +15928,7 @@
               "type": "string",
               "format": "date"
             },
-            "description": "Срок назначения: id роли → дата"
+            "description": "Срок назначения: id роли → дата. Только у системы с возможностью accessRoleUntil (с 0.77.0); без неё — пустой объект, непустой — 422 NOT_SUPPORTED, field: roleUntil"
           },
           "lastLoginDate": {
             "type": [
