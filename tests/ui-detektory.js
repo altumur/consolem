@@ -47,20 +47,18 @@ UiCheck(async ({ ok, until }) => {
   ok(dcStepKey() === "zones" && box().querySelector("[data-live] svg[data-zone]"), "кадр в окне мастера");
   const rows = dcRows();
   ok(rows.length === 3 && rows.every((r) => r.line), "строки: детектор линии на трёх камерах");
-  // Что рисуется сейчас: dc.draw — редактор окна детектора в мастере (прототип 150), иначе zoneDraw — прежний редактор
-  const drawing = () => (dc.draw !== undefined ? dc.draw : zoneDraw);
-  ok(drawing()?.id === rows[0].id && drawing().shape === "line", "первая строка сразу рисует линию");
-  zoneSave(rows[0].id, { shape: "line", points: [[0.1, 0.1], [0.9, 0.9]] });
+  ok(dc.draw?.id === rows[0].id && dc.draw.shape === "line", "первая строка сразу рисует линию");
+  dcZoneSet(rows[0].id, { shape: "line", points: [[0.1, 0.1], [0.9, 0.9]] });
   ok(dcZoneOf(rows[0].id)?.shape === "line", "линия записана в черновик");
   const marks = () => box().querySelectorAll(".dc-z-mark.on").length;
   const counter = () => box().querySelector(".dc-z-cnt").textContent;
   ok(marks() === 1 && counter() === "Настроено 1 из 3", "камера с зоной получила галочку, счётчик 1 из 3");
   // Детектору линии прямоугольник не подходит: галочки нет
-  zoneSave(rows[0].id, { shape: "rect", points: [[0.1, 0.1], [0.5, 0.5]] });
+  dcZoneSet(rows[0].id, { shape: "rect", points: [[0.1, 0.1], [0.5, 0.5]] });
   ok(marks() === 0, "прямоугольник у детектора линии галочки не даёт");
-  zoneSave(rows[0].id, { shape: "line", points: [[0.1, 0.1], [0.9, 0.9]] });
+  dcZoneSet(rows[0].id, { shape: "line", points: [[0.1, 0.1], [0.9, 0.9]] });
   // Зона, нарисованная рукой, копией не заменяется
-  zoneSave(rows[1].id, { shape: "line", points: [[0.2, 0.2], [0.8, 0.8]] });
+  dcZoneSet(rows[1].id, { shape: "line", points: [[0.2, 0.2], [0.8, 0.8]] });
   dcZonePick(rows[0].id);
   dcZoneCopy();
   ok(dcZoneOf(rows[1].id).points[0][0] === 0.2, "копия не заменила зону, нарисованную рукой");

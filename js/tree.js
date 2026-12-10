@@ -1411,8 +1411,8 @@ function pick(id,opts){
   closeTreeCtx();
   periphWaitReset(id);
   if(dz&&!dz.ids.includes(id)){
-    if(dzDrafted(dz.ids[dz.at])){dzAsk(()=>{dzSet(null);zoneDrawSet(null);pick(id,opts)});return}
-    dzSet(null);zoneDrawSet(null);
+    if(dzDrafted(dz.ids[dz.at])){dzAsk(()=>{dzSet(null);pick(id,opts)});return}
+    dzSet(null);
   }
   const f=find(id);
   if(!f){if(typeof id==="string"&&!id.includes(":"))hwEnsure([id]).then(()=>{if(find(id))pick(id,opts)}).catch(()=>{});return}
@@ -1531,7 +1531,7 @@ import {learnSel,treeLearn} from "./learn.js";
 import {gear,tabKeep,tabOpen,tabsFor} from "./card-tabs.js";
 import {plural} from "./pager.js";
 import {csDirtyList,csGo,csLeave,csLeaveAsk} from "./devices.js";
-import {flCntDrop,flDomainTab,zoneDrawSet} from "./folders.js";
+import {flCntDrop,flDomainTab} from "./folders.js";
 import {detAll,detEnter,detLoad,detLoadState,dwSubPick,isSubdetKind} from "./detectors.js";
 import {dz,dzAsk,dzDrafted,dzSet} from "./detector-wizard.js";
 import {expSel,liveSync,lv,periphWaitReset,treeExp} from "./video.js";

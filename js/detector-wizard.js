@@ -252,11 +252,11 @@ function dcSummary(d){
   const n=x=>x.size??x.length;
   return`${i18n("Видов")}: ${n(d.items)}${d.lock?"":` · ${i18n("камер")}: ${n(d.cams)}`}`;
 }
-function dcDrop(){dc=null;zoneDrawSet(null);try{localStorage.removeItem(DC_KEY)}catch(e){}dcDock()}
+function dcDrop(){cardFn(DC_FE,"frame.drop")?.();dc=null;try{localStorage.removeItem(DC_KEY)}catch(e){}dcDock()}
 // «×» закрывает окно, черновик остаётся в доке. Удаляет его только «Отмена»
 function dcMin(){
   if(!dc)return;
-  dc.min=true;zoneDrawSet(null);dcSave();
+  dc.min=true;dc.draw=null;dcSave();
   if(!dcHasWork(dc))dc=null;
   closeBulkModal();liveSync();dcDock();paint();wzDockFlash(document.getElementById("dcDock"));
 }
@@ -312,7 +312,7 @@ function dcStepGo(i){
   i=+i;
   // Пробел F126: у выбранных детекторов нет событий — шага «Правило» нет, «Далее» и «Назад» идут через него
   const a=dcSteps();if(dc.noRule&&a[i]?.k==="rule")i+=i>dc.step?1:-1;
-  dc.step=Math.max(0,Math.min(i,a.length-1));zoneDrawSet(null);
+  dc.step=Math.max(0,Math.min(i,a.length-1));dc.draw=null;
   if(dcStepKey()==="zones")dcZoneEnter();
   renderDetCreate();
 }
@@ -464,24 +464,57 @@ function dcNeedsLine(r){return r.line&&dcZoneOf(r.id)?.shape!=="line"}
 function dcZoneEnter(id){
   const rows=dcRows(),r=rows.find(x=>x.id===(id||dc.zoneAt))||rows[0];
   dc.zoneAt=r?.id||"";
-  zoneDrawSet(r&&!dcZoneOf(r.id)?{id:r.id,shape:r.line?"line":"rect",pts:[]}:null);
+  dc.draw=r&&!dcZoneOf(r.id)&&cardFn(DC_FE,"frame.edit")?{id:r.id,key:"z",shape:r.line?"line":"rect"}:null;
 }
 function dcZonePick(id){dcZoneEnter(id);renderDetCreate()}
+// Что рисуют на кадре: строка, фигура строки (z — зона или линия, area — область запрещённого направления) и форма.
+// Тот же выбор ещё раз выключает рисование, только если фигура уже есть: без фигуры выключать нечего (проход 2026-12-10)
+function dcZoneMode(id,key,shape){
+  const d=dc.draw,has=key==="area"?!!dc.zoneBy[id]?.area:!!dcZoneOf(id);
+  dc.draw=has&&d?.id===id&&d.key===key&&d.shape===shape?null:{id,key,shape};renderDetCreate();
+}
+// Замкнуть и сбросить: чертёж держит карточка детектора, мастер зовёт её через точку регистрации
+const DC_FE={type:"det"};
+function dcZoneClose(id){cardFn(DC_FE,"frame.close")?.(id)}
+function dcZoneClear(id){dcZoneSet(id,null)}
+const DC_SHAPE_L={rect:"Прямоугольник",polygon:"Полигон",line:"Линия"};
+// Область запрещённого направления рисуется под id «<строка>@a»: линия и область — две фигуры одной строки (zoneBy[строка].z и .area)
 function dcZoneSet(id,z){
   if(!dc)return;
-  if(z)dc.zoneBy[id]={z};else delete dc.zoneBy[id];
+  if(id.endsWith("@a")){
+    const rid=id.slice(0,-2),o=dc.zoneBy[rid]||(dc.zoneBy[rid]={});
+    if(z)o.area=z;else delete o.area;
+    delete o.from;
+    if(!o.z&&!o.area)delete dc.zoneBy[rid];
+    dc.draw=null;renderDetCreate();return;
+  }
+  const dir=dc.zoneBy[id]?.dir,area=dc.zoneBy[id]?.area;
+  // Линию перерисовали — направление и область остаются; «Сбросить» убирает всё
+  if(z)dc.zoneBy[id]={z,...(dir?{dir}:{}),...(area?{area}:{})};else delete dc.zoneBy[id];
   dcZoneEnter(id);renderDetCreate();
+}
+// Подпись зоны в мастере: как zoneText (js/folders.js), но число точек многоугольника — с верным окончанием («4 точки»)
+function dcZoneText(z){return z?.shape==="polygon"?`${i18n("Полигон")}, ${z.points.length} ${i18n(plural(z.points.length,"точка|точки|точек"))}`:zoneText(z)}
+// Подпись зон строки: линия и область запрещённого направления — словами, остальное — как у zoneText
+function dcZoneLabel(o){
+  if(!o)return i18n("вся картинка");
+  return o.area?`${o.z?i18n("Линия")+" "+i18n("и")+" "+i18n("область"):i18n("Область")}`:dcZoneText(o.z);
 }
 function dcZoneNext(){
   const rows=dcRows(),i=rows.findIndex(x=>x.id===dc.zoneAt),after=rows.slice(i+1);
   const nx=after.find(x=>!dcZoneOf(x.id))||after[0];
   if(nx)dcZonePick(nx.id);else dcStepGo(dc.step+1);
 }
+// Направление линии запрещённого направления: A → B, B → A или в обе стороны (по умолчанию в обе)
+function dcZoneDir(id,v){const o=dc?.zoneBy[id];if(o){o.dir=v;delete o.from}renderDetCreate()}
+function dcZoneDirOf(id){return dc?.zoneBy[id]?.dir||"both"}
 // Копия не заменяет зону, нарисованную рукой
 function dcZoneTargets(r,z,rows){return rows.filter(x=>x.id!==r.id&&x.line===(z.shape==="line")&&(!dc.zoneBy[x.id]||dc.zoneBy[x.id].from))}
 function dcZoneCopy(){
   const rows=dcRows(),r=rows.find(x=>x.id===dc.zoneAt),z=r&&dcZoneOf(r.id);if(!z)return;
-  dcZoneTargets(r,z,rows).forEach(x=>{dc.zoneBy[x.id]={z:ruleClone(z),from:locName(r.cam)}});
+  const dir=dc.zoneBy[r.id]?.dir,area=dc.zoneBy[r.id]?.area;
+  // Направление и область идут только на строки того же вида
+  dcZoneTargets(r,z,rows).forEach(x=>{const same=x.key===r.key;dc.zoneBy[x.id]={z:ruleClone(z),from:locName(r.cam),...(same&&dir?{dir}:{}),...(same&&area?{area:ruleClone(area)}:{})}});
   // Кнопка закрывает всё, что можно: дальше только строки другой формы, иначе следующий шаг
   const left=rows.find(x=>!dcZoneOf(x.id));
   if(left)dcZonePick(left.id);else dcStepGo(dc.step+1);
@@ -654,7 +687,7 @@ function dcPlan(cams,tpl){
   return[...dc.items].map(key=>{
     const fit=[],skip=new Map();let again=0;
     picked.forEach(c=>{const w=dcWhy(c,key);if(w)skip.set(w,(skip.get(w)||0)+1);else{fit.push(c);if(dcSameN(c,key,camDetectors(c)))again++}});
-    return{key,name:dcItemName(key,tpl),fit,skip,again,line:key==="s:Пересечение линии"||tpl.find(t=>t.key===key)?.o.kind==="linecross"};
+    return{key,name:dcItemName(key,tpl),fit,skip,again,line:key==="s:Пересечение линии"||key==="a:wrongDirection"||tpl.find(t=>t.key===key)?.o.kind==="linecross"};
   });
 }
 // Недоступная строка пишет причину под именем, а не только в подсказке: проход за человека не нашёл её наведением (F387)
@@ -851,7 +884,9 @@ function dcSetPlanHtml(plan){
 // линия, остальным — область (прямоугольник или полигон)
 function dcShapes(r,tpl){
   const o=tpl.find(t=>t.key===r.key)?.o,lc=r.key.startsWith("t:")?o?.kind==="linecross":dcKindOfKey(r.key)==="linecross";
-  return lc?["line"]:["rect","polygon"];
+  // Запрещённому направлению нужна линия A–B с направлением и по желанию область, драке — один прямоугольник
+  // У запрещённого направления вдобавок к линии можно нарисовать одну область — прямоугольник или многоугольник
+  return r.key==="a:wrongDirection"?["line","rect","polygon"]:lc?["line"]:r.key==="a:fight"?["rect"]:["rect","polygon"];
 }
 // Пробел F126: ширина столбцов шага «Настройка» — граница тянется мышью и стрелками, двойной щелчок возвращает умолчание
 const DC_COLS_KEY="cfg.dcCols";
@@ -968,32 +1003,43 @@ function renderDetCreate(){
   const secZones=()=>{
     const rows=dcRowsOf(plan),r=rows.find(x=>x.id===dc.zoneAt)||rows[0];
     if(!r)return`<section class="cp-col"><p class="sub">${i18n("Выбрать, что создать и на каких камерах.")}</p></section>`;
-    const z=dcZoneOf(r.id),draw=zoneDraw?.id===r.id?zoneDraw:null,same=z?dcZoneTargets(r,z,rows).length:0,more=rows.findIndex(x=>x.id===r.id)<rows.length-1;
+    const isWd=r.key==="a:wrongDirection",ent=dc.zoneBy[r.id],area=ent?.area||null,z=dcZoneOf(r.id),draw=dc.draw?.id===r.id?dc.draw:null,same=z?dcZoneTargets(r,z,rows).length:0,more=rows.findIndex(x=>x.id===r.id)<rows.length-1;
     // Галочка — к камере можно не возвращаться; у копии контур: сцена на её кадре другая
     const isDone=x=>!!dc.zoneBy[x.id]&&!dcNeedsLine(x);
     const list=rows.map(x=>{
       const o=dc.zoneBy[x.id],done=isDone(x);
-      const st=dcNeedsLine(x)?`<span class="dl-warn">${lu("triangle-alert",11)} ${i18n("нет линии")}</span>`:o?`${escHtml(zoneText(o.z))}${o.from?` · ${i18n("копия")}`:""}`:i18n("вся картинка");
+      const st=dcNeedsLine(x)?`<span class="dl-warn">${lu("triangle-alert",11)} ${i18n("нет линии")}</span>`:o?`${escHtml(dcZoneLabel(o))}${o.from?` · ${i18n("копия")}`:""}`:i18n("вся картинка");
       const tip=done?i18n(o.from?"Зона скопирована":"Зона нарисована"):"";
       const mark=`<span class="dc-z-mark${done?` on${o.from?" copy":""}`:""}"${done?` data-tip="${tip}" aria-label="${tip}"`:""}>${done?lu("check",11):""}</span>`;
       return`<button type="button" class="dc-z-row ${x.id===r.id?"on":""}" ${onEv("click",["dcZonePick",`${x.id}`])}>${mark}<span class="dc-z-t"><b>${escHtml(locName(x.cam))}</b><small>${escHtml(x.name)} · ${st}</small></span></button>`;
     }).join("");
     const doneN=rows.filter(isDone).length;
-    const svg=`<svg class="zone-svg${draw?" on":""}" data-zone="${escHtml(r.id)}" viewBox="0 0 100 100" preserveAspectRatio="none" ${onEv("mousedown",["zoneDown",onEv.el,onEv.event,`${r.id}`])}><g>${draw?"":zoneShapeSvg(z)}</g><g data-zone-draft></g></svg>`;
+    // Фигуры кадра рисует и правит карточка детектора (frame.edit), как в окне детектора; без неё кадр — без правки
+    const ed=cardFn(DC_FE,"frame.edit"),zl=i18n(r.key.startsWith("a:")&&DW_ZMODE[r.key.slice(2)]?.area?"Область":"Зона")+" 1";
+    const spec={id:r.id,
+      figs:[...(z?[{key:"z",type:z.shape==="line"?"line":"in",shape:z.shape,points:z.points,name:z.shape==="line"?"":zl,dir:isWd?dcZoneDirOf(r.id):"both"}]:[]),
+        ...(area?[{key:"area",type:"in",shape:area.shape,points:area.points,name:i18n("Область")+" 1"}]:[])],
+      draw:draw?{key:draw.key,type:draw.shape==="line"?"line":"in",shape:draw.shape}:null,
+      change:(key,f)=>dcZoneSet(key==="area"?r.id+"@a":r.id,f),
+      poly:n=>{const b=document.querySelector("#bmBody [data-zone-close]");if(b)b.disabled=n<3}};
+    const shapes=isWd?["line","rect","polygon"]:["rect","polygon","line"].filter(x=>dcShapes(r,tpl).includes(x));
+    const figs=[z,area].filter(Boolean),hint=!ed?i18n("Зону рисуют в окне детектора после создания."):draw?i18n(draw.shape==="polygon"?"Нажимать на кадр, чтобы поставить точки. Чтобы замкнуть контур, нажать на первую точку или на кнопку.":draw.shape==="line"?"Протянуть мышью по кадру, чтобы нарисовать линию.":"Протянуть мышью по кадру, чтобы нарисовать прямоугольник."):`${i18n("Зона")}: ${escHtml(isWd?dcZoneLabel(ent):dcZoneText(z))}${figs.length?". "+i18n(figs.some(x=>x.shape==="polygon")?"Чтобы добавить точку, тянуть «+» на стороне зоны или щёлкнуть сторону правой кнопкой. Чтобы удалить точку, щёлкнуть её правой кнопкой или выбрать её и нажать Delete.":figs.some(x=>x.shape==="rect")?"Чтобы изменить прямоугольник, тянуть его угол или сам прямоугольник мышью. Прямоугольник остаётся прямоугольником.":"Чтобы изменить линию, тянуть её концы или саму линию мышью."):""}`;
     return`<section class="cp-col"><div class="dc-z dc-z3"${dcColsStyle()}><div class="dc-z-list" data-cp-scroll="z"><div class="dc-z-cnt">${i18n("Настроено")} ${doneN} ${i18n("из")} ${rows.length}</div>${list}</div>${dcGripHtml("l","Ширина списка камер")}<div class="dc-z-main">
       <div class="dc-z-head"><b>${escHtml(locName(r.cam))}</b> · ${escHtml(r.name)}</div>
       <div class="dc-z-frz">${dcFrzHtml(draw)}</div>
-      <div class="lf-wrap${dc.frz?" frz":""}${dc.geoOff&&!draw?" geo-off":""}">${liveFrameHtml(r.cam,svg)}${dc.frz?`<span class="lf-frz-tag">${lu("pause",12)}${i18n("Стоп-кадр")}</span>`:""}</div>
+      <div class="lf-wrap${dc.frz?" frz":""}${dc.geoOff&&!draw?" geo-off":""}">${liveFrameHtml(r.cam,ed?ed(DC_FE,spec):"")}</div>
       ${dcNeedsLine(r)?`<div class="nt">${i18n("Детектору линии нужна линия. Без линии детектор не сработает.")}</div>`:""}
-      <p class="sub">${draw?i18n(draw.shape==="polygon"?"Нажимать на кадр, чтобы поставить точки. Чтобы замкнуть контур, нажать на первую точку или на кнопку.":"Проведите мышью по кадру."):`${i18n("Зона")}: ${escHtml(zoneText(z))}`}</p>
       <div class="dc-z-acts">
-        ${ZONE_SHAPES.filter(([x])=>dcShapes(r,tpl).includes(x)).map(([x,l])=>`<button type="button" class="btn s${draw?.shape===x?" pri":""}" data-zone-shape="${x}" ${onEv("click",["zoneMode",`${r.id}`,`${x}`])}>${i18n(l)}</button>`).join("")}
-        ${draw?.shape==="polygon"?`<button type="button" class="btn s" data-zone-close disabled ${onEv("click",["zoneClose",`${r.id}`])}>${i18n("Замкнуть")}</button>`:""}
-        <button type="button" class="btn s" ${z?"":"disabled"} ${onEv("click",["zoneClear",`${r.id}`])}>${i18n("Сбросить")}</button>
+        ${ed?shapes.map(x=>{const key=isWd&&x!=="line"?"area":"z";return`<button type="button" class="btn s${draw&&draw.key===key&&draw.shape===x?" pri":""}" data-zone-shape="${x}" ${onEv("click",["dcZoneMode",r.id,key,x])}>${i18n(DC_SHAPE_L[x])}</button>`}).join(""):""}
+        ${draw?.shape==="polygon"?`<button type="button" class="btn s" data-zone-close disabled ${onEv("click",["dcZoneClose",`${draw.id}`])}>${i18n("Замкнуть")}</button>`:""}
+        <button type="button" class="btn s" ${z||area?"":"disabled"} ${onEv("click",["dcZoneClear",`${r.id}`])}>${i18n("Сбросить")}</button>
         <span class="tfoot-gap"></span>
         ${same?`<button type="button" class="btn s" ${onEv("click",["dcZoneCopy"])}>${i18n("Такую же остальным")} (${same})</button>`:""}
         ${more?`<button type="button" class="btn s ${z?"pri":""}" ${onEv("click",["dcZoneNext"])}>${i18n(z?"Следующая камера":"Пропустить камеру")}</button>`:""}
       </div>
+      ${r.key==="a:wrongDirection"&&z?.shape==="line"?`<div class="dc-z-dir"><span class="sub">${i18n("Направление")}</span>${dwDirHtml(r.id,dcZoneDirOf(r.id),"dcZoneDir","",z.points)}</div>`:""}
+      <p class="sub">${hint}</p>
+      ${isWd?`<p class="sub dc-note">${i18n("Область необязательна. Без области детектор смотрит весь кадр.")}</p>`:""}
       ${same?`<p class="sub dc-note">${i18n("У камер разные кадры. Консоль поставит зону на то же место кадра, а не на тот же объект. Консоль не заменит зоны, нарисованные вручную.")}</p>`:""}
     </div>${dcGripHtml("v","Ширина кадра")}${dcSetHtml(r,rows,tpl)}</div></section>`;
   };
@@ -1001,7 +1047,7 @@ function renderDetCreate(){
   // Последний шаг и есть план: ничего ещё не записано, здесь видно всё, что произойдёт
   const secEnd=()=>{
     const rows=dcRowsOf(plan),noLine=rows.filter(dcNeedsLine).length;
-    const tr=rows.map((x,i)=>{const o=dc.zoneBy[x.id];return`<tr><td class="bk-num">${i+1}</td><td>${escHtml(locName(x.cam))}</td><td>${escHtml(x.name)}</td><td>${escHtml(dcStreamText(x.cam,x.key))}</td><td>${dcNeedsLine(x)?`<span class="dl-warn">${lu("triangle-alert",11)} ${i18n("нет линии")}</span>`:o?`${escHtml(zoneText(o.z))}${o.from?` · ${i18n("копия")}`:""}`:i18n("вся картинка")}</td></tr>`}).join("");
+    const tr=rows.map((x,i)=>{const o=dc.zoneBy[x.id];return`<tr><td class="bk-num">${i+1}</td><td>${escHtml(locName(x.cam))}</td><td>${escHtml(x.name)}</td><td>${escHtml(dcStreamText(x.cam,x.key))}</td><td>${dcNeedsLine(x)?`<span class="dl-warn">${lu("triangle-alert",11)} ${i18n("нет линии")}</span>`:o?`${escHtml(dcZoneLabel(o))}${o.from?` · ${i18n("копия")}`:""}`:i18n("вся картинка")}</td></tr>`}).join("");
     const skips=plan.flatMap(p=>[...p.skip.entries()].map(([w,c])=>`<div class="dc-plan-s">${escHtml(p.name)}: ${i18n("пропустим")} ${c}, ${escHtml(w)}</div>`)).join("")
       +plan.filter(p=>p.again).map(p=>`<div class="dc-plan-s">${escHtml(p.name)}: ${i18n("Ещё один такой детектор на камерах: {n}").replace("{n}",p.again)}</div>`).join("");
     const r=dc.rule,acts=r.mode==="new"?dcCustomRule(gs).then.map(x=>x.ctl?i18n(ctlKind(x).label):actionLabel(x)).join("; "):"";
@@ -1011,7 +1057,7 @@ function renderDetCreate(){
       :`<p class="sub dc-note">${i18n(gs.length>1?"Консоль создаст эти правила вместе с детекторами.":"Консоль создаст это правило вместе с детекторами.")} <button type="button" class="lk" ${onEv("click",["dcStepGo",`${steps.findIndex(x=>x.k==="rule")}`])}>${i18n("Изменить правило")}</button></p>`+gs.map(g=>`<div class="dc-plan"><div>${escHtml(triggerLabel(dcRuleWhen(g)))}</div><div class="dc-plan-s">${escHtml(acts)}${dc.custom?.cond.length?` · ${i18n("условий")}: ${dc.custom.cond.length}`:""}${r.watch?` · ${i18n("только журнал")}`:""}</div></div>`).join(""))+(dc.noRule?"":dcNoEvHtml());
     return`<section class="cp-col"><div class="cp-scroll" data-cp-scroll="p"><p class="dc-total"><b>${total}</b> ${i18n(plural(total,"детектор|детектора|детекторов"))} ${i18n("на")} <b>${camsHit}</b> ${i18n(plural(camsHit,"камере|камерах|камерах"))}</p>${skips}
       <table class="bk-table"><thead><tr><th>#</th><th>${i18n("Камера")}</th><th>${i18n("Детектор")}</th><th>${i18n("Поток")}</th><th>${i18n("Зона")}</th></tr></thead><tbody>${tr}</tbody></table>
-      ${noLine?`<div class="nt bk-warn">${lu("triangle-alert")} ${noLine} ${i18n(plural(noLine,"детектору|детекторам|детекторам"))} ${i18n("пересечения линии нужна линия. Без линии детекторы не сработают.")}</div>`:""}
+      ${noLine?`<div class="nt bk-warn">${lu("triangle-alert")} ${noLine} ${i18n(plural(noLine,"детектору|детекторам|детекторам"))} ${i18n("нужна линия. Без линии детекторы не сработают.")}</div>`:""}
       <div class="dc-sec" style="margin-top:12px">${i18n("Свойства детекторов")}</div>${dcSetPlanHtml(plan)}
       <div class="dc-sec" style="margin-top:12px">${i18n("Правило по событию")}</div>${ruleLines}
       <label class="dc-on"><input type="checkbox" ${dc.on?"checked":""} ${onEv("change",["dcEnabled",onEv.checked])}><span>${i18n("Включить детекторы сразу")}</span></label></div></section>`;
@@ -1054,12 +1100,17 @@ function dcWhatOptsHtml(){
 }
 // Поиск по видам детекторов на шаге «Что создать»: прячет строки, выбор и черновик не меняет
 function dcWhatType(v){dc.wq=v;typeLater("dcWhat",()=>dcWhatFilter(dc.wq),!String(v||"").trim())}
+// Запрос по основе слова: «направление» находит «направлении». Слово длиннее 4 букв идёт без последних 1–2 букв
+function dcStemHit(q,text){
+  const ws=String(text).toLowerCase().split(/[^a-zа-яё0-9]+/).filter(Boolean),qs=q.toLowerCase().split(/\s+/).filter(Boolean);
+  return qs.length>0&&qs.every(w=>{const s=w.length>4?w.slice(0,w.length>6?-2:-1):w;return ws.some(x=>x.startsWith(s))});
+}
 function dcWhatFilter(v){
   const host=document.querySelector("#bmodal [data-dcw]");if(!host)return;
   let shown=0;
   [...host.children].forEach(col=>{
     let n=0;
-    col.querySelectorAll(".cp-det").forEach(el=>{const on=matchesText(String(v||"").trim(),el.textContent);el.hidden=!on;if(on)n++});
+    col.querySelectorAll(".cp-det").forEach(el=>{const q=String(v||"").trim(),on=matchesText(q,el.textContent)||dcStemHit(q,el.textContent);el.hidden=!on;if(on)n++});
     col.querySelectorAll(".dc-grp").forEach(g=>{g.hidden=!g.querySelector(".cp-det:not([hidden])")});
     col.hidden=!n;shown+=n;
   });
@@ -1074,13 +1125,19 @@ function dcFrz(){dc.frz=!dc.frz;renderDetCreate()}
 // Стоп-кадр останавливает видео кадра, «Продолжить» запускает снова
 function dcFrzApply(){const v=document.querySelector("#bmBody .live-frame video");if(!v)return;if(dc?.frz)v.pause();else if(v.paused)v.play().catch(()=>{})}
 function dcGeo(){dc.geoOff=!dc.geoOff;renderDetCreate()}
-function dcCreateBody(key,cam,tpl,zone){return Object.assign(dcCreateBody0(key,cam,tpl,zone),dcSetBody(key))}
+function dcCreateBody(key,cam,tpl,zone,dir,area){return Object.assign(dcCreateBody0(key,cam,tpl,zone,dir,area),dcSetBody(key))}
 // Серверный детектор разбирает поток камеры по номеру из мастера; у камеры без потоков поля stream нет
 function dcStreamBody(cam){return cam.streams?.length?{stream:dcStreamAt(cam,dc.streamNo||0).id}:{}}
 // Поток в таблице плана: у встроенного детектора потока нет
 function dcStreamText(cam,key){return key.startsWith("t:")||!cam.streams?.length?"—":i18n(dcStreamAt(cam,dc.streamNo||0).name||dcStreamAt(cam,dc.streamNo||0).id)}
-function dcCreateBody0(key,cam,tpl,zone){
-  const body={type:"det",enabled:dc.on,...(zone?{zone}:{})};
+// Область запрещённого направления → extraZones in: прямоугольник — четыре угла по кругу, shape rect
+function dcAreaBody(a){
+  const[[x0,y0],[x1,y1]]=a.shape==="rect"?a.points:[[0,0],[0,0]];
+  return[{type:"in",shape:a.shape==="rect"?"rect":"polygon",points:a.shape==="rect"?[[Math.min(x0,x1),Math.min(y0,y1)],[Math.max(x0,x1),Math.min(y0,y1)],[Math.max(x0,x1),Math.max(y0,y1)],[Math.min(x0,x1),Math.max(y0,y1)]]:ruleClone(a.points)}];
+}
+function dcCreateBody0(key,cam,tpl,zone,dir,area){
+  // Запрещённое направление: линия в zone и направление в direction (по умолчанию в обе стороны), как их держит окно детектора
+  const body={type:"det",enabled:dc.on,...(zone?{zone}:{}),...(key==="a:wrongDirection"&&zone?.shape==="line"?{direction:dir||"both"}:{}),...(key==="a:wrongDirection"&&area?{extraZones:dcAreaBody(area)}:{})};
   if(key.startsWith("s:")){
     const kind=key.slice(2);
     return Object.assign(body,{name:i18n(kind),detectorKind:DET_KIND_CODE[kind]||kind},dcStreamBody(cam));
@@ -1099,7 +1156,7 @@ function dcCreateBody0(key,cam,tpl,zone){
 function dcRun(){
   const cams=dcUniverse(),tpl=dcTemplates(dc.lock?cams.filter(c=>c.id===dc.lock):cams),plan=dcPlan(cams,tpl).filter(p=>p.fit.length);
   if(!plan.length)return;
-  const ch=plan.map(p=>({key:"dc:"+p.key,label:`${i18n("Детектор")} «${p.name}»`,note:"",ops:p.fit.map(c=>Object.assign(mkOp(c,`${i18n("Детектор")} «${p.name}»`,"det",()=>{}),{api:{create:dcCreateBody(p.key,c,tpl,dcZoneOf(`dc:${p.key}|${c.id}`))}}))}));
+  const ch=plan.map(p=>({key:"dc:"+p.key,label:`${i18n("Детектор")} «${p.name}»`,note:"",ops:p.fit.map(c=>Object.assign(mkOp(c,`${i18n("Детектор")} «${p.name}»`,"det",()=>{}),{api:{create:dcCreateBody(p.key,c,tpl,dcZoneOf(`dc:${p.key}|${c.id}`),dc.zoneBy[`dc:${p.key}|${c.id}`]?.dir,dc.zoneBy[`dc:${p.key}|${c.id}`]?.area)}}))}));
   const nodes=[...new Set(plan.flatMap(p=>p.fit))],gs=dcTrigs(plan,tpl),rule={...dc.rule},custom=rule.mode==="new"?ruleClone(dcCustomRule(gs)):null;
   dcDrop();closeBulkModal();liveSync();
   bulkRun(ch,{},nodes);
@@ -1146,7 +1203,7 @@ function dzOn(id){return!!dz&&dz.ids[dz.at]===id}
 function dzGo(i){
   if(!dz)return;
   if(i>=dz.ids.length){dzEnd();return}
-  dz.at=Math.max(0,i);dz.draft=undefined;zoneDrawSet(null);
+  dz.at=Math.max(0,i);dz.draft=undefined;
   detOpen(dz.ids[dz.at]);
 }
 // Черновик: нарисованная зона до «Сохранить». undefined — черновика нет, null — зону убрали
@@ -1167,7 +1224,7 @@ function dzAsk(then){
 }
 // quiet: итог покажет отчёт групповой операции
 function dzEnd(quiet){
-  const k=dz?.drawn||0,back=dz?.back,ids=dz?.ids||[];dz=null;zoneDrawSet(null);
+  const k=dz?.drawn||0,back=dz?.back,ids=dz?.ids||[];dz=null;
   // Снимаем только то, что прошло очередь: отмеченное вне её остаётся
   if(selMode)ids.forEach(id=>treeSel.delete(id));else treeSel.clear();
   if(!treeSel.size){treeAnchorSet(null);selModeSet(false)}
@@ -1178,13 +1235,13 @@ function dzEnd(quiet){
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({dcAgain,dcAll,dcCamToggle,dcCancel,dcDock,dcEnabled,dcFacet,dcFacetClear,dcFacetMore,dcFrz,dcGeo,dcGoDet,
   dcGripDown,dcGripKey,dcGripReset,dcItemToggle,dcMaskPart,dcMaskRec,dcMin,dcQ,dcRecLen,dcResume,dcRuleAdv,dcRulePick,
-  dcRuleSet,dcRun,dcSetReset,dcStepGo,dcStreamSet,dcWhatType,dcZoneCopy,dcZoneNext,dcZonePick,detCreateOpen,dzFromSel,
-  wzCancel,wzClose,wzDocks,wzResume});
+  dcRuleSet,dcRun,dcSetReset,dcStepGo,dcStreamSet,dcWhatType,dcZoneClear,dcZoneClose,dcZoneCopy,dcZoneDir,dcZoneMode,
+  dcZoneNext,dcZonePick,detCreateOpen,dzFromSel,wzCancel,wzClose,wzDocks,wzResume});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {app,i18n,ic,locName,lu,onEv,onListen,onReg,open,rule,searchMatchCache,treeAnchorSet,treeMatchCache,treeSel,
   typeFocused,typeLater,WIZ} from "./boot.js";
-import {API,DET_AK,DET_AK_EV,DET_KIND_CODE,DET_KIND_RU,detAkClash,detAkClashText,detAkEvText,detAkOn,detSrvOf,handCam,
-  handOf,KINDS,LIM,propLabel,servers,sfEntries,sfFieldHtml,sfReadOnly,sfText} from "./data-kinds.js";
+import {API,cardFn,DET_AK,DET_AK_EV,DET_KIND_CODE,DET_KIND_RU,detAkClash,detAkClashText,detAkEvText,detAkOn,detSrvOf,
+  handCam,handOf,KINDS,LIM,propLabel,servers,sfEntries,sfFieldHtml,sfReadOnly,sfText} from "./data-kinds.js";
 import {devicesMutate,hwAddRow,hwEnsure,hwFullAll,problemText} from "./schema-forms.js";
 import {archKindName,foldersOfDevice,nodeDomainId,ruleRefCovers,rules} from "./system-model.js";
 import {autoVer,cam,DET_TYPES,domainOf,find,ruleBody,ruleHistLoad,ruleSave,srv,walkAll} from "./automation-server.js";
@@ -1195,10 +1252,10 @@ import {pick} from "./tree.js";
 import {treeIconHtml} from "./tree-rows.js";
 import {plural} from "./pager.js";
 import {drvSolve} from "./devices.js";
-import {camDetectors,detNodeOf,ZONE_SHAPES,zoneDraw,zoneDrawSet,zoneShapeSvg,zoneText} from "./folders.js";
-import {detFromCam,detKindPick,detNeedsLine,detOpen,detToCam,dl,DW_CODES,DW_SIZE,dwArcHtml,dwC,dwChips,dwClone,
-  dwDetProps,dwDiffRows,dwFineHtml,dwFromUnit,dwHas,dwHelp,dwKindOf,dwNoMax,dwNoMin,dwPwText,dwRuleSchemaOf,
-  dwRuleVals,dwSec,dwSizeHtml,dwWhenList,facetHit,facetRowsHtml} from "./detectors.js";
+import {camDetectors,detNodeOf,zoneText} from "./folders.js";
+import {detFromCam,detKindPick,detNeedsLine,detOpen,detToCam,dl,DW_CODES,DW_SIZE,DW_ZMODE,dwArcHtml,dwC,dwChips,
+  dwClone,dwDetProps,dwDiffRows,dwDirHtml,dwFineHtml,dwFromUnit,dwHas,dwHelp,dwKindOf,dwNoMax,dwNoMin,dwPwText,
+  dwRuleSchemaOf,dwRuleVals,dwSec,dwSizeHtml,dwWhenList,facetHit,facetRowsHtml} from "./detectors.js";
 import {camStreams,liveFrameHtml,liveSync} from "./video.js";
 import {ACT_ADD,actDeclared,ACTION_KINDS,actionKind,actionLabel,addBarHtml,condRowHtml,ctlKind,detTrig,matchKey,
   refMake,refParts,rnw,rnwSet,RULE_NEW_STEPS,RULE_STARTS,ruleActAdd,ruleArchOpts,ruleClone,ruleDiffLive,ruleEdit,
@@ -1218,19 +1275,20 @@ import {bulkScopeNodes,closeBulkModal,mkOp,modelOf,openBulkModal,serverNameOf} f
 import {bulkRun} from "./assistant.js";
 import {toastAction} from "./queue.js";
 import {CBX_MIN} from "./long-list.js";
-export {dc,DC_COLS_KEY,DC_FORM_SHAPE,DC_FORM_SKIP,DC_KEY,DC_MASK_ORDER,DC_SET_K,DC_STEPS,DC_V,dcActKey,dcActNew,
-  dcAgain,dcAgainNote,dcAgainOn,dcAgainShown,dcAll,dcCamToggle,dcCancel,dcClash,dcClashTip,dcCols,dcColsSave,
-  dcColsStyle,dcCreateBody,dcCreateBody0,dcCustom,dcCustomRule,dcDims,dcDock,dcDrop,dcEnabled,dcFacet,dcFacetClear,
-  dcFacetMore,dcFieldsHtml,dcFiltered,dcFit,dcFitAt,dcFormChanged,dcFormDiff,dcFormInfo,dcFormSecHtml,dcFormTarget,
-  dcFresh,dcFrz,dcFrzApply,dcFrzHtml,dcFv,dcGeo,dcGoDet,dcGripDown,dcGripHtml,dcGripKey,dcGripReset,dcGripSet,dcGs,
-  dcHasWork,dcItemName,dcItemRow,dcItemToggle,dcJson,dcKindOfKey,dcLimit,dcLoad,dcMaskChipsHtml,dcMaskItems,dcMaskKey,
-  dcMaskPart,dcMaskRec,dcMin,dcNeedsLine,dcNoEvHtml,dcPeek,dcPickMiss,dcPlan,dcPrune,dcQ,dcQPaint,dcRecDefault,
-  dcRecHtml,dcRecLen,dcResume,dcRows,dcRowsOf,dcRuleAdd,dcRuleAdv,dcRuleCands,dcRuleCreate,dcRuleDiff,dcRuleFits,
-  dcRuleHtml,dcRuleOk,dcRuleParams,dcRulePick,dcRuleSecHtml,dcRuleServer,dcRuleSet,dcRuleWhen,dcRun,dcRv,dcSameN,
-  dcSave,dcScopeCams,dcSet,dcSetBody,dcSetFtHtml,dcSetFtPaint,dcSetHtml,dcSetPlanHtml,dcSetReset,dcSetRows,dcShapes,
-  dcStepGo,dcStepKey,dcSteps,dcStreamAt,dcStreamBody,dcStreamOpts,dcStreamSet,dcStreamText,dcSummary,dcTemplates,
-  dcTrigs,dcUniverse,dcVirtBase,dcVirtHit,dcVirtModel,dcVirtNode,dcVirtRoot,dcVirtSoon,dcWhatFilter,dcWhatOptsHtml,
-  dcWhatType,dcWhy,dcWhyAt,dcZoneCopy,dcZoneEnter,dcZoneNext,dcZoneOf,dcZonePick,dcZoneSet,dcZoneTargets,detCams,
-  detCreateOpen,dz,dzAsk,dzDrafted,dzEnd,dzFromSel,dzGo,dzOn,dzSave,dzSet,dzStart,renderDetCreate,WZ_SECRET,WZ_SIZES,
-  wzBarHtml,wzCancel,wzCancelQuiet,wzClose,WZD,wzdAdd,wzDock,wzDockFlash,wzDocks,wzDrop,wzErrSum,wzFit,wzFitSt,
-  wzFootHtml,wzKey,wzMem,wzPack,wzPaintBm,wzPaintDr,wzPeek,wzResume,wzSave,wzSize,wzStart,wzToolsHtml};
+export {dc,DC_COLS_KEY,DC_FE,DC_FORM_SHAPE,DC_FORM_SKIP,DC_KEY,DC_MASK_ORDER,DC_SET_K,DC_SHAPE_L,DC_STEPS,DC_V,
+  dcActKey,dcActNew,dcAgain,dcAgainNote,dcAgainOn,dcAgainShown,dcAll,dcAreaBody,dcCamToggle,dcCancel,dcClash,
+  dcClashTip,dcCols,dcColsSave,dcColsStyle,dcCreateBody,dcCreateBody0,dcCustom,dcCustomRule,dcDims,dcDock,dcDrop,
+  dcEnabled,dcFacet,dcFacetClear,dcFacetMore,dcFieldsHtml,dcFiltered,dcFit,dcFitAt,dcFormChanged,dcFormDiff,
+  dcFormInfo,dcFormSecHtml,dcFormTarget,dcFresh,dcFrz,dcFrzApply,dcFrzHtml,dcFv,dcGeo,dcGoDet,dcGripDown,dcGripHtml,
+  dcGripKey,dcGripReset,dcGripSet,dcGs,dcHasWork,dcItemName,dcItemRow,dcItemToggle,dcJson,dcKindOfKey,dcLimit,dcLoad,
+  dcMaskChipsHtml,dcMaskItems,dcMaskKey,dcMaskPart,dcMaskRec,dcMin,dcNeedsLine,dcNoEvHtml,dcPeek,dcPickMiss,dcPlan,
+  dcPrune,dcQ,dcQPaint,dcRecDefault,dcRecHtml,dcRecLen,dcResume,dcRows,dcRowsOf,dcRuleAdd,dcRuleAdv,dcRuleCands,
+  dcRuleCreate,dcRuleDiff,dcRuleFits,dcRuleHtml,dcRuleOk,dcRuleParams,dcRulePick,dcRuleSecHtml,dcRuleServer,dcRuleSet,
+  dcRuleWhen,dcRun,dcRv,dcSameN,dcSave,dcScopeCams,dcSet,dcSetBody,dcSetFtHtml,dcSetFtPaint,dcSetHtml,dcSetPlanHtml,
+  dcSetReset,dcSetRows,dcShapes,dcStemHit,dcStepGo,dcStepKey,dcSteps,dcStreamAt,dcStreamBody,dcStreamOpts,dcStreamSet,
+  dcStreamText,dcSummary,dcTemplates,dcTrigs,dcUniverse,dcVirtBase,dcVirtHit,dcVirtModel,dcVirtNode,dcVirtRoot,
+  dcVirtSoon,dcWhatFilter,dcWhatOptsHtml,dcWhatType,dcWhy,dcWhyAt,dcZoneClear,dcZoneClose,dcZoneCopy,dcZoneDir,
+  dcZoneDirOf,dcZoneEnter,dcZoneLabel,dcZoneMode,dcZoneNext,dcZoneOf,dcZonePick,dcZoneSet,dcZoneTargets,dcZoneText,
+  detCams,detCreateOpen,dz,dzAsk,dzDrafted,dzEnd,dzFromSel,dzGo,dzOn,dzSave,dzSet,dzStart,renderDetCreate,WZ_SECRET,
+  WZ_SIZES,wzBarHtml,wzCancel,wzCancelQuiet,wzClose,WZD,wzdAdd,wzDock,wzDockFlash,wzDocks,wzDrop,wzErrSum,wzFit,
+  wzFitSt,wzFootHtml,wzKey,wzMem,wzPack,wzPaintBm,wzPaintDr,wzPeek,wzResume,wzSave,wzSize,wzStart,wzToolsHtml};

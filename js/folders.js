@@ -766,67 +766,11 @@ function detAfterDelete(camId,detId,was){
 // Зона детектора рисуется прямо на карточке, без отдельной вкладки
 // Зона хранится в долях кадра; на экране — проценты рамки, поэтому одна разметка на любой размер
 function zoneText(z){return!z?i18n("вся картинка"):z.shape==="line"?i18n("Линия"):z.shape==="rect"?i18n("Прямоугольник"):`${i18n("Полигон")}, ${z.points.length} ${i18n("точек")}`}
-function zoneShapeSvg(z){
-  if(!z||!z.points.length)return"";
-  const p=z.points.map(([x,y])=>[+(x*100).toFixed(2),+(y*100).toFixed(2)]);
-  const dots=p.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.4" fill="var(--bl)" vector-effect="non-scaling-stroke"/>`).join("");
-  const line=(a,b)=>`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="var(--bl)" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
-  if(z.shape==="line"||p.length<2)return(p.length>1?line(p[0],p[1]):"")+dots;
-  if(z.shape==="rect"){
-    const[[x0,y0],[x1,y1]]=p;
-    return`<rect x="${Math.min(x0,x1)}" y="${Math.min(y0,y1)}" width="${Math.abs(x1-x0)}" height="${Math.abs(y1-y0)}" fill="var(--bl)" fill-opacity=".16" stroke="var(--bl)" stroke-width="2" vector-effect="non-scaling-stroke"/>${dots}`;
-  }
-  return`<polygon points="${p.map(q=>q.join(",")).join(" ")}" fill="var(--bl)" fill-opacity=".16" stroke="var(--bl)" stroke-width="2" vector-effect="non-scaling-stroke"/>${dots}`;
-}
-// Рисование: прямоугольник и линия — протяжкой, полигон — щелчками, замыкается кнопкой или щелчком в первую точку
-let zoneDraw=null;
-function zoneDrawSet(v){return zoneDraw=v}
-const ZONE_SHAPES=[["rect","Прямоугольник"],["polygon","Полигон"],["line","Линия"]];
 function detNodeOf(id){if(typeof id==="string"&&id.startsWith(DC_V)){if(!dc)return null;dcVirtHit();return dcVirtNode(id.slice(DC_V.length))}return find(id)?.n||null}
-function zoneMode(id,shape){zoneDraw=zoneDraw?.id===id&&zoneDraw.shape===shape?null:{id,shape,pts:[]};if(String(id).startsWith("dc:"))renderDetCreate();else gear()}
-function zoneSave(id,z){
-  if(String(id).startsWith("dc:")){dcZoneSet(id,z);return}
-  const d=detNodeOf(id);if(!d)return;
-  if(dzOn(id)){
-    dz.draft=z||d.zone?z||null:undefined;zoneDraw=null;gear();
-    return;
-  }
-  if(z)d.zone=z;else delete d.zone;
-  zoneDraw=null;setD(true);gear();
-}
-function zoneClear(id){zoneSave(id,null)}
-function zonePoint(el,e){
-  const r=el.getBoundingClientRect(),v=(a,b)=>+Math.min(1,Math.max(0,a/b)).toFixed(4);
-  return[v(e.clientX-r.left,r.width),v(e.clientY-r.top,r.height)];
-}
-function zoneShow(el,z){const g=el.querySelector("[data-zone-draft]");if(g)g.innerHTML=zoneShapeSvg(z)}
-function zoneDown(el,e,id){
-  if(!zoneDraw||zoneDraw.id!==id)return;
-  e.preventDefault();
-  const p=zonePoint(el,e),{shape}=zoneDraw;
-  if(shape==="polygon"){
-    const pts=zoneDraw.pts,first=pts[0];
-    if(pts.length>=3&&Math.hypot(p[0]-first[0],p[1]-first[1])<.03){zoneClose(id);return}
-    pts.push(p);zoneShow(el,{shape:pts.length>2?"polygon":"line",points:pts});
-    const done=document.querySelector("[data-zone-close]");if(done)done.disabled=pts.length<3;
-    return;
-  }
-  const move=ev=>{zoneDraw.pts=[p,zonePoint(el,ev)];zoneShow(el,{shape,points:zoneDraw.pts})};
-  const up=ev=>{
-    window.removeEventListener("mousemove",move);window.removeEventListener("mouseup",up);
-    const q=zonePoint(el,ev);
-    if(Math.hypot(q[0]-p[0],q[1]-p[1])<.01){zoneDraw.pts=[];zoneShow(el,null);return}
-    zoneSave(id,{shape,points:[p,q]});
-  };
-  window.addEventListener("mousemove",move);window.addEventListener("mouseup",up);
-}
-function zoneClose(id){
-  if(zoneDraw?.id===id&&zoneDraw.pts.length>=3)zoneSave(id,{shape:"polygon",points:zoneDraw.pts});
-}
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({bulkPeekOff,ctxCut,ctxPaste,deleteDetector,flClick,flDraftInput,flDraftKey,flFacetMore,flFiltClear,flFiltSet,
   flFolderMenu,flMoreGo,flNested,flNewFolder,flOpen,flOpenCur,flRemoveSel,flRetry,flSortBy,flToFolder,flUp,tfFoldOpen,
-  tfKey,tfOpen,tfPick,tfType,zoneClear,zoneClose,zoneDown,zoneMode});
+  tfKey,tfOpen,tfPick,tfType});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {app,detSel,detSelSet,i18n,ic,LB,locName,lu,onEv,onListen,onReg,open,searchMatchCache,sel,tab,treeMatchCache,
   treeSel} from "./boot.js";
@@ -850,7 +794,7 @@ import {pageNo,pagerHtml,pageSize,pageSlice,plural,resetPage} from "./pager.js";
 import {colHandleHtml,colResetHtml,colTblCls,colTblStyle,colThStyle,DEV_COLS,DEV_FOLDER_COLS,listFound,listQ,
   listSearchHtml} from "./tables.js";
 import {detToCam,facetHit,facetRowsHtml} from "./detectors.js";
-import {dc,DC_V,dcVirtHit,dcVirtNode,dcZoneSet,dz,dzOn,renderDetCreate} from "./detector-wizard.js";
+import {dc,DC_V,dcVirtHit,dcVirtNode} from "./detector-wizard.js";
 import {accFlash,flashKeepFor} from "./access-roles.js";
 import {faLoaded} from "./device-plan.js";
 import {folderAddBtn} from "./add-wizard.js";
@@ -870,7 +814,6 @@ export {bulkPeekOff,camDetectors,canFolderMove,canFolderPick,ctxCut,ctxPaste,cut
   flUpBtn,flVisNeed,flWait,foldBrDrop,folderCardBody,folderCardHtml,folderMove,folderMoveStep,folderSubIds,
   foldListHtml,foldMenuHtml,foldTargets,kindLabel,MOVE_LAND_MS,moveLanding,pasteWhy,tfFolders,tfFoldOpen,tfKey,
   tfListHtml,tfMenuHtml,tfOpen,tfPick,tfPickState,tfPickStateSet,tfShown,tfType,treeCut,treeOpenHas,treePaste,
-  treeToFolder,ZONE_SHAPES,zoneClear,zoneClose,zoneDown,zoneDraw,zoneDrawSet,zoneMode,zonePoint,zoneSave,zoneShapeSvg,
-  zoneShow,zoneText};
+  treeToFolder,zoneText};
 // ── Нужны при загрузке этого файла: перенесены при разрезе 2026-12-05. Ниже код не добавлять ──
 function kindLabel(k){return i18n(KIND_PLURAL[k]||LB[k]||k)}
