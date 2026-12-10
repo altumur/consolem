@@ -271,7 +271,7 @@ export type RuleAction = {
   layoutId?: string;
   roleId?: string;
   monitorId?: string;
-  /** email, push: адрес или получатель */
+  /** email: адрес. push: получатель — логин пользователя или роль в виде role:<id роли> (как «Кому» в Axxon One: пользователь или роль). Другая строка — как раньше: получатель как есть */
   to?: string;
   /** email: тема. push: заголовок. Шаблон, как text у tg */
   subject?: string;
