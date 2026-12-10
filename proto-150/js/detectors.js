@@ -25,7 +25,7 @@ function dwSubHost(d){
   return code==="lpr"||(code==="other"&&DW_SUBH.has(d.analyticsKind));
 }
 // Без окна и сработок: вид окна other (семейство без своего окна), если у детектора нет поддетекторов
-function dwNoFrame(d,k){return k==="other"&&!dwHasSubs(d)}
+function dwNoFrame(d,k){return k==="other"&&!dwHasSubs(d)&&!dwZm(d)}
 const DW_SUBK=[
   ["line","Пересечение линии","Объект пересёк линию в выбранном направлении."],
   ["enter","Вход в область","Объект вошёл в область."],
@@ -148,6 +148,32 @@ function dwKindOf(d){
   if(code==="other"&&DET_AK_CLASH[d.analyticsKind])return"face";
   return DW_CODES.has(code)?code:"other";
 }
+// ── Зоны других видов: режим окна по analyticsKind (пробелы F129, F180, F226, F134, F135) ──
+// Вид окна у этих семейств other; какие зоны им рисовать, говорит режим. sec — заголовок раздела панели; ex — зоны игнорирования;
+// one — одна область, новая заменяет прежнюю; rect — прямоугольники: only — только прямоугольник, pick — прямоугольник или многоугольник
+// на выбор; line — линия A–B (zone) с направлением, область — extraZones in; area — зона называется «Область N», а не «Зона N» (ar у зоны)
+const DW_ZMODE={
+  pose:{sec:"Зоны детектирования",ex:true},
+  stoppedObject:{sec:"Зоны детектирования",ex:true},
+  fight:{sec:"Область детектирования",one:true,rect:"only",area:true},
+  objectPresence:{sec:"Области детектирования",rect:"pick",area:true},
+  wrongDirection:{sec:"Линия и область",one:true,line:true,area:true}
+};
+// Режим зон детектора d; нет режима или у схемы вида нет поля zone — зон окно не рисует
+function dwZm(d){return d&&DET_KIND_CODE[d.kind]==="other"&&dwHas(d,"zone")?DW_ZMODE[d.analyticsKind]||null:null}
+// Прямоугольник по осям: четыре угла по порядку — левый верхний, правый верхний, правый нижний, левый нижний
+function dwRectPts(pts){
+  const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x0=Math.min(...xs),y0=Math.min(...ys),x1=Math.max(...xs),y1=Math.max(...ys);
+  return[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
+}
+// Угол i тянут в точку q: противоположный угол стоит, соседние идут за ним, фигура остаётся прямоугольником.
+// Ширина и высота — не меньше 1 % кадра. Порядок углов не меняется (после протяжки его приводит в порядок dwRectPts)
+function dwRectCorner(pts,i,q){
+  const o=pts[(i+2)%4],n=(i+1)%4,m=(i+3)%4,fit=(v,f)=>+Math.min(1,Math.max(0,Math.abs(v-f)<.01?f+(v<f?-.01:.01):v)).toFixed(4);
+  const x=fit(q[0],o[0]),y=fit(q[1],o[1]);
+  pts[i]=[x,y];
+  if(i%2===0){pts[n]=[o[0],y];pts[m]=[x,o[1]]}else{pts[n]=[x,o[1]];pts[m]=[o[0],y]}
+}
 // Свойство есть в схеме вида детектора d (вид плагина — своя схема): раздела окна без него нет
 // Правило 2 версии профиля: поля нет в версии сервера — окно детектора его не показывает, как поле вне схемы вида
 const dwHas=(d,p)=>kindHasProp(nodeKind(d)||"det",p)&&!kindFieldOff(nodeKind(d)||"det",p);
@@ -155,7 +181,7 @@ const dwCls=a=>Array.isArray(a)?DW_ALL.filter(x=>a.includes(x)):DW_ALL.slice();
 const dwCopy=pts=>pts.map(q=>[q[0],q[1]]);
 function dwPolyOf(z){if(!z||!z.points?.length)return null;if(z.shape==="rect"){const[[x0,y0],[x1,y1]]=z.points;return[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]}return dwCopy(z.points)}
 // Имя зоны на кадре и в списке: язык — на момент показа
-function dwAreaName(a){return a.name?a.name:a.sec?`${i18n("Область")} ${a.sec}`:`${i18n(a.type==="ex"?"Исключение":"Зона")} ${a.n}`}
+function dwAreaName(a){return a.name?a.name:a.sec?`${i18n("Область")} ${a.sec}`:`${i18n(a.type==="ex"?"Исключение":a.ar?"Область":"Зона")} ${a.n}`}
 // Чувствительность, которую окно показывает, когда у объекта её нет: 50, у встроенного — в границах шаблона камеры
 function dwSensDef(d){const o=d._opt||detOption(find(d.id)?.p,d);return Math.min(o?.sensitivityMax??100,Math.max(o?.sensitivityMin??1,50))}
 // Пробелы F130–F133, F202: название, описание, передняя сторона и пересечение границы зоны (контракт 0.15.0).
@@ -208,13 +234,15 @@ function dwRuleTarget(id){
 }
 // Объект детектора → модель окна. Нет поля — прежнее поведение: без ограничения размера, все классы, умолчания сервера
 function dwFromUnit(d){
-  const z=d.zone,line=(z?.shape==="line"||z?.shape==="polyline")&&z.points?.length>1,lc=dwKindOf(d)==="linecross",vc=dwKindOf(d)==="visitors",poly=z&&!line&&!lc?dwPolyOf(z):null,areas=[];
-  if(poly)areas.push(vc?{id:"z0",type:"in",n:1,sec:1,pts:poly}:{id:"z0",type:"in",n:1,pts:poly,...dwZoneMetaOf(z)});
+  const z=d.zone,line=(z?.shape==="line"||z?.shape==="polyline")&&z.points?.length>1,zm=dwZm(d),lc=dwKindOf(d)==="linecross"||!!zm?.line,vc=dwKindOf(d)==="visitors",poly=z&&!line&&!lc?dwPolyOf(z):null,areas=[];
+  // Режим «прямоугольники»: прямоугольник помнит, что он прямоугольник (rect), углы идут по порядку
+  const rc=(x,p)=>({...(zm?.area?{ar:true}:{}),...(zm?.rect&&x?.shape==="rect"?{rect:true,pts:dwRectPts(p)}:{})});
+  if(poly)areas.push(vc?{id:"z0",type:"in",n:1,sec:1,pts:poly}:{id:"z0",type:"in",n:1,pts:poly,...dwZoneMetaOf(z),...rc(z,poly)});
   // Счётчик посетителей: zone — область 1, zoneTo — область 2; зон сверх них у счётчика нет
   if(vc&&d.zoneTo?.points?.length)areas.push({id:"z2",type:"s2",n:1,sec:2,pts:dwCopy(d.zoneTo.points)});
   if(!vc)(d.extraZones||[]).forEach((x,i)=>{
     const n=areas.filter(a=>a.type===x.type).length+1;
-    areas.push({id:"z"+(i+1),type:x.type,n,pts:dwCopy(x.points),...dwZoneMetaOf(x)});
+    areas.push({id:"z"+(i+1),type:x.type,n,pts:dwCopy(x.points),...dwZoneMetaOf(x),...rc(x,x.points)});
   });
   const os=d.objectSize||{},pw=d.plateWidth||{},has=d.sens!=null&&d.sens!==""&&Number.isFinite(+d.sens),sd=dwSensDef(d);
   // Зона, которую окно этого вида не показывает (у линии — область, у остальных — линия), остаётся как есть (zother)
@@ -250,17 +278,23 @@ function dwDetProps(c,k,d){
   const o={};
   // Пробел F142: правило ONVIF Profile M — все значения формы одним объектом ruleParams
   if(c.rule)o.ruleParams={...c.rule};
-  if(k==="other")return o;
+  const zm=dwZm(d);
+  if(k==="other"&&!zm)return o;
   if(k==="visitors")return dwVcProps(c,d);
   if(k==="people"){if(dwHas(d,"peopleZone")&&(c.pc||d.peopleZone!=null))o.peopleZone=c.pc?{rect:dwCopy(c.pc.rect),entryDeg:c.pc.a.slice()}:null;return o}
   if(k==="water"){const w=c.wl;if(dwHas(d,"waterGauge")&&(w||d.waterGauge!=null))o.waterGauge=w?{scale:dwCopy(w.scale),eventLine:dwCopy(w.top),warningLine:dwCopy(w.bot),max:w.maxTop,min:w.minBot,step:w.step,visibleMin:w.visLo,visibleMax:w.visHi}:null;return o}
-  const ins=c.areas.filter(a=>a.type==="in"),first=k==="linecross"?null:ins[0],rest=c.areas.filter(a=>a!==first);
-  // Прямоугольник, который не трогали, остаётся прямоугольником
-  const zone=k==="linecross"?(c.line?dwZoneMetaPut({shape:c.line.length>2?"polyline":"line",points:dwCopy(c.line)},c.lmeta):c.zother?JSON.parse(JSON.stringify(c.zother)):null)
-    :first?dwZoneMetaPut(c.zraw&&first.front==null&&!first.cross&&JSON.stringify(dwPolyOf(c.zraw))===JSON.stringify(first.pts)?JSON.parse(JSON.stringify(c.zraw)):{shape:"polygon",points:dwCopy(first.pts)},first):c.zother?JSON.parse(JSON.stringify(c.zother)):null;
+  // Линия A–B в zone — у пересечения линии и у запрещённого направления (область — extraZones in)
+  const ln=k==="linecross"||!!zm?.line,ins=c.areas.filter(a=>a.type==="in"),first=ln?null:ins[0],rest=c.areas.filter(a=>a!==first);
+  // Прямоугольник, который не трогали, остаётся прямоугольником; нарисованный в режиме «прямоугольники» уходит как rect из двух углов
+  const box=a=>{const[[x0,y0],,[x1,y1]]=dwRectPts(a.pts);return[[x0,y0],[x1,y1]]};
+  const zone=ln?(c.line?dwZoneMetaPut({shape:c.line.length>2?"polyline":"line",points:dwCopy(c.line)},c.lmeta):c.zother?JSON.parse(JSON.stringify(c.zother)):null)
+    :first?dwZoneMetaPut(c.zraw&&first.front==null&&!first.cross&&JSON.stringify(dwPolyOf(c.zraw))===JSON.stringify(first.pts)?JSON.parse(JSON.stringify(c.zraw)):first.rect?{shape:"rect",points:box(first)}:{shape:"polygon",points:dwCopy(first.pts)},first):c.zother?JSON.parse(JSON.stringify(c.zother)):null;
   o.zone=zone;
-  if(dwHas(d,"extraZones"))o.extraZones=rest.length?rest.map(a=>dwZoneMetaPut({type:a.type,points:dwCopy(a.pts)},a)):null;
-  if(k==="linecross"&&dwHas(d,"direction"))o.direction=c.dir;
+  // extraZones.shape (профиль 1.18): у нейроклассификатора каждая область называет фигуру; прямоугольник — четыре угла по осям
+  if(dwHas(d,"extraZones"))o.extraZones=rest.length?rest.map(a=>dwZoneMetaPut(zm?.rect==="pick"?{type:a.type,shape:a.rect?"rect":"polygon",points:a.rect?dwRectPts(a.pts):dwCopy(a.pts)}:{type:a.type,points:dwCopy(a.pts)},a)):null;
+  if(ln&&dwHas(d,"direction"))o.direction=c.dir;
+  // Остальное у семейств вида other окно по-прежнему не пишет
+  if(k==="other")return o;
   if(DW_SIZE.has(k)&&dwHas(d,"objectSize")){
     const s={};if(c.min[0]||c.min[1])s.min=c.min.slice();if(c.max[0]!==1||c.max[1]!==1)s.max=c.max.slice();
     o.objectSize=Object.keys(s).length?s:null;
@@ -603,8 +637,8 @@ function dwGeoSvg(d){
     h+=`<text class="dw-tx" x="${(top[0]*DW_X+1.5).toFixed(1)}" y="${(top[1]*DW_Y+4).toFixed(1)}">${escHtml(dwAreaName(a))}</text>`;
     const col=ex?"var(--dw-ex)":a.type==="s2"?"var(--dw-s2)":"var(--dw-in)";
     if(a.type==="in")h+=dwZoneDecoSvg(a,col);
-    if(!dw.tool){if(dw.sel===a.id)h+=dwMidSvg(a.pts,`area:${a.id}`,col);a.pts.forEach((p,i)=>h+=dwHdSvg(`area:${a.id}`,i,p,col,1.7))}
-    if(!dw.tool&&dw.sel===a.id)h+=dwPtNumSvg(a.pts);
+    if(!dw.tool){if(dw.sel===a.id&&!a.rect)h+=dwMidSvg(a.pts,`area:${a.id}`,col);a.pts.forEach((p,i)=>h+=dwHdSvg(`area:${a.id}`,i,p,col,1.7))}
+    if(!dw.tool&&dw.sel===a.id&&!a.rect)h+=dwPtNumSvg(a.pts);
   });
   if(c.line&&!zOff)h+=dd?`<polyline class="dw-l dim" data-fo="det" points="${c.line.map(dwP).join(" ")}" fill="none" stroke="var(--dw-ln)"/>`:dwLineSvg(c.line,c.dir,"line","var(--dw-ln)",c.lmeta?.name);
   // Область калибровки скорости (speedCalibArea): углы тянут по одному, область — целиком
@@ -2084,27 +2118,27 @@ export {camTreeCtx,detAll,detBackCam,detBackSet,detCols,detEnter,detF,detFacet,d
   detSorted,detSortKey,detSrvAdd,detStateHtml,detStateWord,detSubOpen,detSubRowsHtml,detSubToggle,detToCam,
   detZoneText,dl,DL_COL,DL_DIMS,DL_SORT,dw,DW_ALL,DW_ARC_F,DW_ARC_K,DW_CLS,DW_CODES,DW_CROSS_RU,DW_DIR_RU,DW_ESC,
   DW_FINE,DW_FINE_KEY,DW_KINDS,DW_PIX,DW_PMAX,DW_ROD_AT,DW_ROD_MAX,DW_SIZE,DW_SRV,DW_SUB_OK,DW_SUBC,DW_SUBH,DW_SUBK,
-  DW_SUBN,DW_SUBP,DW_T,DW_T0,DW_UI,DW_WL_F,DW_X,DW_Y,dwApply,dwArcDays,dwArcDomain,dwArcGoKeep,dwArcHas,dwArcHtml,
-  dwArcOf,dwArcSet,dwArcSw,dwAreaName,dwAt,dwBarHtml,dwBusy,dwC,dwCalDraw,dwCalOn,dwCardRows,dwChanged,dwChecks,
-  dwChips,dwClass,dwClock,dwClone,dwCls,dwCmpData,dwCmpHtml,dwCmpStripHtml,dwCopy,dwCross,dwD,dwDetProps,dwDiffRows,
-  dwDir,dwDirHtml,dwDirOk,dwDur,dwEval,dwFail,dwFineChanged,dwFineCount,dwFineCountPaint,dwFineFieldHtml,dwFineGet,
-  dwFineHtml,dwFineList,dwFineNum,dwFineOpenGet,dwFinePut,dwFineQuad,dwFineRng,dwFineSet,dwFineSw,dwFineText,
-  dwFineToggle,dwFineWh,dwFireColor,dwFireLabel,dwFiresIn,dwFocusHov,dwFocusKey,dwFootHtml,dwFromUnit,dwFrontText,
-  dwGeoSvg,dwHas,dwHasSubs,dwHdSvg,dwHelp,dwHidden,dwHsSec,dwHsSet,dwIn,dwKindOf,dwLayerAbove,dwLicGo,dwLicHtml,
-  dwLineSvg,dwListsText,dwLoaded,dwM,dwMasked,dwMidSvg,dwNoFrame,dwNoMax,dwNoMin,dwNum,dwObjFires,dwObjSvg,dwOcal,dwP,
-  dwPaintGeo,dwPaintObj,dwPcA,dwPcDef,dwPcHtml,dwPcOf,dwPer,dwPlan,dwPolyOf,dwPolySvg,dwPrevHtml,dwPropsPatch,dwPtab,
-  dwPtabSet,dwPtNumSvg,dwPtsOf,dwPv,dwPwText,dwRange,dwRebase,dwRefresh,dwRevert,dwRng,dwRodAdd,dwRodDel,dwRodH,
-  dwRodPick,dwRodsLine,dwRodsOf,dwRodsOn,dwRodsSec,dwRoot,dwRoRefuse,dwRuleOf,dwRuleOpt,dwRuleRows,dwRuleSchemaOf,
-  dwRuleSecHtml,dwRuleTarget,dwRuleVals,dwRun,dwSaved,dwScene,dwSceneCache,dwSceneInner,dwSceneSvg,dwSec,dwSensDef,
-  dwSensUi,dwSet,dwShapeBtn,dwShapeLive,dwShapeMove,dwShapeRows,dwShapeSet,dwShapesSvg,dwShapeWarn,dwSide,dwSig,
-  dwSilSvg,dwSizeHtml,dwSoon,dwStageShow,dwStateHtml,dwSteps,dwStripHtml,dwSubBack,dwSubCreate,dwSubCtx,dwSubDel,
-  dwSubFromUnit,dwSubHost,dwSubMenu,dwSubNew,dwSubOf,dwSubOkKey,dwSubOkLoad,dwSubOkOf,dwSubOn,dwSubPick,dwSubProps,
-  dwSubsEnsure,dwSubsOk,dwSubStep,dwSubToolDrop,dwSubTreeDel,dwSubTreeOn,dwSubUnits,dwSubX,dwSync,dwThumb,dwVcProps,
-  dwVcSec,dwWhenList,dwWhy,dwWlDef,dwWlHtml,dwWlLevel,dwWlLv,dwWlN,dwWlOf,dwXY,dwZoneDecoSvg,dwZoneMetaOf,
-  dwZoneMetaPut,facetHit,facetRowsHtml,isSubdetKind,listsTabHtml,LST_COMBO_MS,LST_KINDS,LST_LAT,LST_PL,LST_SRC,LST_T,
-  lstById,lstComboFetch,lstComboRows,lstCount,lstEnsure,lstEnt,lstEntGet,lstEntLast,lstEntNm,lstEntOne,lstEntPath,
-  lstEntriesCard,lstEntriesSrv,lstEntRow,lstEntryOpts,lstEntText,lstKindOfDet,lstKindSet,lstNum,lstOf,lstOn,lstPick,
-  lstPlateKeys,lstRowHtml,lstStore,lstUsers,lstWhen,META_BASE,META_DEF,META_DRAFT,META_LBL,META_UNIT,metaDiffRows,
-  metaDrop,metaPatch,metaQs,metaRebase,metaSaved,metaVal,nn,NN_FILES,NN_PROC,NN_STDK,nnBase,nnCommit,nnD,nnDiffRows,
-  nnFile,nnInit,nnPickText,nnProblem,nnProcName,nnRevert,nnS,nnSlotOf,recExtList,recExtName,scopeBlockHtml,
-  treeDetInputs,treeDetKinds};
+  DW_SUBN,DW_SUBP,DW_T,DW_T0,DW_UI,DW_WL_F,DW_X,DW_Y,DW_ZMODE,dwApply,dwArcDays,dwArcDomain,dwArcGoKeep,dwArcHas,
+  dwArcHtml,dwArcOf,dwArcSet,dwArcSw,dwAreaName,dwAt,dwBarHtml,dwBusy,dwC,dwCalDraw,dwCalOn,dwCardRows,dwChanged,
+  dwChecks,dwChips,dwClass,dwClock,dwClone,dwCls,dwCmpData,dwCmpHtml,dwCmpStripHtml,dwCopy,dwCross,dwD,dwDetProps,
+  dwDiffRows,dwDir,dwDirHtml,dwDirOk,dwDur,dwEval,dwFail,dwFineChanged,dwFineCount,dwFineCountPaint,dwFineFieldHtml,
+  dwFineGet,dwFineHtml,dwFineList,dwFineNum,dwFineOpenGet,dwFinePut,dwFineQuad,dwFineRng,dwFineSet,dwFineSw,
+  dwFineText,dwFineToggle,dwFineWh,dwFireColor,dwFireLabel,dwFiresIn,dwFocusHov,dwFocusKey,dwFootHtml,dwFromUnit,
+  dwFrontText,dwGeoSvg,dwHas,dwHasSubs,dwHdSvg,dwHelp,dwHidden,dwHsSec,dwHsSet,dwIn,dwKindOf,dwLayerAbove,dwLicGo,
+  dwLicHtml,dwLineSvg,dwListsText,dwLoaded,dwM,dwMasked,dwMidSvg,dwNoFrame,dwNoMax,dwNoMin,dwNum,dwObjFires,dwObjSvg,
+  dwOcal,dwP,dwPaintGeo,dwPaintObj,dwPcA,dwPcDef,dwPcHtml,dwPcOf,dwPer,dwPlan,dwPolyOf,dwPolySvg,dwPrevHtml,
+  dwPropsPatch,dwPtab,dwPtabSet,dwPtNumSvg,dwPtsOf,dwPv,dwPwText,dwRange,dwRebase,dwRectCorner,dwRectPts,dwRefresh,
+  dwRevert,dwRng,dwRodAdd,dwRodDel,dwRodH,dwRodPick,dwRodsLine,dwRodsOf,dwRodsOn,dwRodsSec,dwRoot,dwRoRefuse,dwRuleOf,
+  dwRuleOpt,dwRuleRows,dwRuleSchemaOf,dwRuleSecHtml,dwRuleTarget,dwRuleVals,dwRun,dwSaved,dwScene,dwSceneCache,
+  dwSceneInner,dwSceneSvg,dwSec,dwSensDef,dwSensUi,dwSet,dwShapeBtn,dwShapeLive,dwShapeMove,dwShapeRows,dwShapeSet,
+  dwShapesSvg,dwShapeWarn,dwSide,dwSig,dwSilSvg,dwSizeHtml,dwSoon,dwStageShow,dwStateHtml,dwSteps,dwStripHtml,
+  dwSubBack,dwSubCreate,dwSubCtx,dwSubDel,dwSubFromUnit,dwSubHost,dwSubMenu,dwSubNew,dwSubOf,dwSubOkKey,dwSubOkLoad,
+  dwSubOkOf,dwSubOn,dwSubPick,dwSubProps,dwSubsEnsure,dwSubsOk,dwSubStep,dwSubToolDrop,dwSubTreeDel,dwSubTreeOn,
+  dwSubUnits,dwSubX,dwSync,dwThumb,dwVcProps,dwVcSec,dwWhenList,dwWhy,dwWlDef,dwWlHtml,dwWlLevel,dwWlLv,dwWlN,dwWlOf,
+  dwXY,dwZm,dwZoneDecoSvg,dwZoneMetaOf,dwZoneMetaPut,facetHit,facetRowsHtml,isSubdetKind,listsTabHtml,LST_COMBO_MS,
+  LST_KINDS,LST_LAT,LST_PL,LST_SRC,LST_T,lstById,lstComboFetch,lstComboRows,lstCount,lstEnsure,lstEnt,lstEntGet,
+  lstEntLast,lstEntNm,lstEntOne,lstEntPath,lstEntriesCard,lstEntriesSrv,lstEntRow,lstEntryOpts,lstEntText,
+  lstKindOfDet,lstKindSet,lstNum,lstOf,lstOn,lstPick,lstPlateKeys,lstRowHtml,lstStore,lstUsers,lstWhen,META_BASE,
+  META_DEF,META_DRAFT,META_LBL,META_UNIT,metaDiffRows,metaDrop,metaPatch,metaQs,metaRebase,metaSaved,metaVal,nn,
+  NN_FILES,NN_PROC,NN_STDK,nnBase,nnCommit,nnD,nnDiffRows,nnFile,nnInit,nnPickText,nnProblem,nnProcName,nnRevert,nnS,
+  nnSlotOf,recExtList,recExtName,scopeBlockHtml,treeDetInputs,treeDetKinds};
