@@ -3019,7 +3019,7 @@
      "id": "replication.started",
      "label": {
       "key": "event.archive.replication.started",
-      "text": "Репликация: сервер начал забирать записи",
+      "text": "Копирование записей: сервер начал забирать записи",
       "lang": "ru"
      },
      "severity": "info",
@@ -3069,7 +3069,7 @@
      "id": "replication.done",
      "label": {
       "key": "event.archive.replication.done",
-      "text": "Репликация: сервер забрал записи",
+      "text": "Копирование записей: сервер забрал записи",
       "lang": "ru"
      },
      "severity": "info",
@@ -3119,7 +3119,7 @@
      "id": "replication.failed",
      "label": {
       "key": "event.archive.replication.failed",
-      "text": "Репликация: сервер не смог забрать записи",
+      "text": "Копирование записей: сервер не смог забрать записи",
       "lang": "ru"
      },
      "severity": "error",
@@ -3839,7 +3839,7 @@
      "id": "replication.started",
      "label": {
       "key": "event.archive.replication.started",
-      "text": "Репликация: сервер начал забирать записи",
+      "text": "Копирование записей: сервер начал забирать записи",
       "lang": "ru"
      },
      "severity": "info",
@@ -3889,7 +3889,7 @@
      "id": "replication.done",
      "label": {
       "key": "event.archive.replication.done",
-      "text": "Репликация: сервер забрал записи",
+      "text": "Копирование записей: сервер забрал записи",
       "lang": "ru"
      },
      "severity": "info",
@@ -3939,7 +3939,7 @@
      "id": "replication.failed",
      "label": {
       "key": "event.archive.replication.failed",
-      "text": "Репликация: сервер не смог забрать записи",
+      "text": "Копирование записей: сервер не смог забрать записи",
       "lang": "ru"
      },
      "severity": "error",

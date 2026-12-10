@@ -150,6 +150,13 @@ UiCheck(async ({ ok, until }) => {
     const findBy = (re) => [...evAdd.options].filter((o) => re.test(o.dataset.find || "")).map((o) => o.textContent);
     ok(findBy(/Реле/).includes("Выход: выключился"), "поиск события по виду: «реле» находит «Выход: выключился»");
     ok(findBy(/Источник событий/).some((t) => /текст/i.test(t)), "поиск события по виду: «источник событий» находит событие текста");
+    // Сбой копирования ищут словом «копирование» и прежним словом «репликация» (проход 2026-12-10)
+    const hit = (q) => [...evAdd.options].filter((o) => o.value && !o.hidden && matchesText(q, o.textContent, o.parentElement.label || "", o.dataset.find || "", o.dataset.findAlias || "")).map((o) => o.textContent);
+    ok(hit("копир").filter((t) => /^Копирование записей: /.test(t)).length === 3, "поиск «копир» находит три события копирования: " + hit("копир").join("; "));
+    ok(hit("реплик").includes("Копирование записей: сервер не смог забрать записи"), "поиск «реплик» находит сбой копирования: " + hit("реплик").join("; "));
+    const failOpt = [...evAdd.options].find((o) => o.textContent === "Копирование записей: сервер не смог забрать записи");
+    ok(!/репликац/i.test(failOpt.dataset.find || "") && /репликац/i.test(failOpt.dataset.findAlias || ""), "слово «репликация» только ищет: подсказка списка его не показывает");
+    ok(cbxWhy(cbxItems(evAdd).find((x) => x.l === failOpt.textContent), "реплик") === "", "подсказка «есть значение …» при поиске «реплик» пустая");
     close();
     // Событие с камеры: тревога берёт камеру из события, подсказки нет
     open("ptz.failed", CAM);

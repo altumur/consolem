@@ -2026,13 +2026,18 @@ const TRIG_GROUPS=["Детекторы и распознавание","Вход�
 // first — пустой первый пункт (список «Добавить событие…»): k тогда не выбран
 function trigSelHtml(k,on,label,first){
   const cur=k?TRIGGER_KINDS.indexOf(k):-1,opts=kindOpts(TRIGGER_KINDS,trigDeclared,k).map(([v,l])=>({v,l,g:trigGroup(TRIGGER_KINDS[v])}));
-  return`<select aria-label="${escHtml(i18n(label))}" ${onEv("change",on)}>${first?`<option value="" selected>${escHtml(i18n(first))}</option>`:""}${TRIG_GROUPS.map(g=>{const o=opts.filter(x=>x.g===g);return o.length?`<optgroup label="${escHtml(i18n(g))}">${o.map(x=>`<option value="${x.v}" ${x.v===cur?"selected":""} data-find="${escHtml(trigFind(TRIGGER_KINDS[x.v]))}">${escHtml(i18n(x.l))}</option>`).join("")}</optgroup>`:""}).join("")}</select>`;
+  return`<select aria-label="${escHtml(i18n(label))}" ${onEv("change",on)}>${first?`<option value="" selected>${escHtml(i18n(first))}</option>`:""}${TRIG_GROUPS.map(g=>{const o=opts.filter(x=>x.g===g);return o.length?`<optgroup label="${escHtml(i18n(g))}">${o.map(x=>`<option value="${x.v}" ${x.v===cur?"selected":""} data-find="${escHtml(trigFind(TRIGGER_KINDS[x.v]))}"${trigFindAlias(TRIGGER_KINDS[x.v])?` data-find-alias="${escHtml(trigFindAlias(TRIGGER_KINDS[x.v]))}"`:""}>${escHtml(i18n(x.l))}</option>`).join("")}</optgroup>`:""}).join("")}</select>`;
 }
 // Слова для поиска события: значения его полей («диск» находит «Сервер: порог нагрузки»), у поля расписания — имена
 // общих и встроенных расписаний («ночь» находит «Расписание: начало или конец»). Подписи полей («С», «По») не берём:
 // строка поиска говорит «есть значение «…»»
 // Событие вида объекта находят и по виду («реле» — «Выход: включился»), и по имени объекта («POS» — «Источник
 // событий: текст»), проход за человека 2026-12-08
+// Слова поиска события, которых нет в его имени: прежнее имя, по которому событие ищут пользователи Axxon One.
+// Ключ — начало id события (до точки). Слово только ищет: оно идёт в data-find-alias, а подсказка «есть значение …»
+// списка (cbxWhy, js/long-list.js) читает только data-find
+const TRIG_FIND_WORDS={replication:["репликация"]};
+function trigFindAlias(k){return(TRIG_FIND_WORDS[String(k?.kind||"").split(".")[0]]||[]).map(x=>i18n(x)).join("|")}
 function trigFind(k){
   const ms=k?.match||[],sch=ms.some(m=>m.ft==="sched")?SCHEDS.filter(s=>!s._gone&&!s.own).map(s=>s.name):[];
   // Имена объектов — не у камер: имя камеры нашло бы все события камер
@@ -3570,5 +3575,5 @@ export {ACT_ADD,ACT_DEFAULT,actAlarmCamNote,actAlarmSrvNote,actDeclared,actField
   scenStateHtml,scenUI,scenWrite,selHtml,setActionField,setCondLogic,setCtlField,setCtlParam,setRuleField,
   setRuleState,setStepKind,setTriggerExtra,setTriggerField,setTriggerKind,setWevExtra,setWevField,setWevKind,
   setWhenLogic,srcDeclared,startDeclared,STEP_GROUPS,stepKindSel,stepRowHtml,thenListHtml,tplAttach,tplFieldHtml,
-  tplNightCond,treeRules,TRIG_GROUPS,trigDeclared,trigFind,TRIGGER_KINDS,triggerBare,triggerKind,triggerLabel,
-  triggerRowHtml,trigGroup,trigKindNames,trigSelHtml};
+  tplNightCond,treeRules,TRIG_FIND_WORDS,TRIG_GROUPS,trigDeclared,trigFind,trigFindAlias,TRIGGER_KINDS,triggerBare,
+  triggerKind,triggerLabel,triggerRowHtml,trigGroup,trigKindNames,trigSelHtml};
