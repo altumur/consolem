@@ -447,12 +447,12 @@
       for (let x = f; x && x.kind === "folder"; x = x.parentId ? store().get(x.parentId) : null) out.push(x);
       return out;
     }
-    // Права роли на область: папка и домен — своя запись или умолчание роли, сервер — только умолчание
+    // Права роли на область: папка и домен — своя запись или умолчание роли; сервер, хранилище и другие области — только умолчание
     function roleAllowsArea(id, x, right) {
       const role = roleById(id);
       if (!role) return false;
       if (role.global.unr || !right) return true;
-      const own = x.area === "server" ? null : (role.folderAccess[x.uid] || {})[right.cls];
+      const own = x.area === "folder" || x.area === "domain" ? (role.folderAccess[x.uid] || {})[right.cls] : null;
       return enough(classLevels(right.kind, right.cls), right.level)(own || (role.kindAccess || {})[right.cls]);
     }
     // Права, которые нужны на элемент цели: по видам события или действия (у объекта — его вид, у области — все виды)
