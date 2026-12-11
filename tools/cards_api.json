@@ -1,6 +1,10 @@
 {
   "shared": [
+    "accCamWait",
+    "accDenied",
+    "accDown",
     "accFlash",
+    "accFullOk",
     "accGo",
     "accRevealDomain",
     "addDomain",

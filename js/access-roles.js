@@ -321,6 +321,9 @@ function accSkeleton(a){
   return Object.assign({users:[],groups:[],history:[],cellHistory:[]},a,{roles:(a.roles||[]).map(({objectAccessCount,...r})=>Object.assign({objectAccess:{}},r))});
 }
 let accShown=false,accApplying=false;
+// Полная загрузка «Прав» прошла: при запуске консоль читает только роли (accSkeleton), пользователей в accLast ещё нет
+let accFullOk=false;
+function accFullOkSet(v){return accFullOk=v}
 const accCursor={users:null,groups:null,history:null};
 // Снимок и первые страницы перечней: история и люди растут, до конца не дочитываются
 async function accFetch(){
@@ -336,8 +339,16 @@ async function accFetch(){
 async function accLoad(){
   if(accDenied||!can("getAccess"))return;
   accShown=true;
-  try{const a=await accFetch();accDownSet(false);if(!accPlanLines().length)accSetSnapshot(a);accLast=a}
+  try{const a=await accFetch();accDownSet(false);if(!accPlanLines().length)accSetSnapshot(a);accLast=a;accFullOk=true}
   catch(e){if(e?.status===403)accDeniedSet(true);else accDownSet(true)}
+}
+// Вкладка «Доступ» камеры: «Права» ещё не открывали — консоль загружает их сама. Пока данных нет, вкладка пишет об этом,
+// а не «0 из 0» (проход за человека 2026-12-10). true — данных ещё нет
+let accCamAsked=false;
+function accCamWait(){
+  if(accFullOk||accDenied||accDown||!can("getAccess"))return false;
+  if(!accCamAsked){accCamAsked=true;accLoad().finally(()=>{accCamAsked=false;if(app==="hw"||app==="rules")paint()})}
+  return true;
 }
 // Роль на весь домен: итог по кластерам. Отказ одного кластера не откатывает прочие, повтор идёт только туда
 let accNotApplied=[];
@@ -359,7 +370,7 @@ async function accRetry(){
   try{
     const res=await API.post("/access/apply",{version:accVer,changes:[],history:[],cellHistory:[],retryClusters:clusters});
     accNotApplied=res.notApplied||[];
-    const a=await accFetch();accSetSnapshot(a);accLast=a;
+    const a=await accFetch();accSetSnapshot(a);accLast=a;accFullOk=true;
     toast(accNotApplied.length?i18n("Применено не везде"):i18n("Изменения применены"));
   }catch(e){toast(problemText(e))}
   finally{accApplying=false;paint()}
@@ -414,7 +425,7 @@ function accRefresh(){
       });
       if(onlySync)accVer=a.version;
     }
-    accLast=a;
+    accLast=a;accFullOk=true;
     accSyncWait.forEach((w,cid)=>{
       const c=accCat(cid),g=w.gid&&accUG(w.gid);
       if((g?g.src?.status:c?.status)==="run")return;
@@ -924,7 +935,7 @@ function accPlan(){
     accApplying=true;
     let notApplied=[],total=0;
     API.post("/access/apply",{version:accVer,changes:accChanges(accToApi(accData().srv),accToApi(accSt())),history,cellHistory}).then(res=>{notApplied=res.notApplied||[];total=res.clusters||0;return accFetch()}).finally(()=>{accApplying=false}).then(a=>{
-      accSetSnapshot(a);accLast=a;if(accKeys)accKeysLoad();Object.keys(accCatPwd).forEach(k=>delete accCatPwd[k]);
+      accSetSnapshot(a);accLast=a;accFullOk=true;if(accKeys)accKeysLoad();Object.keys(accCatPwd).forEach(k=>delete accCatPwd[k]);
       accOvNote=null;accNotApplied=notApplied;
       // Роль одна на весь домен, но расходится по кластерам: «применено» говорим только когда применено везде
       toast(notApplied.length?`${i18n("Применено не везде")}: ${new Set(notApplied.map(x=>x.cluster)).size} ${i18n("из")} ${total} ${i18n("кластеров")}`:i18n("Изменения применены"));paint();
@@ -1233,7 +1244,7 @@ function accDownUI(){
   paintMain(mainHd("",i18n("Права"),ACC_SUB,"","")+`<div class="sc"><div class="nt err" data-acc-down>${i18n("Права сейчас недоступны")}</div></div>`);
   if(accRetrying)return;
   accRetryingSet(true);
-  accFetch().then(a=>{accDownSet(false);accSetSnapshot(a);accLast=a;if(app==="acc")paint()}).catch(e=>{if(e?.status===403){accDeniedSet(true);accDownSet(false);if(app==="acc")setApp("hw");else renderRail()}}).then(()=>{accRetryingSet(false)});
+  accFetch().then(a=>{accDownSet(false);accSetSnapshot(a);accLast=a;accFullOk=true;if(app==="acc")paint()}).catch(e=>{if(e?.status===403){accDeniedSet(true);accDownSet(false);if(app==="acc")setApp("hw");else renderRail()}}).then(()=>{accRetryingSet(false)});
 }
 function accUI(){
   if(accDown)return accDownUI();
@@ -2398,44 +2409,45 @@ export {ACC,ACC_AGG,ACC_CSV_COLS,ACC_DEF_GROUPS,ACC_DEF_TEXT,ACC_DEFS,ACC_EFF_DI
   ACC_VIS,accAcctExpired,accAcctSoon,accActsHtml,accAd,accAdAll,accAdApply,accAdCheck,accAdFoot,accAdFound,accAdLive,
   accAdminCount,accAdOpen,accAdPick,accAdPool,accAdPut,accAdSet,accAdUntil,accAgo,accApplying,accAssign,accAssignFn,
   accBk,accBkDate,accBkRid,accBkSet,accBulkApply,accBulkBar,accBulkCheck,accBulkIds,accBulkMenu,accBulkOn,accBulkOpen,
-  accBulkRemove,accBulkRender,accBulkRun,accBulkTargets,accCams,accCanon,accCanSignIn,accCardText,accCellAt,
-  accCellClick,accCellDiff,accCellDiffText,accCellKey,accCellSrc,accCellSrcGo,accChain,accChanges,accClassesFromKinds,
-  accClassOfUnit,accClone,accCmp,accCmpOnly,accCmpOnlySet,accCompareWith,accCsvFile,accCsvQ,accCsvSave,accCursor,
-  accData,accDays,accDefKey,accDefsHtml,accDeleteRole,accDeleteUser,accDepthSet,accDepthText,accDescOwn,accDirExpired,
-  accDirSoon,accDirUntil,accDomName,accDownUI,accDropUsers,accEdited,accEff,accEffBar,accEffClear,accEffCounts,
-  accEffDigest,accEffF,accEffFacet,accEffFacetAll,accEffFacetMore,accEffFacets,accEffFacetsOpen,accEffFacetsOpenSet,
-  accEffFacetsToggle,accEffFlat,accEffFlatSet,accEffFolderName,accEffGivers,accEffIn,accEffMore,accEffMxHtml,
-  accEffMxRows,accEffOpen,accEffOpenAll,accEffPick,accEffPlace,accEffRowCells,accEffRowsFlip,accEffRowsOf,
-  accEffRowsSnap,accEffSet,accEffSig,accEffSrcWord,accEffSummaryText,accEffTableHtml,accEffTint,accEffToggle,
-  accEffTreeHtml,accEffTreeModel,accEffTreeRepaint,accEffUid,accEffUnit,accEffUntil,accEffView,accEffViewSet,
-  accEffWhy,accEffWhyHtml,accExAdd,accExAddObj,accExCuts,accExDrop,accExObjs,accExOverridden,accExPick,accExPickItems,
-  accExPickList,accExPickType,accExpired,accExSet,accFeat,accFetch,accFieldName,accFlash,accFlashCell,accFlashLanding,
-  accFlashReq,accFmt,accFmtT,accFoc,accFocAt,accFocSet,accForbidsDef,accFromApi,accFromLink,accGfRef,accGlobalHtml,
-  accGMap,accGmExport,accGo,accGroupCache,accGroupName,accGroupRow,accGroups,accGroupsAll,accGroupsOf,
-  accGroupsTabHtml,accGroupsUI,accGuard,accGv,accGvSrv,accHasNo,accHasUnr,accHistoryRows,accImpact,accInh,accIso,
-  accIsOwn,accJoin,accJumpDef,accJumpGrp,accJumpGrpRights,accJumpObj,accJumpRoleGroups,accKeyAdmin,accKeyCam,
-  accKeyCanRevoke,accKeyCred,accKeyDate,accKeyDay,accKeyDays,accKeyDraft,accKeyDraftSet,accKeyEndOfDay,accKeyExpHtml,
-  accKeyFilt,accKeyFiltSet,accKeyHead,accKeyHttpsUrl,accKeyIssue,accKeyIssueWhy,accKeyLimitText,accKeyProblem,
-  accKeyRevoke,accKeyRowHtml,accKeys,accKeySecretClose,accKeySecretShow,accKeysLive,accKeysLoad,accKeysOf,accKeysOn,
-  accKeySoon,accKeysRepaint,accKeySrv,accKeysStateHtml,accKeyStateHtml,accKeysUI,accKeyTable,accKeyText,accKeyUrl,
-  accKeyUsedHtml,accKindClasses,accLast,accLastSet,accListTabs,accLoad,accLocalIso,accLogins,accLogPlan,accLv,
-  accMatrixHtml,accMax,accMe,accMeAdmin,accMeId,accMeManagesUsers,accMeManagesUsersSet,accMemBar,accMembersHtml,
-  accMemExport,accMemO,accMemPage,accMemPick,accMemSel,accMemSelAll,accMenuClose,accMenuOpen,accMenuOutside,accMxRows,
-  accNewId,accNoRights,accNoSync,accNotApplied,accNow,accObj,accObjCache,accObjDom,accObjects,accObjectsHtml,
-  accObjFields,accObjFieldsAll,accObjGroupCache,accObjGroups,accObjIc,accObjKind,accOvNote,accOvNoteClose,
-  accOvNoteHtml,accOvReset,accOwnOut,accPermLast,accPlan,accPlanLines,accPlanMeta,accProven,accPw,accPwdErr,
-  accPwdOpen,accPwdPaint,accPwGen,accPwSave,accPwSet,accPwShow,accRank,accRefA,accRefApply,accRefocus,accRefresh,
-  accRepaint,accResolve,accResolveAll,accRestr,accRetry,accRevealDomain,accRevert,accRole,accRoleActionsHtml,
-  accRoleAtoms,accRoleCam,accRoleDiff,accRoleHistoryHtml,accRoleLevel,accRoleName,accRoles,accRolesText,accRolesUI,
-  accRoleUI,accRoleUsers,accSel,accSelCur,accSelect,accSelHead,accSelMe,accSelMeSet,accSelPage,accSelPaint,accSelRole,
-  accSelSet,accSelToggle,accSelUsers,accSetCell,accSetExpires,accSetObj,accSetOwnField,accSetSnapshot,accSetting,
-  accSettingOpen,accSetUntil,accSetUntil30,accSetUser,accShown,accSkeleton,accSoon,accSplitOwn,accSpreadHtml,
-  accSpreadRows,accSrcLink,accSrcMenuItem,accSrcText,accSrv,accSrvRole,accSt,accStale,accSummary,accSup,accSupText,
-  accSw,accSyncWait,accTab,accTabGo,accTabSet,accTipClose,accTipH,accTipLeave,accTipShow,accTipT,accToApi,accTplOwn,
-  accTreeToggle,accTzText,accUFilt,accUG,accUGName,accUI,accUIBody,accUntil,accUntilInput,accUntils,accUser,
-  accUserAccessHtml,accUserActive,accUserCsvRow,accUserDelete,accUserDiff,accUserExport,accUserFilt,accUserFiltSet,
-  accUserFind,accUserGenHtml,accUserGrpFilt,accUserHistoryHtml,accUserKeysHtml,accUserMatch,accUserMatchAll,
-  accUserMenu,accUserO,accUserOn,accUserPage,accUserPick,accUserRoleFilt,accUserRoles,accUserRolesHtml,
-  accUserRoleSrcs,accUserRSMatch,accUsers,accUsersCsv,accUserSel,accUserSelAll,accUsersExport,accUserSignIn,
-  accUserSrcFilt,accUserStateHtml,accUsersUI,accUserUI,accUTabs,accVer,accVisible,accWho,accWhoGen,accWhy,accWhyGroup,
-  accWhyOwnMeta,flashKeepFor,flashReapply,KEY_SOON_DAYS,localStamp,ME_SERVER,ME_SERVERSet,stampIso,treeRoles};
+  accBulkRemove,accBulkRender,accBulkRun,accBulkTargets,accCamAsked,accCams,accCamWait,accCanon,accCanSignIn,
+  accCardText,accCellAt,accCellClick,accCellDiff,accCellDiffText,accCellKey,accCellSrc,accCellSrcGo,accChain,
+  accChanges,accClassesFromKinds,accClassOfUnit,accClone,accCmp,accCmpOnly,accCmpOnlySet,accCompareWith,accCsvFile,
+  accCsvQ,accCsvSave,accCursor,accData,accDays,accDefKey,accDefsHtml,accDeleteRole,accDeleteUser,accDepthSet,
+  accDepthText,accDescOwn,accDirExpired,accDirSoon,accDirUntil,accDomName,accDownUI,accDropUsers,accEdited,accEff,
+  accEffBar,accEffClear,accEffCounts,accEffDigest,accEffF,accEffFacet,accEffFacetAll,accEffFacetMore,accEffFacets,
+  accEffFacetsOpen,accEffFacetsOpenSet,accEffFacetsToggle,accEffFlat,accEffFlatSet,accEffFolderName,accEffGivers,
+  accEffIn,accEffMore,accEffMxHtml,accEffMxRows,accEffOpen,accEffOpenAll,accEffPick,accEffPlace,accEffRowCells,
+  accEffRowsFlip,accEffRowsOf,accEffRowsSnap,accEffSet,accEffSig,accEffSrcWord,accEffSummaryText,accEffTableHtml,
+  accEffTint,accEffToggle,accEffTreeHtml,accEffTreeModel,accEffTreeRepaint,accEffUid,accEffUnit,accEffUntil,
+  accEffView,accEffViewSet,accEffWhy,accEffWhyHtml,accExAdd,accExAddObj,accExCuts,accExDrop,accExObjs,accExOverridden,
+  accExPick,accExPickItems,accExPickList,accExPickType,accExpired,accExSet,accFeat,accFetch,accFieldName,accFlash,
+  accFlashCell,accFlashLanding,accFlashReq,accFmt,accFmtT,accFoc,accFocAt,accFocSet,accForbidsDef,accFromApi,
+  accFromLink,accFullOk,accFullOkSet,accGfRef,accGlobalHtml,accGMap,accGmExport,accGo,accGroupCache,accGroupName,
+  accGroupRow,accGroups,accGroupsAll,accGroupsOf,accGroupsTabHtml,accGroupsUI,accGuard,accGv,accGvSrv,accHasNo,
+  accHasUnr,accHistoryRows,accImpact,accInh,accIso,accIsOwn,accJoin,accJumpDef,accJumpGrp,accJumpGrpRights,accJumpObj,
+  accJumpRoleGroups,accKeyAdmin,accKeyCam,accKeyCanRevoke,accKeyCred,accKeyDate,accKeyDay,accKeyDays,accKeyDraft,
+  accKeyDraftSet,accKeyEndOfDay,accKeyExpHtml,accKeyFilt,accKeyFiltSet,accKeyHead,accKeyHttpsUrl,accKeyIssue,
+  accKeyIssueWhy,accKeyLimitText,accKeyProblem,accKeyRevoke,accKeyRowHtml,accKeys,accKeySecretClose,accKeySecretShow,
+  accKeysLive,accKeysLoad,accKeysOf,accKeysOn,accKeySoon,accKeysRepaint,accKeySrv,accKeysStateHtml,accKeyStateHtml,
+  accKeysUI,accKeyTable,accKeyText,accKeyUrl,accKeyUsedHtml,accKindClasses,accLast,accLastSet,accListTabs,accLoad,
+  accLocalIso,accLogins,accLogPlan,accLv,accMatrixHtml,accMax,accMe,accMeAdmin,accMeId,accMeManagesUsers,
+  accMeManagesUsersSet,accMemBar,accMembersHtml,accMemExport,accMemO,accMemPage,accMemPick,accMemSel,accMemSelAll,
+  accMenuClose,accMenuOpen,accMenuOutside,accMxRows,accNewId,accNoRights,accNoSync,accNotApplied,accNow,accObj,
+  accObjCache,accObjDom,accObjects,accObjectsHtml,accObjFields,accObjFieldsAll,accObjGroupCache,accObjGroups,accObjIc,
+  accObjKind,accOvNote,accOvNoteClose,accOvNoteHtml,accOvReset,accOwnOut,accPermLast,accPlan,accPlanLines,accPlanMeta,
+  accProven,accPw,accPwdErr,accPwdOpen,accPwdPaint,accPwGen,accPwSave,accPwSet,accPwShow,accRank,accRefA,accRefApply,
+  accRefocus,accRefresh,accRepaint,accResolve,accResolveAll,accRestr,accRetry,accRevealDomain,accRevert,accRole,
+  accRoleActionsHtml,accRoleAtoms,accRoleCam,accRoleDiff,accRoleHistoryHtml,accRoleLevel,accRoleName,accRoles,
+  accRolesText,accRolesUI,accRoleUI,accRoleUsers,accSel,accSelCur,accSelect,accSelHead,accSelMe,accSelMeSet,
+  accSelPage,accSelPaint,accSelRole,accSelSet,accSelToggle,accSelUsers,accSetCell,accSetExpires,accSetObj,
+  accSetOwnField,accSetSnapshot,accSetting,accSettingOpen,accSetUntil,accSetUntil30,accSetUser,accShown,accSkeleton,
+  accSoon,accSplitOwn,accSpreadHtml,accSpreadRows,accSrcLink,accSrcMenuItem,accSrcText,accSrv,accSrvRole,accSt,
+  accStale,accSummary,accSup,accSupText,accSw,accSyncWait,accTab,accTabGo,accTabSet,accTipClose,accTipH,accTipLeave,
+  accTipShow,accTipT,accToApi,accTplOwn,accTreeToggle,accTzText,accUFilt,accUG,accUGName,accUI,accUIBody,accUntil,
+  accUntilInput,accUntils,accUser,accUserAccessHtml,accUserActive,accUserCsvRow,accUserDelete,accUserDiff,
+  accUserExport,accUserFilt,accUserFiltSet,accUserFind,accUserGenHtml,accUserGrpFilt,accUserHistoryHtml,
+  accUserKeysHtml,accUserMatch,accUserMatchAll,accUserMenu,accUserO,accUserOn,accUserPage,accUserPick,accUserRoleFilt,
+  accUserRoles,accUserRolesHtml,accUserRoleSrcs,accUserRSMatch,accUsers,accUsersCsv,accUserSel,accUserSelAll,
+  accUsersExport,accUserSignIn,accUserSrcFilt,accUserStateHtml,accUsersUI,accUserUI,accUTabs,accVer,accVisible,accWho,
+  accWhoGen,accWhy,accWhyGroup,accWhyOwnMeta,flashKeepFor,flashReapply,KEY_SOON_DAYS,localStamp,ME_SERVER,
+  ME_SERVERSet,stampIso,treeRoles};

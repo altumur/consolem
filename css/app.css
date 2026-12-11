@@ -1261,6 +1261,9 @@ select:not([multiple]){white-space:nowrap;overflow:hidden}:root select:not([mult
 .rl-pq-row{display:flex;align-items:center;gap:6px;margin-bottom:8px}.rl-pq-row .rl-pq{flex:1 1 auto;min-width:0;margin-bottom:0}.rl-pq-row .ph-choice{height:32px}
 .rl-pl{max-height:50vh;overflow:auto}
 /* Окно выбора областей — колонка: поиск и итог закреплены, прокручивается один средний блок. */
+/* Высота окна выбора постоянная: окно по центру, и новый чип или строка «Выбрано отдельно» иначе меняли бы высоту и сдвигали
+   весь список (проход за человека 2026-12-10) */
+.bbox-pick{height:min(720px,90vh)}
 .bbox-pick .cbody{display:flex;flex-direction:column;overflow:hidden;min-height:0}
 .bbox-pick .rl-pkw{display:flex;flex-direction:column;min-height:0;flex:1}
 .bbox-pick .rl-pq{flex:none}
@@ -1272,6 +1275,12 @@ select:not([multiple]){white-space:nowrap;overflow:hidden}:root select:not([mult
 .bbox-pick .rl-complist{max-height:none;overflow:visible}
 .rl-live{margin-top:2px}
 .rl-pk-g{margin:10px 0 4px;color:var(--mu);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+/* Оповещатель действия: не настроен или без связи — цвет предупреждения (текст называет причину) */
+.rl-via.bad{color:var(--one-warning-text)}
+/* Пользователи, которые увидят тревогу: столбцы, чтобы сотни имён не растягивали карточку */
+.rl-who-list{columns:3 200px;column-gap:24px;max-height:240px;overflow:auto}
+/* Список под подсказкой тревоги: в строке действия подсказка стоит последней (order:9) — список идёт сразу за ней */
+.rl-row>.cs-sec{order:9;flex:1 1 100%;margin-left:36px}
 .rl-pk{display:flex;gap:10px;align-items:baseline;width:100%;padding:6px 8px;border:0;border-radius:var(--one-radius-container);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .rl-pk:hover{background:var(--one-control-hover)}
 .rl-pk.on{background:var(--x-soft);box-shadow:inset 0 0 0 1px var(--x-edge)}

@@ -11,7 +11,7 @@ const TRIGGER_KINDS=[
   {sub:"det",kind:"linecross",label:"Детектор: пересечение линии",unitLabel:"Камера",devTypes:["camera"],match:[]},
   {sub:"det",kind:"lpr",label:"Детектор: номер",unitLabel:"Камера",devTypes:["camera"],match:[]},
   {sub:"det",kind:"other",label:"Детектор: другой вид",unitLabel:"Камера",devTypes:["camera"],match:[{id:"template",label:"Встроенный",opts:[],pre:"встроенный",dyn:ruleDetOthers,off:x=>x.detectorKind},{id:"detectorKind",label:"Серверный",opts:[],pre:"серверный",dyn:ruleDetServerKinds,off:x=>x.template}]},
-  {sub:"vms",kind:"text",label:"Источник событий: текст",unitLabel:"Источник",devTypes:["eventsrc"],match:[{id:"word",label:"Сообщение",opts:[],pre:"сообщение",dyn:ruleWordOpts,hide:mm=>!mm.word&&ruleLineOn()},
+  {sub:"vms",kind:"text",label:"Касса или источник событий: текст",unitLabel:"Источник",devTypes:["eventsrc"],match:[{id:"word",label:"Сообщение",opts:[],pre:"сообщение",dyn:ruleWordOpts,hide:mm=>!mm.word&&ruleLineOn()},
     {id:"line",label:"Текст содержит",opts:[],pre:"текст содержит",ft:"contains",off:()=>!ruleLineOn()}]},
   {sub:"vms",kind:"unit",label:"Единица СКУД: событие",unitLabel:"Единица",devTypes:["acfa_sensor","acfa_lock","acfa_fence"],match:[{id:"word",label:"Слово",opts:[],pre:"слово",dyn:ruleUnitWords}]},
   {sub:"vms",kind:"silent",label:"Обрыв потока камеры",unitLabel:"Камера",devTypes:["camera"],match:[]},
@@ -1046,8 +1046,31 @@ function ruleEdit(fn){
   fn(r);
   if(r._auto)r.name=ruleAutoName(r);
   treeMatchCache.clear();searchMatchCache.clear();
-  // Пока кнопка мыши нажата, экран — после клика (afterPress, js/boot.js): «Работает» срабатывал только со второго раза
-  afterPress(paint);
+  // Пока кнопка мыши нажата, экран — после клика (afterPress, js/boot.js): «Работает» срабатывал только со второго раза.
+  // Текстовое поле пишет значение при уходе из него (change): Tab в следующее поле ещё не перевёл фокус, а перерисовка
+  // заменила бы это поле — первый ввод в «Тема» после «Кому» терялся (проход за человека 2026-12-10). Тогда экран —
+  // после перехода фокуса, и фокус с курсором остаются в том же поле новой разметки
+  const ev=onEv.now;
+  if(ev&&ev.type==="change"&&ev.target?.matches?.("input:not([type=checkbox]):not([type=radio]),textarea")){
+    if(!rulePaintWait){rulePaintWait=true;setTimeout(()=>afterPress(rulePaintKeep),0)}
+  }else afterPress(rulePaintKeep);
+}
+let rulePaintWait=false;
+// Перерисовка с фокусом: поле с фокусом находится в новой разметке по id или по подписи (aria-label) и номеру среди полей
+// с той же подписью
+function rulePaintKeep(){
+  rulePaintWait=false;
+  const a=document.activeElement,main=document.getElementById("main");
+  // Только поле ввода: фокус кнопки, которую убрала перерисовка, на соседнюю кнопку с той же подписью не переносится
+  const key=a&&main?.contains(a)&&a.matches?.("input,textarea,select")?{id:a.id,lab:a.getAttribute("aria-label"),s:a.selectionStart,e:a.selectionEnd}:null;
+  if(key&&!key.id&&key.lab)key.i=[...main.querySelectorAll("[aria-label]")].filter(x=>x.getAttribute("aria-label")===key.lab).indexOf(a);
+  paint();cbxRefollow();
+  if(!key||a.isConnected)return;
+  const m=document.getElementById("main"),n=key.id?document.getElementById(key.id)
+    :key.lab?[...(m?.querySelectorAll("[aria-label]")||[])].filter(x=>x.getAttribute("aria-label")===key.lab)[key.i]:null;
+  if(!n||!m?.contains(n))return;
+  n.focus({preventScroll:true});
+  if(typeof key.s==="number")try{n.setSelectionRange(key.s,key.e)}catch{}
 }
 function ruleRestore(){
   if(!ruleDraft)return;
@@ -1316,6 +1339,8 @@ const RULE_TPL=[
    make:()=>({when:[{sub:"unit",kind:"alarm.closed",ref:"",match:{}}],then:[{sub:"vms",action:"preset",ref:"$src",n:""}]})},
   {id:"aconf",start:"event",grp:"Охрана и реагирование",name:"Тревога подтверждена — письмо",sub:"Оператор подтвердил тревогу. Сервер отправляет письмо с кадром ответственному сотруднику",
    make:()=>({when:[{sub:"unit",kind:"alarm.confirmed",ref:"",match:{}}],then:[{sub:"ntf",action:"email",to:"",subj:"Подтверждена тревога: {камера}",...tplAttach()}]})},
+  {id:"ptzml",start:"event",grp:"Охрана и реагирование",name:"Поворотная камера в пресете — письмо",sub:"Поворотная камера пришла в пресет. Сервер отправляет письмо. Выбрать камеры и, если нужно, пресет",
+   make:()=>({when:[{sub:"unit",kind:"ptz.moved",ref:"",match:{}}],then:[{sub:"ntf",action:"email",to:"",subj:"Камера в пресете: {камера}"}]})},
   {id:"schrec",start:"event",grp:"Охрана и реагирование",name:"Начало расписания — запись",sub:"Когда начинается расписание, камера записывает видео 15 минут. Выберите расписание (например, «Ночь»), сервер и камеру. Если расписание не выбрать, правило сработает в начале любого расписания",
    make:()=>({when:[{sub:"unit",kind:"sched.edge",ref:"",match:{edge:"start"}}],then:[{sub:"rec",action:"record",ref:"",minutes:15}]})},
   // Состояние системы
@@ -1328,6 +1353,9 @@ const RULE_TPL=[
    make:()=>({when:[{sub:"unit",kind:"tamper",ref:"",match:{}}],then:[{sub:"ntf",action:"email",to:"",subj:"Камера закрыта или сдвинута: {камера}",...tplAttach()}]})},
   {id:"vol",start:"event",grp:"Состояние системы",name:"Ошибка архива — письмо",sub:"У тома архива ошибка. Сервер отправляет письмо администратору",
    make:()=>({when:[{sub:"unit",kind:"volume.error",ref:"",match:{}}],then:[{sub:"ntf",action:"email",to:"",subj:"Ошибка тома архива"}]})},
+  // Тревога об ошибке тома — на выбранной камере: тревога в консоли бывает только от камеры (решение владельца g2, 2026-12-10)
+  {id:"volal",start:"event",grp:"Состояние системы",name:"Ошибка тома — тревога",sub:"У тома хранилища ошибка. Оператор видит тревогу на выбранной камере. Выбрать хранилище и камеру",
+   make:()=>({when:[{sub:"unit",kind:"volume.error",ref:"",match:{}}],then:[{sub:"alarm",action:"alarm",ref:"",prio:"high"}]})},
   {id:"srv",start:"event",grp:"Состояние системы",name:"Сервер не на связи — письмо",sub:"Сервер отправляет письмо администратору",
    make:()=>({when:[{sub:"unit",kind:"server.down",ref:"",match:{}}],then:[{sub:"ntf",action:"email",to:"",subj:"Нет связи с сервером"}]})},
   {id:"norec",start:"sched",name:"Нет записи: письмо",sub:"Каждый час сервер проверяет архив камеры. Если записи нет, сервер отправляет письмо",
@@ -1564,7 +1592,10 @@ function rulePickRef(slot,i){
     </div>`,
     `<button type="button" class="btn" ${onEv("click",["closeBulkModal"])}>${i18n("Отменить")}</button><button type="button" class="btn pri" id="rpOk" ${onEv("click",["rulePickDone"])}>${i18n("Готово")}</button>`,"bbox-wide bbox-pick");
   rulePickList();
-  setTimeout(()=>document.getElementById("rpQ")?.focus(),40);
+  // Фокус — сразу: ввод сразу после щелчка по кнопке шёл в кнопку и терялся (проход за человека 2026-12-10).
+  // Повтор после кадра — если окно ещё проявляется
+  document.getElementById("rpQ")?.focus();
+  setTimeout(()=>{const q=document.getElementById("rpQ");if(q&&document.activeElement!==q&&!q.closest("#bmodal")?.contains(document.activeElement))q.focus()},40);
 }
 // Что показывает окно для репликации. Область в правиле остаётся целой: камеры без хранилища в ней есть,
 // но сервер с них ничего не забирает
@@ -1684,7 +1715,8 @@ function rulePkChips(devTree){
 }
 function rulePkDevices(q){
   const pk=rulePk,dt=pk.dt,cover=rulePkAreaCover();
-  let h=`<div class="rl-pk-g">${i18n(q?"Устройства":"Отдельные устройства")}</div>${rulePkChips()}`;
+  // При поиске чипы — под найденными: отметка строки добавляет чип, и чип над списком сдвигал бы строки (проход 2026-12-10)
+  let h=`<div class="rl-pk-g">${i18n(q?"Устройства":"Отдельные устройства")}</div>${q?"":rulePkChips()}`;
   if(!q)return h+`<p class="sub">${i18n(rulePkSrvDt(dt)?"Введите имя сервера или имя камеры на нём":"Ввести название, тип или сервер")}</p>`;
   const hits=[],camOf=new Map();
   // Событие сервера: сервер ищут и по имени его камеры («Главный вход» → сервер этой камеры)
@@ -1702,7 +1734,8 @@ function rulePkDevices(q){
   }).join("");
   if(!hits.length)h+=`<p class="sub">${i18n("Ничего не найдено")}</p>`;
   else if(hits.length>50)h+=`<p class="sub">${i18n("и ещё")} ${hits.length-50} — ${i18n("уточните запрос")}</p>`;
-  return h;
+  const chips=rulePkChips();
+  return h+(chips?`<div class="rl-pk-g">${i18n("Выбрано отдельно")}</div>${chips}`:"");
 }
 // Итог выбора (закреплён): что отмечено, сколько устройств выйдет, предупреждение о широком действии.
 function rulePkSummary(){
@@ -2141,7 +2174,8 @@ function trigSelHtml(k,on,label,first){
 // списка (cbxWhy, js/long-list.js) читает только data-find
 // «POS», «чек», «касса» — событие источника событий (касса): объекты источников не в дереве, имя объекта его не находит
 // (проход за человека 2026-12-10)
-const TRIG_FIND_WORDS={replication:["репликация"],text:["POS","касса","чек"]};
+// «хранилище» — события тома («Архив: ошибка тома»): том — часть хранилища (проход за человека 2026-12-10)
+const TRIG_FIND_WORDS={replication:["репликация"],text:["POS","касса","чек"],volume:["хранилище"]};
 function trigFindAlias(k){return(TRIG_FIND_WORDS[String(k?.kind||"").split(".")[0]]||[]).map(x=>i18n(x)).join("|")}
 function trigFind(k){
   const ms=k?.match||[],sch=ms.some(m=>m.ft==="sched")?SCHEDS.filter(s=>!s._gone&&!s.own).map(s=>s.name):[];
@@ -2302,7 +2336,23 @@ function actFieldsHtml(a,ps){
     }
     return`<div class="rl-f"><input type="text" placeholder="${i18n(ruleFLabel(f))}" aria-label="${i18n(ruleFLabel(f))}" data-tip="${i18n(ruleFLabel(f))}" value="${escHtml(v)}" ${onEv("change",on)}></div>`;
   }).join("");
-  return h+actAlarmSrvNote(r,k)+actAlarmCamNote(r,k,a)+actAlarmWhoNote(k,a)+ruleParamsHtml(a,ps,k)+(via?`<div class="rl-f sub">${i18n("через")} «${escHtml(locName(via))}»</div>`:"");
+  return h+actAlarmSrvNote(r,k)+actAlarmCamNote(r,k,a)+actAlarmWhoNote(k,a)+ruleParamsHtml(a,ps,k)+(via?ruleViaHtml(via):"");
+}
+// Оповещатель действия: настроен ли он. Строка дерева не несёт режима и SMTP-сервера — консоль читает объект один раз
+// («через «Email-оповещатель»» не говорил, уйдёт ли письмо: проход за человека 2026-12-10)
+// Узел, а не id: дерево перечитали — новая строка читается снова. Чтение не удалось — нейтральная строка без режима
+const ruleViaAsked=new WeakSet(),ruleViaFailed=new WeakSet();
+function ruleViaHtml(via){
+  if(via._row&&!ruleViaAsked.has(via)){ruleViaAsked.add(via);hwFull(via.id).catch(()=>ruleViaFailed.add(via)).finally(()=>{if(app==="rules")paint()})}
+  const down=ruleDevDown(via),mode=EMAIL_MODE_CODE[via.mode]||via.mode,nm=escHtml(locName(via));
+  const bad=!!down||mode==="smtp"&&!via.smtp;
+  const txt=down?`${i18n("Письмо не уйдёт")}: ${escHtml(down)}.`
+    :via._row?`${i18n("Письмо уходит через")} «${nm}».${ruleViaFailed.has(via)?"":` ${i18n("Консоль читает настройки оповещателя…")}`}`
+    :mode==="smtp"&&!via.smtp?`${i18n("Письмо не уйдёт: у")} «${nm}» ${i18n("не задан SMTP-сервер")}.`
+    :mode==="smtp"?`${i18n("Письмо уходит через")} «${nm}». ${i18n("SMTP-сервер")}: ${escHtml(via.smtp)}.`
+    :mode==="axxonnet"?`${i18n("Письмо уходит через")} «${nm}». ${i18n("Режим")}: ${i18n("облачный AxxonNet")}.`
+    :`${i18n("Письмо уходит через")} «${nm}».`;
+  return`<div class="rl-f sub rl-via ${bad?"bad":""}">${txt} <button type="button" class="lk" ${onEv("click",["ruleGoDevice",`${via.id}`])}>${i18n("Открыть оповещатель")}</button></div>`;
 }
 // Получатель push: пользователь (логин) или роль («role:<id>»), как «Кому» в Axxon One: пользователь или роль
 // (Send push notification, пункт To). Пользователей и роли список берёт из «Доступа»: «Доступ» ещё не открывали —
@@ -2341,7 +2391,7 @@ function actAlarmWhoNote(k,a){
   const cam0=a?.ref&&a.ref!=="$src"&&!refIsGroup(a.ref)?refNode(a.ref):null,cam=cam0&&handCam(cam0)?cam0:null,dom=cam?deviceDomain(cam.id):null;
   // Права роли на одну камеру (исключения для объекта) приходят с полной загрузкой «Прав»: без неё список ролей — общий
   if(cam&&dom&&!accShown||!accRoles().length)ruleAccNeed();
-  const off=accDenied||accDown||!accRoles().length,full=!!(cam&&dom&&accLast);
+  const off=accDenied||accDown||!accRoles().length,full=!!(cam&&dom&&accFullOk);
   const alert=off?[]:accRoles().filter(x=>x.own&&(x.own.unr||x.own.alert&&x.own.alert!=="FORBID"));
   const rs=(full?alert.filter(r=>accVisible("cam",accRoleCam(r,cam.id,dom).lv)):alert).map(x=>`«${x.n}»`);
   // Роли, которые видят камеру без права на тревоги, и роли с правом, которым камера закрыта: чтобы «Доступ» камеры не
@@ -2351,8 +2401,22 @@ function actAlarmWhoNote(k,a){
   const why=(camNo.length?` ${i18n("Видят камеру, но без права на тревоги")}: ${q(camNo)}.`:"")+(alNo.length?` ${i18n("Право на тревоги есть, но камеру не видят")}: ${q(alNo)}.`:"");
   const who=off?"":full?(rs.length?` ${i18n("Эту камеру и тревоги видят роли")}: ${rs.join(", ")}.`:` ${i18n("Ни одна роль с правом на тревоги не видит эту камеру.")}`)+why
     :rs.length?` ${i18n("Право на тревоги есть у ролей")}: ${rs.join(", ")}.`:` ${i18n("Права на тревоги нет ни у одной роли.")}`;
+  // Люди поимённо: роли не говорят, кто именно увидит тревогу (проход за человека 2026-12-10, цель B — «неполная»)
+  const seeR=full?new Set(alert.filter(r=>accVisible("cam",accRoleCam(r,cam.id,dom).lv)).map(r=>r.id)):null;
+  const pplU=seeR?accUsers().filter(u=>accUserActive(u)&&accUserRoles(u,true).some(id=>seeR.has(id))):[],ppl=pplU.map(u=>u.login);
+  // «Доступ» камеры считает тех, кто видит камеру: разница с этим числом — пользователи без права на тревоги (проход 2026-12-11)
+  const camSee=full&&ppl.length?accUsers().filter(u=>accUserActive(u)&&accVisible("cam",accEff(u,cam.id,dom).lv)).length:0;
+  const more=camSee>ppl.length?` ${i18n("Ещё {n} видят камеру, но тревогу не увидят: у их ролей нет права на тревоги.").replace("{n}",camSee-ppl.length)}`:"";
+  // Пользователей больше одной страницы — список неполный, и «ни один» тогда было бы неправдой
+  const part=!!accCursor.users;
+  const pplTxt=off||!cam||!dom?"":!full?` ${i18n("Консоль загружает пользователей…")}`:!seeR.size?"":ppl.length?` ${i18n("Тревогу увидят пользователи")}: ${ppl.length}${part?` ${i18n("(консоль загрузила только первую страницу пользователей)")}`:""}.`
+    :part?"":` ${i18n("Ни один включённый пользователь не получит эту тревогу.")}`;
   const acc=cam&&tabsFor(cam).some(([t])=>t==="acc");
-  return`<div class="sub rl-cond-sub rl-alarm-who">${escHtml(i18n("Тревогу видят операторы, роль которых даёт право на тревоги и показывает камеру тревоги."))}${escHtml(who)}${acc?` <button type="button" class="lk" ${onEv("click",["ruleGoDevice",`${cam.id}`,"acc"])}>${i18n("Кто видит камеру")}</button>`:""}</div>`;
+  // Полный список — раскрытием, как «Показать все» у «не проверено» (ruleSrvToggle): имена поимённо, без перерисовки
+  const wid=cam?`who:${cam.id}`:"",open=ruleSrvOpen===wid,sid=`rl-who-${escHtml(cam?.id||"")}`;
+  const list=ppl.length?` <button type="button" class="lk lk-act" aria-expanded="${open}" aria-controls="${sid}" ${onEv("click",["ruleSrvToggle",wid,onEv.el])}>${i18n(open?"Свернуть":"Показать все")}</button>`:"";
+  return`<div class="sub rl-cond-sub rl-alarm-who">${escHtml(i18n("Тревогу видят операторы, роль которых даёт право на тревоги и показывает камеру тревоги."))}${escHtml(who)}${escHtml(pplTxt)}${escHtml(more)}${list}${acc?` <button type="button" class="lk" ${onEv("click",["ruleGoDevice",`${cam.id}`,"acc"])}>${i18n("Кто видит камеру")}</button>`:""}</div>`
+    +(ppl.length?`<div class="cs-sec${open?"":" closed"}" id="${sid}"><div class="cs-body"${open?"":" inert"}><div class="cs-bin"><div class="sub rl-who-list">${pplU.map(u=>`<div>${escHtml(u.login)}${u.name&&u.name!==u.login?` — ${escHtml(u.name)}`:""}</div>`).join("")}</div></div></div></div>`:"");
 }
 // Тревога в правиле, где ни одно событие не от камеры (реле, источник событий, хранилище): тревогу поднимает камера,
 // как в Axxon One (RaiseAlertAction.zone — камера). Подсказка говорит, какую камеру выбрать и что делать без камеры
@@ -3000,7 +3064,10 @@ function ruleAuditBuild(){
       :`${i18n("Действие")} ${lab} ${i18n("выполнится частично")}: ${i18n("недоступно")} ${bad.length} ${i18n("из")} ${devs.length} (${why})`,
       i18n("Проверить связь с устройствами или выбрать другие устройства"));
   }));
-  live.filter(r=>r.on&&!r._new&&!ruleRealFires(r.id).length)
+  // «Не запускались 30 дней»: правило моложе 30 дней в группу не идёт — у нового правила запусков ещё нет, и
+  // «Проверить условия запуска» сбивало с толку (проход за человека 2026-12-10)
+  const old30=r=>{const at=r.created?.at;if(!at)return true;const t=new Date(at.replace(" ","T")).getTime();return isNaN(t)||Date.now()-t>=30*864e5};
+  live.filter(r=>r.on&&!r._new&&old30(r)&&!ruleRealFires(r.id).length)
     .forEach(r=>add("idle",r,i18n("Запусков нет"),i18n("Проверить условия запуска или выключить правило")));
   live.filter(r=>r.on&&r.watch&&r.watchSince).forEach(r=>{
     const days=Math.floor((Date.now()-new Date(r.watchSince+"T00:00:00").getTime())/864e5);
@@ -3671,10 +3738,10 @@ onReg({addCond,addItemKind,addTriggerKind,condKindSet,condSched,condSchedEdit,co
 import {afterPress,app,CHEV_BTN,dirty,domainFilter,group,i18n,IC,ic,LB,locName,lu,onEv,onListen,onReg,onStart,open,
   rule,ruleSet,ruleTab,ruleTabSet,searchMatchCache,sel,tab,tabSet,treeMatchCache,TW_OPEN,TW_SHUT,TYPE_PAUSE_MS,
   typeFocused,typeLater} from "./boot.js";
-import {API,can,DET_KIND_CODE,DET_KIND_RU,domains,handCam,handOf,KINDS,kindsOfScreen,kindText,nodeKind,propLabel,
-  REF_LAST,refScenKinds,refScenKindsSet,screenType,servers,sfDefaults,sfEntries,sfFieldHtml,sfReadOnly,sfRefName,
-  sfRefOpts,textOf,typeIn,unitRec} from "./data-kinds.js";
-import {hwAddRow,hwEnsure,problemText} from "./schema-forms.js";
+import {API,can,DET_KIND_CODE,DET_KIND_RU,domains,EMAIL_MODE_CODE,handCam,handOf,KINDS,kindsOfScreen,kindText,
+  nodeKind,propLabel,REF_LAST,refScenKinds,refScenKindsSet,screenType,servers,sfDefaults,sfEntries,sfFieldHtml,
+  sfReadOnly,sfRefName,sfRefOpts,textOf,typeIn,unitRec} from "./data-kinds.js";
+import {hwAddRow,hwEnsure,hwFull,problemText} from "./schema-forms.js";
 import {accDenied,accDown,arch,archById,archCameras,archCamIds,archCamsLoad,archOwner,archRowOk,archSpec,archVols,
   camArchs,DEVICE_DOMAIN,deviceDomain,domainFolders,folderById,folderDomain,folderPath,folderPathName,kindOf,
   nodeDomainId,ruleActs,ruleChecksAbove,ruleDevDown,ruleEventDevices,ruleFires,ruleItems,ruleListAt,ruleParsePath,
@@ -3702,11 +3769,11 @@ import {drlCardHtml,ruleDetTagHtml,ruleDetUsers,ruleIsDetRule} from "./det-rule.
 import {evpBtnHtml} from "./rule-ev-pick.js";
 import {ruleChainHtml,ruleFromDevice,ruleGoApp,ruleHist,ruleHistCard,ruleIdleNote,ruleLiveMsgSet,ruleLiveTake,
   ruleMenuHtml,ruleModesHtml,ruleModesUI,ruleOverviewUI,rulePassportBody,rulePendingIds,rulePl,rulePresetFor,
-  ruleRtVars,ruleRunAsName,ruleSchedBody,ruleSel,ruleServerName,ruleSrvStatusHtml,ruleStatusBand,ruleSumHtml,
-  ruleTabsHtml,ruleUndoSeq,ruleUndoSeqSet,schActive,schBlank,schById,schDlgOpen,SCHEDS,schEmpty,schGuard,schName,
-  schOwnerBind,schPageUI,schPickHtml,schText,schTreeHtml,umList} from "./schedules-modes.js";
-import {ACC_ME,accFlash,accLast,accLoad,accRoleCam,accRoles,accShown,accUsers,accVisible,localStamp,
-  stampIso} from "./access-roles.js";
+  ruleRtVars,ruleRunAsName,ruleSchedBody,ruleSel,ruleServerName,ruleSrvOpen,ruleSrvStatusHtml,ruleStatusBand,
+  ruleSumHtml,ruleTabsHtml,ruleUndoSeq,ruleUndoSeqSet,schActive,schBlank,schById,schDlgOpen,SCHEDS,schEmpty,schGuard,
+  schName,schOwnerBind,schPageUI,schPickHtml,schText,schTreeHtml,umList} from "./schedules-modes.js";
+import {ACC_ME,accCursor,accEff,accFlash,accFullOk,accLoad,accRoleCam,accRoles,accShown,accUserActive,accUserRoles,
+  accUsers,accVisible,localStamp,stampIso} from "./access-roles.js";
 import {LOG_ROWS} from "./journal.js";
 import {detKindRu,edgeLoad,edgeLoadAll,edgeLoadSet,edgeRepActs,recEdge,rw} from "./storage.js";
 import {comboHtml} from "./combo.js";
@@ -3714,7 +3781,7 @@ import {paint} from "./paint.js";
 import {closeBulkModal,openBulkModal,serverNameOf} from "./bulk-ops.js";
 import {promptNow} from "./assistant.js";
 import {opKey,pendingDel,pendingLabel,pendingLeft,removeToastAction,toastAction} from "./queue.js";
-import {CBX_MIN} from "./long-list.js";
+import {CBX_MIN,cbxRefollow} from "./long-list.js";
 export {ACT_ADD,ACT_DEFAULT,ACT_FIND_WORDS,actAlarmCamNote,actAlarmSrvNote,actAlarmWhoNote,actDeclared,actFieldsHtml,
   actFindAlias,ACTION_KINDS,actionHead,actionKind,actionLabel,actionLabelBare,actionRest,addBarHtml,addCond,
   addItemKind,addTrigger,addTriggerKind,CHECK_WHAT,ckArchOpts,ckCat,ckDepth,ckDesc,ckEmpty,ckExtraHtml,ckFieldLabel,
@@ -3752,26 +3819,27 @@ export {ACT_ADD,ACT_DEFAULT,ACT_FIND_WORDS,actAlarmCamNote,actAlarmSrvNote,actAl
   ruleMuteKey,ruleMuteNow,ruleMuteOk,ruleMuteOpen,ruleMuteOpt,ruleMuteRender,ruleMuteSetTo,ruleMuteSync,ruleMuteTill,
   ruleMuteUntil,ruleMuteUntilStamp,ruleMuteWhy,ruleNestCount,ruleNewAct,ruleNewCreate,ruleNewGo,ruleNewId,
   ruleNewMerge,ruleNewOpen,ruleNewRender,ruleNewReturn,ruleNewSet,ruleNewStartDef,ruleNodeById,ruleNounOf,ruleNow,
-  ruleNumPath,ruleOpen,ruleOrd,ruleOrderHtml,ruleOrderMove,ruleOrdList,ruleOutOfCat,ruleParamSet,ruleParamsHtml,
-  rulePickDone,rulePickList,rulePickRef,rulePickSet,rulePickTitle,rulePickType,rulePk,rulePkAll,rulePkArchInc,
-  rulePkArchRows,rulePkAreaCover,rulePkAreaInc,rulePkAreaNames,rulePkChips,rulePkClear,rulePkClick,rulePkComposition,
-  rulePkDevices,rulePkDevShown,rulePkDevTree,rulePkDomains,rulePkDomLabel,rulePkDrop,rulePkEdgeNote,rulePkEx,
-  rulePkFold,rulePkFoldBtn,rulePkFolders,rulePkFoldersToggle,rulePkKey,rulePkOpenOf,rulePkPartial,rulePkPath,
-  rulePkPrune,rulePkRow,rulePkSearch,rulePkShown,rulePkSrc,rulePkSrvDt,rulePkSrvRow,rulePkSummary,rulePkTail,
-  rulePkTok,rulePkTree,rulePkWinKey,rulePlan,ruleProblem,ruleRecipAsked,ruleRecipHtml,ruleRecipName,ruleRefField,
-  ruleRefNoun,ruleRefsMeet,ruleRefTitle,ruleReset,ruleResInfo,ruleRestore,ruleRetryable,ruleRetryWhy,ruleRoleDef,
-  ruleRoleName,ruleRowHtml,ruleSameEvent,rulesApplied,ruleSaving,ruleScanArchOpts,ruleSchedText,ruleSearchFields,
-  ruleSegFocus,ruleSegKey,ruleSeq,ruleSetManual,ruleSiblings,ruleSlotItem,ruleSlotItemOf,ruleSlotKind,ruleSpecial,
-  ruleSrcOk,ruleSrcReplicates,ruleSrvName,ruleSrvShort,ruleStamp,ruleState,ruleStateName,ruleStateSegHtml,
-  ruleStepGood,ruleStepPathText,rulesUI,ruleSummary,ruleTokNodes,ruleTplDeclared,ruleTplFilter,ruleTplIns,ruleTplType,
-  ruleTraceFilt,ruleTraceFiltPick,ruleTraceFiltSet,ruleTraceHtml,ruleTraceKeep,ruleTraceKeepSet,ruleTraceKey,
-  ruleTraceOpen,ruleTraceRetry,ruleTraceToggle,ruleTrigAdd,ruleTypesHooks,ruleTypesNeed,ruleTypesOnLoad,ruleTypesRead,
-  ruleUnitOps,ruleUnitWords,ruleUniverse,ruleUnqueue,ruleUsersOf,ruleUsersOfId,ruleUsesActsHtml,ruleUsesCardHtml,
-  ruleUsesFor,ruleUsesListHtml,ruleUsesScan,ruleVarMenu,ruleWordOpts,SCEN,scenAct,scenCam,scenCamFind,scenCamFld,
-  scenCamSet,scenCancel,scenDelAsk,scenDelRun,scenDid,scenEdit,scenFindT,scenFormHtml,scenLoad,scenNew,scenPick,
-  scenSave,scenSet,scenStateHtml,scenUI,scenWrite,selHtml,setActionField,setCondLogic,setCtlField,setCtlParam,
-  setRuleField,setRuleState,setStepKind,setTriggerExtra,setTriggerField,setTriggerKind,setWevExtra,setWevField,
-  setWevKind,setWhenLogic,srcDeclared,startDeclared,STEP_GROUPS,stepKindSel,stepRowHtml,thenListHtml,tplAttach,
-  tplFieldHtml,tplNightCond,treeRules,TRIG_FIND_WORDS,TRIG_GROUPS,TRIG_HEALTH,TRIG_HEALTH_SUBS,TRIG_SYS,
-  TRIG_SYS_PREFIX,trigDeclared,trigDomRef,trigFind,trigFindAlias,TRIGGER_KINDS,triggerBare,triggerKind,triggerLabel,
-  triggerRowHtml,trigGroup,trigGroupList,trigKindNames,trigSelHtml};
+  ruleNumPath,ruleOpen,ruleOrd,ruleOrderHtml,ruleOrderMove,ruleOrdList,ruleOutOfCat,rulePaintKeep,rulePaintWait,
+  ruleParamSet,ruleParamsHtml,rulePickDone,rulePickList,rulePickRef,rulePickSet,rulePickTitle,rulePickType,rulePk,
+  rulePkAll,rulePkArchInc,rulePkArchRows,rulePkAreaCover,rulePkAreaInc,rulePkAreaNames,rulePkChips,rulePkClear,
+  rulePkClick,rulePkComposition,rulePkDevices,rulePkDevShown,rulePkDevTree,rulePkDomains,rulePkDomLabel,rulePkDrop,
+  rulePkEdgeNote,rulePkEx,rulePkFold,rulePkFoldBtn,rulePkFolders,rulePkFoldersToggle,rulePkKey,rulePkOpenOf,
+  rulePkPartial,rulePkPath,rulePkPrune,rulePkRow,rulePkSearch,rulePkShown,rulePkSrc,rulePkSrvDt,rulePkSrvRow,
+  rulePkSummary,rulePkTail,rulePkTok,rulePkTree,rulePkWinKey,rulePlan,ruleProblem,ruleRecipAsked,ruleRecipHtml,
+  ruleRecipName,ruleRefField,ruleRefNoun,ruleRefsMeet,ruleRefTitle,ruleReset,ruleResInfo,ruleRestore,ruleRetryable,
+  ruleRetryWhy,ruleRoleDef,ruleRoleName,ruleRowHtml,ruleSameEvent,rulesApplied,ruleSaving,ruleScanArchOpts,
+  ruleSchedText,ruleSearchFields,ruleSegFocus,ruleSegKey,ruleSeq,ruleSetManual,ruleSiblings,ruleSlotItem,
+  ruleSlotItemOf,ruleSlotKind,ruleSpecial,ruleSrcOk,ruleSrcReplicates,ruleSrvName,ruleSrvShort,ruleStamp,ruleState,
+  ruleStateName,ruleStateSegHtml,ruleStepGood,ruleStepPathText,rulesUI,ruleSummary,ruleTokNodes,ruleTplDeclared,
+  ruleTplFilter,ruleTplIns,ruleTplType,ruleTraceFilt,ruleTraceFiltPick,ruleTraceFiltSet,ruleTraceHtml,ruleTraceKeep,
+  ruleTraceKeepSet,ruleTraceKey,ruleTraceOpen,ruleTraceRetry,ruleTraceToggle,ruleTrigAdd,ruleTypesHooks,ruleTypesNeed,
+  ruleTypesOnLoad,ruleTypesRead,ruleUnitOps,ruleUnitWords,ruleUniverse,ruleUnqueue,ruleUsersOf,ruleUsersOfId,
+  ruleUsesActsHtml,ruleUsesCardHtml,ruleUsesFor,ruleUsesListHtml,ruleUsesScan,ruleVarMenu,ruleViaAsked,ruleViaFailed,
+  ruleViaHtml,ruleWordOpts,SCEN,scenAct,scenCam,scenCamFind,scenCamFld,scenCamSet,scenCancel,scenDelAsk,scenDelRun,
+  scenDid,scenEdit,scenFindT,scenFormHtml,scenLoad,scenNew,scenPick,scenSave,scenSet,scenStateHtml,scenUI,scenWrite,
+  selHtml,setActionField,setCondLogic,setCtlField,setCtlParam,setRuleField,setRuleState,setStepKind,setTriggerExtra,
+  setTriggerField,setTriggerKind,setWevExtra,setWevField,setWevKind,setWhenLogic,srcDeclared,startDeclared,
+  STEP_GROUPS,stepKindSel,stepRowHtml,thenListHtml,tplAttach,tplFieldHtml,tplNightCond,treeRules,TRIG_FIND_WORDS,
+  TRIG_GROUPS,TRIG_HEALTH,TRIG_HEALTH_SUBS,TRIG_SYS,TRIG_SYS_PREFIX,trigDeclared,trigDomRef,trigFind,trigFindAlias,
+  TRIGGER_KINDS,triggerBare,triggerKind,triggerLabel,triggerRowHtml,trigGroup,trigGroupList,trigKindNames,
+  trigSelHtml};

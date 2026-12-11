@@ -2812,6 +2812,9 @@ function accCamAccessHtml(n){
   accData();accGroupCache.clear();accObjGroupCache.clear();accObjCache.clear();
   const dom=deviceDomain(n.id);
   if(!dom)return`<div class="nt">${i18n("Камера не в домене. Консоль не вычисляет права на неё")}</div>`;
+  if(accCamWait())return`<div class="nt">${i18n("Консоль загружает права пользователей…")}</div>`;
+  // Права не загрузились: счёт по пустому снимку дал бы «0 из 0»
+  if(!accFullOk&&(accDown||accDenied))return`<div class="nt">${i18n(accDenied?"Нет права на просмотр прав пользователей. Консоль не считает, кто видит камеру.":"Права пользователей сейчас недоступны. Консоль не считает, кто видит камеру.")}</div>`;
   const rows=accUsers().map(u=>({u,e:accEff(u,n.id,dom)}));
   const visRows=rows.filter(x=>accUserActive(x.u)&&accVisible("cam",x.e.lv));
   const items=(accCamOnly?visRows:rows).sort((a,b)=>accRank("cam",b.e.lv)-accRank("cam",a.e.lv)||a.u.login.localeCompare(b.u.login));
@@ -2929,7 +2932,7 @@ import {API,can,canWrite,cardRegister,domains,handCam,handOf,hwApplyUnit,hwStrea
   unitsCreate} from "../js/data-kinds.js";
 import {hwEnsure,KIND_PROFILES,kindFieldOff,nodeFieldOff,pfa,pfw,problemText,profileVer,profileVerCmp,unitProps,
   xpropsEnsure} from "../js/schema-forms.js";
-import {camArchs,deviceDomain,isRecording,licenses,licErr,licLoad,licLoaded,licReady,
+import {accDenied,accDown,camArchs,deviceDomain,isRecording,licenses,licErr,licLoad,licLoaded,licReady,
   nodeDomainId} from "../js/system-model.js";
 import {cameraTreeServer,DET_TYPES,find,ipsrvOwnerNode,refEvents,refLabels} from "../js/automation-server.js";
 import {cardBase,cardClone,cardDiff,cardDraft,cardFldOrig,cardFootRefresh,draftFor} from "../js/drafts.js";
@@ -2957,9 +2960,9 @@ import {camStreams,cvCfg,cvSrvOk,expFromCam,liveActsHtml,liveEl,liveFrameHtml,li
 import {allNodes,camCardOpenFor,colorFull,fontOpts,PTZ_DRV_GROUP,WASH_DRV_GROUP} from "../js/camera-frame.js";
 import {chipsHtml,formBase} from "../js/server-props.js";
 import {ruleUsesFor,selHtml} from "../js/rules.js";
-import {accData,accEff,accEffWhyHtml,accFlash,accGroupCache,accGroupName,accLv,accMenuOpen,accObjCache,
-  accObjGroupCache,accObjGroups,accRank,accRoleCam,accRoles,accSrcText,accSw,accUserActive,accUsers,accUserStateHtml,
-  accVisible} from "../js/access-roles.js";
+import {accCamWait,accData,accEff,accEffWhyHtml,accFlash,accFullOk,accGroupCache,accGroupName,accLv,accMenuOpen,
+  accObjCache,accObjGroupCache,accObjGroups,accRank,accRoleCam,accRoles,accSrcText,accSw,accUserActive,accUsers,
+  accUserStateHtml,accVisible} from "../js/access-roles.js";
 import {optVal,settingHighlightSet,SETTINGS} from "../js/access-groups.js";
 import {camArchsCardHtml,camRecRulesHtml,edgeLoadOwn,edgeOn,edgePeriphText,edgeStorage,edgeStorageCardHtml,recEdge,
   recMicHtml,rwCardsHtml} from "../js/storage.js";

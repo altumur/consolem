@@ -189,7 +189,8 @@ let opEarly=[];
 // Кто ждёт конца операции, которую очередь не показывает (откат по «Отменить»)
 const opWait=new Map();
 // Шаг с o.call — отдельный запрос (не шаг операции): очередь выполняет такие шаги по одному до операции, итог каждого — в
-// его строке. Очередь занята с первого шага, поэтому другая операция не начнётся между ними. call=null — операции нет
+// его строке. Очередь занята с первого шага, поэтому другая операция не начнётся между ними. call=null — операции нет.
+// Шаг с o.call и o.late — после операции и только когда она прошла целиком (queueFinish): правило детектора
 let apiQueue=function(steps,title,opts,call,apiOps,noopOps){
   startQueue(steps,title,Object.assign({},opts,{api:"pending"}));
   const q=bq;if(!q||q.api!=="pending")return;
@@ -202,7 +203,7 @@ let apiQueue=function(steps,title,opts,call,apiOps,noopOps){
     renderRailStatus();renderTree();
   }
   q.apiOps=apiOps||steps.flatMap(s=>s.ops);
-  const callOps=steps.flatMap(s=>s.ops).filter(o=>o.call&&!o.done);
+  const callOps=steps.flatMap(s=>s.ops).filter(o=>o.call&&!o.done&&!o.late);
   if(callOps.length||!call){
     (async()=>{
       for(const o of callOps){
@@ -226,7 +227,8 @@ function apiQueueCall(q,call){
   call().then(op=>{q.api=op.id;const early=opEarly;opEarly=[];early.forEach(opOnEvent);if(q.cancelled&&!q.finished&&bq===q)apiQueueOp("cancel").catch(e=>toast(problemText(e)))}).catch(e=>{
     // Сервер не принял операцию целиком (план устарел, объект занят, ошибка в поле): ни один шаг не выполнен
     const msg=foundAttachText(e)||problemText(e);q.apiErr=e;
-    q.steps.forEach(s=>s.ops.forEach(o=>{if(!o.done){o.state="fail";o.msg=msg;o.done=true;q.fail++;q.done++}}));
+    // Шаг после операции (o.late) не начинался: он «отменён до выполнения», а не провален с ошибкой операции
+    q.steps.forEach(s=>s.ops.forEach(o=>{if(o.done)return;if(o.late){o.state="cancel";o.msg=i18n("отменено до выполнения")}else{o.state="fail";o.msg=msg;q.fail++}o.done=true;q.done++}));
     if(bq===q)queueFinish();
   });
 }
@@ -302,11 +304,34 @@ function queueTick(){
 }
 function queueCancel(){
   if(!bq||bq.finished)return;
+  // Операция уже прошла, идут шаги после неё (o.late): отменять на сервере нечего — оставшиеся шаги не начнутся
+  if(bq.lateRun){bq.cancelled=true;syncQueueModal();return}
   // Пока сервер не принял операцию, отмена запоминается и уходит, как только придёт её id
   if(bq.api){bq.cancelled=true;if(bq.api!=="pending")apiQueueOp("cancel").catch(e=>toast(problemText(e)));return}
   bq.cancelled=true;queueTick()}
 function queueFinish(){
-  if(!bq)return;
+  // Пока идут шаги после операции, повтор события «операция закончилась» (переподключение потока) очередь не закрывает
+  if(!bq||bq.lateBusy)return;
+  // Шаги после операции (o.late): операция прошла целиком — они идут по одному, потом конец очереди. Не прошла — они
+  // остаются невыполненными и ниже получают «отменено до выполнения»
+  const lq=bq,late=lq.steps.flatMap(s=>s.ops).filter(o=>o.late&&o.call&&!o.done);
+  if(late.length&&!lq.lateRun){
+    lq.lateRun=true;
+    if(!lq.fail&&!lq.cancelled&&!lq.apiErr&&lq.steps.every(s=>s.ops.every(o=>o.late||o.done))){
+      lq.lateBusy=true;
+      (async()=>{
+        for(const o of late){
+          if(lq.cancelled)break;
+          o.state="run";lq.cur=lq.steps.find(s=>s.ops.includes(o))?.label||"";renderRailStatus();syncQueueModal();
+          try{await o.call();o.state="ok";o.msg="";lq.ok++}catch(e){o.state="fail";o.msg=problemText(e,o.n);lq.fail++}
+          o.done=true;lq.done++;renderRailStatus();syncQueueModal();
+        }
+        lq.lateBusy=false;
+        if(bq===lq)queueFinish();
+      })();
+      return;
+    }
+  }
   bq.finished=true;bq.cur="";
   if(bq.api&&bq.api!=="pending"&&!bq.apiErr)queueRulesRead(bq);
   bq.steps.forEach(s=>s.ops.forEach(o=>{if(!o.done){o.done=true;o.state="cancel";o.msg=i18n("отменено до выполнения")}}));
@@ -449,7 +474,7 @@ function retryFailed(){
   const q0=bq;
   // Отказ без запроса (o.refuse: сервер поле не меняет) повтор не исправит — он не повторяется
   const copy=new Map();
-  const steps=q0.steps.map(s=>({label:s.label,ops:s.ops.filter(o=>o.state==="fail"&&!o.refuse).map(o=>{const c={...o,state:"wait",done:false,msg:"",retry:true};copy.set(o,c);return c})})).filter(s=>s.ops.length);
+  const steps=q0.steps.map(s=>({label:s.label,ops:s.ops.filter(o=>o.state==="fail"&&!o.refuse||o.late&&o.state==="cancel").map(o=>{const c={...o,state:"wait",done:false,msg:"",retry:true};copy.set(o,c);return c})})).filter(s=>s.ops.length);
   // Строки одного шага (op.also) идут за ведущей и в повторе: шаг операции — только у ведущей
   const also=new Set(q0.steps.flatMap(s=>s.ops).flatMap(o=>o.also||[]));
   copy.forEach(c=>{if(c.also)c.also=c.also.map(x=>copy.get(x)).filter(Boolean)});
@@ -474,7 +499,8 @@ function retryFailed(){
   // Шаг после очереди, который отказ не дал выполнить (правило записи после операции, перенос), — после повтора без отказов.
   // Правила, которые консоль удалила (camRecRulesDrop), консоль создаёт заново: шаг createRule прошёл и сам не повторится
   // Отменённый шаг повтор не берёт: шаг после очереди (правило после операции) тогда не выполняется
-  const was=q0.steps.some(s=>s.ops.some(o=>o.state==="cancel"))?null:q0.afterOk,afterOk=()=>{was?.();Promise.resolve(q0.recDrop).then(rows=>{if(rows?.length)camRecRulesAfter(rows)})};
+  // Шаг после операции (o.late), который не начался, повтор берёт сам — он не мешает шагу после очереди
+  const was=q0.steps.some(s=>s.ops.some(o=>o.state==="cancel"&&!o.late))?null:q0.afterOk,afterOk=()=>{was?.();Promise.resolve(q0.recDrop).then(rows=>{if(rows?.length)camRecRulesAfter(rows)})};
   const opts={afterOk,afterBad:id==="pending"?q0.afterBad:null};
   bqSet(null);
   if(id||[...copy.keys()].some(o=>o.call)){apiQueue(steps,title+` · ${i18n("повтор")}`,opts,call,srv);openQueueModal();return}

@@ -1224,14 +1224,26 @@ function dwSteps(n,cr){
   s.subs.forEach(o=>{if(!c.subs.some(x=>x.id===o.id)){items.push({uid:o.id,delete:true});names.push(`${i18n("Поддетектор")} «${o.name}»: ${i18n("удалить")}`)}});
   return{items,names,made};
 }
+// Правило детектора после очереди карточки, которую только что начал cardApply: шаг после операции (o.late) в той же
+// очереди, «Отменить» откатывает и его. Очередь не началась (карточка отказала) — правило ждёт в черновике, тост говорит об этом
+function drlAfter(n,q0){
+  // Шаг после операции идёт только в очереди операции на сервере (apiQueue): очередь без сервера его не выполнила бы
+  if(!bq||bq===q0||bq.finished||!bq.api){toast(i18n("Правило детектора не применено. Нажать «Применить» ещё раз."));return}
+  const ro=drlOps(n);if(!ro.length)return;
+  ro.forEach(o=>o.late=true);
+  const q=bq;q.steps[q.steps.length-1].ops.push(...ro);q.total+=ro.length;
+  const u=q.afterUndo;q.afterUndo=()=>{u?.();if(ro[0].state==="ok")ro[0].undo?.()};
+  renderRailStatus();
+}
 function dwApply(id){
-  // Строка правила детектора (пункт D9) — не шаг операции: отдельный запрос в той же очереди (drlOps)
+  // Строка правила детектора (пункт D9) — не шаг операции: отдельный запрос (drlOps), своя очередь после операции детектора
   const n=detNodeOf(id),all=dwDiffRows(n),d=all.filter(r=>r.keys[0]!=="drule"),rr=all.length-d.length,cr=dwCardRows(n);if(!all.length&&!cr.length)return;
   // Файл нейросети — заглушка в странице. Ошибка выбора не пускает «Применить»; только эти правки — без операции
   const nnP=nnProblem(n,dwKindOf(n));if(nnP){toast(nnP.t);return}
   const subP=dwSubProblem(n);if(subP){toast(subP.t);return}
   // Только правки нейросети (и, может быть, поля карточки): выбор нейросети сохраняется в странице, карточка — своей операцией
-  if(d.length&&d.every(r=>r.keys[0]==="nn")){nnCommit(id);toast("Консоль сохранила выбор нейросети. Заглушка: сервер его не получил.");if(cr.length)cardApply();else if(rr)drlApply(n);else gear();return}
+  // Поле карточки и правило вместе: правило — после очереди карточки, без второго «Применить» (ревью прототипа 153)
+  if(d.length&&d.every(r=>r.keys[0]==="nn")){nnCommit(id);toast("Консоль сохранила выбор нейросети. Заглушка: сервер его не получил.");if(cr.length){const q0=bq;cardApply();if(rr)drlAfter(n,q0)}else if(rr)drlApply(n);else gear();return}
   // Вместе с настройками детектора выбор нейросети сохраняется, только когда операция прошла (afterOk)
   const nnSnap=JSON.parse(JSON.stringify(nnD(id)));
   if(bq&&!bq.finished){toast("Групповая операция ещё не закончена. Подождать её конца");return}
@@ -1257,7 +1269,9 @@ function dwApply(id){
   // «Отменить» удаления поддетектора из черновика после «Применить» уже не к месту: откат — «Отменить» операции
   removeToastAction("dwsub");
   const targets=[...new Set([id,...st.items.map(opTarget)])].filter(x=>hwVer.has(x));
-  // Шаг правила детектора идёт в той же строке очереди, после шагов детектора; очередь выполняет его до операции
+  // Шаг правила детектора — в той же строке очереди, после операции детектора и только когда она прошла (o.late,
+  // js/queue.js): операция не прошла — правило не меняется (ревью прототипа 153: правило уходило до операции)
+  ro.forEach(o=>o.late=true);
   const k=rows.length+ro.length;
   apiQueue([{label:`«${locName(n)}»: ${k} ${plural(k,"изменение|изменения|изменений")}`,ops:[...ops,...ro]}],`«${locName(n)}»`,{undo:true,afterOk:()=>{dw.ap[id]={T:T0,prev};nn.saved[id]=nnSnap;metaDrop(id)}},
     bump=>API.post("/operations",{idempotencyKey:opKey(),items:st.items,expectedVersions:{...Object.fromEntries(targets.map(x=>[x,hwVer.get(x)])),...bump}}),ops);
@@ -2250,23 +2264,24 @@ import {afterSelChange,blockedId,bulkActive,bulkPeekCrumbHtml,bulkPeekSet,busyRe
   selModeSet,tsBanner,tsChk,tsHead,tsOn} from "./shell.js";
 import {bulkScopeFlip,bulkScopeSnap,mkOp,modelOf,openBulkModal,serverNameOf} from "./bulk-ops.js";
 import {bq} from "./assistant.js";
-import {apiQueue,cardApiItems,cp,opKey,pendingDelHas,removeToastAction,toastAction} from "./queue.js";
+import {apiQueue,cardApiItems,cp,opKey,pendingDelHas,removeToastAction,renderRailStatus,
+  toastAction} from "./queue.js";
 export {camTreeCtx,detAll,detBackCam,detBackSet,detCols,detEnter,detF,detFacet,detFacetClear,detFacetMore,
   detFacetPaint,detFound,detFromCam,detInputRows,detInputsLoad,detKindChk,detKindIds,detKindLabel,detKindPick,
   detListHtml,detListOn,detLoad,detLoadState,detNeedsLine,detOpen,detPlaceText,detRowHtml,detRows,detScope,detSort,
   detSorted,detSortKey,detSrvAdd,detStateHtml,detStateWord,detSubOpen,detSubRowsHtml,detSubToggle,detToCam,
-  detZoneText,dl,DL_COL,DL_DIMS,DL_SORT,dw,DW_ALL,DW_ARC_F,DW_ARC_K,DW_CLS,DW_CODES,DW_CROSS_RU,DW_DIR_RU,DW_ESC,
-  DW_FINE,DW_FINE_KEY,DW_KINDS,DW_PIX,DW_PMAX,DW_ROD_AT,DW_ROD_MAX,DW_SIZE,DW_SRV,DW_SUB_OK,DW_SUBC,DW_SUBH,DW_SUBK,
-  DW_SUBN,DW_SUBP,DW_T,DW_T0,DW_UI,DW_WL_F,DW_X,DW_Y,DW_ZMODE,dwA2aSvg,dwApply,dwArcDays,dwArcDomain,dwArcGoKeep,
-  dwArcHas,dwArcHtml,dwArcOf,dwArcSet,dwArcSw,dwAreaName,dwAt,dwBandSvg,dwBarHtml,dwBusy,dwC,dwCalDraw,dwCalOn,
-  dwCapPhrase,dwCardRows,dwChanged,dwChecks,dwChips,dwClass,dwClock,dwClone,dwCls,dwCmpData,dwCmpHtml,dwCmpStripHtml,
-  dwCopy,dwCross,dwD,dwDetProps,dwDiffRows,dwDir,dwDirHtml,dwDirOk,dwDirWords,dwDur,dwEval,dwFail,dwFineChanged,
-  dwFineCount,dwFineCountPaint,dwFineFieldHtml,dwFineGet,dwFineHtml,dwFineList,dwFineNum,dwFineOpenGet,dwFinePut,
-  dwFineQuad,dwFineRng,dwFineSet,dwFineSw,dwFineText,dwFineToggle,dwFineWh,dwFireColor,dwFireLabel,dwFiresIn,
-  dwFocusHov,dwFocusKey,dwFootHtml,dwFromUnit,dwFrontText,dwGeoSvg,dwHas,dwHasSubs,dwHdSvg,dwHelp,dwHidden,dwHsSec,
-  dwHsSet,dwIn,dwKindOf,dwLayerAbove,dwLicGo,dwLicHtml,dwLineSvg,dwListsText,dwLoaded,dwM,dwMasked,dwMidSvg,dwNoFrame,
-  dwNoMax,dwNoMin,dwNum,dwObjFires,dwObjSvg,dwOcal,dwP,dwPaintGeo,dwPaintObj,dwPcA,dwPcDef,dwPcHtml,dwPcOf,dwPer,
-  dwPlan,dwPolyOf,dwPolySvg,dwPrevHtml,dwPropsPatch,dwPtab,dwPtabSet,dwPtNumSvg,dwPtsOf,dwPv,dwPwText,dwRange,
+  detZoneText,dl,DL_COL,DL_DIMS,DL_SORT,drlAfter,dw,DW_ALL,DW_ARC_F,DW_ARC_K,DW_CLS,DW_CODES,DW_CROSS_RU,DW_DIR_RU,
+  DW_ESC,DW_FINE,DW_FINE_KEY,DW_KINDS,DW_PIX,DW_PMAX,DW_ROD_AT,DW_ROD_MAX,DW_SIZE,DW_SRV,DW_SUB_OK,DW_SUBC,DW_SUBH,
+  DW_SUBK,DW_SUBN,DW_SUBP,DW_T,DW_T0,DW_UI,DW_WL_F,DW_X,DW_Y,DW_ZMODE,dwA2aSvg,dwApply,dwArcDays,dwArcDomain,
+  dwArcGoKeep,dwArcHas,dwArcHtml,dwArcOf,dwArcSet,dwArcSw,dwAreaName,dwAt,dwBandSvg,dwBarHtml,dwBusy,dwC,dwCalDraw,
+  dwCalOn,dwCapPhrase,dwCardRows,dwChanged,dwChecks,dwChips,dwClass,dwClock,dwClone,dwCls,dwCmpData,dwCmpHtml,
+  dwCmpStripHtml,dwCopy,dwCross,dwD,dwDetProps,dwDiffRows,dwDir,dwDirHtml,dwDirOk,dwDirWords,dwDur,dwEval,dwFail,
+  dwFineChanged,dwFineCount,dwFineCountPaint,dwFineFieldHtml,dwFineGet,dwFineHtml,dwFineList,dwFineNum,dwFineOpenGet,
+  dwFinePut,dwFineQuad,dwFineRng,dwFineSet,dwFineSw,dwFineText,dwFineToggle,dwFineWh,dwFireColor,dwFireLabel,
+  dwFiresIn,dwFocusHov,dwFocusKey,dwFootHtml,dwFromUnit,dwFrontText,dwGeoSvg,dwHas,dwHasSubs,dwHdSvg,dwHelp,dwHidden,
+  dwHsSec,dwHsSet,dwIn,dwKindOf,dwLayerAbove,dwLicGo,dwLicHtml,dwLineSvg,dwListsText,dwLoaded,dwM,dwMasked,dwMidSvg,
+  dwNoFrame,dwNoMax,dwNoMin,dwNum,dwObjFires,dwObjSvg,dwOcal,dwP,dwPaintGeo,dwPaintObj,dwPcA,dwPcDef,dwPcHtml,dwPcOf,
+  dwPer,dwPlan,dwPolyOf,dwPolySvg,dwPrevHtml,dwPropsPatch,dwPtab,dwPtabSet,dwPtNumSvg,dwPtsOf,dwPv,dwPwText,dwRange,
   dwRawModel,dwRebase,dwRectCorner,dwRectPts,dwRefresh,dwRevert,dwRng,dwRodAdd,dwRodDel,dwRodH,dwRodPick,dwRodsLine,
   dwRodsOf,dwRodsOn,dwRodsSec,dwRoot,dwRoRefuse,dwRuleOf,dwRuleOpt,dwRuleRows,dwRuleSchemaOf,dwRuleSecHtml,
   dwRuleTarget,dwRuleVals,dwRun,dwSaved,dwScene,dwSceneCache,dwSceneInner,dwSceneSvg,dwSec,dwSensDef,dwSensUi,dwSet,

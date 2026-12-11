@@ -41,7 +41,10 @@ function evpOpen(){
     </div>`,
     `<button type="button" class="btn" ${onEv("click",["evpCancel"])}>${i18n("Отменить")}</button><button type="button" class="btn pri" id="evpOk" ${onEv("click",["evpAdd"])}></button>`,"bbox-wide bbox-pick");
   evpPaint();
-  setTimeout(()=>document.getElementById("evpQ")?.focus(),40);
+  // Фокус — сразу: ввод сразу после щелчка по кнопке шёл в кнопку и терялся (проход за человека 2026-12-10).
+  // Повтор после кадра — если окно ещё проявляется
+  document.getElementById("evpQ")?.focus();
+  setTimeout(()=>{const q=document.getElementById("evpQ");if(q&&document.activeElement!==q&&!q.closest("#bmodal")?.contains(document.activeElement))q.focus()},40);
 }
 // «Где»: один источник для всех добавленных событий — домен целиком. Без выбора событие ждёт источник в своей строке
 function evpWhereHtml(){

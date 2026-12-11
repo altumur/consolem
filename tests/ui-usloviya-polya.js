@@ -378,8 +378,10 @@ UiCheck(async ({ ok, until }) => {
   // Ввод как у человека (insertText): уход фокуса даёт change. Перерисовка идёт при открытии списка, cbxOpen сам зовёт cbxFollow
   nameIn.focus(); nameIn.setSelectionRange(nameIn.value.length, nameIn.value.length); document.execCommand("insertText", false, " 2");
   old.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
-  ok(old !== addSel(), "уход фокуса из имени перерисовал карточку: поле «Добавить событие…» новое");
-  ok(cbx && cbx.sel === addSel() && document.activeElement === cbx.q && curRule().name === name0 + " 2", "список остался открытым у нового поля «Добавить событие…», имя правила сохранено: " + JSON.stringify([!!cbx, cbx?.sel === addSel(), document.activeElement?.className, curRule().name]));
+  // Перерисовка после ухода из текстового поля идёт после перехода фокуса (ruleEdit, rulePaintKeep): её ждут
+  ok(await until(() => old !== addSel()), "уход фокуса из имени перерисовал карточку: поле «Добавить событие…» новое");
+  // Карточку может перерисовать и дочитанный оповещатель письма (ruleViaHtml): список переходит к новому полю на следующем кадре
+  ok(await until(() => cbx && cbx.sel === addSel() && document.activeElement === cbx.q) && curRule().name === name0 + " 2", "список остался открытым у нового поля «Добавить событие…», имя правила сохранено: " + JSON.stringify([!!cbx, cbx?.sel === addSel(), document.activeElement?.className, curRule().name]));
   // Пункты нового поля другие — список закрывается, а не пишет старое значение
   const k = cbxRef(addSel()); k.sig += "x";
   ok(cbxTwinSure(old, k) === null, "пункты поля изменились — список не переходит к новому полю");
