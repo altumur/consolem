@@ -4147,28 +4147,23 @@ body:has(.ttu) #tst:not(.in-fs){bottom:144px}
 .dc-z-dir .dw-seg{flex-wrap:wrap}
 /* Прототип 150: три кнопки направления с подписями не обрезаются в узкой панели окна — переносятся */
 .dw-seg{flex-wrap:wrap}
-/* Прототип 152: виды на шаге «Что создать» — группами по задаче. A — лента групп в два столбца, B — столбец групп слева */
-.dc-gwrap{display:flex;flex-direction:column;min-height:0;flex:0 1 auto}
-.dc-gv-a .dc-glist{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 24px;align-items:start}
-.dc-gv-a .dc-g-note{grid-column:1/-1}
+/* Прототип 152: виды на шаге «Что создать» — группами по задаче, столбец групп слева */
+.dc-gwrap{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;min-height:0;flex:0 1 auto}
 .dc-g{margin:0 0 16px;break-inside:avoid}
 .dc-g[hidden],.dc-gn[hidden]{display:none}
 .dc-g .dc-sec{margin-top:0}
 .dc-g-n{font-weight:400;color:var(--mu);font-variant-numeric:tabular-nums;margin-left:4px}
 .dc-g .cp-det-nm small{white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .dc-g-note{margin:0}
-.dc-gv-b{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;min-height:0}
-.dc-gv-b .dc-glist{min-height:0}
+.dc-glist{min-height:0}
 .dc-gnav{display:flex;flex-direction:column;gap:2px;overflow:auto;min-height:0;scrollbar-width:thin}
 .dc-gn{display:flex;align-items:center;justify-content:space-between;gap:8px;height:var(--row-h);padding:0 8px;border:0;background:0;color:var(--tx);font-size:12px;text-align:left;border-radius:var(--one-radius-control);cursor:pointer;transition:background-color .12s}
 .dc-gn:hover{background:var(--one-control-hover)}
 .dc-gn.on{background:var(--one-selected-neutral);font-weight:600}
 .dc-gn:focus-visible{outline:2px solid var(--one-focus-ring);outline-offset:2px}
 .dc-gn span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cp-det-tag.dc-tag-cam{color:var(--mu);border-color:var(--ln)}
 /* Прототип 152: правило словами на «Проверке», «Изменить» — рядом с заголовком */
 .dc-sec-act{display:flex;align-items:baseline;gap:8px}
 .dc-sec-act .lk{font-weight:400;font-size:12px}
 .dc-rule-say{margin:4px 0 2px;font-size:14px;line-height:20px}
 @media (prefers-reduced-motion:reduce){.dc-gn{transition:none}}
-.dc-gv-a .dc-glist.dc-q-on{display:block}

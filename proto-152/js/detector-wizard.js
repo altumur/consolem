@@ -978,20 +978,19 @@ function renderDetCreate(){
     const desc=key=>DC_DESC[key]?i18n(DC_DESC[key]):"";
     const srvRows=[...DET_TYPES.map(k=>({key:"s:"+k,html:(w=>dcItemRow("s:"+k,i18n(k),[have("s:"+k),desc("s:"+k)].filter(Boolean).join(" · "),"","",w?.t||"",w?.det))(lockAt("s:"+k))})),...(DET_TYPES.length?Object.keys(DET_AK).filter(ak=>detAkOn(ak,lock)):[]).map(ak=>{const cl=akCl(ak),ao=cl.length?detAkClashText(ak,cl):"",w=ao?null:lockAt("a:"+ak);return{key:"a:"+ak,html:dcItemRow("a:"+ak,i18n(DET_AK[ak]),ao||[have("a:"+ak),desc("a:"+ak)||(akSmall[ak]?i18n(akSmall[ak]):detAkEvText(ak))].filter(Boolean).join(" · "),"","",ao||w?.t||"",cl[0]||w?.det)}})];
     const noSrv=`<p class="sub">${i18n("Сервер не сообщил виды детекторов.")}</p>`;
-    // Встроенный детектор — в группе своей задачи, с меткой «на камере»: работает на камере, поток не нужен
-    const camRow=t=>{const m=[...t.models];return dcItemRow(t.key,t.o.name,lock?have(t.key):`${t.cams} ${i18n(plural(t.cams,"камера умеет|камеры умеют|камер умеют"))}${m.length?" · "+m.slice(0,2).join(", ")+(m.length>2?` +${m.length-2}`:""):""}`,i18n("на камере"),"dc-tag-cam",...(w=>[clash(t.key)||w?.t||"",w?.det])(lockAt(t.key)))};
-    const camRows=tpl.filter(t=>!t.o.profileM).map(t=>({key:t.key,o:t.o,html:camRow(t)})),pmItems=tpl.filter(t=>t.o.profileM).map(camRow);
+    // Встроенный детектор — в группе «Встроенные в камеру»: работает на камере, поток не нужен
+    const camRow=t=>{const m=[...t.models];return dcItemRow(t.key,t.o.name,lock?have(t.key):`${t.cams} ${i18n(plural(t.cams,"камера умеет|камеры умеют|камер умеют"))}${m.length?" · "+m.slice(0,2).join(", ")+(m.length>2?` +${m.length-2}`:""):""}`,"","",...(w=>[clash(t.key)||w?.t||"",w?.det])(lockAt(t.key)))};
+    const camRows=tpl.filter(t=>!t.o.profileM).map(t=>({key:t.key,html:camRow(t)})),pmItems=tpl.filter(t=>t.o.profileM).map(camRow);
     // Пробел F142: правила ONVIF Profile M — своя группа: настройки правила задаёт устройство
     const pmGrp=pmItems.length?`<div class="dc-grp dc-g" data-dcg="pm"><div class="dc-sec">${i18n("Правила ONVIF Profile M")} <span class="dc-g-n" data-dcg-n>${pmItems.length}</span><small>${i18n("Устройство сообщает, какие правила оно умеет. Настройки правила задаёт устройство.")}</small></div>${pmItems.join("")}</div>`:"";
     const rows=[...srvRows,...camRows];
     // Длинный список выбора — с полем поиска (docs/design-rules.md, «Длинный список — с поиском»), как у шаблонов правил
     const qOn=rows.length+pmItems.length>=CBX_MIN;
     const camNote=!dc.ready?i18n("Читаю, что умеют камеры…"):tpl.length?"":i18n(lock?"Камера не сообщила встроенные детекторы.":"Камеры не сообщили встроенные детекторы.");
-    const v=dcGrpVar(),gl=[...dcGrpList(rows),...(pmGrp?[{w:pmItems.length+2,html:pmGrp}]:[])];
-    const grps=(gl.length?(v==="a"?dcGrpCols(gl):gl.map(x=>x.html).join("")):noSrv)+(camNote?`<p class="sub dc-g-note">${camNote}</p>`:"");
-    const nav=v==="b"?dcGrpNavHtml(rows,pmItems.length?[{id:"pm",t:i18n("Правила ONVIF Profile M"),n:pmItems.length}]:[]):"";
+    const grps=((dcGrpHtml(rows)+pmGrp)||noSrv)+(camNote?`<p class="sub dc-g-note">${camNote}</p>`:"");
+    const nav=dcGrpNavHtml(rows,pmItems.length?[{id:"pm",t:i18n("Правила ONVIF Profile M"),n:pmItems.length}]:[]);
     return`<section class="cp-col">${qOn?`<input type="text" class="rl-tpl-q" placeholder="${i18n("Найти вид детектора…")}" aria-label="${i18n("Найти вид детектора")}" autocomplete="off" value="${escHtml(dc.wq||"")}" ${onEv("input",["dcWhatType",onEv.value])}>`:""}<p class="sub rl-tpl-none" data-dcw-none hidden>${i18n("Ничего не найдено")}</p>
-      <div class="dc-gwrap dc-gv-${v}">${nav}<div class="cp-scroll dc-glist" data-cp-scroll="i" data-dcw${v==="b"&&dc.wg?` data-dcg-on="${dc.wg}"`:""}>${grps}</div></div>
+      <div class="dc-gwrap">${nav}<div class="cp-scroll dc-glist" data-cp-scroll="i" data-dcw${dc.wg?` data-dcg-on="${dc.wg}"`:""}>${grps}</div></div>
     ${dcWhatOptsHtml()}</section>`;
   };
   const secCams=()=>{
@@ -1124,13 +1123,11 @@ function dcStemHit(q,text){
   return qs.length>0&&qs.every(w=>{const s=w.length>4?w.slice(0,w.length>6?-2:-1):w;return ws.some(x=>x.startsWith(s))});
 }
 // Группы (прототип 152): строка ищется по имени, описанию, синонимам (data-syn) и имени группы; пустая группа скрыта.
-// Вариант B: выбранная группа в столбце слева показывает только себя; поиск идёт по всем группам
+// Выбранная группа в столбце слева показывает только себя; поиск идёт по всем группам
 function dcWhatFilter(v){
   const host=document.querySelector("#bmodal [data-dcw]");if(!host)return;
   const q=String(v||"").trim(),wg=q?"":(host.dataset.dcgOn||"");
   let shown=0;const per=new Map();
-  // Вариант A: при поиске столбцы — один под другим, иначе одна найденная группа стоит справа от пустого места
-  host.classList.toggle("dc-q-on",!!q);
   host.querySelectorAll(".dc-g").forEach(g=>{
     const gt=g.querySelector(".dc-sec")?.firstChild?.textContent||"";let n=0;
     g.querySelectorAll(".cp-det").forEach(el=>{const t=`${el.textContent} ${el.dataset.syn||""} ${gt}`,on=!q||matchesText(q,t)||dcStemHit(q,t);el.hidden=!on;if(on)n++});
@@ -1264,16 +1261,18 @@ function dzEnd(quiet){
 // ── Группы видов на шаге «Что создать» и действие правила по виду ──
 // Проход за человека по прототипу 150 (2026-12-10): новичок не нашёл «Движение в запрещённом направлении» и «драку» —
 // виды стояли по источнику (сервер, камера), серверная аналитика — в конце. Группы — по задаче человека.
-// В контракте категорий вида нет: таблица клиента. Вид вне таблицы идёт в «Другие», встроенный — по коду вида или имени
+// В контракте категорий вида нет: таблица клиента. Вид вне таблицы идёт в «Другие», встроенный (t:) — в «Встроенные в камеру»
 const DC_GRP=[
-  {id:"move",t:"Движение и линии",keys:["s:Движение","s:Пересечение линии","a:wrongDirection","a:stoppedObject"],kinds:["motion","linecross"]},
-  {id:"people",t:"Люди и поведение",keys:["a:fight","a:pose","s:Скопление людей","a:queue","a:ppe","a:humanTracker"],kinds:["crowd"]},
-  {id:"items",t:"Предметы",keys:["s:Оставленный предмет","s:Исчезновение предмета","a:unattendedMoney","a:objectPresence","a:floatingObjects"],kinds:["abandoned","disappeared"]},
-  {id:"ident",t:"Лица и номера",keys:["a:faceVA","a:faceVL","a:faceTV","s:Номер","a:vehicleRR","a:barcode"],kinds:["lpr"],re:/лиц|face|номер|plate/i},
-  {id:"count",t:"Подсчёт",keys:["a:visitorsCounter","a:peopleCounter","a:neuralCounter","a:heatmap"],kinds:[]},
-  {id:"env",t:"Огонь, вода и звук",keys:["a:fireSmoke","a:waterLevel","a:audio"],kinds:[],re:/дым|огон|fire|smoke|звук|audio/i},
-  {id:"cam",t:"Камера и оператор",keys:["a:sceneChange","s:Маскирование по людям","a:operatorControl"],kinds:["privacy"],re:/вскрыт|корпус|tamper|сдвиг|закрыт/i},
-  {id:"other",t:"Другие",keys:[],kinds:[]}];
+  {id:"move",t:"Движение и линии",keys:["s:Движение","s:Пересечение линии","a:wrongDirection","a:stoppedObject"]},
+  {id:"people",t:"Люди и поведение",keys:["a:fight","a:pose","s:Скопление людей","a:queue","a:ppe","a:humanTracker"]},
+  {id:"items",t:"Предметы",keys:["s:Оставленный предмет","s:Исчезновение предмета","a:unattendedMoney","a:objectPresence","a:floatingObjects"]},
+  {id:"ident",t:"Лица и номера",keys:["a:faceVA","a:faceVL","a:faceTV","s:Номер","a:vehicleRR","a:barcode"]},
+  {id:"count",t:"Подсчёт",keys:["a:visitorsCounter","a:peopleCounter","a:neuralCounter","a:heatmap"]},
+  {id:"env",t:"Огонь, вода и звук",keys:["a:fireSmoke","a:waterLevel","a:audio"]},
+  {id:"cam",t:"Камера и оператор",keys:["a:sceneChange","s:Маскирование по людям","a:operatorControl"]},
+  // Раунд 2: встроенные детекторы камеры — своя группа (решение пользователя): работают на камере, поток не нужен
+  {id:"onCam",t:"Встроенные в камеру",keys:[],sub:"Работают на камере: то, что камера умеет."},
+  {id:"other",t:"Другие",keys:[]}];
 // Слова, по которым поиск находит вид: бытовые названия, английские имена Axxon One
 const DC_SYN={
   "s:Движение":"motion активность","s:Пересечение линии":"line crossing tripwire забор периметр граница проход",
@@ -1306,13 +1305,10 @@ const DC_ALARM=new Set(["a:fight","a:wrongDirection","s:Оставленный �
 const DC_AK_OTHER=new Set(["wrongDirection","stoppedObject"]);
 function dcAkEvs(ak){return DC_AK_OTHER.has(ak)?null:DET_AK_EV[ak]}
 function dcAkNoEv(ak){const e=dcAkEvs(ak);return!!e&&e.length===0}
-// Вариант группировки для снимков: ?dcg=b — столбец групп слева, иначе лента групп
-function dcGrpVar(){return/[?&]dcg=b\b/.test(location.search)?"b":"a"}
-// Группа вида; встроенный (t:) — по коду вида шаблона, у «Другой» — по имени
-function dcGrpOf(key,o){
-  const g=DC_GRP.find(x=>x.keys.includes(key));if(g)return g.id;
-  if(o){const k=o.kind,by=DC_GRP.find(x=>x.kinds.includes(k))||DC_GRP.find(x=>x.re?.test(o.name||""));if(by)return by.id}
-  return"other";
+// Группа вида: по таблице; встроенный — «Встроенные в камеру»; вид вне таблицы — «Другие»
+function dcGrpOf(key){
+  if(key.startsWith("t:"))return"onCam";
+  return DC_GRP.find(x=>x.keys.includes(key))?.id||"other";
 }
 // Тревожный вид: таблица D1; встроенный — по коду вида шаблона или по имени («Вскрытие корпуса»)
 function dcAlarmKey(key){
@@ -1322,26 +1318,20 @@ function dcAlarmKey(key){
   return["abandoned","disappeared","crowd"].includes(o.kind)||/вскрыт|корпус|tamper/i.test(o.name||"");
 }
 function dcAlarmDefault(){return[...(dc?.items||[])].some(dcAlarmKey)}
-// Строки видов по группам. rows — [{key,o,html}]; пустую группу не рисуем. Ответ — [{html,w}], w — высота в строках
-function dcGrpList(rows){
+// Строки видов по группам. rows — [{key,html}]; пустую группу не рисуем
+function dcGrpHtml(rows){
   const by=new Map(DC_GRP.map(g=>[g.id,[]]));
-  rows.forEach(r=>by.get(dcGrpOf(r.key,r.o)).push(r));
-  // Порядок в группе — по таблице: частые виды первыми; встроенные — за серверными
+  rows.forEach(r=>by.get(dcGrpOf(r.key)).push(r));
+  // Порядок в группе — по таблице: частые виды первыми; встроенные — как их сообщила камера
   const pos=r=>{const i=DC_GRP.flatMap(g=>g.keys).indexOf(r.key);return i<0?999:i};
   return DC_GRP.filter(g=>by.get(g.id).length).map(g=>{
     const list=by.get(g.id).sort((a,b)=>pos(a)-pos(b));
-    return{w:list.length+1,html:`<div class="dc-grp dc-g" data-dcg="${g.id}"><div class="dc-sec">${i18n(g.t)} <span class="dc-g-n" data-dcg-n>${list.length}</span></div>${list.map(r=>r.html).join("")}</div>`};
-  });
+    return`<div class="dc-grp dc-g" data-dcg="${g.id}"><div class="dc-sec">${i18n(g.t)} <span class="dc-g-n" data-dcg-n>${list.length}</span>${g.sub?`<small>${i18n(g.sub)}</small>`:""}</div>${list.map(r=>r.html).join("")}</div>`;
+  }).join("");
 }
-// Вариант A: группы в два столбца; группа идёт в более короткий столбец: «Движение» и «Люди» — обе наверху
-function dcGrpCols(list){
-  const cols=[[],[]],h=[0,0];
-  list.forEach(x=>{const i=h[1]<h[0]?1:0;cols[i].push(x.html);h[i]+=x.w});
-  return cols.map(c=>`<div class="dc-gcol">${c.join("")}</div>`).join("");
-}
-// Вариант B: столбец групп слева со счётом, «Все» — первым; щелчок показывает одну группу
+// Столбец групп слева со счётом, «Все виды» — первым; щелчок показывает одну группу (раунд 2: выбран вариант B)
 function dcGrpNavHtml(rows,extra){
-  const n=new Map();rows.forEach(r=>{const g=dcGrpOf(r.key,r.o);n.set(g,(n.get(g)||0)+1)});
+  const n=new Map();rows.forEach(r=>{const g=dcGrpOf(r.key);n.set(g,(n.get(g)||0)+1)});
   const cur=dc.wg||"";
   const b=(id,t,k)=>`<button type="button" class="dc-gn${cur===id?" on":""}" data-dcgn="${id}" aria-pressed="${cur===id}" ${onEv("click",["dcGrpPick",id])}><span>${escHtml(t)}</span><span class="dc-g-n" data-dcgn-n>${k}</span></button>`;
   const all=rows.length+extra.reduce((s,x)=>s+x.n,0);
@@ -1411,10 +1401,10 @@ export {dc,DC_AK_OTHER,DC_ALARM,DC_COLS_KEY,DC_DESC,DC_FE,DC_FORM_SHAPE,DC_FORM_
   dcColsStyle,dcCreateBody,dcCreateBody0,dcCustom,dcCustomRule,dcDims,dcDock,dcDrop,dcEnabled,dcFacet,dcFacetClear,
   dcFacetMore,dcFieldsHtml,dcFiltered,dcFit,dcFitAt,dcFormChanged,dcFormDiff,dcFormInfo,dcFormSecHtml,dcFormTarget,
   dcFresh,dcFrz,dcFrzApply,dcFrzHtml,dcFv,dcGeo,dcGoDet,dcGripDown,dcGripHtml,dcGripKey,dcGripReset,dcGripSet,
-  dcGrpCols,dcGrpList,dcGrpNavHtml,dcGrpOf,dcGrpPick,dcGrpVar,dcGs,dcHasWork,dcItemName,dcItemRow,dcItemToggle,dcJson,
-  dcKindOfKey,dcLimit,dcLoad,dcMaskChipsHtml,dcMaskItems,dcMaskKey,dcMaskPart,dcMaskRec,dcMin,dcNeedsLine,dcNoEvHtml,
-  dcPeek,dcPickMiss,dcPlan,dcPrune,dcQ,dcQPaint,dcRecDefault,dcRecHtml,dcRecLen,dcResume,dcRows,dcRowsOf,dcRuleAdd,
-  dcRuleAdv,dcRuleCands,dcRuleCreate,dcRuleDiff,dcRuleFits,dcRuleHtml,dcRuleOk,dcRuleParams,dcRulePick,dcRuleSecHtml,
+  dcGrpHtml,dcGrpNavHtml,dcGrpOf,dcGrpPick,dcGs,dcHasWork,dcItemName,dcItemRow,dcItemToggle,dcJson,dcKindOfKey,
+  dcLimit,dcLoad,dcMaskChipsHtml,dcMaskItems,dcMaskKey,dcMaskPart,dcMaskRec,dcMin,dcNeedsLine,dcNoEvHtml,dcPeek,
+  dcPickMiss,dcPlan,dcPrune,dcQ,dcQPaint,dcRecDefault,dcRecHtml,dcRecLen,dcResume,dcRows,dcRowsOf,dcRuleAdd,dcRuleAdv,
+  dcRuleCands,dcRuleCreate,dcRuleDiff,dcRuleFits,dcRuleHtml,dcRuleOk,dcRuleParams,dcRulePick,dcRuleSecHtml,
   dcRuleServer,dcRuleSet,dcRuleWhen,dcRuleWords,dcRun,dcRv,dcSameN,dcSave,dcScopeCams,dcSet,dcSetBody,dcSetFtHtml,
   dcSetFtPaint,dcSetHtml,dcSetPlanHtml,dcSetReset,dcSetRows,dcShapes,dcStemHit,dcStepGo,dcStepKey,dcSteps,dcStreamAt,
   dcStreamBody,dcStreamOpts,dcStreamSet,dcStreamText,dcSummary,dcTemplates,dcTrigs,dcUniverse,dcVirtBase,dcVirtHit,
