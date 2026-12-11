@@ -164,10 +164,12 @@ UiCheck(async ({ ok, until, sleep }) => {
   await until(() => dw.tool === "line");
   await dragOn(stage(), [0.2, 0.7], [0.8, 0.7]);
   ok(model(WRONG).line?.length === 2, "запрещённое направление: линия протянута мышью");
-  const dirBtn = [...main().querySelectorAll("#dwRight .dw-seg button")].find((b) => /^A → B/.test(b.textContent.trim()));
+  // Подпись направления: «A → B: сверху вниз» (index.html) или «Сверху вниз (A → B)» (прототип 155) — к одному виду
+  const dirNorm = (t) => { const m = t.match(/^(.+) \((A → B|B → A)\)$/); return m ? `${m[2]}: ${m[1][0].toLowerCase()}${m[1].slice(1)}` : t; };
+  const dirBtn = [...main().querySelectorAll("#dwRight .dw-seg button")].find((b) => /^A → B/.test(dirNorm(b.textContent.trim())));
   ok(!!dirBtn, "запрещённое направление: выбор направления — как у пересечения линии");
   // Пункт 4: подпись по геометрии линии. Линия слева направо: сторона A сверху, объект идёт сверху вниз
-  const dirTexts = () => [...main().querySelectorAll("#dwRight .dw-seg button")].map((b) => b.textContent.trim());
+  const dirTexts = () => [...main().querySelectorAll("#dwRight .dw-seg button")].map((b) => dirNorm(b.textContent.trim()));
   ok(dirTexts().join("|") === "A → B: сверху вниз|B → A: снизу вверх|В обе стороны", "запрещённое направление: подписи кнопок направления — " + dirTexts().join("|"));
   dirBtn.click();
   ok(await until(() => model(WRONG).dir === "ab"), "запрещённое направление: направление A → B");
@@ -291,10 +293,11 @@ UiCheck(async ({ ok, until, sleep }) => {
   ok(dc.draw?.shape === "line" && /Протянуть мышью по кадру, чтобы нарисовать линию/.test(wbox().textContent), "мастер: линии ещё нет — щелчок по выбранной «Линия» рисование не выключает (проход 2026-12-10)");
   await dragSvg([0.2, 0.7], [0.8, 0.7]);
   ok(dcZoneOf(wrow.id)?.shape === "line", "мастер: линия протянута мышью");
-  const wdir = () => [...wbox().querySelectorAll(".dc-z-dir .dw-seg button")].map((b) => b.textContent.trim());
+  const wNorm = (t) => { const m = t.match(/^(.+) \((A → B|B → A)\)$/); return m ? `${m[2]}: ${m[1][0].toLowerCase()}${m[1].slice(1)}` : t; };
+  const wdir = () => [...wbox().querySelectorAll(".dc-z-dir .dw-seg button")].map((b) => wNorm(b.textContent.trim()));
   ok(wdir().join("|") === "A → B: сверху вниз|B → A: снизу вверх|В обе стороны" && wbox().querySelector(".dc-z-dir .dw-seg .on")?.textContent.trim() === "В обе стороны", "мастер: три кнопки направления с подписями, по умолчанию «В обе стороны»: " + wdir().join("|"));
   [...wbox().querySelectorAll(".dc-z-dir .dw-seg button")][1].click(); await sleep(100);
-  ok(dc.zoneBy[wrow.id].dir === "ba" && wbox().querySelector(".dc-z-dir .dw-seg .on")?.textContent.startsWith("B → A"), "мастер: «B → A» выбрана");
+  ok(dc.zoneBy[wrow.id].dir === "ba" && wbox().querySelector(".dc-z-dir .dw-seg .on")?.textContent.trim() && wNorm(wbox().querySelector(".dc-z-dir .dw-seg .on").textContent.trim()).startsWith("B → A"), "мастер: «B → A» выбрана");
   // Линию перерисовали — направление осталось, подписи по новой линии
   const btn0 = [...wbox().querySelectorAll("[data-zone-shape]")][0]; btn0.click(); await sleep(80);
   await dragSvg([0.5, 0.1], [0.5, 0.9]);

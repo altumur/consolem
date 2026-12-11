@@ -998,7 +998,7 @@ function renderDetCreate(){
     // Сервер не назвал видов — слова об этом остаются, даже если встроенные есть
     const grps=dcGrpHtml(rows)+pmGrp+(srvKindRows.length?"":noSrv.replace('class="sub"','class="sub dc-g-note"'))+(camNote?`<p class="sub dc-g-note">${camNote}</p>`:"");
     const nav=dcGrpNavHtml(rows,pmItems.length?[{id:"pm",t:i18n("Правила ONVIF Profile M"),n:pmItems.length}]:[]);
-    return`<section class="cp-col">${qOn?`<input type="text" class="rl-tpl-q" placeholder="${i18n("Найти вид детектора…")}" aria-label="${i18n("Найти вид детектора")}" autocomplete="off" value="${escHtml(dc.wq||"")}" ${onEv("input",["dcWhatType",onEv.value])}>`:""}<p class="sub rl-tpl-none" data-dcw-none hidden>${i18n("Ничего не найдено")}</p>
+    return`<section class="cp-col">${qOn?`<input type="text" class="rl-tpl-q" placeholder="${i18n("Найти вид детектора…")}" aria-label="${i18n("Найти вид детектора")}" autocomplete="off" value="${escHtml(dc.wq||"")}" ${onEv("input",["dcWhatType",onEv.value])}>`:""}<div data-dcw-sub></div><p class="sub rl-tpl-none" data-dcw-none hidden>${i18n("Ничего не найдено")}</p>
       <div class="dc-gwrap">${nav}<div class="cp-scroll dc-glist" data-cp-scroll="i" data-dcw${dc.wg?` data-dcg-on="${dc.wg}"`:""}>${grps}</div></div>
     ${dcWhatOptsHtml()}</section>`;
   };
@@ -1134,6 +1134,15 @@ function dcStemHit(q,text){
   const ws=String(text).toLowerCase().split(/[^a-zа-яё0-9]+/).filter(Boolean),qs=q.toLowerCase().split(/\s+/).filter(Boolean);
   return qs.length>0&&qs.every(w=>{const s=w.length>4?w.slice(0,w.length>6?-2:-1):w;return ws.some(x=>x.startsWith(s))});
 }
+// Прототип 155: запрос совпал с видом поддетектора, а в списке его нет — заметка говорит, где его создают.
+// Слова, которыми вид называют иначе, чем он называется в списке поддетекторов
+const DC_SUB_SYN={a2a:"Переход между областями",multi:"Несколько объектов в области"};
+function dcSubNote(q){
+  if(!q)return"";
+  const hit=DW_SUBK.filter(([k,n,t])=>dcStemHit(q,`${i18n(n)} ${i18n(t)} ${DC_SUB_SYN[k]?i18n(DC_SUB_SYN[k]):""}`)).map(x=>i18n("«{вид}»").replace("{вид}",escHtml(i18n(x[1]))));
+  if(!hit.length)return"";
+  return`<div class="nt" role="status" data-dcw-sub-note>${i18n(hit.length>1?"{вид} — поддетекторы. Их создают в детекторе, который следит за объектами: открыть детектор камеры, вкладка «Поддетекторы», кнопка «Создать поддетектор».":"{вид} — поддетектор. Его создают в детекторе, который следит за объектами: открыть детектор камеры, вкладка «Поддетекторы», кнопка «Создать поддетектор».").replace("{вид}",hit.join(", "))}</div>`;
+}
 // Группы (прототип 152): строка ищется по имени, описанию, синонимам (data-syn) и имени группы; пустая группа скрыта.
 // Выбранная группа в столбце слева показывает только себя; поиск идёт по всем группам
 function dcWhatFilter(v){
@@ -1152,6 +1161,7 @@ function dcWhatFilter(v){
     b.querySelector("[data-dcgn-n]").textContent=k;b.hidden=!!id&&!k;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on);
   });
   const no=document.querySelector("#bmodal [data-dcw-none]");if(no)no.hidden=shown>0;
+  const sn=document.querySelector("#bmodal [data-dcw-sub]");if(sn)sn.innerHTML=dcSubNote(q);
   const note=host.querySelector(".dc-g-note");if(note)note.hidden=!!(q||wg);
 }
 // Стоп-кадр и скрытие зоны (CX3) на шаге «Зоны»
@@ -1205,7 +1215,10 @@ function dcRun(){
   // Правило этого детектора (own) ждёт uid нового детектора — после операции (прототип 153)
   const late=rule.mode==="new"&&!own?gs.filter(dcOtherG):[],now=gs.filter(g=>!late.includes(g));
   const after=late.length?q=>dcRuleAfter(late,rule,custom,q):null;
-  bulkRun(ch,own?{afterOk:()=>dcRuleOwnCreate(gs,rule,custom)}:after?{afterOk:()=>after(bq),afterBad:after}:{},nodes);
+  const o0=own?{afterOk:()=>dcRuleOwnCreate(gs,rule,custom)}:after?{afterOk:()=>after(bq),afterBad:after}:{};
+  // Прототип 155: поиск в списке детекторов камеры сбрасывается, когда мастер создал детекторы: новый детектор виден в списке
+  const seen=()=>{nodes.forEach(c=>{listQ["det:"+c.id]="";resetPage("det:"+c.id)});if(nodes.some(c=>c.id===sel))pageRepaint()};
+  bulkRun(ch,{...o0,afterOk:()=>{o0.afterOk?.();seen()},afterBad:q=>{o0.afterBad?.(q);seen()}},nodes);
   if(rule.mode==="new"&&!own&&now.length)dcRuleCreate(now,rule,custom);
   if(rule.mode==="add"&&rule.pick)dcRuleAdd(gs,rule.pick);
 }
@@ -1397,8 +1410,8 @@ onReg({dcAgain,dcAll,dcCamToggle,dcCancel,dcDock,dcEnabled,dcFacet,dcFacetClear,
   dcRulePick,dcRuleSet,dcRun,dcSetReset,dcStepGo,dcStreamSet,dcWhatType,dcZoneClear,dcZoneClose,dcZoneCopy,dcZoneDir,
   dcZoneMode,dcZoneNext,dcZonePick,detCreateOpen,dzFromSel,wzCancel,wzClose,wzDocks,wzResume});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
-import {app,i18n,ic,locName,lu,onEv,onListen,onReg,open,rule,searchMatchCache,treeAnchorSet,treeMatchCache,treeSel,
-  typeFocused,typeLater,WIZ} from "./boot.js";
+import {app,i18n,ic,locName,lu,onEv,onListen,onReg,open,rule,searchMatchCache,sel,treeAnchorSet,treeMatchCache,
+  treeSel,typeFocused,typeLater,WIZ} from "./boot.js";
 import {API,cardFn,DET_AK,DET_AK_EV,DET_KIND_CODE,DET_KIND_RU,detAkClash,detAkClashText,detAkEvText,detAkOn,detSrvOf,
   handCam,handOf,KINDS,LIM,propLabel,servers,sfEntries,sfFieldHtml,sfReadOnly,sfText} from "./data-kinds.js";
 import {hwAddRow,hwEnsure,hwFullAll,problemText} from "./schema-forms.js";
@@ -1409,12 +1422,13 @@ import {hasNoSignal,openAddServers} from "./net-poll.js";
 import {askConfirm,crumbTitle,escHtml,matchesText,setApp,toast,walkSliceObjects,wizOpen} from "./nav-toasts.js";
 import {pick} from "./tree.js";
 import {treeIconHtml} from "./tree-rows.js";
-import {plural} from "./pager.js";
+import {pageRepaint,plural,resetPage} from "./pager.js";
+import {listQ} from "./tables.js";
 import {drvSolve} from "./devices.js";
 import {camDetectors,detNodeOf,zoneText} from "./folders.js";
-import {detFromCam,detKindPick,detNeedsLine,detOpen,detToCam,dl,DW_CODES,DW_SIZE,DW_ZMODE,dwArcHtml,dwC,dwChips,
-  dwClone,dwDetProps,dwDiffRows,dwDirHtml,dwFineHtml,dwFromUnit,dwHas,dwHelp,dwKindOf,dwNoMax,dwNoMin,dwPwText,
-  dwRuleSchemaOf,dwRuleVals,dwSec,dwSizeHtml,dwWhenList,facetHit,facetRowsHtml} from "./detectors.js";
+import {detFromCam,detKindPick,detNeedsLine,detOpen,detToCam,dl,DW_CODES,DW_SIZE,DW_SUBK,DW_ZMODE,dwArcHtml,dwC,
+  dwChips,dwClone,dwDetProps,dwDiffRows,dwDirHtml,dwFineHtml,dwFromUnit,dwHas,dwHelp,dwKindOf,dwNoMax,dwNoMin,
+  dwPwText,dwRuleSchemaOf,dwRuleVals,dwSec,dwSizeHtml,dwWhenList,facetHit,facetRowsHtml} from "./detectors.js";
 import {camStreams,liveFrameHtml,liveSync} from "./video.js";
 import {ACT_ADD,actDeclared,ACTION_KINDS,actionKind,actionLabel,addBarHtml,condRowHtml,ctlKind,detTrig,matchKey,
   refLabel,refMake,refParts,rnw,rnwSet,RULE_NEW_STEPS,RULE_STARTS,ruleActAdd,ruleArchOpts,ruleClone,ruleDiffLive,
@@ -1435,21 +1449,21 @@ import {bq,bulkRun} from "./assistant.js";
 import {toastAction} from "./queue.js";
 import {CBX_MIN} from "./long-list.js";
 export {dc,DC_AK_OTHER,DC_ALARM,DC_COLS_KEY,DC_DESC,DC_FE,DC_FORM_SHAPE,DC_FORM_SKIP,DC_GRP,DC_KEY,DC_MASK_ORDER,
-  DC_SET_K,DC_SHAPE_L,DC_STEPS,DC_SYN,DC_V,dcActKey,dcActNew,dcAgain,dcAgainNote,dcAgainOn,dcAgainShown,dcAkEvs,
-  dcAkNoEv,dcAlarmDefault,dcAlarmKey,dcAll,dcAreaBody,dcCamToggle,dcCancel,dcClash,dcClashTip,dcCols,dcColsSave,
-  dcColsStyle,dcCreateBody,dcCreateBody0,dcCustom,dcCustomRule,dcDims,dcDock,dcDrop,dcEnabled,dcFacet,dcFacetClear,
-  dcFacetMore,dcFieldsHtml,dcFiltered,dcFit,dcFitAt,dcFormChanged,dcFormDiff,dcFormInfo,dcFormSecHtml,dcFormTarget,
-  dcFresh,dcFrz,dcFrzApply,dcFrzHtml,dcFv,dcGeo,dcGoDet,dcGripDown,dcGripHtml,dcGripKey,dcGripReset,dcGripSet,
-  dcGrpHtml,dcGrpNavHtml,dcGrpOf,dcGrpPick,dcGs,dcHasWork,dcItemName,dcItemRow,dcItemToggle,dcJson,dcKeyOfUnit,
-  dcKindOfKey,dcLimit,dcLoad,dcMaskChipsHtml,dcMaskItems,dcMaskKey,dcMaskPart,dcMaskRec,dcMin,dcNeedsLine,dcNoEvHtml,
-  dcOneDet,dcOtherG,dcPeek,dcPickMiss,dcPlan,dcPrune,dcQ,dcQPaint,dcRecDefault,dcRecHtml,dcRecLen,dcResume,dcRows,
-  dcRowsOf,dcRuleAdd,dcRuleAdv,dcRuleAfter,dcRuleCands,dcRuleCreate,dcRuleDiff,dcRuleFits,dcRuleHtml,dcRuleOk,
+  DC_SET_K,DC_SHAPE_L,DC_STEPS,DC_SUB_SYN,DC_SYN,DC_V,dcActKey,dcActNew,dcAgain,dcAgainNote,dcAgainOn,dcAgainShown,
+  dcAkEvs,dcAkNoEv,dcAlarmDefault,dcAlarmKey,dcAll,dcAreaBody,dcCamToggle,dcCancel,dcClash,dcClashTip,dcCols,
+  dcColsSave,dcColsStyle,dcCreateBody,dcCreateBody0,dcCustom,dcCustomRule,dcDims,dcDock,dcDrop,dcEnabled,dcFacet,
+  dcFacetClear,dcFacetMore,dcFieldsHtml,dcFiltered,dcFit,dcFitAt,dcFormChanged,dcFormDiff,dcFormInfo,dcFormSecHtml,
+  dcFormTarget,dcFresh,dcFrz,dcFrzApply,dcFrzHtml,dcFv,dcGeo,dcGoDet,dcGripDown,dcGripHtml,dcGripKey,dcGripReset,
+  dcGripSet,dcGrpHtml,dcGrpNavHtml,dcGrpOf,dcGrpPick,dcGs,dcHasWork,dcItemName,dcItemRow,dcItemToggle,dcJson,
+  dcKeyOfUnit,dcKindOfKey,dcLimit,dcLoad,dcMaskChipsHtml,dcMaskItems,dcMaskKey,dcMaskPart,dcMaskRec,dcMin,dcNeedsLine,
+  dcNoEvHtml,dcOneDet,dcOtherG,dcPeek,dcPickMiss,dcPlan,dcPrune,dcQ,dcQPaint,dcRecDefault,dcRecHtml,dcRecLen,dcResume,
+  dcRows,dcRowsOf,dcRuleAdd,dcRuleAdv,dcRuleAfter,dcRuleCands,dcRuleCreate,dcRuleDiff,dcRuleFits,dcRuleHtml,dcRuleOk,
   dcRuleOwnCreate,dcRuleParams,dcRulePick,dcRuleSecHtml,dcRuleServer,dcRuleSet,dcRuleWhen,dcRuleWords,dcRun,dcRv,
   dcSameN,dcSave,dcScopeCams,dcSet,dcSetBody,dcSetFtHtml,dcSetFtPaint,dcSetHtml,dcSetPlanHtml,dcSetReset,dcSetRows,
   dcShapes,dcStemHit,dcStepGo,dcStepKey,dcSteps,dcStreamAt,dcStreamBody,dcStreamOpts,dcStreamSet,dcStreamText,
-  dcSummary,dcTemplates,dcTrigs,dcUniverse,dcVirtBase,dcVirtHit,dcVirtModel,dcVirtNode,dcVirtRoot,dcVirtSoon,
-  dcWhatFilter,dcWhatOptsHtml,dcWhatType,dcWhenLabel,dcWhy,dcWhyAt,dcZoneClear,dcZoneClose,dcZoneCopy,dcZoneDir,
-  dcZoneDirOf,dcZoneEnter,dcZoneLabel,dcZoneMode,dcZoneNext,dcZoneOf,dcZonePick,dcZoneSet,dcZoneTargets,dcZoneText,
-  detCams,detCreateOpen,dz,dzEnd,dzFromSel,dzGo,dzOn,dzSet,dzStart,renderDetCreate,WZ_SECRET,WZ_SIZES,wzBarHtml,
-  wzCancel,wzCancelQuiet,wzClose,WZD,wzdAdd,wzDock,wzDockFlash,wzDocks,wzDrop,wzErrSum,wzFit,wzFitSt,wzFootHtml,wzKey,
-  wzMem,wzPack,wzPaintBm,wzPaintDr,wzPeek,wzResume,wzSave,wzSize,wzStart,wzToolsHtml};
+  dcSubNote,dcSummary,dcTemplates,dcTrigs,dcUniverse,dcVirtBase,dcVirtHit,dcVirtModel,dcVirtNode,dcVirtRoot,
+  dcVirtSoon,dcWhatFilter,dcWhatOptsHtml,dcWhatType,dcWhenLabel,dcWhy,dcWhyAt,dcZoneClear,dcZoneClose,dcZoneCopy,
+  dcZoneDir,dcZoneDirOf,dcZoneEnter,dcZoneLabel,dcZoneMode,dcZoneNext,dcZoneOf,dcZonePick,dcZoneSet,dcZoneTargets,
+  dcZoneText,detCams,detCreateOpen,dz,dzEnd,dzFromSel,dzGo,dzOn,dzSet,dzStart,renderDetCreate,WZ_SECRET,WZ_SIZES,
+  wzBarHtml,wzCancel,wzCancelQuiet,wzClose,WZD,wzdAdd,wzDock,wzDockFlash,wzDocks,wzDrop,wzErrSum,wzFit,wzFitSt,
+  wzFootHtml,wzKey,wzMem,wzPack,wzPaintBm,wzPaintDr,wzPeek,wzResume,wzSave,wzSize,wzStart,wzToolsHtml};
