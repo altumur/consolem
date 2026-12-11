@@ -105,6 +105,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   drlOpen.delete(DET); await show();
   // Правило есть: блок свёрнут (заголовок, «Работает», итог, «Изменить»); «Изменить» раскрывает поля
   ok(!box().classList.contains("drl-open") && getComputedStyle(box().querySelector(".drl-fold-in")).visibility === "hidden" && box().querySelector("[data-drl-edit]").textContent.trim() === "Изменить", "правило есть: блок свёрнут, кнопка «Изменить»");
+  ok(getComputedStyle(box().querySelector(".drl-acts")).display === "none", "правило есть: кнопки «Записывать видео при срабатывании» и «Другие действия…» не видны");
   box().querySelector("[data-drl-edit]").click();
   ok(box().classList.contains("drl-open") && getComputedStyle(box().querySelector(".drl-fold-in")).visibility === "visible" && box().querySelector("[data-drl-edit]").textContent.trim() === "Свернуть", "«Изменить» раскрывает поля, кнопка — «Свернуть»");
   tick("armed");
