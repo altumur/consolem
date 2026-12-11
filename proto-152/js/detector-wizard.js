@@ -438,6 +438,8 @@ function dcFiltered(cams){
 function dcItemToggle(key,on){
   const cam=dc.lock&&dc.ready?find(dc.lock)?.n:null;
   if(on)dc.items=new Set([key]);else dc.items.delete(key);
+  // Действие правила идёт за видом, пока человек не менял правило: новый вид — новое действие по умолчанию
+  if(!dc.rule.touched&&dc.rule.mode==="new")dc.custom=null;
   dc.again=!!(on&&cam&&dcSameN(cam,key,camDetectors(cam)));dc.againOff=false;
   renderDetCreate();
 }
@@ -448,7 +450,7 @@ function dcFacetMore(d){dc.more.add(d);renderDetCreate()}
 function dcQ(el){dc.q=el.value;typeLater("dc",dcQPaint,!dc.q.trim())}
 function dcQPaint(late){const back=typeFocused(late,".dc-q input");renderDetCreate();const i=back&&document.querySelector(".dc-q input");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
 function dcEnabled(v){dc.on=!!v;renderDetCreate()}
-function dcRuleSet(k,v){dc.rule[k]=v;renderDetCreate()}
+function dcRuleSet(k,v){dc.rule[k]=v;dc.rule.touched=true;renderDetCreate()}
 // Зоны прямо в мастере: детектора ещё нет, зона уходит в его создание (DeviceCreate.zone). Строка — будущий детектор
 function dcRowsOf(plan){
   const cmp=(a,b)=>a.localeCompare(b,"ru",{numeric:true});
@@ -543,6 +545,9 @@ function dcCustomRule(gs){
     // Запись по умолчанию — на 10 минут и у вида с концом события: так сказано в плане
     if(a.action==="record")dcRecDefault(a);
     c.then.push(a);
+    // Прототип 152, решение D1: у тревожного вида по умолчанию ещё и тревога оператору — как «Записывать и поднять тревогу»
+    const ak=ACTION_KINDS.find(x=>x.action==="alarm");
+    if(a.action==="record"&&a.ref==="$src"&&dcAlarmDefault()&&ak&&actDeclared(ak))c.then.push(dcActNew("alarm",c));
   }else if(w&&dcActKey(c)!=="custom"&&c.then[0].dur==="event"&&!ruleHasEnds(c))dcRecDefault(c.then[0]);   // добавили вид без конца события: «пока идёт» больше не подходит
   return c;
 }
@@ -555,7 +560,7 @@ function dcRuleOk(gs){
 function dcTrigs(plan,tpl){
   const by=new Map();
   plan.filter(p=>p.fit.length).forEach(p=>{
-    const o=tpl.find(t=>t.key===p.key)?.o,ev=p.key.startsWith("a:")?DET_AK_EV[p.key.slice(2)]:null;
+    const o=tpl.find(t=>t.key===p.key)?.o,ev=p.key.startsWith("a:")?dcAkEvs(p.key.slice(2)):null;
     // Семейство с x-events: правило слушает события камеры этого семейства (sub unit), а не det/other.
     // Семейство без событий (тепловая карта, контроль оператора) событий правилу не даёт
     const trs=ev?ev.map(code=>({sub:"unit",kind:code,match:{}})):[o?detTrig(o.kind,o.template):detTrig(DET_KIND_CODE[p.key.slice(2)]||"other")];
@@ -596,6 +601,7 @@ function dcGs(){
   return dcTrigs(dcPlan(cams,tpl),tpl);
 }
 function dcRulePick(k){
+  dc.rule.touched=true;
   if(k==="add"||k==="none"){dc.rule.mode=k;renderDetCreate();return}
   const c=dcCustomRule(dcGs()),cur=dcActKey(c);
   if(cur===k){dc.rule.mode="new";renderDetCreate();return}
@@ -608,8 +614,9 @@ function dcRulePick(k){
   renderDetCreate();
   askConfirm("Заменить настройку правила?","Консоль не сохранит подробно настроенные условия и действия.","",k==="alarm"?"Записывать и поднять тревогу":"Записывать видео",apply,{cancelLabel:"Оставить"});
 }
-function dcRuleAdv(on){if(on)dc.rule.mode="new";dc.rule.adv=!!on;renderDetCreate()}
+function dcRuleAdv(on){if(on){dc.rule.mode="new";dc.rule.touched=true}dc.rule.adv=!!on;renderDetCreate()}
 function dcRecLen(v){
+  dc.rule.touched=true;
   ruleEdit(r=>{
     const a=r.then[0];if(!a)return;
     if(v==="event"){a.dur="event";a.after=0;delete a.minutes}else{dcRecDefault(a);a.minutes=+v}
@@ -663,6 +670,7 @@ function dcRuleHtml(gs){
       ${cands.length?opt("add","Добавить к правилу",i18n("В правило, которое уже работает"),pickSel):""}
       ${opt("none","Ничего не делать",i18n("Сервер запишет событие только в журнал. Консоль не создаст правило."),"")}
     </div>
+    ${!r.touched&&r.mode==="new"&&(cur==="record"||cur==="alarm")?`<p class="sub dc-note dc-rule-why">${i18n("Консоль выбрала это действие по виду детектора.")}${cur==="alarm"?` ${i18n("«{n}» сообщает о тревожном событии.").replace("{n}",escHtml(dcItemName([...dc.items].find(dcAlarmKey)||"",dc._tpl||[])))}`:""}</p>`:""}
     ${why.map(x=>`<div class="nt">${escHtml(i18n(x))}</div>`).join("")}
     <button type="button" class="dc-more" ${onEv("click",["dcRuleAdv",true])}>${i18n("Настроить подробно: условия и другие действия")}</button>`;
 }
@@ -696,7 +704,7 @@ function dcItemRow(key,name,small,tag,tagCls,off,go){
   const sm=off||small;
   const inner=`<input type="radio" name="dc-kind" ${dc.items.has(key)?"checked":""} ${off?"disabled":""} ${onEv("change",["dcItemToggle",`${key}`,onEv.checked])}><span class="cp-det-nm">${escHtml(name)}${sm?`<small>${escHtml(sm)}</small>`:""}</span>`;
   const tg=tag?`<span class="cp-det-tag ${tagCls}">${escHtml(tag)}</span>`:"";
-  const tip=off?`data-tip="${escHtml(off)}"`:"";
+  const tip=`${off?`data-tip="${escHtml(off)}"`:""}${DC_SYN[key]?` data-syn="${escHtml(DC_SYN[key])}"`:""}`;
   // Кнопка — рядом с подписью, а не внутри неё: кнопка в <label> входит в имя радиокнопки
   if(off&&go){const nm=`${i18n("Открыть")} «${escHtml(locName(go))}»`;return`<div class="cp-det dc-off" ${tip}><label class="cp-det-l">${inner}</label><button type="button" class="btn s dc-go" data-tip="${nm}" ${onEv("click",["dcGoDet",`${go.id}`])}>${nm}</button>${tg}</div>`}
   return`<label class="cp-det ${off?"dc-off":""}" ${tip}>${inner}${tg}</label>`;
@@ -951,7 +959,7 @@ function renderDetCreate(){
   // Выбранные детекторы не поднимают событий (тепловая карта, контроль оператора): правило не из чего строить —
   // консоль выбирает «Ничего не делать» и возвращает прежний выбор, когда событие появится
   // Пробел F126: детекторы без событий — пометка «Не поддерживается» у шага «Правило» и в плане (как isMacrosSupported в Axxon One)
-  dc.noEv=plan.filter(p=>p.fit.length&&p.key.startsWith("a:")&&(DET_AK_EV[p.key.slice(2)]||[0]).length===0).map(p=>p.name);
+  dc.noEv=plan.filter(p=>p.fit.length&&p.key.startsWith("a:")&&dcAkNoEv(p.key.slice(2))).map(p=>p.name);
   dc.noRule=!!(dc.ready&&total&&!gs.length);
   if(dc.noRule&&dcStepKey()==="rule"){dc.step--;if(dcStepKey()==="zones")dcZoneEnter()}
   if(dc.ready&&total&&!gs.length&&dc.rule.mode!=="none"){dc.rule.was=dc.rule.mode;dc.rule.mode="none"}
@@ -966,18 +974,25 @@ function renderDetCreate(){
     // Виды аналитики (C28, C29). Семейство, которое мешает выбранному здесь или работающему на сервере камеры из «Добавить к камере», недоступно; у остальных камер причина — в шаге камер (dcWhy)
     const akCl=ak=>lock?detAkClash(ak,null,false,detSrvOf(lock)):[];
     const akSmall={meta:"Ищет сцену по текстовому описанию",faceTV:"Пакет распознавания лиц TV",faceVA:"Пакет распознавания лиц VA",faceVL:"Пакет распознавания лиц VL"};
-    const srvItems=[...DET_TYPES.map(k=>(w=>dcItemRow("s:"+k,i18n(k),have("s:"+k),"","",w?.t||"",w?.det))(lockAt("s:"+k))),...(DET_TYPES.length?Object.keys(DET_AK).filter(ak=>detAkOn(ak,lock)):[]).map(ak=>{const cl=akCl(ak),ao=cl.length?detAkClashText(ak,cl):"",w=ao?null:lockAt("a:"+ak);return dcItemRow("a:"+ak,i18n(DET_AK[ak]),ao||[have("a:"+ak),akSmall[ak]?i18n(akSmall[ak]):detAkEvText(ak)].filter(Boolean).join(" · "),"","",ao||w?.t||"",cl[0]||w?.det)})];
+    // Описание вида — после счёта «уже есть»; причина недоступности заменяет описание
+    const desc=key=>DC_DESC[key]?i18n(DC_DESC[key]):"";
+    const srvRows=[...DET_TYPES.map(k=>({key:"s:"+k,html:(w=>dcItemRow("s:"+k,i18n(k),[have("s:"+k),desc("s:"+k)].filter(Boolean).join(" · "),"","",w?.t||"",w?.det))(lockAt("s:"+k))})),...(DET_TYPES.length?Object.keys(DET_AK).filter(ak=>detAkOn(ak,lock)):[]).map(ak=>{const cl=akCl(ak),ao=cl.length?detAkClashText(ak,cl):"",w=ao?null:lockAt("a:"+ak);return{key:"a:"+ak,html:dcItemRow("a:"+ak,i18n(DET_AK[ak]),ao||[have("a:"+ak),desc("a:"+ak)||(akSmall[ak]?i18n(akSmall[ak]):detAkEvText(ak))].filter(Boolean).join(" · "),"","",ao||w?.t||"",cl[0]||w?.det)}})];
     const noSrv=`<p class="sub">${i18n("Сервер не сообщил виды детекторов.")}</p>`;
-    const camRow=t=>{const m=[...t.models];return dcItemRow(t.key,t.o.name,lock?have(t.key):`${t.cams} ${i18n(plural(t.cams,"камера умеет|камеры умеют|камер умеют"))}${m.length?" · "+m.slice(0,2).join(", ")+(m.length>2?` +${m.length-2}`:""):""}`,"","",...(w=>[clash(t.key)||w?.t||"",w?.det])(lockAt(t.key)))};
-    // Пробел F142: правила ONVIF Profile M — отдельная группа внутри «Встроенных»
-    const camItems=tpl.filter(t=>!t.o.profileM).map(camRow),pmItems=tpl.filter(t=>t.o.profileM).map(camRow);
-    const pmGrp=pmItems.length?`<div class="dc-grp"><div class="dc-sec">${i18n("Правила ONVIF Profile M")}<small>${i18n("Устройство сообщает, какие правила оно умеет. Настройки правила задаёт устройство.")}</small></div>${pmItems.join("")}</div>`:"";
+    // Встроенный детектор — в группе своей задачи, с меткой «на камере»: работает на камере, поток не нужен
+    const camRow=t=>{const m=[...t.models];return dcItemRow(t.key,t.o.name,lock?have(t.key):`${t.cams} ${i18n(plural(t.cams,"камера умеет|камеры умеют|камер умеют"))}${m.length?" · "+m.slice(0,2).join(", ")+(m.length>2?` +${m.length-2}`:""):""}`,i18n("на камере"),"dc-tag-cam",...(w=>[clash(t.key)||w?.t||"",w?.det])(lockAt(t.key)))};
+    const camRows=tpl.filter(t=>!t.o.profileM).map(t=>({key:t.key,o:t.o,html:camRow(t)})),pmItems=tpl.filter(t=>t.o.profileM).map(camRow);
+    // Пробел F142: правила ONVIF Profile M — своя группа: настройки правила задаёт устройство
+    const pmGrp=pmItems.length?`<div class="dc-grp dc-g" data-dcg="pm"><div class="dc-sec">${i18n("Правила ONVIF Profile M")} <span class="dc-g-n" data-dcg-n>${pmItems.length}</span><small>${i18n("Устройство сообщает, какие правила оно умеет. Настройки правила задаёт устройство.")}</small></div>${pmItems.join("")}</div>`:"";
+    const rows=[...srvRows,...camRows];
     // Длинный список выбора — с полем поиска (docs/design-rules.md, «Длинный список — с поиском»), как у шаблонов правил
-    const qOn=srvItems.length+camItems.length+pmItems.length>=CBX_MIN;
-    return`<section class="cp-col">${qOn?`<input type="text" class="rl-tpl-q" placeholder="${i18n("Найти вид детектора…")}" aria-label="${i18n("Найти вид детектора")}" autocomplete="off" value="${escHtml(dc.wq||"")}" ${onEv("input",["dcWhatType",onEv.value])}>`:""}<p class="sub rl-tpl-none" data-dcw-none hidden>${i18n("Ничего не найдено")}</p><div class="cp-scroll dc-what2" data-cp-scroll="i" data-dcw>
-      <div><div class="dc-sec">${i18n("Серверные")}<small>${i18n("Подойдёт любая камера")}</small></div>${srvItems.join("")||noSrv}</div>
-      <div><div class="dc-sec">${i18n("Встроенные")}<small>${i18n(lock?"Работают на камере: то, что камера умеет":"Работают на камере: только на камерах, которые это умеют")}</small></div>${dc.ready?((camItems.join("")+pmGrp)||`<p class="sub">${i18n(lock?"Камера не сообщила встроенные детекторы.":"Камеры не сообщили встроенные детекторы.")}</p>`):`<p class="sub">${i18n("Читаю, что умеют камеры…")}</p>`}</div>
-    </div>${dcWhatOptsHtml()}</section>`;
+    const qOn=rows.length+pmItems.length>=CBX_MIN;
+    const camNote=!dc.ready?i18n("Читаю, что умеют камеры…"):tpl.length?"":i18n(lock?"Камера не сообщила встроенные детекторы.":"Камеры не сообщили встроенные детекторы.");
+    const v=dcGrpVar(),gl=[...dcGrpList(rows),...(pmGrp?[{w:pmItems.length+2,html:pmGrp}]:[])];
+    const grps=(gl.length?(v==="a"?dcGrpCols(gl):gl.map(x=>x.html).join("")):noSrv)+(camNote?`<p class="sub dc-g-note">${camNote}</p>`:"");
+    const nav=v==="b"?dcGrpNavHtml(rows,pmItems.length?[{id:"pm",t:i18n("Правила ONVIF Profile M"),n:pmItems.length}]:[]):"";
+    return`<section class="cp-col">${qOn?`<input type="text" class="rl-tpl-q" placeholder="${i18n("Найти вид детектора…")}" aria-label="${i18n("Найти вид детектора")}" autocomplete="off" value="${escHtml(dc.wq||"")}" ${onEv("input",["dcWhatType",onEv.value])}>`:""}<p class="sub rl-tpl-none" data-dcw-none hidden>${i18n("Ничего не найдено")}</p>
+      <div class="dc-gwrap dc-gv-${v}">${nav}<div class="cp-scroll dc-glist" data-cp-scroll="i" data-dcw${v==="b"&&dc.wg?` data-dcg-on="${dc.wg}"`:""}>${grps}</div></div>
+    ${dcWhatOptsHtml()}</section>`;
   };
   const secCams=()=>{
     const facets=facetRowsHtml(dcDims(),cams,dc.f,"dcFacet",dc.more,"dcFacetMore",4),fOn=Object.values(dc.f).some(Boolean);
@@ -1052,14 +1067,17 @@ function renderDetCreate(){
       +plan.filter(p=>p.again).map(p=>`<div class="dc-plan-s">${escHtml(p.name)}: ${i18n("Ещё один такой детектор на камерах: {n}").replace("{n}",p.again)}</div>`).join("");
     const r=dc.rule,acts=r.mode==="new"?dcCustomRule(gs).then.map(x=>x.ctl?i18n(ctlKind(x).label):actionLabel(x)).join("; "):"";
     const ruleLines=dc.noRule?`<p class="sub dc-note"><b>${i18n("Не поддерживается")}.</b> ${i18n("Выбранные детекторы не поднимают событий для правил. Консоль не создаст правило.")}</p>`
-      :(r.mode==="none"?`<p class="sub dc-note">${i18n("Без правила. Сервер запишет событие только в журнал.")}</p>`
+      :(r.mode==="none"?`<p class="dc-rule-say">${dcRuleWords(gs)}</p>`
       :r.mode==="add"?`<p class="sub dc-note">${r.pick?`${i18n("Камеры встанут в правило")} «${escHtml(rules.find(x=>x.id===r.pick)?.name||"")}».${dcPickMiss(gs,r.pick).length?` ${i18n("Без правила останутся")}: ${escHtml(dcPickMiss(gs,r.pick).flatMap(g=>g.names).join(", "))}.`:""}`:i18n("Правило не выбрано. Консоль создаст детекторы без правила.")}</p>`
-      :`<p class="sub dc-note">${i18n(gs.length>1?"Консоль создаст эти правила вместе с детекторами.":"Консоль создаст это правило вместе с детекторами.")} <button type="button" class="lk" ${onEv("click",["dcStepGo",`${steps.findIndex(x=>x.k==="rule")}`])}>${i18n("Изменить правило")}</button></p>`+gs.map(g=>`<div class="dc-plan"><div>${escHtml(triggerLabel(dcRuleWhen(g)))}</div><div class="dc-plan-s">${escHtml(acts)}${dc.custom?.cond.length?` · ${i18n("условий")}: ${dc.custom.cond.length}`:""}${r.watch?` · ${i18n("только журнал")}`:""}</div></div>`).join(""))+(dc.noRule?"":dcNoEvHtml());
+      // Прототип 152: правило словами — что сделает сервер; подробности события и действий — ниже
+      :`<p class="dc-rule-say">${escHtml(dcRuleWords(gs))}</p><p class="sub dc-note">${i18n(gs.length>1?"Консоль создаст эти правила вместе с детекторами.":"Консоль создаст это правило вместе с детекторами.")}</p>`+gs.map(g=>`<div class="dc-plan"><div>${escHtml(triggerLabel(dcRuleWhen(g)))}</div><div class="dc-plan-s">${escHtml(acts)}${dc.custom?.cond.length?` · ${i18n("условий")}: ${dc.custom.cond.length}`:""}${r.watch?` · ${i18n("только журнал")}`:""}</div></div>`).join(""))+(dc.noRule?"":dcNoEvHtml());
+    // «Изменить» ведёт на шаг «Правило» при любом выборе; правила нет у видов без событий — ссылки нет
+    const ruleAt=steps.findIndex(x=>x.k==="rule"),ruleEd=!dc.noRule&&ruleAt>=0?`<button type="button" class="lk" ${onEv("click",["dcStepGo",`${ruleAt}`])}>${i18n("Изменить")}</button>`:"";
     return`<section class="cp-col"><div class="cp-scroll" data-cp-scroll="p"><p class="dc-total"><b>${total}</b> ${i18n(plural(total,"детектор|детектора|детекторов"))} ${i18n("на")} <b>${camsHit}</b> ${i18n(plural(camsHit,"камере|камерах|камерах"))}</p>${skips}
       <table class="bk-table"><thead><tr><th>#</th><th>${i18n("Камера")}</th><th>${i18n("Детектор")}</th><th>${i18n("Поток")}</th><th>${i18n("Зона")}</th></tr></thead><tbody>${tr}</tbody></table>
       ${noLine?`<div class="nt bk-warn">${lu("triangle-alert")} ${noLine} ${i18n(plural(noLine,"детектору|детекторам|детекторам"))} ${i18n("нужна линия. Без линии детекторы не сработают.")}</div>`:""}
       <div class="dc-sec" style="margin-top:12px">${i18n("Свойства детекторов")}</div>${dcSetPlanHtml(plan)}
-      <div class="dc-sec" style="margin-top:12px">${i18n("Правило по событию")}</div>${ruleLines}
+      <div class="dc-sec dc-sec-act" style="margin-top:12px"><span>${i18n("Правило по событию")}</span>${ruleEd}</div>${ruleLines}
       <label class="dc-on"><input type="checkbox" ${dc.on?"checked":""} ${onEv("change",["dcEnabled",onEv.checked])}><span>${i18n("Включить детекторы сразу")}</span></label></div></section>`;
   };
   const SEC={what:secWhat,cams:secCams,zones:secZones,rule:secRule,end:secEnd};
@@ -1078,7 +1096,7 @@ function renderDetCreate(){
     `<button type="button" class="btn" ${onEv("click",["dcCancel"])}>${i18n("Отмена")}</button><span class="tfoot-gap"></span><span class="dc-sum">${sum}</span>${dc.step?`<button type="button" class="btn" ${onEv("click",["dcStepGo",`${dc.step-1}`])}>${i18n("Назад")}</button>`:""}${go}`,`bbox-wide bbox-copy dc-box dc-w-${fitKey}`);
   dcFit(fitWas,fitKey);
   requestAnimationFrame(()=>{document.querySelectorAll("#bmBody [data-cp-scroll]").forEach(el=>{if(keep[el.dataset.cpScroll])el.scrollTop=keep[el.dataset.cpScroll]});document.querySelector("#bmBody .dc-z-row.on")?.scrollIntoView({block:"nearest"})});
-  if(dc.wq&&st.k==="what")dcWhatFilter(dc.wq);
+  if(st.k==="what")dcWhatFilter(dc.wq);
   dcSave();liveSync();dcFrzApply();
   // Блоки окна детектора при отрисовке тоже зовут detNodeOf(«dcv~…»): флаг действия мастера после отрисовки не нужен
   if(dc)dc._vAct=0;
@@ -1105,16 +1123,27 @@ function dcStemHit(q,text){
   const ws=String(text).toLowerCase().split(/[^a-zа-яё0-9]+/).filter(Boolean),qs=q.toLowerCase().split(/\s+/).filter(Boolean);
   return qs.length>0&&qs.every(w=>{const s=w.length>4?w.slice(0,w.length>6?-2:-1):w;return ws.some(x=>x.startsWith(s))});
 }
+// Группы (прототип 152): строка ищется по имени, описанию, синонимам (data-syn) и имени группы; пустая группа скрыта.
+// Вариант B: выбранная группа в столбце слева показывает только себя; поиск идёт по всем группам
 function dcWhatFilter(v){
   const host=document.querySelector("#bmodal [data-dcw]");if(!host)return;
-  let shown=0;
-  [...host.children].forEach(col=>{
-    let n=0;
-    col.querySelectorAll(".cp-det").forEach(el=>{const q=String(v||"").trim(),on=matchesText(q,el.textContent)||dcStemHit(q,el.textContent);el.hidden=!on;if(on)n++});
-    col.querySelectorAll(".dc-grp").forEach(g=>{g.hidden=!g.querySelector(".cp-det:not([hidden])")});
-    col.hidden=!n;shown+=n;
+  const q=String(v||"").trim(),wg=q?"":(host.dataset.dcgOn||"");
+  let shown=0;const per=new Map();
+  // Вариант A: при поиске столбцы — один под другим, иначе одна найденная группа стоит справа от пустого места
+  host.classList.toggle("dc-q-on",!!q);
+  host.querySelectorAll(".dc-g").forEach(g=>{
+    const gt=g.querySelector(".dc-sec")?.firstChild?.textContent||"";let n=0;
+    g.querySelectorAll(".cp-det").forEach(el=>{const t=`${el.textContent} ${el.dataset.syn||""} ${gt}`,on=!q||matchesText(q,t)||dcStemHit(q,t);el.hidden=!on;if(on)n++});
+    per.set(g.dataset.dcg,n);
+    const cnt=g.querySelector("[data-dcg-n]");if(cnt)cnt.textContent=n;
+    g.hidden=!n||!!(wg&&g.dataset.dcg!==wg);shown+=n;
+  });
+  document.querySelectorAll("#bmodal [data-dcgn]").forEach(b=>{
+    const id=b.dataset.dcgn,k=id?per.get(id)||0:shown,on=(q?"":wg)===id;
+    b.querySelector("[data-dcgn-n]").textContent=k;b.hidden=!!id&&!k;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on);
   });
   const no=document.querySelector("#bmodal [data-dcw-none]");if(no)no.hidden=shown>0;
+  const note=host.querySelector(".dc-g-note");if(note)note.hidden=!!(q||wg);
 }
 // Стоп-кадр и скрытие зоны (CX3) на шаге «Зоны»
 function dcFrzHtml(draw){
@@ -1232,11 +1261,111 @@ function dzEnd(quiet){
   if(back)detToCam(back);else detKindPick(null);
 }
 
+// ── Группы видов на шаге «Что создать» и действие правила по виду ──
+// Проход за человека по прототипу 150 (2026-12-10): новичок не нашёл «Движение в запрещённом направлении» и «драку» —
+// виды стояли по источнику (сервер, камера), серверная аналитика — в конце. Группы — по задаче человека.
+// В контракте категорий вида нет: таблица клиента. Вид вне таблицы идёт в «Другие», встроенный — по коду вида или имени
+const DC_GRP=[
+  {id:"move",t:"Движение и линии",keys:["s:Движение","s:Пересечение линии","a:wrongDirection","a:stoppedObject"],kinds:["motion","linecross"]},
+  {id:"people",t:"Люди и поведение",keys:["a:fight","a:pose","s:Скопление людей","a:queue","a:ppe","a:humanTracker"],kinds:["crowd"]},
+  {id:"items",t:"Предметы",keys:["s:Оставленный предмет","s:Исчезновение предмета","a:unattendedMoney","a:objectPresence","a:floatingObjects"],kinds:["abandoned","disappeared"]},
+  {id:"ident",t:"Лица и номера",keys:["a:faceVA","a:faceVL","a:faceTV","s:Номер","a:vehicleRR","a:barcode"],kinds:["lpr"],re:/лиц|face|номер|plate/i},
+  {id:"count",t:"Подсчёт",keys:["a:visitorsCounter","a:peopleCounter","a:neuralCounter","a:heatmap"],kinds:[]},
+  {id:"env",t:"Огонь, вода и звук",keys:["a:fireSmoke","a:waterLevel","a:audio"],kinds:[],re:/дым|огон|fire|smoke|звук|audio/i},
+  {id:"cam",t:"Камера и оператор",keys:["a:sceneChange","s:Маскирование по людям","a:operatorControl"],kinds:["privacy"],re:/вскрыт|корпус|tamper|сдвиг|закрыт/i},
+  {id:"other",t:"Другие",keys:[],kinds:[]}];
+// Слова, по которым поиск находит вид: бытовые названия, английские имена Axxon One
+const DC_SYN={
+  "s:Движение":"motion активность","s:Пересечение линии":"line crossing tripwire забор периметр граница проход",
+  "a:wrongDirection":"wrong direction встречное навстречу против обратное запрет","a:stoppedObject":"stopped остановка стоянка парковка стоит",
+  "a:fight":"fight драка потасовка насилие агрессия","a:pose":"pose падение упал лежит руки стрелок","s:Скопление людей":"crowd толпа",
+  "a:queue":"queue очередь толпа касса","a:ppe":"ppe каска жилет сиз","a:humanTracker":"tracker трекер",
+  "s:Оставленный предмет":"abandoned сумка бесхозный забытый","s:Исчезновение предмета":"disappeared кража пропажа унесли",
+  "a:unattendedMoney":"money деньги касса","a:objectPresence":"classifier классификатор объект","a:floatingObjects":"floating вода мусор",
+  "a:faceVA":"face лицо","a:faceVL":"face лицо","a:faceTV":"face лицо","s:Номер":"lpr anpr грз автомобиль машина авто",
+  "a:vehicleRR":"vehicle автомобиль машина марка","a:barcode":"barcode штрихкод qr",
+  "a:visitorsCounter":"counter посетители вход выход","a:peopleCounter":"counter вход выход","a:neuralCounter":"counter число объектов","a:heatmap":"heatmap",
+  "a:fireSmoke":"fire smoke пожар огонь дым","a:waterLevel":"water наводнение потоп паводок","a:audio":"audio шум крик выстрел сирена стекло",
+  "a:sceneChange":"tamper саботаж закрыли сдвинули расфокус засветка","s:Маскирование по людям":"privacy маска скрыть","a:operatorControl":"operator оператор",
+  "a:meta":"meta поиск описание"};
+// Короткое описание вида, у которого нет своего текста; у «Пересечения линии» — подсказка про соседний вид
+const DC_DESC={
+  "s:Движение":"Сработает, когда в зоне что-то движется.",
+  "s:Пересечение линии":"Сработает, когда объект пересечёт линию. Чтобы найти объект, который идёт в запрещённую сторону, выбрать «Движение в запрещённом направлении VI».",
+  "a:wrongDirection":"Сработает, когда объект идёт в запрещённую сторону. Линия задаёт направление, область необязательна.",
+  "a:stoppedObject":"Сработает, когда объект стоит в зоне дольше заданного времени.",
+  "s:Оставленный предмет":"Сработает, когда предмет лежит в зоне без человека.",
+  "s:Исчезновение предмета":"Сработает, когда предмет пропадёт из зоны.",
+  "s:Скопление людей":"Сработает, когда людей в зоне больше порога.",
+  "s:Номер":"Распознаёт номера автомобилей.",
+  "s:Маскирование по людям":"Скрывает людей на видео."};
+// Решение пользователя 2026-12-11 (D1): тревожные виды — действие по умолчанию «Записывать и поднять тревогу»
+const DC_ALARM=new Set(["a:fight","a:wrongDirection","s:Оставленный предмет","s:Исчезновение предмета","a:unattendedMoney","a:fireSmoke",
+  "a:sceneChange","a:waterLevel","a:pose","a:ppe","a:audio","a:stoppedObject","s:Скопление людей"]);
+// Решение D2: x-events — события сверх other (api/README.md, «x-events»). Пустая строка у этих видов — только other, правило есть
+const DC_AK_OTHER=new Set(["wrongDirection","stoppedObject"]);
+function dcAkEvs(ak){return DC_AK_OTHER.has(ak)?null:DET_AK_EV[ak]}
+function dcAkNoEv(ak){const e=dcAkEvs(ak);return!!e&&e.length===0}
+// Вариант группировки для снимков: ?dcg=b — столбец групп слева, иначе лента групп
+function dcGrpVar(){return/[?&]dcg=b\b/.test(location.search)?"b":"a"}
+// Группа вида; встроенный (t:) — по коду вида шаблона, у «Другой» — по имени
+function dcGrpOf(key,o){
+  const g=DC_GRP.find(x=>x.keys.includes(key));if(g)return g.id;
+  if(o){const k=o.kind,by=DC_GRP.find(x=>x.kinds.includes(k))||DC_GRP.find(x=>x.re?.test(o.name||""));if(by)return by.id}
+  return"other";
+}
+// Тревожный вид: таблица D1; встроенный — по коду вида шаблона или по имени («Вскрытие корпуса»)
+function dcAlarmKey(key){
+  if(DC_ALARM.has(key))return true;
+  if(!key.startsWith("t:"))return false;
+  const o=(dc?._tpl||[]).find(t=>t.key===key)?.o;if(!o)return false;
+  return["abandoned","disappeared","crowd"].includes(o.kind)||/вскрыт|корпус|tamper/i.test(o.name||"");
+}
+function dcAlarmDefault(){return[...(dc?.items||[])].some(dcAlarmKey)}
+// Строки видов по группам. rows — [{key,o,html}]; пустую группу не рисуем. Ответ — [{html,w}], w — высота в строках
+function dcGrpList(rows){
+  const by=new Map(DC_GRP.map(g=>[g.id,[]]));
+  rows.forEach(r=>by.get(dcGrpOf(r.key,r.o)).push(r));
+  // Порядок в группе — по таблице: частые виды первыми; встроенные — за серверными
+  const pos=r=>{const i=DC_GRP.flatMap(g=>g.keys).indexOf(r.key);return i<0?999:i};
+  return DC_GRP.filter(g=>by.get(g.id).length).map(g=>{
+    const list=by.get(g.id).sort((a,b)=>pos(a)-pos(b));
+    return{w:list.length+1,html:`<div class="dc-grp dc-g" data-dcg="${g.id}"><div class="dc-sec">${i18n(g.t)} <span class="dc-g-n" data-dcg-n>${list.length}</span></div>${list.map(r=>r.html).join("")}</div>`};
+  });
+}
+// Вариант A: группы в два столбца; группа идёт в более короткий столбец: «Движение» и «Люди» — обе наверху
+function dcGrpCols(list){
+  const cols=[[],[]],h=[0,0];
+  list.forEach(x=>{const i=h[1]<h[0]?1:0;cols[i].push(x.html);h[i]+=x.w});
+  return cols.map(c=>`<div class="dc-gcol">${c.join("")}</div>`).join("");
+}
+// Вариант B: столбец групп слева со счётом, «Все» — первым; щелчок показывает одну группу
+function dcGrpNavHtml(rows,extra){
+  const n=new Map();rows.forEach(r=>{const g=dcGrpOf(r.key,r.o);n.set(g,(n.get(g)||0)+1)});
+  const cur=dc.wg||"";
+  const b=(id,t,k)=>`<button type="button" class="dc-gn${cur===id?" on":""}" data-dcgn="${id}" aria-pressed="${cur===id}" ${onEv("click",["dcGrpPick",id])}><span>${escHtml(t)}</span><span class="dc-g-n" data-dcgn-n>${k}</span></button>`;
+  const all=rows.length+extra.reduce((s,x)=>s+x.n,0);
+  return`<nav class="dc-gnav" aria-label="${i18n("Группы видов")}">${b("",i18n("Все виды"),all)}${DC_GRP.filter(g=>n.get(g.id)).map(g=>b(g.id,i18n(g.t),n.get(g.id))).join("")}${extra.map(x=>b(x.id,x.t,x.n)).join("")}</nav>`;
+}
+function dcGrpPick(id){dc.wg=id||"";renderDetCreate()}
+// Правило словами на «Проверке»: что сделает сервер, когда детектор сработает
+function dcRuleWords(gs){
+  const r=dc.rule;
+  if(r.mode==="none")return i18n("Без правила. Сервер запишет событие только в журнал.");
+  if(r.mode==="add")return"";
+  const c=dcCustomRule(gs),k=dcActKey(c),a=c.then[0];
+  const len=a?.dur==="event"?i18n("пока идёт событие"):`${a?.minutes??10} ${i18n(plural(a?.minutes??10,"минуту|минуты|минут"))}`;
+  if(k==="record")return i18n("Когда детектор сработает, сервер запишет видео с этой камеры: {len}.").replace("{len}",len);
+  if(k==="alarm")return i18n("Когда детектор сработает, сервер запишет видео с этой камеры ({len}) и покажет тревогу оператору.").replace("{len}",len);
+  const list=c.then.map(x=>x.ctl?i18n(ctlKind(x).label):actionLabel(x)).join("; ")||i18n("нет действий");
+  return i18n("Когда детектор сработает, сервер выполнит действия: {list}.").replace("{list}",list);
+}
+
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({dcAgain,dcAll,dcCamToggle,dcCancel,dcDock,dcEnabled,dcFacet,dcFacetClear,dcFacetMore,dcFrz,dcGeo,dcGoDet,
-  dcGripDown,dcGripKey,dcGripReset,dcItemToggle,dcMaskPart,dcMaskRec,dcMin,dcQ,dcRecLen,dcResume,dcRuleAdv,dcRulePick,
-  dcRuleSet,dcRun,dcSetReset,dcStepGo,dcStreamSet,dcWhatType,dcZoneClear,dcZoneClose,dcZoneCopy,dcZoneDir,dcZoneMode,
-  dcZoneNext,dcZonePick,detCreateOpen,dzFromSel,wzCancel,wzClose,wzDocks,wzResume});
+  dcGripDown,dcGripKey,dcGripReset,dcGrpPick,dcItemToggle,dcMaskPart,dcMaskRec,dcMin,dcQ,dcRecLen,dcResume,dcRuleAdv,
+  dcRulePick,dcRuleSet,dcRun,dcSetReset,dcStepGo,dcStreamSet,dcWhatType,dcZoneClear,dcZoneClose,dcZoneCopy,dcZoneDir,
+  dcZoneMode,dcZoneNext,dcZonePick,detCreateOpen,dzFromSel,wzCancel,wzClose,wzDocks,wzResume});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {app,i18n,ic,locName,lu,onEv,onListen,onReg,open,rule,searchMatchCache,treeAnchorSet,treeMatchCache,treeSel,
   typeFocused,typeLater,WIZ} from "./boot.js";
@@ -1269,26 +1398,29 @@ import {closeWizard,wizd,wizdSet,ws,wsSet} from "./journal.js";
 import {an,AN_STEPS,anSet,renderArchNew} from "./storage.js";
 import {addPlan,planClear,planHeadOpen,planInDrawer} from "./device-plan.js";
 import {DEV_STEPS,OBJ_STEPS,SRV_STEPS,wizObjGrab,wizObjShow} from "./add-wizard.js";
+import {srvRows} from "./server-add.js";
 import {paint} from "./paint.js";
 import {blockedId,busyIds,selMode,selModeSet} from "./shell.js";
 import {bulkScopeNodes,closeBulkModal,mkOp,modelOf,openBulkModal,serverNameOf} from "./bulk-ops.js";
 import {bulkRun} from "./assistant.js";
 import {toastAction} from "./queue.js";
 import {CBX_MIN} from "./long-list.js";
-export {dc,DC_COLS_KEY,DC_FE,DC_FORM_SHAPE,DC_FORM_SKIP,DC_KEY,DC_MASK_ORDER,DC_SET_K,DC_SHAPE_L,DC_STEPS,DC_V,
-  dcActKey,dcActNew,dcAgain,dcAgainNote,dcAgainOn,dcAgainShown,dcAll,dcAreaBody,dcCamToggle,dcCancel,dcClash,
-  dcClashTip,dcCols,dcColsSave,dcColsStyle,dcCreateBody,dcCreateBody0,dcCustom,dcCustomRule,dcDims,dcDock,dcDrop,
-  dcEnabled,dcFacet,dcFacetClear,dcFacetMore,dcFieldsHtml,dcFiltered,dcFit,dcFitAt,dcFormChanged,dcFormDiff,
-  dcFormInfo,dcFormSecHtml,dcFormTarget,dcFresh,dcFrz,dcFrzApply,dcFrzHtml,dcFv,dcGeo,dcGoDet,dcGripDown,dcGripHtml,
-  dcGripKey,dcGripReset,dcGripSet,dcGs,dcHasWork,dcItemName,dcItemRow,dcItemToggle,dcJson,dcKindOfKey,dcLimit,dcLoad,
-  dcMaskChipsHtml,dcMaskItems,dcMaskKey,dcMaskPart,dcMaskRec,dcMin,dcNeedsLine,dcNoEvHtml,dcPeek,dcPickMiss,dcPlan,
-  dcPrune,dcQ,dcQPaint,dcRecDefault,dcRecHtml,dcRecLen,dcResume,dcRows,dcRowsOf,dcRuleAdd,dcRuleAdv,dcRuleCands,
-  dcRuleCreate,dcRuleDiff,dcRuleFits,dcRuleHtml,dcRuleOk,dcRuleParams,dcRulePick,dcRuleSecHtml,dcRuleServer,dcRuleSet,
-  dcRuleWhen,dcRun,dcRv,dcSameN,dcSave,dcScopeCams,dcSet,dcSetBody,dcSetFtHtml,dcSetFtPaint,dcSetHtml,dcSetPlanHtml,
-  dcSetReset,dcSetRows,dcShapes,dcStemHit,dcStepGo,dcStepKey,dcSteps,dcStreamAt,dcStreamBody,dcStreamOpts,dcStreamSet,
-  dcStreamText,dcSummary,dcTemplates,dcTrigs,dcUniverse,dcVirtBase,dcVirtHit,dcVirtModel,dcVirtNode,dcVirtRoot,
-  dcVirtSoon,dcWhatFilter,dcWhatOptsHtml,dcWhatType,dcWhy,dcWhyAt,dcZoneClear,dcZoneClose,dcZoneCopy,dcZoneDir,
-  dcZoneDirOf,dcZoneEnter,dcZoneLabel,dcZoneMode,dcZoneNext,dcZoneOf,dcZonePick,dcZoneSet,dcZoneTargets,dcZoneText,
-  detCams,detCreateOpen,dz,dzAsk,dzDrafted,dzEnd,dzFromSel,dzGo,dzOn,dzSave,dzSet,dzStart,renderDetCreate,WZ_SECRET,
-  WZ_SIZES,wzBarHtml,wzCancel,wzCancelQuiet,wzClose,WZD,wzdAdd,wzDock,wzDockFlash,wzDocks,wzDrop,wzErrSum,wzFit,
-  wzFitSt,wzFootHtml,wzKey,wzMem,wzPack,wzPaintBm,wzPaintDr,wzPeek,wzResume,wzSave,wzSize,wzStart,wzToolsHtml};
+export {dc,DC_AK_OTHER,DC_ALARM,DC_COLS_KEY,DC_DESC,DC_FE,DC_FORM_SHAPE,DC_FORM_SKIP,DC_GRP,DC_KEY,DC_MASK_ORDER,
+  DC_SET_K,DC_SHAPE_L,DC_STEPS,DC_SYN,DC_V,dcActKey,dcActNew,dcAgain,dcAgainNote,dcAgainOn,dcAgainShown,dcAkEvs,
+  dcAkNoEv,dcAlarmDefault,dcAlarmKey,dcAll,dcAreaBody,dcCamToggle,dcCancel,dcClash,dcClashTip,dcCols,dcColsSave,
+  dcColsStyle,dcCreateBody,dcCreateBody0,dcCustom,dcCustomRule,dcDims,dcDock,dcDrop,dcEnabled,dcFacet,dcFacetClear,
+  dcFacetMore,dcFieldsHtml,dcFiltered,dcFit,dcFitAt,dcFormChanged,dcFormDiff,dcFormInfo,dcFormSecHtml,dcFormTarget,
+  dcFresh,dcFrz,dcFrzApply,dcFrzHtml,dcFv,dcGeo,dcGoDet,dcGripDown,dcGripHtml,dcGripKey,dcGripReset,dcGripSet,
+  dcGrpCols,dcGrpList,dcGrpNavHtml,dcGrpOf,dcGrpPick,dcGrpVar,dcGs,dcHasWork,dcItemName,dcItemRow,dcItemToggle,dcJson,
+  dcKindOfKey,dcLimit,dcLoad,dcMaskChipsHtml,dcMaskItems,dcMaskKey,dcMaskPart,dcMaskRec,dcMin,dcNeedsLine,dcNoEvHtml,
+  dcPeek,dcPickMiss,dcPlan,dcPrune,dcQ,dcQPaint,dcRecDefault,dcRecHtml,dcRecLen,dcResume,dcRows,dcRowsOf,dcRuleAdd,
+  dcRuleAdv,dcRuleCands,dcRuleCreate,dcRuleDiff,dcRuleFits,dcRuleHtml,dcRuleOk,dcRuleParams,dcRulePick,dcRuleSecHtml,
+  dcRuleServer,dcRuleSet,dcRuleWhen,dcRuleWords,dcRun,dcRv,dcSameN,dcSave,dcScopeCams,dcSet,dcSetBody,dcSetFtHtml,
+  dcSetFtPaint,dcSetHtml,dcSetPlanHtml,dcSetReset,dcSetRows,dcShapes,dcStemHit,dcStepGo,dcStepKey,dcSteps,dcStreamAt,
+  dcStreamBody,dcStreamOpts,dcStreamSet,dcStreamText,dcSummary,dcTemplates,dcTrigs,dcUniverse,dcVirtBase,dcVirtHit,
+  dcVirtModel,dcVirtNode,dcVirtRoot,dcVirtSoon,dcWhatFilter,dcWhatOptsHtml,dcWhatType,dcWhy,dcWhyAt,dcZoneClear,
+  dcZoneClose,dcZoneCopy,dcZoneDir,dcZoneDirOf,dcZoneEnter,dcZoneLabel,dcZoneMode,dcZoneNext,dcZoneOf,dcZonePick,
+  dcZoneSet,dcZoneTargets,dcZoneText,detCams,detCreateOpen,dz,dzAsk,dzDrafted,dzEnd,dzFromSel,dzGo,dzOn,dzSave,dzSet,
+  dzStart,renderDetCreate,WZ_SECRET,WZ_SIZES,wzBarHtml,wzCancel,wzCancelQuiet,wzClose,WZD,wzdAdd,wzDock,wzDockFlash,
+  wzDocks,wzDrop,wzErrSum,wzFit,wzFitSt,wzFootHtml,wzKey,wzMem,wzPack,wzPaintBm,wzPaintDr,wzPeek,wzResume,wzSave,
+  wzSize,wzStart,wzToolsHtml};
