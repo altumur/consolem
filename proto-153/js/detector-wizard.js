@@ -1183,9 +1183,11 @@ function dcRuleCreate(gs,rule,custom){
 function dcOneDet(gs){return gs.length>0&&gs.every(g=>g.names.length===1&&g.cams.size===1)&&new Set(gs.flatMap(g=>[g.names[0],...g.cams])).size===2}
 // Правило детектора после операции: uid нового детектора — из итога операции (OperationItem.createdId)
 function dcRuleOwnCreate(gs,rule,custom){
-  const q=bq;if(!q?.api||q.api==="pending")return;
+  // Нет нового детектора на сервере — правила нет: мастер говорит об этом, а не молчит
+  const miss=()=>toast("Консоль не создала правило детектора: сервер ещё не вернул новый детектор. Создать правило можно на вкладке «Автоматизация» детектора.");
+  const q=bq;if(!q?.api||q.api==="pending"){miss();return}
   API.get(`/operations/${encodeURIComponent(q.api)}`).then(op=>{
-    const uid=(op.items||[]).map(x=>x.createdId).find(Boolean);if(!uid)return;
+    const uid=(op.items||[]).map(x=>x.createdId).find(Boolean);if(!uid){miss();return}
     dcRuleCreate(gs.map(g=>({...g,match:{...g.match,detector:uid}})),rule,custom);
   }).catch(e=>toast(problemText(e)));
 }

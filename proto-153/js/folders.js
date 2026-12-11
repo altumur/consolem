@@ -743,7 +743,7 @@ function deleteDetector(camId,detId){
   if(pendingDelHas(detId)){toast("Консоль удалит детектор после отсчёта. Чтобы отменить, нажать «Отменить» в уведомлении");return}
   if(busyRefuse(detId)||busyRefuse(camId))return;
   // Прототип 153 (пункт D9): правило детектора удаляется вместе с ним — после того, как сервер удалил детектор
-  const rs=ruleDetRulesOf(detId),rl=rs.map(r=>` ${i18n("Правило детектора «{имя}» удалится вместе с ним.").replace("{имя}",r.name)}`).join("");
+  const rs=ruleDetRulesOf(detId),rl=rs.map(r=>` ${i18n("Правило детектора «{имя}» удалится вместе с ним.").replace("{имя}",escHtml(r.name))}`).join("");
   askConfirm("Удалить детектор?",`${i18n("Будет удалён")} «${escHtml(locName(d))}».${rl}`,draftDelSentence([detId])+i18n("После подтверждения консоль покажет отсчёт и кнопку «Отменить»."),i18n("Удалить"),()=>scheduleDelete([detId],{label:`${i18n("Детектор")} «${locName(d)}»`,commit:()=>{
     if(!hwVer.has(detId)){deleteDetectorDraft(f,detId);return}
     API.del(`/units/${detId}`,hwVer.get(detId)).then(()=>{
