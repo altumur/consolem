@@ -2,7 +2,7 @@
    ось из двух точек тянет мышь, ширина — поле, полоса — на кадре; «Множество объектов» — диапазон, пауза, кадры подряд,
    несколько областей и исключения, предел trackedObjectsMax родителя; «Показывать линию»; направление у «Перехода из
    области в область». Тела запросов смотрим у сервера после «Применить». На странице без вида stripe проверять нечего.
-   Запуск: python3 tools/check_ui.py --page index_154_poddetektory.html tests/ui-podetektory.js */
+   Запуск: python3 tools/check_ui.py tests/ui-podetektory.js */
 with (appScope) {
 UiCheck(async ({ ok, until, sleep }) => {
   let has = false;
