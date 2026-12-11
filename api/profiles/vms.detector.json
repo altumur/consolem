@@ -1087,7 +1087,7 @@
     "minimum": 1,
     "readOnly": true
    },
-   "meaning": "«Объектов одновременно»: Только чтение. Сколько объектов одновременно ведут поддетекторы детектора (в Axxon One стандартные поддетекторы трекера — до 25). Нет поля — без предела. Поддетектор `multi` с `minObjects` или `maxObjects` больше предела родителя — 422 `VALIDATION_FAILED`, `field: /properties/minObjects` или `/properties/maxObjects`, `params.reason: \"aboveTracked\"`, `params.max` — предел. Проверка идёт при создании и правке поддетектора; снижение предела не меняет числа уже созданных поддетекторов",
+   "meaning": "«Объектов одновременно»: Только чтение. Сколько объектов одновременно ведут поддетекторы детектора (в Axxon One стандартные поддетекторы трекера — до 25). Нет поля — без предела. Поддетектор `multi` с `minObjects` или `maxObjects` больше предела родителя — 422 `VALIDATION_FAILED`, `field: /properties/minObjects` или `/properties/maxObjects`, `params.reason: \"aboveTracked\"`, `params.max` — предел. Проверка идёт при создании поддетектора и в правке, где есть `minObjects`, `maxObjects` или `subdetectorKind`; другая правка поддетектора (например `enabled`) предел не проверяет. Снижение предела не меняет числа уже созданных поддетекторов",
    "since": "1.19",
    "absent": "unsupported"
   },

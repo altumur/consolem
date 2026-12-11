@@ -2893,7 +2893,31 @@
     assert.eq(wide.properties.maxObjects, 90, "без предела — 90 сохранено");
     const more = await env.ok("PATCH", U(wide.uid), { properties: { maxObjects: 100 } }, v(wide));
     assert.eq(more.properties.maxObjects, 100, "правка без предела");
-  }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:subdet", "prop:det.trackedObjectsMax"], layer: "profile:vms.detector/1", since: "1.19" });
+  }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:subdet", "prop:det.trackedObjectsMax", "prop:subdet.minObjects", "prop:subdet.maxObjects"], layer: "profile:vms.detector/1", since: "1.19" });
+
+  test("Предел объектов (1.19): другая правка поддетектора предел не судит; правка с subdetectorKind — судит; сброс настроек детектора не отдаёт trackedObjectsMax", async () => {
+    const capped = { uid: "3f154000-0000-4000-8000-000000000002", kind: "det", parentId: cam.id, domainId: d1.id, name: "Трекер с пределом", version: "1",
+      properties: { builtin: false, detectorKind: "other", analyticsKind: "tracker", sensitivity: 60, enabled: true, trackedObjectsMax: 25, labels: ["gpu"] }, status: { link: "online" } };
+    const old = (uid, kind, props) => ({ uid, kind: "subdet", parentId: capped.uid, domainId: d1.id, name: "Старый " + kind, version: "1",
+      properties: Object.assign({ subdetectorKind: kind, enabled: true, zone: { shape: "polygon", points: TRI } }, props), status: { link: "online" } });
+    const wide = old("3f154000-0000-4000-8000-000000000003", "multi", { minObjects: 2, maxObjects: 90 });
+    const env = await makeEnv({ fixturePatch: { units: FX.units.concat([capped, wide]) } });
+    // multi уже выше предела (создан до предела): правка enabled проходит, правка maxObjects выше предела — 422
+    const off = await env.ok("PATCH", U(wide.uid), { properties: { enabled: false } }, v(await get(env, wide.uid)));
+    assert.eq(off.properties.enabled, false, "enabled: false — 200");
+    const bad = await props(env, off, { maxObjects: 95 });
+    field(bad, "VALIDATION_FAILED", P("maxObjects"), "maxObjects 95 выше предела");
+    assert.eq(bad.body.params.reason, "aboveTracked", "reason");
+    // subdetectorKind неизменяем (x-immutable): правка с тем же значением — ветка «вид в правке», предел судится и в ней
+    const kind = await props(env, off, { subdetectorKind: "multi" });
+    field(kind, "VALIDATION_FAILED", P("maxObjects"), "subdetectorKind в правке — предел судится");
+    assert.eq([kind.body.params.reason, kind.body.params.max], ["aboveTracked", 25], "reason правки с видом");
+    // Сброс настроек: у детектора с пределом trackedObjectsMax нет среди ключей, и результат уходит правкой
+    const run = await env.ok("POST", `/units/${capped.uid}/actions/defaults`, { params: {} });
+    assert.eq("trackedObjectsMax" in run.result.properties, false, "readOnly-поля в defaults нет");
+    const back = await env.call("PATCH", U(capped.uid), { properties: run.result.properties }, v(await get(env, capped.uid)));
+    assert.status(back, 200, null, "PATCH результата defaults проходит");
+  }, { needs: ["createUnits", "patchUnit", "runUnitAction", "kind:det", "kind:subdet", "prop:det.trackedObjectsMax", "prop:subdet.minObjects", "prop:subdet.maxObjects"], layer: "profile:vms.detector/1", since: "1.19" });
 
   ApiTest.loaded("api-devices.js");
 })();

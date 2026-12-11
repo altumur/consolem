@@ -2414,9 +2414,10 @@
     // правкой PATCH /units/{uid}. Режимы: visual — то, что рисуют на кадре; config — остальное; all — всё. Не сбрасываются вид, сервер, поток, включение, метки, тревожные виды, чувствительность
     actions: {
       defaults(u, params, ctx) {
-        const mode = params.mode || "all", keep = new Set(DET_KEEP), out = {};
+        const mode = params.mode || "all", keep = new Set(DET_KEEP), out = {}, sp = (((ctx.kinds.get(u.kind) || {}).schema || {}).properties) || {};
         Object.entries(props(u)).forEach(([k, v]) => {
-          if (v === undefined || keep.has(k)) return;
+          // Только чтение (trackedObjectsMax, профиль 1.19) правкой не сбросить: PATCH с ним — 422
+          if (v === undefined || keep.has(k) || (sp[k] && sp[k].readOnly)) return;
           if (mode === "all" || (mode === "visual") === DET_VISUAL.includes(k)) out[k] = null;
         });
         return { result: { mode, properties: out } };
@@ -2451,7 +2452,7 @@
   // Свойства поддетектора целиком (p) под родителя вида host. Блокировки родителя не берёт: над ним может идти операция плана
   // с тем же детектором (ctx.lockedProblem без ctx.held отказал бы своей же операции — запрос про шаги потоков).
   // host undefined — правило родителя не проверяется (правка, которая не трогает subdetectorKind)
-  function subProblem(p, host, ctx, parentProps) {
+  function subProblem(p, host, ctx, parentProps, touched) {
     const bad = (code, field, extra) => ctx.problem(422, code, extra.message, { field, params: extra.params });
     if (host !== undefined && p.subdetectorKind === "abandoned" && host !== "tracker") return bad("NOT_SUPPORTED", "/properties/subdetectorKind", { message: "Оставленный предмет есть только у трекера объектов" });
     if (host && SUB_ONLY[host] && !SUB_ONLY[host].includes(p.subdetectorKind)) return bad("NOT_SUPPORTED", "/properties/subdetectorKind", { message: "Этот детектор не принимает поддетектор такого вида", params: { reason: "subdetectorKind", allowed: SUB_ONLY[host].slice() } });
@@ -2471,7 +2472,8 @@
     if (fe) return bad("VALIDATION_FAILED", fe.field, { message: "Передняя сторона: номер меньше числа точек зоны", params: fe.params });
     // С профиля vms.detector/1 1.19 (F140): у родителя есть trackedObjectsMax — число объектов multi не выше предела; нет поля — без предела
     const cap = parentProps && parentProps.trackedObjectsMax;
-    if (p.subdetectorKind === "multi" && Number.isInteger(cap)) {
+    // touched — правка: предел судится, только если в ней minObjects, maxObjects или subdetectorKind (создание — всегда)
+    if (p.subdetectorKind === "multi" && Number.isInteger(cap) && (!touched || touched.minObjects || touched.maxObjects || touched.subdetectorKind)) {
       for (const f of ["minObjects", "maxObjects"]) {
         if (p[f] > cap) return bad("VALIDATION_FAILED", `/properties/${f}`, { message: "Детектор следит не больше чем за " + cap + " объектами. Число объектов не может быть больше.", params: { reason: "aboveTracked", max: cap } });
       }
@@ -2510,7 +2512,9 @@
       const kindSet = !!(patch && patch.properties && "subdetectorKind" in patch.properties);
       const parent = kindSet && u.parentId ? ctx.units.get(u.parentId) : null;
       const owner = kindSet ? parent : (u.parentId ? ctx.units.get(u.parentId) : null);
-      return subProblem(whole, kindSet ? (parent ? subHost(props(parent)) : null) : undefined, ctx, owner ? props(owner) : undefined);
+      const pp = (patch && patch.properties) || {};
+      return subProblem(whole, kindSet ? (parent ? subHost(props(parent)) : null) : undefined, ctx, owner ? props(owner) : undefined,
+        { minObjects: "minObjects" in pp, maxObjects: "maxObjects" in pp, subdetectorKind: kindSet });
     },
   };
 

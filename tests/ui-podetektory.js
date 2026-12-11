@@ -9,7 +9,7 @@ UiCheck(async ({ ok, until, sleep }) => {
   try { has = typeof dwSubLn === "function"; } catch (e) { has = false; }
   if (!has) { ok(true, "на этой странице нет «Пересечения полосы»: проверять нечего"); return; }
   const TRK = "30000027-0001-4000-8000-000000000000", POSE = "30000013-0080-4000-8000-000000000002";
-  const STRIPE = "30000027-0013-4000-8000-000000000000", A2A = "30000027-0014-4000-8000-000000000000", CASH = "30000013-0090-4000-8000-000000000002";
+  const STRIPE = "30000013-0091-4000-8000-000000000002", A2A = "30000013-0092-4000-8000-000000000002", CASH = "30000013-0090-4000-8000-000000000002";
   const main = () => document.getElementById("main");
   const stage = () => main().querySelector(".dw-stage");
   const srv = async (uid) => (await API.get(`/units/${uid}`)).properties;
@@ -52,70 +52,6 @@ UiCheck(async ({ ok, until, sleep }) => {
   await open(TRK);
   dwPtabSet("sub");
   ok(await until(() => main().querySelector("[data-dw-tracked]")) && /не больше чем за 25 объектами/.test(main().querySelector("[data-dw-tracked]").textContent), "трекер: строка «Поддетекторы следят не больше чем за 25 объектами одновременно»");
-  const stripeDemo = model(TRK).subs.find((s) => s.kind === "stripe");
-  ok(stripeDemo && stripeDemo.width === 8 && stripeDemo.show === false && stripeDemo.dir === "ab" && stripeDemo.line.length === 2, "трекер: «Полоса у ворот» из сервера — ширина 8, линия скрыта, направление ab");
-
-  // ── Пересечение полосы (F219–F221, F385) ──
-  const st = await addSub(TRK, "stripe");
-  ok(st.kind === "stripe" && st.line.length === 2 && st.width === 5 && st.dir === "both" && st.show === true && near(st.line[0][0], 0.5), "полоса: новая — линия из двух точек посередине кадра, ширина 5, в обе стороны, линия видна");
-  ok(!!main().querySelector(`[data-band="${st.id}"]`), "полоса: на кадре видна полоса вокруг оси");
-  ok(!!main().querySelector("[data-dw-showline]") && /Показывать линию в окне наблюдения/.test(main().querySelector("#dwRight").textContent), "полоса: переключатель «Показывать линию в окне наблюдения»");
-  const sw = main().querySelector("[data-dw-showline]"), swl = sw.closest("label");
-  ok(swl.textContent.trim() === "Показывать линию в окне наблюдения" && /Оператор видит линию поверх видео камеры\./.test(swl.parentElement.textContent), "полоса: подсказка переключателя — под строкой, не в ней");
-  sw.click();
-  ok(await until(() => sub(TRK, st.id).show === false), "полоса: переключатель выключает показ линии");
-  main().querySelector("[data-dw-showline]").click();
-  ok(await until(() => sub(TRK, st.id).show === true), "полоса: и включает обратно");
-  // Ось тянут за конец мышью
-  const h1 = await until(() => stage().querySelector(`[data-h="subl:${st.id}:1"]`));
-  ok(!!h1 && !stage().querySelector(`[data-m^="subl:${st.id}"]`), "полоса: у оси два конца и нет «+» для новых точек");
-  const p1 = sub(TRK, st.id).line[1];
-  await dragOn(stage().querySelector(`[data-h="subl:${st.id}:1"]`), p1, [0.7, 0.8]);
-  const ln = sub(TRK, st.id).line;
-  ok(ln.length === 2 && near(ln[1][0], 0.7) && near(ln[1][1], 0.8) && near(ln[0][0], 0.5), "полоса: конец оси перетащили мышью, второй конец на месте: " + JSON.stringify(ln));
-  const w = main().querySelector("[data-dw-width]");
-  ok(!!w && w.closest(".dw-in").textContent.includes("% кадра") && /Ширина полосы/.test(w.closest(".dw-f").textContent), "полоса: поле «Ширина полосы» в % кадра");
-  type(w, "20");
-  ok(await until(() => sub(TRK, st.id).width === 20), "полоса: ширина 20 попала в модель");
-  const bandW = (() => { const b = main().querySelector(`[data-band="${st.id}"]`).getBBox(); return b; })();
-  ok(bandW.width > 0 && bandW.height > 0, "полоса: полоса на кадре перерисована");
-  ok(!!btn(/^Исключение$/) && !btn(/^Область$/), "полоса: есть «Исключение», кнопки «Область» нет");
-  btn(/^Исключение$/).click();
-  await until(() => dw.tool === "subx");
-  await dragOn(stage(), [0.1, 0.1], [0.3, 0.3]);
-  ok(sub(TRK, st.id).ex.length === 1, "полоса: исключение нарисовано мышью");
-  await apply(TRK);
-  let made = (await kids(TRK)).find((u) => u.id === st.id || u.uid === st.id || u.name === st.name);
-  made = (await kids(TRK)).find((u) => u.properties.subdetectorKind === "stripe" && u.name === st.name);
-  const sp = made && made.properties;
-  ok(sp && sp.zone.shape === "line" && sp.zone.points.length === 2 && near(sp.zone.points[1][0], 0.7) && sp.width === 20 && !("direction" in sp) && !("showLine" in sp) && sp.extraZones?.length === 1 && sp.extraZones[0].type === "ex", "сервер: полоса — линия из двух точек, width 20, без direction и showLine (умолчание), одно исключение ex");
-  const demoStripe = await srv(STRIPE);
-  ok(demoStripe.width === 8 && demoStripe.showLine === false && demoStripe.direction === "ab", "сервер: «Полоса у ворот» не тронута");
-
-  // ── Пересечение линии: переключатель тоже (F385) ──
-  const line = model(TRK).subs.find((s) => s.kind === "line");
-  dwSubSel(line.id);
-  ok(await until(() => main().querySelector("[data-dw-showline]")), "линия: переключатель «Показывать линию в окне наблюдения» есть и у линии");
-  dwSubSel(line.id);
-
-  // ── Переход из области в область (F240) ──
-  const a2a = model(TRK).subs.find((s) => s.kind === "a2a");
-  ok(a2a && a2a.dir === "both", "a2a: направление из сервера — в обе стороны");
-  dwSubSel(a2a.id);
-  ok(await until(() => main().querySelector("[data-dw-a2a-dir]")), "a2a: сегмент направления");
-  ok(/Из 1 в 2/.test(main().querySelector("[data-dw-a2a-dir]").textContent) && /Из 2 в 1/.test(main().querySelector("[data-dw-a2a-dir]").textContent) && /В обе стороны/.test(main().querySelector("[data-dw-a2a-dir]").textContent), "a2a: «Из 1 в 2», «Из 2 в 1», «В обе стороны»");
-  ok(/Время перехода между областями/.test(main().querySelector("#dwRight").textContent), "a2a: подпись «Время перехода между областями»");
-  ok(stage().querySelectorAll(`[data-a2a="${a2a.id}"] path`).length === 2, "a2a: в обе стороны — две стрелки на кадре");
-  [...main().querySelectorAll("[data-dw-a2a-dir] button")].find((b) => /Из 2 в 1/.test(b.textContent)).click();
-  ok(await until(() => sub(TRK, a2a.id).dir === "ba" && stage().querySelectorAll(`[data-a2a="${a2a.id}"] path`).length === 1), "a2a: «Из 2 в 1» — одна стрелка");
-  await apply(TRK);
-  ok((await srv(A2A)).direction === "ba", "сервер: a2a — direction ba");
-  if (dw.subSel !== a2a.id) dwSubSel(a2a.id);
-  await until(() => main().querySelector("[data-dw-a2a-dir]"));
-  [...main().querySelectorAll("[data-dw-a2a-dir] button")].find((b) => /Из 1 в 2/.test(b.textContent)).click();
-  await until(() => sub(TRK, a2a.id).dir === "ab");
-  await apply(TRK);
-  ok(!("direction" in (await srv(A2A))), "сервер: «Из 1 в 2» — умолчание, поле direction снято");
 
   // ── Множество объектов под трекером: предел 25 (F136, F140) ──
   const mt = await addSub(TRK, "multi");
@@ -134,6 +70,76 @@ UiCheck(async ({ ok, until, sleep }) => {
   ok(await until(() => sub(TRK, mt.id).maxc === null) && main().querySelector("[data-dw-range-err]").hidden, "multi: пустое «до» — без верхней границы, ошибки нет");
   ok(!!to().placeholder, "multi: у пустого «до» есть подсказка в поле");
   dwSubDel(TRK, mt.id); document.querySelector("#bmodal.open .btn.pri")?.click(); await sleep(100);
+
+  await open(POSE);
+  dwPtabSet("sub");
+  const stripeDemo = model(POSE).subs.find((s) => s.kind === "stripe");
+  ok(stripeDemo && stripeDemo.width === 8 && stripeDemo.show === false && stripeDemo.dir === "ab" && stripeDemo.line.length === 2, "поза: «Полоса у ворот» из сервера — ширина 8, линия скрыта, направление ab");
+
+  // ── Пересечение полосы (F219–F221, F385) ──
+  const st = await addSub(POSE, "stripe");
+  ok(st.kind === "stripe" && st.line.length === 2 && st.width === 5 && st.dir === "both" && st.show === true && near(st.line[0][0], 0.5), "полоса: новая — линия из двух точек посередине кадра, ширина 5, в обе стороны, линия видна");
+  ok(!!main().querySelector(`[data-band="${st.id}"]`), "полоса: на кадре видна полоса вокруг оси");
+  ok(!!main().querySelector("[data-dw-showline]") && /Показывать линию в окне наблюдения/.test(main().querySelector("#dwRight").textContent), "полоса: переключатель «Показывать линию в окне наблюдения»");
+  const sw = main().querySelector("[data-dw-showline]"), swl = sw.closest("label");
+  ok(swl.textContent.trim() === "Показывать линию в окне наблюдения" && /Оператор видит линию поверх видео камеры\./.test(swl.parentElement.textContent), "полоса: подсказка переключателя — под строкой, не в ней");
+  sw.click();
+  ok(await until(() => sub(POSE, st.id).show === false), "полоса: переключатель выключает показ линии");
+  main().querySelector("[data-dw-showline]").click();
+  ok(await until(() => sub(POSE, st.id).show === true), "полоса: и включает обратно");
+  // Ось тянут за конец мышью
+  const h1 = await until(() => stage().querySelector(`[data-h="subl:${st.id}:1"]`));
+  ok(!!h1 && !stage().querySelector(`[data-m^="subl:${st.id}"]`), "полоса: у оси два конца и нет «+» для новых точек");
+  const p1 = sub(POSE, st.id).line[1];
+  await dragOn(stage().querySelector(`[data-h="subl:${st.id}:1"]`), p1, [0.7, 0.8]);
+  const ln = sub(POSE, st.id).line;
+  ok(ln.length === 2 && near(ln[1][0], 0.7) && near(ln[1][1], 0.8) && near(ln[0][0], 0.5), "полоса: конец оси перетащили мышью, второй конец на месте: " + JSON.stringify(ln));
+  const w = main().querySelector("[data-dw-width]");
+  ok(!!w && w.closest(".dw-in").textContent.includes("% кадра") && /Ширина полосы/.test(w.closest(".dw-f").textContent), "полоса: поле «Ширина полосы» в % кадра");
+  type(w, "20");
+  ok(await until(() => sub(POSE, st.id).width === 20), "полоса: ширина 20 попала в модель");
+  const bandW = (() => { const b = main().querySelector(`[data-band="${st.id}"]`).getBBox(); return b; })();
+  ok(bandW.width > 0 && bandW.height > 0, "полоса: полоса на кадре перерисована");
+  ok(!!btn(/^Исключение$/) && !btn(/^Область$/), "полоса: есть «Исключение», кнопки «Область» нет");
+  btn(/^Исключение$/).click();
+  await until(() => dw.tool === "subx");
+  await dragOn(stage(), [0.1, 0.1], [0.3, 0.3]);
+  ok(sub(POSE, st.id).ex.length === 1, "полоса: исключение нарисовано мышью");
+  await apply(POSE);
+  let made = (await kids(POSE)).find((u) => u.id === st.id || u.uid === st.id || u.name === st.name);
+  made = (await kids(POSE)).find((u) => u.properties.subdetectorKind === "stripe" && u.name === st.name);
+  const sp = made && made.properties;
+  ok(sp && sp.zone.shape === "line" && sp.zone.points.length === 2 && near(sp.zone.points[1][0], 0.7) && sp.width === 20 && !("direction" in sp) && !("showLine" in sp) && sp.extraZones?.length === 1 && sp.extraZones[0].type === "ex", "сервер: полоса — линия из двух точек, width 20, без direction и showLine (умолчание), одно исключение ex");
+  const demoStripe = await srv(STRIPE);
+  ok(demoStripe.width === 8 && demoStripe.showLine === false && demoStripe.direction === "ab", "сервер: «Полоса у ворот» не тронута");
+
+  // ── Пересечение линии: переключатель тоже (F385); линия — у трекера ──
+  await open(TRK);
+  const line = model(TRK).subs.find((s) => s.kind === "line");
+  dwSubSel(line.id);
+  ok(await until(() => main().querySelector("[data-dw-showline]")), "линия: переключатель «Показывать линию в окне наблюдения» есть и у линии");
+  dwSubSel(line.id);
+
+  // ── Переход из области в область (F240) ──
+  await open(POSE);
+  dwPtabSet("sub");
+  const a2a = model(POSE).subs.find((s) => s.kind === "a2a");
+  ok(a2a && a2a.dir === "both", "a2a: направление из сервера — в обе стороны");
+  dwSubSel(a2a.id);
+  ok(await until(() => main().querySelector("[data-dw-a2a-dir]")), "a2a: сегмент направления");
+  ok(/Из 1 в 2/.test(main().querySelector("[data-dw-a2a-dir]").textContent) && /Из 2 в 1/.test(main().querySelector("[data-dw-a2a-dir]").textContent) && /В обе стороны/.test(main().querySelector("[data-dw-a2a-dir]").textContent), "a2a: «Из 1 в 2», «Из 2 в 1», «В обе стороны»");
+  ok(/Время перехода между областями/.test(main().querySelector("#dwRight").textContent), "a2a: подпись «Время перехода между областями»");
+  ok(stage().querySelectorAll(`[data-a2a="${a2a.id}"] path`).length === 2, "a2a: в обе стороны — две стрелки на кадре");
+  [...main().querySelectorAll("[data-dw-a2a-dir] button")].find((b) => /Из 2 в 1/.test(b.textContent)).click();
+  ok(await until(() => sub(POSE, a2a.id).dir === "ba" && stage().querySelectorAll(`[data-a2a="${a2a.id}"] path`).length === 1), "a2a: «Из 2 в 1» — одна стрелка");
+  await apply(POSE);
+  ok((await srv(A2A)).direction === "ba", "сервер: a2a — direction ba");
+  if (dw.subSel !== a2a.id) dwSubSel(a2a.id);
+  await until(() => main().querySelector("[data-dw-a2a-dir]"));
+  [...main().querySelectorAll("[data-dw-a2a-dir] button")].find((b) => /Из 1 в 2/.test(b.textContent)).click();
+  await until(() => sub(POSE, a2a.id).dir === "ab");
+  await apply(POSE);
+  ok(!("direction" in (await srv(A2A))), "сервер: «Из 1 в 2» — умолчание, поле direction снято");
 
   // ── Множество объектов под позой: области, исключения, диапазон (F136, F137) ──
   await open(POSE);

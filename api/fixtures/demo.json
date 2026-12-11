@@ -49725,94 +49725,6 @@
    }
   },
   {
-   "uid": "30000027-0013-4000-8000-000000000000",
-   "kind": "subdet",
-   "parentId": "30000027-0001-4000-8000-000000000000",
-   "domainId": "10000001-0000-4000-8000-000000000000",
-   "name": "Полоса у ворот",
-   "version": "1",
-   "properties": {
-    "subdetectorKind": "stripe",
-    "enabled": true,
-    "zone": {
-     "shape": "line",
-     "points": [
-      [
-       0.5,
-       0.3
-      ],
-      [
-       0.5,
-       0.9
-      ]
-     ]
-    },
-    "width": 8,
-    "direction": "ab",
-    "showLine": false
-   },
-   "status": {
-    "link": "online"
-   }
-  },
-  {
-   "uid": "30000027-0014-4000-8000-000000000000",
-   "kind": "subdet",
-   "parentId": "30000027-0001-4000-8000-000000000000",
-   "domainId": "10000001-0000-4000-8000-000000000000",
-   "name": "С парковки ко входу",
-   "version": "1",
-   "properties": {
-    "subdetectorKind": "a2a",
-    "enabled": true,
-    "zone": {
-     "shape": "polygon",
-     "points": [
-      [
-       0.7,
-       0.6
-      ],
-      [
-       0.95,
-       0.6
-      ],
-      [
-       0.95,
-       0.9
-      ],
-      [
-       0.7,
-       0.9
-      ]
-     ]
-    },
-    "zoneTo": {
-     "points": [
-      [
-       0.2,
-       0.5
-      ],
-      [
-       0.4,
-       0.5
-      ],
-      [
-       0.4,
-       0.7
-      ],
-      [
-       0.2,
-       0.7
-      ]
-     ]
-    },
-    "direction": "both"
-   },
-   "status": {
-    "link": "online"
-   }
-  },
-  {
    "uid": "30000027-0002-4000-8000-000000000000",
    "kind": "det",
    "parentId": "30000041-0000-4000-8000-000000000000",
@@ -51900,6 +51812,94 @@
       ]
      }
     ]
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000013-0091-4000-8000-000000000002",
+   "kind": "subdet",
+   "parentId": "30000013-0080-4000-8000-000000000002",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Полоса у ворот",
+   "version": "1",
+   "properties": {
+    "subdetectorKind": "stripe",
+    "enabled": true,
+    "zone": {
+     "shape": "line",
+     "points": [
+      [
+       0.5,
+       0.3
+      ],
+      [
+       0.5,
+       0.9
+      ]
+     ]
+    },
+    "width": 8,
+    "direction": "ab",
+    "showLine": false
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000013-0092-4000-8000-000000000002",
+   "kind": "subdet",
+   "parentId": "30000013-0080-4000-8000-000000000002",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "С парковки ко входу",
+   "version": "1",
+   "properties": {
+    "subdetectorKind": "a2a",
+    "enabled": true,
+    "zone": {
+     "shape": "polygon",
+     "points": [
+      [
+       0.7,
+       0.6
+      ],
+      [
+       0.95,
+       0.6
+      ],
+      [
+       0.95,
+       0.9
+      ],
+      [
+       0.7,
+       0.9
+      ]
+     ]
+    },
+    "zoneTo": {
+     "points": [
+      [
+       0.2,
+       0.5
+      ],
+      [
+       0.4,
+       0.5
+      ],
+      [
+       0.4,
+       0.7
+      ],
+      [
+       0.2,
+       0.7
+      ]
+     ]
+    },
+    "direction": "both"
    },
    "status": {
     "link": "online"

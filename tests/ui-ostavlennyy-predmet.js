@@ -140,7 +140,7 @@ UiCheck(async ({ ok, until, sleep }) => {
   ok(await until(() => dwSaved(trk()).subs.some((x) => x.id === dwellId)), "поддетектор «пребывание» в окне");
   await sleep(300);
   // До переноса прототипа 154 в index.html: страница с видом stripe читает исключения у всех видов, index.html — только у abandoned
-  const exAll = DW_SUBK.some(([k]) => k === "stripe");
+  const exAll = typeof dwSubXList === "function";
   ok(dwC(trk()).subs.find((x) => x.id === dwellId).ex.length === (exAll ? 1 : 0), exAll ? "у другого вида (не mask) исключение поддетектора с сервера в модели есть" : "у другого вида исключений поддетектора в модели нет");
   ok(!dwDiffRows(trk()).length, "исключения с сервера не дают строк плана");
   ok(dw0.subdetectorKind === "dwell", "это поддетектор «пребывание»");
