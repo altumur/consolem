@@ -742,12 +742,15 @@ function deleteDetector(camId,detId){
   const d=camDetectors(f.n).find(x=>x.id===detId);if(!d)return;
   if(pendingDelHas(detId)){toast("Консоль удалит детектор после отсчёта. Чтобы отменить, нажать «Отменить» в уведомлении");return}
   if(busyRefuse(detId)||busyRefuse(camId))return;
-  askConfirm("Удалить детектор?",`${i18n("Будет удалён")} «${escHtml(locName(d))}».`,draftDelSentence([detId])+i18n("После подтверждения консоль покажет отсчёт и кнопку «Отменить»."),i18n("Удалить"),()=>scheduleDelete([detId],{label:`${i18n("Детектор")} «${locName(d)}»`,commit:()=>{
+  // Прототип 153 (пункт D9): правило детектора удаляется вместе с ним — после того, как сервер удалил детектор
+  const rs=ruleDetRulesOf(detId),rl=rs.map(r=>` ${i18n("Правило детектора «{имя}» удалится вместе с ним.").replace("{имя}",escHtml(r.name))}`).join("");
+  askConfirm("Удалить детектор?",`${i18n("Будет удалён")} «${escHtml(locName(d))}».${rl}`,draftDelSentence([detId])+i18n("После подтверждения консоль покажет отсчёт и кнопку «Отменить»."),i18n("Удалить"),()=>scheduleDelete([detId],{label:`${i18n("Детектор")} «${locName(d)}»`,commit:()=>{
     if(!hwVer.has(detId)){deleteDetectorDraft(f,detId);return}
     API.del(`/units/${detId}`,hwVer.get(detId)).then(()=>{
     const was=sel===detId;
     hwRemoveDevice(detId);
     detAfterDelete(camId,detId,was);
+    if(rs.length)drlDropRules(rs.map(r=>r.id)).then(k=>{if(k)toast(drlGoneText(k))});
     }).catch(e=>toast(problemText(e)));
   }}),{typeCount:1});
 }
@@ -795,6 +798,7 @@ import {colHandleHtml,colResetHtml,colTblCls,colTblStyle,colThStyle,DEV_COLS,DEV
   listSearchHtml} from "./tables.js";
 import {detToCam,facetHit,facetRowsHtml} from "./detectors.js";
 import {dc,DC_V,dcVirtHit,dcVirtNode} from "./detector-wizard.js";
+import {drlDropRules,drlGoneText,ruleDetRulesOf} from "./det-rule.js";
 import {accFlash,flashKeepFor} from "./access-roles.js";
 import {faLoaded} from "./device-plan.js";
 import {folderAddBtn} from "./add-wizard.js";

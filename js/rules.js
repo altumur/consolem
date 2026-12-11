@@ -2396,9 +2396,10 @@ function addBarHtml(lp,depth){
 let ruleFilt="all",ruleTraceKeep=false;
 function ruleFiltSet(v){return ruleFilt=v}
 function ruleTraceKeepSet(v){return ruleTraceKeep=v}
-const RULE_FILTS=[["all","Все"],["on","Работают"],["watch","Только журнал"],["off","Выключены"],["err","С ошибками"],["nofire","Не запускались"],["muted","Приглушены"]];
+// «Правила детекторов» (пункт D9): правила с одним событием одного детектора (ruleIsDetRule)
+const RULE_FILTS=[["all","Все"],["on","Работают"],["watch","Только журнал"],["off","Выключены"],["err","С ошибками"],["nofire","Не запускались"],["muted","Приглушены"],["det","Правила детекторов"]];
 function ruleFiltOk(r,f){
-  return f==="on"?r.on&&!r.watch:f==="watch"?r.on&&r.watch:f==="off"?!r.on:f==="err"?ruleIssues(r).length>0:f==="nofire"?!ruleRealFires(r.id).length:f==="muted"?!!ruleMuteNow(r):true;
+  return f==="on"?r.on&&!r.watch:f==="watch"?r.on&&r.watch:f==="off"?!r.on:f==="err"?ruleIssues(r).length>0:f==="nofire"?!ruleRealFires(r.id).length:f==="muted"?!!ruleMuteNow(r):f==="det"?ruleIsDetRule(r):true;
 }
 function ruleChipsHtml(){
   return`<div class="rl-chips" role="toolbar" aria-label="${i18n("Фильтр правил")}">${RULE_FILTS.map(([k,l])=>`<button type="button" class="stchip ${ruleFilt===k?"on":""}" ${onEv("click",["ruleFiltPick",`${k}`])}><span class="stchip-lab">${i18n(l)}</span><span class="stchip-cnt">${rules.filter(r=>ruleFiltOk(r,k)).length}</span></button>`).join("")}</div>`;
@@ -2421,7 +2422,7 @@ function ruleRowHtml(r,q){
   const idle=ruleIdleNote(r),pend=rulePendingIds().has(r.id);
   const tip=(st==="err"?`⚠ ${why.map(x=>i18n(x)).join("; ")}\n`:"")+(pend?`${i18n("Удаляется")}\n`:"")+(st==="watch"?`${i18n(RULE_WATCH_TIP)}\n`:"")+(idle?`${idle}\n`:"")+ruleSummary(r);
   const menu=`<span class="n-fav" aria-hidden="true"></span><button type="button" class="n-menu" tabindex="-1" aria-label="${i18n("Действия")}" data-tip="${i18n("Действия")}" aria-haspopup="menu" ${onEv("click",["ruleCtx",onEv.event,`${r.id}`])}>${lu("ellipsis-vertical",16)}</button>`;
-  return`<div class="n ${rule===r.id?"on":""} ${idle?"rl-idle":""} ${pend?"pending":""} ${ruleSel.has(r.id)?"mark":""}" data-go="rule:${r.id}" ${onEv("click",["ruleOpen",`${r.id}`])} ${onEv("contextmenu",["ruleCtx",onEv.event,`${r.id}`])} data-tip="${escHtml(tip)}"><span class="tw"></span><span class="n-chk rl-chk ${ruleSel.has(r.id)?"on":""}" role="checkbox" aria-checked="${ruleSel.has(r.id)}" aria-label="${i18n("Отметить")}" tabindex="0" ${onEv("click",onEv.stop,["ruleSelToggle",`${r.id}`])} ${onEv("keydown",onEv.key(" ","Enter"),onEv.prevent,onEv.stop,["ruleSelToggle",r.id,true])}></span><span class="ici ${st==="err"?"rl-err":""}">${ruleIcon(r)}</span><span class="nm">${hlText(r.name,q)}</span>${ruleMuteNow(r)?`<span class="rl-mute" role="img" aria-label="${i18n("Приглушено")}" data-tip="${i18n("Приглушено до")} ${ruleMuteTill(ruleMuteNow(r))}">${RULE_IC.mute}</span>`:""}${pend?`<span class="pending-chip" data-for="rule:${r.id}">${pendingLabel("rule:"+r.id)}</span>`:""}${chip}${treeTail({tags:last?`<span class="rl-last" data-tip="${i18n("Последний запуск")}">${last}</span>`:"",cnt:treeCntHtml(f.length),rowAct:menu})}</div>`;
+  return`<div class="n ${rule===r.id?"on":""} ${idle?"rl-idle":""} ${pend?"pending":""} ${ruleSel.has(r.id)?"mark":""}" data-go="rule:${r.id}" ${onEv("click",["ruleOpen",`${r.id}`])} ${onEv("contextmenu",["ruleCtx",onEv.event,`${r.id}`])} data-tip="${escHtml(tip)}"><span class="tw"></span><span class="n-chk rl-chk ${ruleSel.has(r.id)?"on":""}" role="checkbox" aria-checked="${ruleSel.has(r.id)}" aria-label="${i18n("Отметить")}" tabindex="0" ${onEv("click",onEv.stop,["ruleSelToggle",`${r.id}`])} ${onEv("keydown",onEv.key(" ","Enter"),onEv.prevent,onEv.stop,["ruleSelToggle",r.id,true])}></span><span class="ici ${st==="err"?"rl-err":""}">${ruleIcon(r)}</span><span class="nm">${hlText(r.name,q)}</span>${ruleDetTagHtml(r)}${ruleMuteNow(r)?`<span class="rl-mute" role="img" aria-label="${i18n("Приглушено")}" data-tip="${i18n("Приглушено до")} ${ruleMuteTill(ruleMuteNow(r))}">${RULE_IC.mute}</span>`:""}${pend?`<span class="pending-chip" data-for="rule:${r.id}">${pendingLabel("rule:"+r.id)}</span>`:""}${chip}${treeTail({tags:last?`<span class="rl-last" data-tip="${i18n("Последний запуск")}">${last}</span>`:"",cnt:treeCntHtml(f.length),rowAct:menu})}</div>`;
 }
 // Значки — SVG, а не символы Unicode: наследуют цвет темы и одинаковы на всех системах.
 // Значки — при старте (onStart): lu берёт LU из js/boot.js
@@ -2815,25 +2816,28 @@ function ruleCheckLog(){
 
 // ── Где используется ──
 // Правила, где устройство названо прямо или входит в область/набор пункта (папка камеры, сервер, домен).
-// Детектор живёт событиями своей камеры, поэтому для него считается и камера-родитель.
+// У детектора — его правило и другие правила с ним (ruleDetUsers, пункт D9): правила его камеры идут отдельным списком.
 // Результат: [{r, uses:["событие «…»", "действие «…»"]}].
 function ruleUsersOfId(id){
   const f=find(id);if(!f)return[];
-  const ids=[id];
-  if(handOf(f.n,"det")&&f.p&&handCam(f.p))ids.push(f.p.id);
-  const out=[],cov=(ref,dt)=>ids.some(x=>ruleRefCovers(ref,x,dt));
+  if(handOf(f.n,"det")&&f.p&&handCam(f.p))return ruleDetUsers(f.n).det;
+  return ruleUsesScan([id]);
+}
+// Правила, где названо одно из ids; ev(t) — ещё и событие, которое берёт само устройство без ссылки на него (вид детектора)
+function ruleUsesScan(ids,ev){
+  const out=[],cov=(ref,dt)=>ids.some(x=>ruleRefCovers(ref,x,dt)),hit=t=>cov(t.ref,triggerKind(t).devTypes)||!!ev?.(t);
   rules.forEach(r=>{
     const uses=[];
-    r.when.forEach(t=>{if(cov(t.ref,triggerKind(t).devTypes))uses.push(`${i18n("событие")} «${triggerBare(t)}»`)});
+    r.when.forEach(t=>{if(hit(t))uses.push(`${i18n("событие")} «${triggerBare(t)}»`)});
     (r.cond||[]).forEach(c=>{if(c.ref&&cov(c.ref,condKind(c).devTypes))uses.push(`${i18n("условие")} «${condLabel(c,true)}»`)});
     ruleItems(r).forEach(({it:a})=>{
-      if(a.ctl==="waitev"&&cov(a.ev.ref,triggerKind(a.ev).devTypes))uses.push(`${i18n("ожидание")} «${triggerBare(a.ev)}»`);
+      if(a.ctl==="waitev"&&hit(a.ev))uses.push(`${i18n("ожидание")} «${triggerBare(a.ev)}»`);
       if(!a.action)return;
       const k=actionKind(a);
       if(cov(a.ref,k.devTypes))uses.push(`${i18n("действие")} «${actionLabelBare(a,{r})}»`);
       else if(k.via&&ids.includes(k.via))uses.push(`${i18n("действие")} «${actionLabelBare(a,{r})}» (${i18n("через оповещатель")})`);
       // «Устройство из события» — действие на том, что сработало: если событие от этого устройства, оно тоже в деле.
-      else if(a.ref==="$src"&&r.when.some(t=>triggerKind(t).devTypes.some(d=>k.devTypes.includes(d))&&cov(t.ref,triggerKind(t).devTypes)))
+      else if(a.ref==="$src"&&r.when.some(t=>triggerKind(t).devTypes.some(d=>k.devTypes.includes(d))&&hit(t)))
         uses.push(`${i18n("действие")} «${actionLabelBare(a,{r})}» (${i18n("на устройстве из события")})`);
     });
     if(uses.length)out.push({r,uses});
@@ -2841,15 +2845,18 @@ function ruleUsersOfId(id){
   return out;
 }
 // Карточка «Правила автоматизации (N)» в «Оборудовании»: без неё о правиле узнают, только когда оно сработает.
+// У детектора на камере — блок «Правило детектора» и два списка (drlCardHtml, пункт D9)
 function ruleUsesCardHtml(n){
+  if(handOf(n,"det")&&handCam(find(n.id)?.p))return drlCardHtml(n);
   const list=ruleUsersOfId(n.id),p=rulePresetFor(n);
-  let b=list.length
-    ?`<ul class="rl-uses">${list.map(x=>`<li>${ruleIcon(x.r)} <button type="button" class="lk" ${onEv("click",["ruleGoRule",`${x.r.id}`])}>${escHtml(x.r.name)}</button> — <small>${escHtml(x.uses.join("; "))}</small></li>`).join("")}</ul>`
-    :`<p class="sub">${i18n("Не используется в правилах")}</p>`;
-  if(raCam(n))b+=`<div class="ra-acts"><button type="button" class="btn s" ${onEv("click",["ruleFromDevice",`${n.id}`])}>${lu("plus")}${i18n("Создать правило")}</button><button type="button" class="btn s" ${onEv("click",["raOpen",`${n.id}`])}>${i18n("Добавить камеру к правилу…")}</button></div>`;
+  let b=list.length?ruleUsesListHtml(list):`<p class="sub">${i18n("Не используется в правилах")}</p>`;
+  if(raCam(n))b+=ruleUsesActsHtml(n);
   else if(!list.length&&p)b+=`<button type="button" class="lk lk-act" ${onEv("click",["ruleFromDevice",`${n.id}`])}>${i18n(handOf(n,"relay")?"Создать правило с этим реле…":"Создать правило по событию…")}</button>`;
   return card(`${i18n("Правила автоматизации")} (${list.length})`,b);
 }
+function ruleUsesListHtml(list){return`<ul class="rl-uses">${list.map(x=>`<li>${ruleIcon(x.r)} <button type="button" class="lk" ${onEv("click",["ruleGoRule",`${x.r.id}`])}>${escHtml(x.r.name)}</button> — <small>${escHtml(x.uses.join("; "))}</small></li>`).join("")}</ul>`}
+// «Создать правило» и «Добавить камеру к правилу…» — у камеры (у детектора — меню «Новое правило»)
+function ruleUsesActsHtml(n){return`<div class="ra-acts"><button type="button" class="btn s" ${onEv("click",["ruleFromDevice",`${n.id}`])}>${lu("plus")}${i18n("Создать правило")}</button><button type="button" class="btn s" ${onEv("click",["raOpen",`${n.id}`])}>${i18n("Добавить камеру к правилу…")}</button></div>`}
 // «Добавить камеру к правилу»: камера встаёт в событие детектора у существующего правила. Новая версия правила — PUT
 let ra=null;
 function raCam(n){return handCam(n)?n:handOf(n,"det")&&handCam(find(n.id)?.p)?find(n.id).p:null}
@@ -3691,6 +3698,7 @@ import {dcCustom,dcMin,renderDetCreate,wzBarHtml,wzClose,wzDrop,wzFootHtml,wzPai
 import {holdLocal} from "./video.js";
 import {rulePresetOpts} from "./camera-frame.js";
 import {EVENT_RU,lagText,lanTabOpen,listToggled,unitOpLabel,unitOption} from "./server-props.js";
+import {drlCardHtml,ruleDetTagHtml,ruleDetUsers,ruleIsDetRule} from "./det-rule.js";
 import {evpBtnHtml} from "./rule-ev-pick.js";
 import {ruleChainHtml,ruleFromDevice,ruleGoApp,ruleHist,ruleHistCard,ruleIdleNote,ruleLiveMsgSet,ruleLiveTake,
   ruleMenuHtml,ruleModesHtml,ruleModesUI,ruleOverviewUI,rulePassportBody,rulePendingIds,rulePl,rulePresetFor,
@@ -3758,12 +3766,12 @@ export {ACT_ADD,ACT_DEFAULT,ACT_FIND_WORDS,actAlarmCamNote,actAlarmSrvNote,actAl
   ruleStepGood,ruleStepPathText,rulesUI,ruleSummary,ruleTokNodes,ruleTplDeclared,ruleTplFilter,ruleTplIns,ruleTplType,
   ruleTraceFilt,ruleTraceFiltPick,ruleTraceFiltSet,ruleTraceHtml,ruleTraceKeep,ruleTraceKeepSet,ruleTraceKey,
   ruleTraceOpen,ruleTraceRetry,ruleTraceToggle,ruleTrigAdd,ruleTypesHooks,ruleTypesNeed,ruleTypesOnLoad,ruleTypesRead,
-  ruleUnitOps,ruleUnitWords,ruleUniverse,ruleUnqueue,ruleUsersOf,ruleUsersOfId,ruleUsesCardHtml,ruleUsesFor,
-  ruleVarMenu,ruleWordOpts,SCEN,scenAct,scenCam,scenCamFind,scenCamFld,scenCamSet,scenCancel,scenDelAsk,scenDelRun,
-  scenDid,scenEdit,scenFindT,scenFormHtml,scenLoad,scenNew,scenPick,scenSave,scenSet,scenStateHtml,scenUI,scenWrite,
-  selHtml,setActionField,setCondLogic,setCtlField,setCtlParam,setRuleField,setRuleState,setStepKind,setTriggerExtra,
-  setTriggerField,setTriggerKind,setWevExtra,setWevField,setWevKind,setWhenLogic,srcDeclared,startDeclared,
-  STEP_GROUPS,stepKindSel,stepRowHtml,thenListHtml,tplAttach,tplFieldHtml,tplNightCond,treeRules,TRIG_FIND_WORDS,
-  TRIG_GROUPS,TRIG_HEALTH,TRIG_HEALTH_SUBS,TRIG_SYS,TRIG_SYS_PREFIX,trigDeclared,trigDomRef,trigFind,trigFindAlias,
-  TRIGGER_KINDS,triggerBare,triggerKind,triggerLabel,triggerRowHtml,trigGroup,trigGroupList,trigKindNames,
-  trigSelHtml};
+  ruleUnitOps,ruleUnitWords,ruleUniverse,ruleUnqueue,ruleUsersOf,ruleUsersOfId,ruleUsesActsHtml,ruleUsesCardHtml,
+  ruleUsesFor,ruleUsesListHtml,ruleUsesScan,ruleVarMenu,ruleWordOpts,SCEN,scenAct,scenCam,scenCamFind,scenCamFld,
+  scenCamSet,scenCancel,scenDelAsk,scenDelRun,scenDid,scenEdit,scenFindT,scenFormHtml,scenLoad,scenNew,scenPick,
+  scenSave,scenSet,scenStateHtml,scenUI,scenWrite,selHtml,setActionField,setCondLogic,setCtlField,setCtlParam,
+  setRuleField,setRuleState,setStepKind,setTriggerExtra,setTriggerField,setTriggerKind,setWevExtra,setWevField,
+  setWevKind,setWhenLogic,srcDeclared,startDeclared,STEP_GROUPS,stepKindSel,stepRowHtml,thenListHtml,tplAttach,
+  tplFieldHtml,tplNightCond,treeRules,TRIG_FIND_WORDS,TRIG_GROUPS,TRIG_HEALTH,TRIG_HEALTH_SUBS,TRIG_SYS,
+  TRIG_SYS_PREFIX,trigDeclared,trigDomRef,trigFind,trigFindAlias,TRIGGER_KINDS,triggerBare,triggerKind,triggerLabel,
+  triggerRowHtml,trigGroup,trigGroupList,trigKindNames,trigSelHtml};
