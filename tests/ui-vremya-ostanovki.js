@@ -86,6 +86,10 @@ UiCheck(async ({ ok, until }) => {
   await until(() => bq && bq !== was && bq.finished);
   ok(await until(async () => (await srv(STOP)).stopWaitSec === 12, 8000), "после «Применить» на сервере stopWaitSec = 12");
   ok((await srv(STOP)).stopTimeSec === undefined, "время остановки с умолчанием на сервер не ушло");
+  // Правка зоны и времени вместе идёт через свойства детектора (dwDetProps): у вида other время там тоже есть (проход прототипа 156)
+  typeIn(wf("stopTimeSec"), "45"); await wait(200);
+  ok(dwDetProps(dwC(detNodeOf(STOP)), "other", detNodeOf(STOP)).stopTimeSec === 45, "свойства детектора с зоной несут время остановки 45");
+  typeIn(wf("stopTimeSec"), "5"); await wait(200);
 
   // 5. У другого вида в окне этих полей нет
   pick(POSE);
