@@ -43,7 +43,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   // Вкладка проще (раунд правок 2026-12-11): один список «Другие правила» с метками, одна кнопка «Новое правило»
   {
     const list = main().querySelector("[data-drl-list]");
-    ok(list && /^Другие правила \(\d+\)/.test(list.querySelector("h4").textContent), "один список «Другие правила (N)»");
+    ok(list && /^Правила, которые уже есть \(\d+\)/.test(list.querySelector("h4").textContent), "один список «Правила, которые уже есть (N)»");
+    ok(list.compareDocumentPosition(box()) & Node.DOCUMENT_POSITION_FOLLOWING, "список правил стоит над блоком «Правило детектора»");
     ok(!main().querySelector("[data-drl-others],[data-drl-kind],[data-drl-cam]"), "трёх старых списков нет");
     const kin = [...list.querySelectorAll('[data-drl-tag="kind"]')].find((t) => /Охрана входа ночью/.test(t.closest("li").textContent));
     ok(kin && /любой детектор движения/.test(kin.textContent), "правило по виду детектора — метка «любой детектор движения»");
@@ -79,8 +80,8 @@ UiCheck(async ({ ok, until, confirmWith }) => {
     box().querySelector("[data-drl-edit]").click();
     ok(!box().classList.contains("drl-open"), "«Свернуть» сворачивает поля");
   }
-  ok(/нет своего правила/.test(box().textContent) && /обрабатывают другие правила/.test(box().textContent) && !/только в журнал/.test(box().textContent), "итог блока: своего правила нет, события ловят другие правила списка");
-  ok(box().querySelector("[data-drl-on]").getAttribute("aria-disabled") === "true", "без действия «Работает» неактивен");
+  ok(/нет своего правила/.test(box().textContent) && /обрабатывают правила из списка выше/.test(box().textContent) && !/только в журнал/.test(box().textContent), "итог блока: своего правила нет, события ловят другие правила списка");
+  ok(!box().querySelector("[data-drl-on]"), "без своего правила переключателя «Работает» нет");
   ok(box().querySelector(".drl-rec").classList.contains("drl-hide"), "поля записи скрыты, но место под ними занято");
 
   // 1) Создать правило через план: кнопка «Записывать видео при срабатывании» ставит черновик и раскрывает поля

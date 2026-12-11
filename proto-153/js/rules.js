@@ -3123,7 +3123,7 @@ function drlSumHtml(d,x,t){
   if(!x.rec&&!x.alarm){
     // Другие правила ловят события этого детектора (по детектору или по виду) — блок говорит об этом, а не «только в журнал»
     const u=ruleDetUsers(d),n=u.det.filter(z=>z.r!==u.own).length;
-    return`<p class="sub drl-sum" data-drl-sum>${i18n(n?"У детектора нет своего правила. Его события обрабатывают другие правила из списка ниже.":"У детектора нет своего правила. Сервер пишет его события только в журнал.")}</p>`;
+    return`<p class="sub drl-sum" data-drl-sum>${i18n(n?"У детектора нет своего правила. Его события обрабатывают правила из списка выше.":"У детектора нет своего правила. Сервер пишет его события только в журнал.")}</p>`;
   }
   if(x.rec)out.push(x.len==="event"?i18n("Сервер запишет видео с камеры «{камера}», пока идёт {событие}.").replace("{событие}",i18n(triggerKind(t).endsWord||"событие"))
     :i18n(plural(+x.len,"Сервер запишет видео с камеры «{камера}» {n} минуту после события.|Сервер запишет видео с камеры «{камера}» {n} минуты после события.|Сервер запишет видео с камеры «{камера}» {n} минут после события.")).replace("{n}",x.len));
@@ -3136,7 +3136,7 @@ function drlBlockHtml(d){
   const id=d.id,cam=drlCam(d),r=ruleOfDetector(id),t=drlTrigOf(d,r),x=drlModel(d),p=drlParts(r,cam);
   const why=!t?"":!hwVer.has(id)?"Детектора ещё нет на сервере. Сначала применить новый детектор":drlBusy.has(id)||dw.sent[id]?"Консоль применяет изменения. Править настройки можно после конца операции.":"";
   const off=!t||!!why,has=!!r||x.rec||x.alarm,swOff=off||!has,tip=why||(!t?"":!has?"Сначала выбрать действие: «Записывать видео» или «Поднять тревогу».":"");
-  const sw=`<span class="dw-sec-b drl-on"><span>${i18n("Работает")}</span><span class="sw ${x.on&&has?"on":""}${swOff?" dis":""}" role="switch" data-drl-on aria-checked="${x.on&&has}" aria-label="${i18n("Работает")}"${swOff?` aria-disabled="true"${tip?` data-tip="${escHtml(i18n(tip))}"`:""}`:` ${onEv("click",["drlOn",id])}`}></span></span>`;
+  const sw=!r?"":`<span class="dw-sec-b drl-on"><span>${i18n("Работает")}</span><span class="sw ${x.on&&has?"on":""}${swOff?" dis":""}" role="switch" data-drl-on aria-checked="${x.on&&has}" aria-label="${i18n("Работает")}"${swOff?` aria-disabled="true"${tip?` data-tip="${escHtml(i18n(tip))}"`:""}`:` ${onEv("click",["drlOn",id])}`}></span></span>`;
   const chk=(k,label)=>`<label class="drl-chk${off?" dis":""}"${off&&why?` data-tip="${escHtml(i18n(why))}"`:""}><input type="checkbox" data-drl="${k}" ${x[k]?"checked":""} ${off?"disabled":onEv("change",["drlSet",id,k,onEv.checked])}><span>${label}</span></label>`;
   const forced=!!drlDraft[id],open=forced||drlOpen.has(id);
   // Кнопка «Изменить» / «Свернуть»; с черновиком блок раскрыт всегда, без кнопки (CSS: .drl-forced)
@@ -3185,8 +3185,9 @@ function drlCardHtml(d){
     ...(open?u.cam.map(x=>row(x,"cam",i18n("камера «{камера}»").replace("{камера}",locName(cam)))):[])];
   const n=u.cam.length,more=n?`<li class="drl-morerow"><button type="button" class="lk" data-drl-more aria-expanded="${open}" ${onEv("click",["drlMoreToggle",id])}>${open?i18n("Скрыть правила камеры"):i18n(plural(n,"Ещё {n} правило камеры|Ещё {n} правила камеры|Ещё {n} правил камеры")).replace("{n}",n)}</button></li>`:"";
   const nw=`<button type="button" class="btn s" data-drl-new aria-haspopup="menu" ${onEv("click",["drlNew",onEv.event,id])}>${i18n("Новое правило")}${CHEV_BTN}</button>`;
-  return drlBlockHtml(d)
-    +(rows.length||n?`<div class="drl-list" data-drl-list><div class="drl-lh"><h4>${i18n("Другие правила")} (${oth.length+kin.length+n})</h4>${nw}</div><ul class="rl-uses drl-rows">${rows.join("")}${more}</ul></div>`:`<div class="drl-newrow">${nw}</div>`);
+  // Правила, которые уже есть, — сверху; своё правило детектора — под ними (решение владельца, 2026-12-11)
+  return(rows.length||n?`<div class="drl-list" data-drl-list><div class="drl-lh"><h4>${i18n("Правила, которые уже есть")} (${oth.length+kin.length+n})</h4>${nw}</div><ul class="rl-uses drl-rows">${rows.join("")}${more}</ul></div>`:"")
+    +drlBlockHtml(d)+(rows.length||n?"":`<div class="drl-newrow">${nw}</div>`);
 }
 function drlEdit(id){
   drlOpen.has(id)?drlOpen.delete(id):drlOpen.add(id);
