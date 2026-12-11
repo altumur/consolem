@@ -4163,9 +4163,27 @@ body:has(.ttu) #tst:not(.in-fs){bottom:144px}
 .drl-when{display:flex;align-items:center;gap:8px;margin:10px 0 4px}
 .drl-when .drl-lab{margin:0;flex:none}
 .drl-when select{flex:1 1 auto;min-width:0}
-.drl-sum{margin:8px 0 0}
-.drl-list{margin-top:14px}
-.drl-list h4,.drl-cam summary{font-size:12px}
-.dw-adv.drl-cam{padding:10px 0 0}
+.drl-sum{margin:0;flex:1 1 auto;min-width:0}
+/* Итог и «Изменить» — в одной строке; поля под ними раскрываются плавно (правило «Раскрытие не двигает соседей») */
+.drl-sumrow{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-top:8px}
+.drl-sumrow .drl-edit{flex:none}
+.drl:not(.drl-has):not(.drl-open) .drl-edit,.drl-forced .drl-edit,.drl-open .drl-acts{display:none}
+.drl-acts{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:10px}
+.drl-acts .btn{white-space:nowrap}
+.drl-fold{display:grid;grid-template-rows:0fr;transition:grid-template-rows .26s cubic-bezier(.2,.7,.2,1)}
+.drl-fold-in{overflow:hidden;min-height:0;visibility:hidden;padding:0 2px;margin:0 -2px;transition:visibility 0s .26s}
+.drl-open .drl-fold,.drl-forced .drl-fold{grid-template-rows:1fr}
+.drl-open .drl-fold-in,.drl-forced .drl-fold-in{visibility:visible;transition-delay:0s}
+.drl-fold-in>.drl-lab:first-child{margin-top:12px}
+@media(prefers-reduced-motion:reduce){.drl-fold,.drl-fold-in{transition:none}}
+/* Один список «Другие правила»: метка справа, серым */
+.drl-list{margin-top:18px}
+.drl-lh{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.drl-lh h4{margin:0;font-size:12px}
+.drl-newrow{display:flex;justify-content:flex-end;margin-top:14px}
+.drl-rows li{display:flex;align-items:center;gap:6px;min-width:0}
+.drl-rows li .lk{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drl-tag{margin-left:auto;padding-left:12px;flex:none;max-width:65%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--mu)}
+.drl-morerow{padding-left:22px}
 /* Подпись детектора уступает место имени правила: полный текст — в подсказке */
 .rl-det-tag{flex:0 1000 auto;min-width:24px;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -7,6 +7,7 @@
    5) Снять запись и тревогу — правило удаляется.
    6) Удалить детектор — его правило удаляется следом; в окне удаления строка о правиле.
    7) Мастер: один детектор на одной камере с записью — правило с match.detector нового детектора.
+   9) Вкладка проще: блок свёрнут, один список «Другие правила» с метками, одна кнопка «Новое правило».
    8) Удалить камеру — правила её детекторов удаляются следом; другие правила с камерой остаются.
    Запуск: python3 tools/check_ui.py --page index_153_pravilo-detektora.html tests/ui-pravilo-detektora.js */
 with (appScope) {
@@ -39,18 +40,53 @@ UiCheck(async ({ ok, until, confirmWith }) => {
 
   await show();
   ok(!ruleOfDetector(DET), "в наборе у детектора нет своего правила");
-  // Проход цели 3: правила по виду детектора на камере — отдельным списком с пояснением, а не «с этим детектором»
+  // Вкладка проще (раунд правок 2026-12-11): один список «Другие правила» с метками, одна кнопка «Новое правило»
   {
-    const kin = main().querySelector("[data-drl-kind]"), oth = main().querySelector("[data-drl-others]");
-    ok(kin && /Охрана входа ночью/.test(kin.textContent) && /любого детектора этого вида/.test(kin.textContent), "правила по виду детектора — в списке «Правила события … камеры» с пояснением");
-    ok(!oth || !/Охрана входа ночью/.test(oth.textContent), "правило по виду детектора не стоит в «Других правилах с этим детектором»");
+    const list = main().querySelector("[data-drl-list]");
+    ok(list && /^Другие правила \(\d+\)/.test(list.querySelector("h4").textContent), "один список «Другие правила (N)»");
+    ok(!main().querySelector("[data-drl-others],[data-drl-kind],[data-drl-cam]"), "трёх старых списков нет");
+    const kin = [...list.querySelectorAll('[data-drl-tag="kind"]')].find((t) => /Охрана входа ночью/.test(t.closest("li").textContent));
+    ok(kin && /любой детектор движения/.test(kin.textContent), "правило по виду детектора — метка «любой детектор движения»");
+    ok(/любого детектора этого вида/.test(kin.getAttribute("data-tip") || "") && /не изменит/.test(kin.getAttribute("data-tip") || ""), "подсказка метки: удаление детектора правило не изменит");
+    const camN = ruleDetUsers(find(DET).n).cam.length, more = list.querySelector("[data-drl-more]");
+    ok(camN > 0 && more && more.textContent.startsWith("Ещё " + camN) && !list.querySelector('[data-drl-tag="cam"]'), "правила камеры свёрнуты в строку «Ещё N …камеры»: " + more?.textContent);
+    more.click();
+    ok(await until(() => main().querySelectorAll('[data-drl-list] [data-drl-tag="cam"]').length === camN), "строка раскрывает правила камеры в том же списке");
+    ok(/камера «Главный вход»/.test(main().querySelector('[data-drl-tag="cam"]').textContent), "метка правила камеры — «камера «Главный вход»»");
+    const tags = [...main().querySelectorAll("[data-drl-tag]")].map((t) => t.dataset.drlTag), ord = ["det", "kind", "cam"];
+    ok(tags.every((k, i) => !i || ord.indexOf(tags[i - 1]) <= ord.indexOf(k)), "порядок меток: этот детектор, вид, камера: " + tags.join());
+    const nw = main().querySelector("[data-drl-new]");
+    ok(nw && main().querySelector("[data-drl-list] .drl-lh").contains(nw), "кнопка «Новое правило» — справа от заголовка списка");
+    ok(main().querySelectorAll("[data-drl-new]").length === 1, "кнопка «Новое правило» одна");
+    ok(![...main().querySelectorAll("button")].some((b) => /^(Создать правило|Добавить камеру к правилу…)$/.test(b.textContent.trim())), "кнопок «Создать правило» и «Добавить камеру к правилу…» на вкладке нет");
+    nw.click();
+    const items = [...document.querySelectorAll("#tctx.open [role=menuitem]")].map((b) => b.textContent.trim());
+    ok(items.length === 2 && items[0].startsWith("Своё правило в «Автоматизации»") && items[1].startsWith("Добавить к правилу, которое уже есть"), "меню «Новое правило»: два пункта: " + items.join(" | "));
+    document.querySelectorAll("#tctx.open [role=menuitem]")[1].click();
+    ok(await until(() => ra && document.querySelector("#bmodal.open")), "«Добавить к правилу…» открывает выбор правила");
+    raCancel();
+    // Счётчик вкладки: правило детектора + «Другие правила» без правил камеры
+    ok(Number(main().querySelector('[data-dw-ptab="rules"] .dw-sec-n')?.textContent) === ruleUsersOfId(DET).length, "счётчик вкладки — без правил камеры");
+  }
+  // Без своего правила: блок свёрнут, одна кнопка и ссылка; поля раскрывает «Другие действия…» без черновика
+  {
+    const b = box();
+    ok(!b.classList.contains("drl-open") && getComputedStyle(b.querySelector(".drl-fold-in")).visibility === "hidden", "поля блока свёрнуты");
+    const st = b.querySelector("[data-drl-start]");
+    ok(st && st.textContent.trim() === "Записывать видео при срабатывании" && b.querySelector("[data-drl-other]"), "кнопка «Записывать видео при срабатывании» и ссылка «Другие действия…»");
+    b.querySelector("[data-drl-other]").click();
+    ok(box().classList.contains("drl-open") && !drlDraft[DET] && getComputedStyle(box().querySelector(".drl-fold-in")).visibility === "visible", "«Другие действия…» раскрывает поля без черновика");
+    box().querySelector("[data-drl-edit]").click();
+    ok(!box().classList.contains("drl-open"), "«Свернуть» сворачивает поля");
   }
   ok(/нет своего правила/.test(box().textContent), "итог блока: правила нет, события — только в журнал");
   ok(box().querySelector("[data-drl-on]").getAttribute("aria-disabled") === "true", "без действия «Работает» неактивен");
   ok(box().querySelector(".drl-rec").classList.contains("drl-hide"), "поля записи скрыты, но место под ними занято");
 
-  // 1) Создать правило через план
-  tick("rec"); tick("armed");
+  // 1) Создать правило через план: кнопка «Записывать видео при срабатывании» ставит черновик и раскрывает поля
+  box().querySelector("[data-drl-start]").click();
+  ok(await until(() => drlDraft[DET]?.rec) && box().classList.contains("drl-open") && !!box().querySelector('[data-drl="rec"]:checked'), "кнопка ставит черновик «Записывать видео» и раскрывает поля");
+  tick("armed");
   ok(dwDiffRows(find(DET).n).length === 1, "черновик блока — одна строка плана");
   // Строка детектора — своя или строка камеры, на которой детектор стоит (detHostRow)
   const treeRow = () => treeRowOf(DET) || (detHostRow === CAM ? treeRowOf(CAM) : null);
@@ -66,6 +102,15 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(s.steps.length === 1 && s.steps[0].action === "record", "на сервере: шаг записи");
   ok(!drlDraft[DET] && await until(() => !treeRow()?.querySelector(".draft-chip")), "после «Применить» черновика нет");
   ok(/Сервер запишет видео с камеры «Главный вход»/.test(box().textContent), "итог блока говорит, что сделает сервер");
+  drlOpen.delete(DET); await show();
+  // Правило есть: блок свёрнут (заголовок, «Работает», итог, «Изменить»); «Изменить» раскрывает поля
+  ok(!box().classList.contains("drl-open") && getComputedStyle(box().querySelector(".drl-fold-in")).visibility === "hidden" && box().querySelector("[data-drl-edit]").textContent.trim() === "Изменить", "правило есть: блок свёрнут, кнопка «Изменить»");
+  box().querySelector("[data-drl-edit]").click();
+  ok(box().classList.contains("drl-open") && getComputedStyle(box().querySelector(".drl-fold-in")).visibility === "visible" && box().querySelector("[data-drl-edit]").textContent.trim() === "Свернуть", "«Изменить» раскрывает поля, кнопка — «Свернуть»");
+  tick("armed");
+  ok(box().classList.contains("drl-forced") && getComputedStyle(box().querySelector("[data-drl-edit]")).display === "none", "с черновиком блок раскрыт и без кнопки");
+  tick("armed");
+  ok(!drlDraft[DET], "вернули руками — черновика нет");
 
   // 2) Снять «на охране» — PUT того же правила
   const v1 = s.version;
