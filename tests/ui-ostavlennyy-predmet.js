@@ -133,14 +133,16 @@ UiCheck(async ({ ok, until, sleep }) => {
   ok(u && u.extraZones?.length === 1 && u.extraZones[0].type === "ex" && u.extraZones[0].points.length === 4, "на сервере своё исключение поддетектора");
   ok(u && Array.isArray(u.classes) && u.classes.length === 3, "на сервере классы поддетектора");
 
-  // Ревью: чужие extraZones другого вида поддетектора окно не правит и в план не кладёт
+  // Ревью: extraZones другого вида поддетектора — с прототипа 154 свои исключения есть у всех видов, кроме mask: окно их читает, а правка сервера плана не даёт
   const dw0 = await uiRec(dwellId);
   const dwellU = (await API.get(`/units/${dwellId}`));
   await API.patch(`/units/${dwellId}`, { properties: { extraZones: [{ type: "ex", points: [[0.1, 0.1], [0.2, 0.1], [0.2, 0.2]] }] } }, dwellU.version);
   ok(await until(() => dwSaved(trk()).subs.some((x) => x.id === dwellId)), "поддетектор «пребывание» в окне");
   await sleep(300);
-  ok(!dwC(trk()).subs.find((x) => x.id === dwellId).ex.length, "у другого вида исключений поддетектора в модели нет");
-  ok(!dwDiffRows(trk()).length, "чужие extraZones не дают строк плана");
+  // До переноса прототипа 154 в index.html: страница с видом stripe читает исключения у всех видов, index.html — только у abandoned
+  const exAll = DW_SUBK.some(([k]) => k === "stripe");
+  ok(dwC(trk()).subs.find((x) => x.id === dwellId).ex.length === (exAll ? 1 : 0), exAll ? "у другого вида (не mask) исключение поддетектора с сервера в модели есть" : "у другого вида исключений поддетектора в модели нет");
+  ok(!dwDiffRows(trk()).length, "исключения с сервера не дают строк плана");
   ok(dw0.subdetectorKind === "dwell", "это поддетектор «пребывание»");
 
   // Удаление исключения уходит в план и снимает extraZones на сервере

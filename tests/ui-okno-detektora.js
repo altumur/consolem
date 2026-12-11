@@ -35,21 +35,21 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
     await until(() => !dwBusy.has(id) && dwLoaded.has(id));
   };
 
-  // Вид окна и поддетекторы — из объектов: трекер, два поддетектора, размер объекта с сервера
+  // Вид окна и поддетекторы — из объектов: трекер, четыре поддетектора (прототип 154 добавил полосу и переход из области в область), размер объекта с сервера
   await show(TRK);
   const trk = find(TRK).n;
   ok(dwKindOf(trk) === "tracker", "вид окна — трекер: detectorKind other + analyticsKind tracker");
   ok(dwKindOf(find(MOTION).n) === "motion", "вид окна у движения — motion");
   const tabs = [...main().querySelectorAll("[data-dw-ptab]")].map((e) => e.dataset.dwPtab);
   ok(tabs.join() === "det,sub,rules", "вкладки: детектор, поддетекторы, автоматизация");
-  ok(dwC(trk).subs.length === 2 && dwC(trk).subs.map((s) => s.kind).sort().join() === "dwell,line", "в окне два поддетектора с сервера");
+  ok(dwC(trk).subs.length === 4 && dwC(trk).subs.map((s) => s.kind).sort().join() === "a2a,dwell,line,stripe", "в окне четыре поддетектора с сервера");
   ok(dwC(trk).min.join() === "0.03,0.06" && dwC(trk).max.join() === "0.5,0.6", "размер объекта — с сервера");
   ok(dwDiffRows(trk).length === 0, "без правок плана нет");
 
   // Вкладки: смена вкладки показывает свой список
   const tab = (v) => main().querySelector(`[data-dw-ptab="${v}"]`).click();
   tab("sub");
-  ok(await until(() => main().querySelectorAll("[data-dw-sub]").length === 2), "вкладка «Поддетекторы»: два поддетектора");
+  ok(await until(() => main().querySelectorAll("[data-dw-sub]").length === 4), "вкладка «Поддетекторы»: четыре поддетектора");
   ok(!main().querySelector("[data-dw-size-sec]"), "на вкладке поддетекторов размера детектора нет");
   tab("det");
   ok(await until(() => main().querySelector("[data-dw-size-sec]")), "вкладка «Детектор»: раздел «Размер объекта»");
@@ -86,15 +86,15 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
   dwSubAdd(TRK, "enter");
   const draft = dwC(find(TRK).n).subs.find((s) => s.kind === "enter");
   ok(!!draft && dwDiffRows(trk).some((r) => /Поддетектор/.test(r.label)), "новый поддетектор — в плане");
-  ok((await subs()).length === 2, "до «Применить» на сервере два поддетектора");
+  ok((await subs()).length === 4, "до «Применить» на сервере четыре поддетектора");
   const ops1 = await opsCount();
   await apply(TRK);
   const after = await subs();
   const made = after.find((u) => u.properties.subdetectorKind === "enter");
-  ok(after.length === 3 && made && made.parentId === TRK && made.kind === "subdet", "на сервере третий поддетектор вида subdet под детектором");
+  ok(after.length === 5 && made && made.parentId === TRK && made.kind === "subdet", "на сервере пятый поддетектор вида subdet под детектором");
   ok(made.properties.zone.shape === "polygon" && made.properties.zone.points.length === 4, "у поддетектора зона — многоугольник");
   ok((await opsCount()) === ops1 + 1, "создание — одна операция");
-  ok(await until(() => dwC(find(TRK).n).subs.length === 3 && dwC(find(TRK).n).subs.some((s) => s.id === made.uid)), "окно показывает его под uid сервера");
+  ok(await until(() => dwC(find(TRK).n).subs.length === 5 && dwC(find(TRK).n).subs.some((s) => s.id === made.uid)), "окно показывает его под uid сервера");
   ok(await until(() => !dwChanged(find(TRK).n)), "плана нет: поддетектор применён");
 
   // Правка поддетектора и детектора вместе: одна операция, шаги patch детектора и patch поддетектора
@@ -142,7 +142,7 @@ UiCheck(async ({ ok, until, sleep, confirmWith }) => {
   ok(await until(() => document.querySelector(`#tree [data-tid$="${TRK}"]`)), "трекер — в дереве среза «Детекторы»");
   const row = document.querySelector(`#tree [data-tid$="${TRK}"]`);
   if (!open.has(row.dataset.tid)) treeToggleId(row.dataset.tid);
-  ok(await until(() => document.querySelectorAll("#tree [data-dwsub]").length === 2), "под трекером в дереве два поддетектора");
+  ok(await until(() => document.querySelectorAll("#tree [data-dwsub]").length === 4), "под трекером в дереве четыре поддетектора");
   ok([...document.querySelectorAll("#tree [data-dwsub]")].some((e) => /Долго у входа/.test(e.textContent)), "в строках — имена с сервера");
   document.querySelector("#tree [data-dwsub]").click();
   ok(await until(() => main().querySelector("[data-dw-sub].sel")), "строка поддетектора открывает его в окне");

@@ -18243,6 +18243,17 @@
       "description": "С профиля vms.detector/1 1.17. Только у детектора лиц (faceVA, faceTV, faceVL): детектор собирает признаки лиц для поиска лиц и для мультикамерного трекера. false — признаки не собирает: поиск по фото и мультикамерный трекер его не берут. Нет поля — true. Axxon One: «Биометрические данные» (Biometric data, recognitionEnable)",
       "default": true
      },
+     "trackedObjectsMax": {
+      "x-label": {
+       "key": "field.trackedObjectsMax",
+       "text": "Объектов одновременно",
+       "lang": "ru"
+      },
+      "type": "integer",
+      "minimum": 1,
+      "readOnly": true,
+      "description": "С профиля vms.detector/1 1.19. Только чтение: сколько объектов одновременно ведут поддетекторы детектора (в Axxon One стандартные поддетекторы трекера — до 25). Нет поля — без предела. Поддетектор multi с minObjects или maxObjects больше предела — 422 VALIDATION_FAILED, params.reason aboveTracked, params.max."
+     },
      "peopleZone": {
       "x-label": {
        "key": "field.peopleZone",
@@ -28940,7 +28951,7 @@
     "text": "Детектор",
     "lang": "ru"
    },
-   "version": "1.18",
+   "version": "1.19",
    "uses": [
     {
      "id": "vms.camera/1",
@@ -29026,6 +29037,7 @@
     "maskParts",
     "externalRecognizer",
     "biometricData",
+    "trackedObjectsMax",
     "peopleZone",
     "waterGauge",
     "ruleParams"
@@ -34068,7 +34080,8 @@
        ]
       ]
      }
-    ]
+    ],
+    "trackedObjectsMax": 25
    },
    "status": {
     "link": "online"
@@ -49631,7 +49644,8 @@
       ]
      ]
     },
-    "recordTracks": false
+    "recordTracks": false,
+    "trackedObjectsMax": 25
    },
    "status": {
     "link": "online"
@@ -49705,6 +49719,94 @@
     "classes": [
      "car"
     ]
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000027-0013-4000-8000-000000000000",
+   "kind": "subdet",
+   "parentId": "30000027-0001-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Полоса у ворот",
+   "version": "1",
+   "properties": {
+    "subdetectorKind": "stripe",
+    "enabled": true,
+    "zone": {
+     "shape": "line",
+     "points": [
+      [
+       0.5,
+       0.3
+      ],
+      [
+       0.5,
+       0.9
+      ]
+     ]
+    },
+    "width": 8,
+    "direction": "ab",
+    "showLine": false
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000027-0014-4000-8000-000000000000",
+   "kind": "subdet",
+   "parentId": "30000027-0001-4000-8000-000000000000",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "С парковки ко входу",
+   "version": "1",
+   "properties": {
+    "subdetectorKind": "a2a",
+    "enabled": true,
+    "zone": {
+     "shape": "polygon",
+     "points": [
+      [
+       0.7,
+       0.6
+      ],
+      [
+       0.95,
+       0.6
+      ],
+      [
+       0.95,
+       0.9
+      ],
+      [
+       0.7,
+       0.9
+      ]
+     ]
+    },
+    "zoneTo": {
+     "points": [
+      [
+       0.2,
+       0.5
+      ],
+      [
+       0.4,
+       0.5
+      ],
+      [
+       0.4,
+       0.7
+      ],
+      [
+       0.2,
+       0.7
+      ]
+     ]
+    },
+    "direction": "both"
    },
    "status": {
     "link": "online"
@@ -51709,6 +51811,91 @@
        [
         0.3,
         0.6
+       ]
+      ]
+     }
+    ]
+   },
+   "status": {
+    "link": "online"
+   }
+  },
+  {
+   "uid": "30000013-0090-4000-8000-000000000002",
+   "kind": "subdet",
+   "parentId": "30000013-0080-4000-8000-000000000002",
+   "domainId": "10000001-0000-4000-8000-000000000000",
+   "name": "Люди у кассы",
+   "version": "1",
+   "properties": {
+    "subdetectorKind": "multi",
+    "enabled": true,
+    "zone": {
+     "shape": "polygon",
+     "points": [
+      [
+       0.1,
+       0.55
+      ],
+      [
+       0.5,
+       0.55
+      ],
+      [
+       0.5,
+       0.95
+      ],
+      [
+       0.1,
+       0.95
+      ]
+     ]
+    },
+    "rangeMode": "out",
+    "minObjects": 2,
+    "maxObjects": 6,
+    "cooldownSec": 30,
+    "confirmFrames": 2,
+    "extraZones": [
+     {
+      "type": "in",
+      "points": [
+       [
+        0.55,
+        0.55
+       ],
+       [
+        0.9,
+        0.55
+       ],
+       [
+        0.9,
+        0.95
+       ],
+       [
+        0.55,
+        0.95
+       ]
+      ]
+     },
+     {
+      "type": "ex",
+      "points": [
+       [
+        0.25,
+        0.7
+       ],
+       [
+        0.35,
+        0.7
+       ],
+       [
+        0.35,
+        0.85
+       ],
+       [
+        0.25,
+        0.85
        ]
       ]
      }

@@ -28,6 +28,7 @@ function dwSubHost(d){
 function dwNoFrame(d,k){return k==="other"&&!dwHasSubs(d)&&!dwZm(d)}
 const DW_SUBK=[
   ["line","Пересечение линии","Объект пересёк линию в выбранном направлении."],
+  ["stripe","Пересечение полосы","Объект прошёл полосу поперёк, с одного края на другой."],
   ["enter","Вход в область","Объект вошёл в область."],
   ["exit","Выход из области","Объект вышел из области."],
   ["dwell","Пребывание в области","Объект находится в области дольше или меньше заданного времени."],
@@ -65,12 +66,18 @@ function isSubdetKind(kind){return KINDS.size?profileKinds("vms.subdetector/1").
 function dwHasSubs(d){const ok=dwSubOkOf(d);return(ok?ok.length>0:dwSubHost(d))&&dwSubsOk()}
 // Поддетекторы в кэше — дочерние узлы детектора вида с vms.subdetector/1 (узел по схеме вида: свойства в props)
 function dwSubUnits(d){return(d.devices||[]).filter(x=>isSubdetKind(nodeKind(x)))}
+// Линия из двух точек: у «Пересечения линии» и «Пересечения полосы» (zone — shape: line)
+function dwSubLn(s){return s.kind==="line"||s.kind==="stripe"}
+// Область «Область 2…N» (subi) и исключения (subx) поддетектора — два списка одной фигуры extraZones
+function dwSubXList(s,kd){return kd==="subi"?s.xin:s.ex}
 function dwSubNew(kind,name,id){
   const r=(x0,y0,x1,y1)=>[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
   // «Оставленный предмет»: новый ищет любой предмет, как в Axxon One; своих исключений нет
   return{id,kind,name,on:true,classes:["person","car","bike"],lost:"any",ex:[],xin:[],
     area:{pts:kind==="mask"?r(.02,.3,.18,.62):kind==="stop"||kind==="abandoned"?r(.72,.66,.97,.88):kind==="multi"?r(.05,.6,.95,.98):r(.55,.6,.75,.8)},area2:kind==="a2a"?{pts:r(.78,.6,.96,.8)}:null,
-    line:kind==="line"?[[.6,.6],[.6,.95]]:null,dir:"both",
+    line:kind==="line"?[[.6,.6],[.6,.95]]:kind==="stripe"?[[.5,.3],[.5,.9]]:null,dir:kind==="a2a"?"ab":"both",
+    // Нет поля — ширина полосы 5 %, линия видна, «В диапазоне», без верхней границы, пауза 1 с, 1 кадр
+    width:5,show:true,rmode:"in",maxc:null,cool:1,cf:1,
     time:kind==="dwell"?30:kind==="stop"||kind==="abandoned"?10:0,mode:"gt",count:3,
     spd:[0,500],grp:false,gn:2,gh:2,off:[15,10],size:null};
 }
@@ -267,18 +274,20 @@ function dwFromUnit(d){
 }
 // Поддетектор: объект → модель. Нет поля — без группы, направление в обе стороны, скорость 0–500, смещение 15 × 10 %
 function dwSubFromUnit(n){
-  const p=n.props||{},kind=p.subdetectorKind,z=p.zone,ln=kind==="line",def=dwSubNew(kind,n.name,n.id);
+  const p=n.props||{},kind=p.subdetectorKind,z=p.zone,ln=kind==="line"||kind==="stripe",def=dwSubNew(kind,n.name,n.id),xz=kind==="mask"?[]:p.extraZones||[];
   return{id:n.id,kind,name:n.name||"",on:p.enabled!==false,classes:dwCls(p.classes),
     area:{pts:!ln&&z?dwPolyOf(z)||def.area.pts:def.area.pts},area2:kind==="a2a"?{pts:p.zoneTo?.points?dwCopy(p.zoneTo.points):def.area2.pts}:null,
-    line:ln?(z?.shape==="line"&&z.points?.length>1?dwCopy(z.points):def.line):null,dir:p.direction||"both",
+    line:ln?(z?.shape==="line"&&z.points?.length>1?dwCopy(z.points):def.line):null,dir:p.direction||def.dir,
+    width:p.width??5,show:p.showLine!==false,rmode:p.rangeMode||"in",maxc:p.maxObjects??null,cool:p.cooldownSec??1,cf:p.confirmFrames??1,
     time:p.timeSec??0,mode:p.timeMode||"gt",count:p.minObjects??3,
     spd:[p.speed?.min??0,p.speed?.max??500],grp:!!p.group,gn:p.group?.count??2,gh:p.group?.waitSec??2,off:[p.offset?.x??15,p.offset?.y??10],
     // Пробел F123: свой размер объекта (objectSize поддетектора); нет поля — размер детектора (size: null)
     size:p.objectSize?{min:(p.objectSize.min||[0,0]).slice(),max:(p.objectSize.max||[1,1]).slice()}:null,
-    // Пробелы F119 и F120: что искать (нет поля — оставленный, как в контракте) и свои исключения; зоны in окно не правит и сохраняет
-    // Другие виды поддетекторов extraZones не правят и не отправляют: ex и xin пусты
-    lost:p.lostObjectType||"left",ex:kind!=="abandoned"?[]:(p.extraZones||[]).filter(x=>x.type==="ex").map((x,j)=>({id:"x"+(j+1),pts:dwCopy(x.points),raw:JSON.parse(JSON.stringify(x))})),
-    xin:kind!=="abandoned"?[]:(p.extraZones||[]).filter(x=>x.type!=="ex").map(x=>JSON.parse(JSON.stringify(x)))};
+    // Пробелы F119, F120, F137, F221: что искать (нет поля — оставленный, как в контракте); extraZones — «Область 2…N» (in) и
+    // свои исключения (ex) у всех видов, кроме mask; остальные поля зоны (название, описание) остаются в raw
+    lost:p.lostObjectType||"left",
+    ex:xz.filter(x=>x.type==="ex").map((x,j)=>({id:"x"+(j+1),pts:dwCopy(x.points),raw:JSON.parse(JSON.stringify(x))})),
+    xin:xz.filter(x=>x.type!=="ex").map((x,j)=>({id:"i"+(j+1),pts:dwCopy(x.points),raw:JSON.parse(JSON.stringify(x))}))};
 }
 // Модель → свойства объекта. Лишнего нет: свойство, которое у вида не нужно или равно умолчанию, не уходит
 // Сохранённая модель такой, какой её отдал сервер: области, которые окно привело к своей фигуре (adj), возвращаются к исходной зоне
@@ -342,19 +351,32 @@ function dwVcProps(c,d){
 }
 // Сектор точки: 1 или 2; вне обоих — 0
 function dwVcSec(c,[x,y]){for(const a of c.areas)if(a.sec&&dwIn(a.pts,x,y))return a.sec;return 0}
+// Пробел F136: у «Множества объектов» начало диапазона не выше конца. Ошибка — под полем, «Применить» с ней не отправляет (как nnProblem)
+function dwSubRangeBad(s){return s.kind==="multi"&&s.maxc!=null&&s.count>s.maxc}
+function dwSubProblem(n){return dwC(n).subs.some(dwSubRangeBad)?{t:"Начало диапазона больше конца."}:null}
 function dwSubProps(s,k){
   const o={enabled:s.on};
-  o.zone=s.kind==="line"?{shape:"line",points:dwCopy(s.line)}:{shape:"polygon",points:dwCopy(s.area.pts)};
+  o.zone=dwSubLn(s)?{shape:"line",points:dwCopy(s.line)}:{shape:"polygon",points:dwCopy(s.area.pts)};
   if(s.kind==="a2a")o.zoneTo={points:dwCopy(s.area2.pts)};
-  if(s.kind==="line")o.direction=s.dir;
+  // Умолчание не уходит: нет поля — у полосы both, у перехода из области в область ab, ширина 5, линия видна
+  if(s.kind==="line"||s.kind==="stripe"&&s.dir!=="both"||s.kind==="a2a"&&s.dir!=="ab")o.direction=s.dir;
+  if(s.kind==="stripe"&&s.width!==5)o.width=s.width;
+  if(dwSubLn(s)&&s.show===false)o.showLine=false;
   if(s.kind==="dwell"||s.kind==="a2a")o.timeMode=s.mode;
   if(["dwell","a2a","stop","abandoned"].includes(s.kind))o.timeSec=s.time;
-  if(s.kind==="multi")o.minObjects=s.count;
+  if(s.kind==="multi"){
+    o.minObjects=s.count;
+    // Нет поля — без верхней границы, «В диапазоне», пауза 1 с, 1 кадр
+    if(s.maxc!=null)o.maxObjects=s.maxc;
+    if(s.rmode!=="in")o.rangeMode=s.rmode;
+    if(s.cool!==1)o.cooldownSec=s.cool;
+    if(s.cf!==1)o.confirmFrames=s.cf;
+  }
   // Пробел F123: классы объектов — и у поддетектора детектора движения, как в Axxon One
   if(s.kind!=="mask")o.classes=s.classes.slice();
-  if(s.kind==="abandoned"){
-    o.lostObjectType=s.lost;
-    const xz=[...(s.xin||[]),...(s.ex||[]).map(x=>({...(x.raw||{}),type:"ex",points:dwCopy(x.pts)}))];if(xz.length)o.extraZones=xz;
+  if(s.kind==="abandoned")o.lostObjectType=s.lost;
+  if(s.kind!=="mask"){
+    const xz=[...(s.xin||[]).map(x=>({...(x.raw||{}),type:"in",points:dwCopy(x.pts)})),...(s.ex||[]).map(x=>({...(x.raw||{}),type:"ex",points:dwCopy(x.pts)}))];if(xz.length)o.extraZones=xz;
   }
   if(s.kind!=="mask"){
     if(s.spd[0]!==0||s.spd[1]!==500)o.speed={min:s.spd[0],max:s.spd[1]};
@@ -500,7 +522,7 @@ function dwSubStep(c,k,o,t,pos,prev,ss,out){
     if(s.size&&(o.w<s.size.min[0]||o.h<s.size.min[1]||o.w>s.size.max[0]||o.h>s.size.max[1]))return;
     const st=ss[s.id]||(ss[s.id]={in:null,run:0,done:false,a1:null,in2:false});
     const fire=()=>out.push({t,sub:s.id});
-    if(s.kind==="line"){if(prev&&dwDirOk(dwCross(s.line,prev,pos),s.dir))fire();return}
+    if(dwSubLn(s)){if(prev&&dwDirOk(dwCross(s.line,prev,pos),s.dir))fire();return}
     const inA=dwIn(s.area.pts,x,y);
     if(s.kind==="a2a"){
       const in2=dwIn(s.area2.pts,x,y);if(inA)st.a1=t;
@@ -637,6 +659,18 @@ function dwZoneDecoSvg(a,col){
 }
 // Номера точек выбранной зоны: по ним человек находит «Сторону 2–3» в панели
 function dwPtNumSvg(pts){return pts.map((p,i)=>`<text class="dw-tx" x="${(p[0]*DW_X+2).toFixed(1)}" y="${(p[1]*DW_Y-1.6).toFixed(1)}" style="fill:var(--dw-ln)">${i+1}</text>`).join("")}
+// Пробел F221: полоса вокруг оси — по половине width % ширины кадра с каждой стороны; заливка цвета поддетектора, клики проходят сквозь неё
+function dwBandSvg(s,col,dim){
+  const[a,b]=s.line.map(([x,y])=>[x*DW_X,y*DW_Y]),dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,hw=Math.max(0,+s.width||0)/100*DW_X/2,nx=-dy/L*hw,ny=dx/L*hw;
+  const pts=[[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],[b[0]-nx,b[1]-ny],[a[0]-nx,a[1]-ny]].map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ");
+  return`<polygon class="dw-sa dw-band${dim?" dim":""}" data-band="${escHtml(s.id)}" points="${pts}" style="--c:${col};pointer-events:none"/>`;
+}
+// Пробел F240: стрелка от центра области 1 к центру области 2 (в обе стороны — стрелка в каждую)
+function dwA2aSvg(s,col){
+  const mid=pts=>[pts.reduce((m,p)=>m+p[0],0)/pts.length*DW_X,pts.reduce((m,p)=>m+p[1],0)/pts.length*DW_Y],a=mid(s.area.pts),b=mid(s.area2.pts);
+  const head=(p,q)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1])||1,ux=(q[0]-p[0])/L,uy=(q[1]-p[1])/L;return`<path d="M${(q[0]-ux*3-uy*2).toFixed(1)} ${(q[1]-uy*3+ux*2).toFixed(1)} L${q[0].toFixed(1)} ${q[1].toFixed(1)} L${(q[0]-ux*3+uy*2).toFixed(1)} ${(q[1]-uy*3-ux*2).toFixed(1)}" fill="none" stroke="${col}" stroke-width=".9"/>`};
+  return`<g class="dw-a2a" data-a2a="${escHtml(s.id)}" style="pointer-events:none"><line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${col}" stroke-width=".9" stroke-dasharray="1.5 1"/>${s.dir==="ba"?"":head(a,b)}${s.dir==="ab"?"":head(b,a)}</g>`;
+}
 function dwGeoSvg(d){
   const k=dwKindOf(d);if(dwNoFrame(d,k))return"";
   const c=dwC(d);let h="";
@@ -672,15 +706,21 @@ function dwGeoSvg(d){
     if(!s.on||sOff(s,"zone"))return;
     const col=DW_SUBC[i%DW_SUBC.length],on=subSel===s.id,lit=fo===s.id||fo==="subs",hd=!dw.tool&&lit;
     if(!lit){const cl=`dw-sa${s.kind==="mask"?" mask":""} dim`;
-      if(s.kind==="line")h+=`<line class="dw-l dim" data-fo="${escHtml(s.id)}" x1="${s.line[0][0]*DW_X}" y1="${s.line[0][1]*DW_Y}" x2="${s.line[1][0]*DW_X}" y2="${s.line[1][1]*DW_Y}" stroke="${col}"/>`;
-      else[s.area,...(s.kind==="a2a"?[s.area2]:[])].forEach(a=>h+=`<polygon class="${cl}" data-fo="${escHtml(s.id)}" points="${a.pts.map(dwP).join(" ")}" style="--c:${col}"/>`);
+      if(dwSubLn(s)){if(s.kind==="stripe")h+=dwBandSvg(s,col,true);h+=`<line class="dw-l dim" data-fo="${escHtml(s.id)}" x1="${s.line[0][0]*DW_X}" y1="${s.line[0][1]*DW_Y}" x2="${s.line[1][0]*DW_X}" y2="${s.line[1][1]*DW_Y}" stroke="${col}"/>`}
+      else[s.area,...(s.kind==="a2a"?[s.area2]:[]),...(s.xin||[])].forEach(a=>h+=`<polygon class="${cl}" data-fo="${escHtml(s.id)}" points="${a.pts.map(dwP).join(" ")}" style="--c:${col}"/>`);
       (s.ex||[]).forEach(x=>h+=`<polygon class="dw-a ex dim" data-fo="${escHtml(s.id)}" points="${x.pts.map(dwP).join(" ")}"/>`);
       return}
     const cls=`dw-sa${s.kind==="mask"?" mask":""}${on?" sel":""}`;
     const poly=(pts,b,lb)=>{h+=`<polygon class="${cls}${dw.sel===`${b}:${s.id}`?" zf":""}" data-b="${b}:${s.id}" points="${pts.map(dwP).join(" ")}" style="--c:${col}"/><text class="dw-tx" x="${(pts[0][0]*DW_X+1).toFixed(1)}" y="${(pts[0][1]*DW_Y-1.2).toFixed(1)}" style="fill:${col}">${escHtml(lb)}</text>`;
       if(hd){if(dw.sel===`${b}:${s.id}`)h+=dwMidSvg(pts,`${b}:${s.id}`,col);pts.forEach((p,j)=>h+=dwHdSvg(`${b}:${s.id}`,j,p,col,1.5))}};
-    if(s.kind==="line")h+=dwLineSvg(s.line,sOff(s,"direction")?"off":s.dir,`subl:${s.id}`,col,s.name);
+    if(dwSubLn(s)){if(s.kind==="stripe")h+=dwBandSvg(s,col,false);h+=dwLineSvg(s.line,sOff(s,"direction")?"off":s.dir,`subl:${s.id}`,col,s.name)}
     else{poly(s.area.pts,"sub",s.kind==="a2a"?`1 · ${s.name}`:s.name);if(s.kind==="a2a")poly(s.area2.pts,"sub2","2")}
+    // Пробел F240: стрелка от области 1 к области 2; «В обе стороны» — две стрелки
+    if(s.kind==="a2a")h+=dwA2aSvg(s,col);
+    // Пробел F137: «Область 2…N» поддетектора — тем же цветом, правятся тем же редактором (subi)
+    if(!dwSubLn(s))(s.xin||[]).forEach((x,j)=>{const b=`subi:${s.id}~${x.id}`;
+      h+=`<polygon class="${cls}${dw.sel===b?" zf":""}" data-b="${b}" points="${x.pts.map(dwP).join(" ")}" style="--c:${col}"/><text class="dw-tx" x="${(x.pts[0][0]*DW_X+1).toFixed(1)}" y="${(x.pts[0][1]*DW_Y-1.2).toFixed(1)}" style="fill:${col}">${escHtml(`${i18n("Область")} ${j+2} · ${s.name}`)}</text>`;
+      if(hd){if(dw.sel===b)h+=dwMidSvg(x.pts,b,col);x.pts.forEach((q,k2)=>h+=dwHdSvg(b,k2,q,col,1.5))}});
     // Пробел F120: свои исключения поддетектора — штриховка, как у исключений детектора; яркие, когда поддетектор в фокусе; иначе бледные (ветка !lit)
     if(s.ex?.length)s.ex.forEach((x,j)=>{const zid=`${s.id}~${x.id}`,b=`subx:${zid}`;
       h+=`<polygon class="dw-a ex${dw.sel===b?" sel":""}" data-b="${b}" points="${x.pts.map(dwP).join(" ")}"/>${(()=>{const lx=Math.min(...x.pts.map(q=>q[0])),rx=Math.max(...x.pts.map(q=>q[0])),ly=Math.max(...x.pts.map(q=>q[1])),end=lx>.5;
@@ -968,8 +1008,8 @@ function dwSizeHtml(id){
   return`<div class="dw-f">${row("min","Не меньше")}${row("max","Не больше")}
     ${dwHelp(dw.lay.size&&!id.startsWith(DC_V)?"Кадр показывает рамки размеров. Чтобы изменить размер, тянуть угол рамки мышью.":"Детектор не замечает объекты меньше и больше этих размеров. Консоль считает ширину и высоту в процентах кадра.")}</div>`;
 }
-// Исключение поддетектора на кадре: «subx:<id поддетектора>~<id исключения>»
-function dwSubX(c,zid){const[sid,xid]=String(zid).split("~"),s=c.subs.find(y=>y.id===sid);return{s,x:s?.ex?.find(y=>y.id===xid)||null}}
+// Исключение (subx) и дополнительная область (subi) поддетектора на кадре: «subx:<id поддетектора>~<id исключения>»
+function dwSubX(c,zid,kd="subx"){const[sid,xid]=String(zid).split("~"),s=c.subs.find(y=>y.id===sid);return{s,x:s?dwSubXList(s,kd)?.find(y=>y.id===xid)||null:null}}
 // Куда идёт объект на кадре при направлении v (ab или ba) у линии pts: слова по вектору от стороны A к стороне B.
 // Сторона A — где (p1−p0)×(x−p0) < 0, объект идёт от неё к стороне B. Считаем в пикселях кадра 16:9.
 // Нет линии — пустая строка
@@ -1145,6 +1185,7 @@ function dwApply(id){
   const n=detNodeOf(id),d=dwDiffRows(n),cr=dwCardRows(n);if(!d.length&&!cr.length)return;
   // Файл нейросети — заглушка в странице. Ошибка выбора не пускает «Применить»; только эти правки — без операции
   const nnP=nnProblem(n,dwKindOf(n));if(nnP){toast(nnP.t);return}
+  const subP=dwSubProblem(n);if(subP){toast(subP.t);return}
   // Только правки нейросети (и, может быть, поля карточки): выбор нейросети сохраняется в странице, карточка — своей операцией
   if(d.length&&d.every(r=>r.keys[0]==="nn")){nnCommit(id);toast("Консоль сохранила выбор нейросети. Заглушка: сервер его не получил.");if(cr.length)cardApply();else gear();return}
   // Вместе с настройками детектора выбор нейросети сохраняется, только когда операция прошла (afterOk)
@@ -1601,13 +1642,13 @@ function dwSubOf(id,sid){return dwC(detNodeOf(id)).subs.find(s=>s.id===sid)}
 function dwRoRefuse(id){if(!dw.sent[id])return false;toast("Консоль применяет изменения. Править настройки можно после конца операции.");return true}
 function dwSubOn(id,sid){if(dwRoRefuse(id))return;const s=dwSubOf(id,sid);if(s)s.on=!s.on;gear()}
 // Инструмент «Исключение» поддетектора живёт, пока открыт его поддетектор
-function dwSubToolDrop(){if(dw.tool==="subx"&&dw.subSel!==dw.toolSub){dw.tool=null;dw.poly=null;dw.toolSub=null}}
+function dwSubToolDrop(){if((dw.tool==="subx"||dw.tool==="subi")&&dw.subSel!==dw.toolSub){dw.tool=null;dw.poly=null;dw.toolSub=null}}
 function dwSubDel(id,sid){
   if(dwRoRefuse(id))return;
   const d=detNodeOf(id),c=dwC(d),s=c.subs.find(x=>x.id===sid);if(!s)return;
   const saved=dwSaved(d).subs.some(x=>x.id===sid);
   askConfirm(`${i18n("Удалить поддетектор")} «${s.name}»?`,`<ul class="bk-del">
-      <li>${i18n(s.kind==="line"?"Пропадут линия и настройки поддетектора.":s.kind==="a2a"?"Пропадут две области и настройки поддетектора.":"Пропадут область и настройки поддетектора.")}</li>
+      <li>${i18n(dwSubLn(s)?"Пропадут линия и настройки поддетектора.":s.kind==="a2a"?"Пропадут две области и настройки поддетектора.":"Пропадут область и настройки поддетектора.")}</li>
       <li>${i18n(saved?"Детектор перестанет создавать события этого поддетектора после «Применить».":"Детектор ещё не работает с этим поддетектором: его нет в применённых настройках.")}</li>
       <li>${i18n("Останутся")}: ${i18n("детектор")} «${escHtml(locName(d))}», ${i18n("другие поддетекторы, события в архиве")}.</li></ul>`,"","Удалить",()=>{
     if(dwRoRefuse(id))return;
@@ -1654,8 +1695,8 @@ function dwXY(st,e){const r=st.getBoundingClientRect();if(!r.width||!r.height)re
 function dwPtsOf(c,kd,id){
   if(kd==="line")return c.line||null;
   if(kd==="area")return c.areas.find(x=>x.id===id)?.pts||null;
-  if(kd==="subx")return dwSubX(c,id).x?.pts||null;
-  const s=c.subs.find(x=>x.id===id);if(!s||s.kind==="line")return null;
+  if(kd==="subx"||kd==="subi")return dwSubX(c,id,kd).x?.pts||null;
+  const s=c.subs.find(x=>x.id===id);if(!s||dwSubLn(s))return null;
   return kd==="sub"?s.area.pts:kd==="sub2"?s.area2?.pts||null:null;
 }
 // Область калибровки скорости — четыре щелчка по кадру; четвёртый щелчок кладёт область в черновик
@@ -2166,27 +2207,28 @@ export {camTreeCtx,detAll,detBackCam,detBackSet,detCols,detEnter,detF,detFacet,d
   detSorted,detSortKey,detSrvAdd,detStateHtml,detStateWord,detSubOpen,detSubRowsHtml,detSubToggle,detToCam,
   detZoneText,dl,DL_COL,DL_DIMS,DL_SORT,dw,DW_ALL,DW_ARC_F,DW_ARC_K,DW_CLS,DW_CODES,DW_CROSS_RU,DW_DIR_RU,DW_ESC,
   DW_FINE,DW_FINE_KEY,DW_KINDS,DW_PIX,DW_PMAX,DW_ROD_AT,DW_ROD_MAX,DW_SIZE,DW_SRV,DW_SUB_OK,DW_SUBC,DW_SUBH,DW_SUBK,
-  DW_SUBN,DW_SUBP,DW_T,DW_T0,DW_UI,DW_WL_F,DW_X,DW_Y,DW_ZMODE,dwApply,dwArcDays,dwArcDomain,dwArcGoKeep,dwArcHas,
-  dwArcHtml,dwArcOf,dwArcSet,dwArcSw,dwAreaName,dwAt,dwBarHtml,dwBusy,dwC,dwCalDraw,dwCalOn,dwCardRows,dwChanged,
-  dwChecks,dwChips,dwClass,dwClock,dwClone,dwCls,dwCmpData,dwCmpHtml,dwCmpStripHtml,dwCopy,dwCross,dwD,dwDetProps,
-  dwDiffRows,dwDir,dwDirHtml,dwDirOk,dwDirWords,dwDur,dwEval,dwFail,dwFineChanged,dwFineCount,dwFineCountPaint,
-  dwFineFieldHtml,dwFineGet,dwFineHtml,dwFineList,dwFineNum,dwFineOpenGet,dwFinePut,dwFineQuad,dwFineRng,dwFineSet,
-  dwFineSw,dwFineText,dwFineToggle,dwFineWh,dwFireColor,dwFireLabel,dwFiresIn,dwFocusHov,dwFocusKey,dwFootHtml,
-  dwFromUnit,dwFrontText,dwGeoSvg,dwHas,dwHasSubs,dwHdSvg,dwHelp,dwHidden,dwHsSec,dwHsSet,dwIn,dwKindOf,dwLayerAbove,
-  dwLicGo,dwLicHtml,dwLineSvg,dwListsText,dwLoaded,dwM,dwMasked,dwMidSvg,dwNoFrame,dwNoMax,dwNoMin,dwNum,dwObjFires,
-  dwObjSvg,dwOcal,dwP,dwPaintGeo,dwPaintObj,dwPcA,dwPcDef,dwPcHtml,dwPcOf,dwPer,dwPlan,dwPolyOf,dwPolySvg,dwPrevHtml,
-  dwPropsPatch,dwPtab,dwPtabSet,dwPtNumSvg,dwPtsOf,dwPv,dwPwText,dwRange,dwRawModel,dwRebase,dwRectCorner,dwRectPts,
-  dwRefresh,dwRevert,dwRng,dwRodAdd,dwRodDel,dwRodH,dwRodPick,dwRodsLine,dwRodsOf,dwRodsOn,dwRodsSec,dwRoot,
-  dwRoRefuse,dwRuleOf,dwRuleOpt,dwRuleRows,dwRuleSchemaOf,dwRuleSecHtml,dwRuleTarget,dwRuleVals,dwRun,dwSaved,dwScene,
-  dwSceneCache,dwSceneInner,dwSceneSvg,dwSec,dwSensDef,dwSensUi,dwSet,dwShapeBtn,dwShapeLive,dwShapeMove,dwShapeRows,
-  dwShapeSet,dwShapesSvg,dwShapeWarn,dwSide,dwSig,dwSilSvg,dwSizeHtml,dwSoon,dwStageShow,dwStateHtml,dwSteps,
-  dwStripHtml,dwSubBack,dwSubCreate,dwSubCtx,dwSubDel,dwSubFromUnit,dwSubHost,dwSubMenu,dwSubNew,dwSubOf,dwSubOkKey,
-  dwSubOkLoad,dwSubOkOf,dwSubOn,dwSubPick,dwSubProps,dwSubsEnsure,dwSubsOk,dwSubStep,dwSubToolDrop,dwSubTreeDel,
-  dwSubTreeOn,dwSubUnits,dwSubX,dwSync,dwThumb,dwVcProps,dwVcSec,dwWhenList,dwWhy,dwWlDef,dwWlHtml,dwWlLevel,dwWlLv,
-  dwWlN,dwWlOf,dwXY,dwZm,dwZoneDecoSvg,dwZoneMetaOf,dwZoneMetaPut,facetHit,facetRowsHtml,isSubdetKind,listsTabHtml,
-  LST_COMBO_MS,LST_KINDS,LST_LAT,LST_PL,LST_SRC,LST_T,lstById,lstComboFetch,lstComboRows,lstCount,lstEnsure,lstEnt,
-  lstEntGet,lstEntLast,lstEntNm,lstEntOne,lstEntPath,lstEntriesCard,lstEntriesSrv,lstEntRow,lstEntryOpts,lstEntText,
-  lstKindOfDet,lstKindSet,lstNum,lstOf,lstOn,lstPick,lstPlateKeys,lstRowHtml,lstStore,lstUsers,lstWhen,META_BASE,
-  META_DEF,META_DRAFT,META_LBL,META_UNIT,metaDiffRows,metaDrop,metaPatch,metaQs,metaRebase,metaSaved,metaVal,nn,
-  NN_FILES,NN_PROC,NN_STDK,nnBase,nnCommit,nnD,nnDiffRows,nnFile,nnInit,nnPickText,nnProblem,nnProcName,nnRevert,nnS,
-  nnSlotOf,recExtList,recExtName,scopeBlockHtml,treeDetInputs,treeDetKinds};
+  DW_SUBN,DW_SUBP,DW_T,DW_T0,DW_UI,DW_WL_F,DW_X,DW_Y,DW_ZMODE,dwA2aSvg,dwApply,dwArcDays,dwArcDomain,dwArcGoKeep,
+  dwArcHas,dwArcHtml,dwArcOf,dwArcSet,dwArcSw,dwAreaName,dwAt,dwBandSvg,dwBarHtml,dwBusy,dwC,dwCalDraw,dwCalOn,
+  dwCardRows,dwChanged,dwChecks,dwChips,dwClass,dwClock,dwClone,dwCls,dwCmpData,dwCmpHtml,dwCmpStripHtml,dwCopy,
+  dwCross,dwD,dwDetProps,dwDiffRows,dwDir,dwDirHtml,dwDirOk,dwDirWords,dwDur,dwEval,dwFail,dwFineChanged,dwFineCount,
+  dwFineCountPaint,dwFineFieldHtml,dwFineGet,dwFineHtml,dwFineList,dwFineNum,dwFineOpenGet,dwFinePut,dwFineQuad,
+  dwFineRng,dwFineSet,dwFineSw,dwFineText,dwFineToggle,dwFineWh,dwFireColor,dwFireLabel,dwFiresIn,dwFocusHov,
+  dwFocusKey,dwFootHtml,dwFromUnit,dwFrontText,dwGeoSvg,dwHas,dwHasSubs,dwHdSvg,dwHelp,dwHidden,dwHsSec,dwHsSet,dwIn,
+  dwKindOf,dwLayerAbove,dwLicGo,dwLicHtml,dwLineSvg,dwListsText,dwLoaded,dwM,dwMasked,dwMidSvg,dwNoFrame,dwNoMax,
+  dwNoMin,dwNum,dwObjFires,dwObjSvg,dwOcal,dwP,dwPaintGeo,dwPaintObj,dwPcA,dwPcDef,dwPcHtml,dwPcOf,dwPer,dwPlan,
+  dwPolyOf,dwPolySvg,dwPrevHtml,dwPropsPatch,dwPtab,dwPtabSet,dwPtNumSvg,dwPtsOf,dwPv,dwPwText,dwRange,dwRawModel,
+  dwRebase,dwRectCorner,dwRectPts,dwRefresh,dwRevert,dwRng,dwRodAdd,dwRodDel,dwRodH,dwRodPick,dwRodsLine,dwRodsOf,
+  dwRodsOn,dwRodsSec,dwRoot,dwRoRefuse,dwRuleOf,dwRuleOpt,dwRuleRows,dwRuleSchemaOf,dwRuleSecHtml,dwRuleTarget,
+  dwRuleVals,dwRun,dwSaved,dwScene,dwSceneCache,dwSceneInner,dwSceneSvg,dwSec,dwSensDef,dwSensUi,dwSet,dwShapeBtn,
+  dwShapeLive,dwShapeMove,dwShapeRows,dwShapeSet,dwShapesSvg,dwShapeWarn,dwSide,dwSig,dwSilSvg,dwSizeHtml,dwSoon,
+  dwStageShow,dwStateHtml,dwSteps,dwStripHtml,dwSubBack,dwSubCreate,dwSubCtx,dwSubDel,dwSubFromUnit,dwSubHost,dwSubLn,
+  dwSubMenu,dwSubNew,dwSubOf,dwSubOkKey,dwSubOkLoad,dwSubOkOf,dwSubOn,dwSubPick,dwSubProblem,dwSubProps,dwSubRangeBad,
+  dwSubsEnsure,dwSubsOk,dwSubStep,dwSubToolDrop,dwSubTreeDel,dwSubTreeOn,dwSubUnits,dwSubX,dwSubXList,dwSync,dwThumb,
+  dwVcProps,dwVcSec,dwWhenList,dwWhy,dwWlDef,dwWlHtml,dwWlLevel,dwWlLv,dwWlN,dwWlOf,dwXY,dwZm,dwZoneDecoSvg,
+  dwZoneMetaOf,dwZoneMetaPut,facetHit,facetRowsHtml,isSubdetKind,listsTabHtml,LST_COMBO_MS,LST_KINDS,LST_LAT,LST_PL,
+  LST_SRC,LST_T,lstById,lstComboFetch,lstComboRows,lstCount,lstEnsure,lstEnt,lstEntGet,lstEntLast,lstEntNm,lstEntOne,
+  lstEntPath,lstEntriesCard,lstEntriesSrv,lstEntRow,lstEntryOpts,lstEntText,lstKindOfDet,lstKindSet,lstNum,lstOf,
+  lstOn,lstPick,lstPlateKeys,lstRowHtml,lstStore,lstUsers,lstWhen,META_BASE,META_DEF,META_DRAFT,META_LBL,META_UNIT,
+  metaDiffRows,metaDrop,metaPatch,metaQs,metaRebase,metaSaved,metaVal,nn,NN_FILES,NN_PROC,NN_STDK,nnBase,nnCommit,nnD,
+  nnDiffRows,nnFile,nnInit,nnPickText,nnProblem,nnProcName,nnRevert,nnS,nnSlotOf,recExtList,recExtName,scopeBlockHtml,
+  treeDetInputs,treeDetKinds};

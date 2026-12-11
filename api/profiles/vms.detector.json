@@ -1,6 +1,6 @@
 {
  "id": "vms.detector/1",
- "version": "1.18",
+ "version": "1.19",
  "label": "Детектор",
  "owner": "mockup",
  "reviewers": [
@@ -1081,6 +1081,16 @@
    "since": "1.17",
    "absent": "unsupported"
   },
+  "trackedObjectsMax": {
+   "schema": {
+    "type": "integer",
+    "minimum": 1,
+    "readOnly": true
+   },
+   "meaning": "«Объектов одновременно»: Только чтение. Сколько объектов одновременно ведут поддетекторы детектора (в Axxon One стандартные поддетекторы трекера — до 25). Нет поля — без предела. Поддетектор `multi` с `minObjects` или `maxObjects` больше предела родителя — 422 `VALIDATION_FAILED`, `field: /properties/minObjects` или `/properties/maxObjects`, `params.reason: \"aboveTracked\"`, `params.max` — предел. Проверка идёт при создании и правке поддетектора; снижение предела не меняет числа уже созданных поддетекторов",
+   "since": "1.19",
+   "absent": "unsupported"
+  },
   "peopleZone": {
    "schema": {
     "type": "object",
@@ -1217,6 +1227,10 @@
   }
  },
  "changes": [
+  {
+   "version": "1.19",
+   "what": "Пробел F140 (прототип 154, поддетекторы): необязательное поле trackedObjectsMax (integer ≥ 1, только чтение) — сколько объектов одновременно ведут поддетекторы детектора. Нет поля — без предела. Сервер судит число объектов поддетектора multi по пределу родителя: больше — 422 VALIDATION_FAILED, params.reason aboveTracked, params.max. Поддетекторы без родителя с полем и прежние запросы — как раньше"
+  },
   {
    "version": "1.18",
    "what": "Пробелы F129, F180, F226, F134, F135 (прототип 150, зоны других видов детекторов): значения analyticsKind objectPresence (нейроклассификатор, событие object.presence), stoppedObject и wrongDirection (событий сверх other нет) и необязательное поле shape (rect | polygon) у элемента extraZones: прямоугольник в extraZones — 4 точки по осям. Сервер судит shape: rect — не 4 точки по осям даёт 422 VALIDATION_FAILED, params.reason rectZone. Нет поля — polygon, как раньше. Контракт не меняется"

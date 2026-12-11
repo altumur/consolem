@@ -2866,5 +2866,34 @@
   }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:camera", "prop:det.analyticsKind", "prop:det.extraZones"], layer: "profile:vms.detector/1", since: "1.18" });
 
 
+  test("Предел объектов поддетекторов (1.19): trackedObjectsMax у родителя — multi выше предела 422 aboveTracked, в пределе проходит; у детектора без поля — как раньше", async () => {
+    const capped = { uid: "3f154000-0000-4000-8000-000000000001", kind: "det", parentId: cam.id, domainId: d1.id, name: "Трекер с пределом", version: "1",
+      properties: { builtin: false, detectorKind: "other", analyticsKind: "tracker", sensitivity: 60, enabled: true, trackedObjectsMax: 25 }, status: { link: "online" } };
+    const env = await makeEnv({ fixturePatch: { units: FX.units.concat([capped]) } });
+    const multi = (parent, over) => sub(parent, "multi", over, "Люди");
+    assert.eq((await get(env, capped.uid)).properties.trackedObjectsMax, 25, "предел читается");
+    // Создание: в пределе — проходит; выше — 422 с пределом
+    const ok = await addSub(env, capped, "multi", { minObjects: 2, maxObjects: 25 });
+    const hi = await create(env, multi(capped, { minObjects: 2, maxObjects: 26 }));
+    assert.eq(hi.failed.map((x) => [x.code, x.field]), [["VALIDATION_FAILED", P("maxObjects")]], "maxObjects выше предела");
+    assert.eq([hi.failed[0].params.reason, hi.failed[0].params.max], ["aboveTracked", 25], "reason и предел");
+    const lo = await create(env, multi(capped, { minObjects: 30 }));
+    assert.eq(lo.failed.map((x) => [x.code, x.field]), [["VALIDATION_FAILED", P("minObjects")]], "minObjects выше предела");
+    // Правка
+    const bad = await props(env, ok, { maxObjects: 40 });
+    field(bad, "VALIDATION_FAILED", P("maxObjects"), "правка выше предела");
+    assert.eq([bad.body.params.reason, bad.body.params.max], ["aboveTracked", 25], "reason правки");
+    // Другие виды предел не трогает
+    const line = await addSub(env, capped, "line");
+    assert.eq(line.properties.subdetectorKind, "line", "line под тем же родителем");
+    // Детектор без поля: тот же запрос — как раньше
+    const free = await addDet(env, camU, "Трекер без предела", { detectorKind: "other", analyticsKind: "tracker", sensitivity: 60 });
+    assert.eq("trackedObjectsMax" in free.properties, false, "поля нет");
+    const wide = await addSub(env, free, "multi", { minObjects: 2, maxObjects: 90 });
+    assert.eq(wide.properties.maxObjects, 90, "без предела — 90 сохранено");
+    const more = await env.ok("PATCH", U(wide.uid), { properties: { maxObjects: 100 } }, v(wide));
+    assert.eq(more.properties.maxObjects, 100, "правка без предела");
+  }, { needs: ["createUnits", "patchUnit", "kind:det", "kind:subdet", "prop:det.trackedObjectsMax"], layer: "profile:vms.detector/1", since: "1.19" });
+
   ApiTest.loaded("api-devices.js");
 })();
