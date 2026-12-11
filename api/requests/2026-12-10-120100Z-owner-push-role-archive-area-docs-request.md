@@ -4,7 +4,7 @@
 
 Кому: mockup
 
-**Статус: в работе**
+**Статус: отвечен** — [ответ mockup, 2026-12-11](2026-12-10-120100Z-owner-push-role-archive-area-docs-response.md)
 
 ## Зачем
 
