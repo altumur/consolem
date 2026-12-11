@@ -112,11 +112,11 @@ function dwToolsHtml(d,k){
   // Рисовать начинают только из панели: кнопка стоит у списка, куда идёт новая зона. Над кадром — что рисуем и «Отменить»
   if(dwNoPrev(k,d))return"";
   const t=dw.poly?.type==="cal"?"cal":dw.tool;if(!t)return"";
-  const sub=t==="subx"?dwSubOf(d.id,dw.toolSub):null;
+  const sub=t==="subx"||t==="subi"?dwSubOf(d.id,dw.toolSub):null;
   const what=k==="visitors"&&(t==="in"||t==="s2")?i18n(t==="in"?"область 1":"область 2"):t==="in"&&dwZm(d)&&(dwZm(d).one||dwZm(d).rect)?i18n("область детектора"):t==="in"?i18n("зона детектора"):t==="ex"?i18n("исключение детектора"):t==="line"?i18n("линия A–B"):t==="cal"?i18n("область калибровки скорости")
-    :t==="subx"?`${i18n("исключение поддетектора")} «${escHtml(sub?.name||"")}»`:"";
+    :t==="subx"?`${i18n("исключение поддетектора")} «${escHtml(sub?.name||"")}»`:t==="subi"?`${i18n("область поддетектора")} «${escHtml(sub?.name||"")}»`:"";
   if(!what)return"";
-  const c=t==="s2"?"s2":t==="in"?"in":t==="line"?"ln":t==="cal"?"cal":"ex";
+  const c=t==="s2"?"s2":t==="in"?"in":t==="line"?"ln":t==="cal"?"cal":t==="subi"?"in":"ex";
   return`<span class="dw-drawing" data-dw-drawing="${t}"><i class="dw-sw" style="background:var(--dw-${c})"></i><span>${i18n("Рисуем")}: ${what}</span></span><button type="button" class="btn s" data-dw-draw-off ${onEv("click",["dwDrawOff"])}>${i18n("Отменить")}</button>`;
 }
 function dwDrawOff(){dw.poly=null;dw.tool=null;gear()}
@@ -143,6 +143,7 @@ function dwHintText(k,d){
   if(dw.tool==="s2"||dw.tool==="in"&&k==="visitors")return"Протянуть мышью по кадру, чтобы нарисовать прямоугольник. Чтобы нарисовать многоугольник, щёлкать по кадру точку за точкой. Новая область заменит прежнюю.";
   if(!dw.tool&&k==="visitors")return"Чтобы поменять области местами, щёлкнуть внутри области. Чтобы изменить область, тянуть её или её точки мышью. Чтобы добавить точку, щёлкнуть сторону правой кнопкой.";
   if(dw.tool==="in")return"Протянуть мышью по кадру, чтобы нарисовать прямоугольник. Чтобы нарисовать многоугольник, щёлкать по кадру точку за точкой. Детектор будет искать объекты внутри зоны.";
+  if(dw.tool==="subi")return"Протянуть мышью по кадру, чтобы нарисовать прямоугольник области поддетектора. Чтобы нарисовать многоугольник, щёлкать по кадру. Чтобы замкнуть его, щёлкнуть по первой точке.";
   if(dw.tool==="subx")return"Протянуть мышью по кадру, чтобы нарисовать прямоугольник исключения поддетектора. Чтобы нарисовать многоугольник, щёлкать по кадру. Чтобы замкнуть его, щёлкнуть по первой точке.";
   if(dw.tool==="ex")return"Протянуть мышью по кадру, чтобы нарисовать прямоугольник. Чтобы нарисовать многоугольник, щёлкать по кадру точку за точкой. Детектор не будет замечать объекты в этой зоне.";
   const shp=!dw.tool&&/^(rod|hs|pc|wl)(:|$)/.exec(dw.sel||"")?.[1];
@@ -280,24 +281,40 @@ function dwPtsHtml(id,kd,zid,pts){
     <button type="button" class="btn s dw-del" aria-label="${i18n("Удалить точку")} ${i+1}" data-tip="${i18n(few?(kd==="line"?"В линии должно быть не меньше двух точек":"В зоне должно быть не меньше трёх точек"):"Удалить точку")}"${few?" disabled":""} ${onEv("click",["dwPtDelBtn",id,kd,zid,i])}>${lu("trash",14)}</button></div>`;
   return`<div class="dw-pts">${pts.map(row).join("")}<div class="dw-row"><button type="button" class="btn s"${pts.length>=DW_PMAX?" disabled":""} ${onEv("click",["dwPtAdd",id,kd,zid])}>${lu("plus",14)}${i18n("Точка")}</button></div></div>`;
 }
-// Строки областей поддетектора: как строки зон детектора — имя, число точек, список точек у области в фокусе
+// Строки областей поддетектора: «Область 1…N» (первая — zone, остальные — extraZones in) и «Исключение 1…N» (extraZones ex), у линии и
+// полосы — только исключения. Пробел F137: у «Перехода из области в область» — две области, добавить и удалить их нельзя
 function dwSubZonesHtml(id,s,col){
-  const z=[["sub",s.kind==="a2a"?"Область 1":"Область",s.area.pts]];if(s.kind==="a2a")z.push(["sub2","Область 2",s.area2.pts]);
+  const a2=s.kind==="a2a",ln=dwSubLn(s),xOk=dwSubExOk(s),n=(s.xin||[]).length+1;
   const pn=pts=>`${pts.length} ${i18n(plural(pts.length,"точка|точки|точек"))}`;
-  const rows=z.map(([kd,l,pts])=>{const key=`${kd}:${s.id}`,on=dw.sel===key;
-    return`<div class="dw-ar${on?" sel":""}" data-dw-zone="${escHtml(key)}">${dwArToggle(on,["dwSubZoneSel",kd,s.id],col,i18n(l),pn(pts))}</div>${on?dwPtsHtml(id,kd,s.id,pts):""}`}).join("");
-  if(!dwSubExOk(s))return`<div class="dw-f"><label>${i18n(s.kind==="a2a"?"Области":"Область")}</label>${rows}</div>`;
-  // Пробел F120: свои исключения поддетектора «Оставленный предмет» — вдобавок к исключениям детектора
-  const ex=s.ex.map((x,j)=>{const zid=`${s.id}~${x.id}`,key=`subx:${zid}`,on=dw.sel===key;
-    return`<div class="dw-ar${on?" sel":""}" data-dw-zone="${escHtml(key)}">${dwArToggle(on,["dwSubZoneSel","subx",zid],"var(--dw-ex)",`${i18n("Исключение")} ${j+1}`,`${i18n("поддетектор не смотрит")} · ${pn(x.pts)}`)}
-      <button type="button" class="btn s dw-del" aria-label="${i18n("Удалить исключение")} ${j+1}" data-tip="${i18n("Удалить исключение")}" ${onEv("click",["dwSubExDel",id,s.id,x.id])}>${lu("trash",14)}</button></div>${on?dwPtsHtml(id,"subx",zid,x.pts):""}`}).join("");
-  const drawing=dw.tool==="subx"&&dw.toolSub===s.id;
-  return`<div class="dw-f"><label>${i18n("Области")}</label>${rows}${ex}
-    <div class="dw-row"><button type="button" class="btn s${drawing?" on":""}" aria-pressed="${drawing}" data-dw-subx-add ${onEv("click",["dwSubExTool",id,s.id])}>${lu("plus",14)}${i18n("Исключение")}</button></div></div>`;
+  // «Область 2…N» (extraZones in) — только у «Множества объектов»: у других видов in с сервера окно не показывает (s.xraw)
+  const mu=s.kind==="multi",cnt=pts=>mu?i18n(plural(pts.length,"поддетектор считает объекты · {n} точка|поддетектор считает объекты · {n} точки|поддетектор считает объекты · {n} точек")).replace("{n}",pts.length):pn(pts);
+  const drop=(ev,l,off)=>`<button type="button" class="btn s dw-del" aria-label="${i18n(l)}" data-tip="${i18n(off?"Нужна хотя бы одна область":l)}"${off?" disabled":""} ${onEv("click",ev)}>${lu("trash",14)}</button>`;
+  const row=(kd,zid,label,meta,pts,col2,del)=>{const key=`${kd}:${zid}`,on=dw.sel===key;
+    return`<div class="dw-ar${on?" sel":""}" data-dw-zone="${escHtml(key)}">${dwArToggle(on,["dwSubZoneSel",kd,zid],col2,label,meta)}${del||""}</div>${on?dwPtsHtml(id,kd,zid,pts):""}`};
+  let rows="";
+  if(!ln){
+    const z=[["sub",s.id,`${i18n("Область")} 1`,s.area.pts,0]];
+    if(a2)z.push(["sub2",s.id,`${i18n("Область")} 2`,s.area2.pts,-1]);
+    (s.xin||[]).forEach((x,j)=>z.push(["subi",`${s.id}~${x.id}`,`${i18n("Область")} ${j+2}`,x.pts,j+1]));
+    rows=z.map(([kd,zid,l,pts,i])=>row(kd,zid,l,cnt(pts),pts,col,xOk&&mu?drop(["dwSubAreaDel",id,s.id,i],"Удалить область",n<2):"")).join("");
+  }
+  if(!xOk)return`<div class="dw-f"><label>${i18n(a2?"Области":"Область")}</label>${rows}</div>`;
+  const ex=s.ex.map((x,j)=>{const zid=`${s.id}~${x.id}`;
+    return row("subx",zid,`${i18n("Исключение")} ${j+1}`,`${i18n("поддетектор не смотрит")} · ${pn(x.pts)}`,x.pts,"var(--dw-ex)",
+      `<button type="button" class="btn s dw-del" aria-label="${i18n("Удалить исключение")} ${j+1}" data-tip="${i18n("Удалить исключение")}" ${onEv("click",["dwSubExDel",id,s.id,x.id])}>${lu("trash",14)}</button>`)}).join("");
+  const max=dwSubXMax(s),full=max!=null&&(s.xraw||[]).length+(s.xin||[]).length+s.ex.length>=max,tip=full?` data-tip="${i18n("Областей и исключений вместе — не больше {n}").replace("{n}",max)}"`:"";
+  const btn=(tool,l,att)=>{const drawing=dw.tool===tool&&dw.toolSub===s.id;
+    return`<button type="button" class="btn s${drawing?" on":""}" aria-pressed="${drawing}" ${att} ${onEv("click",[tool==="subi"?"dwSubInTool":"dwSubExTool",id,s.id])}${full?` disabled${tip}`:""}>${lu("plus",14)}${i18n(l)}</button>`};
+  return`<div class="dw-f"><label>${i18n(ln?"Исключения":"Области")}</label>${rows}${ex}
+    <div class="dw-row">${mu?btn("subi","Область","data-dw-subi-add"):""}${btn("subx","Исключение","data-dw-subx-add")}</div></div>`;
 }
 function dwSubZoneSel(kd,sid){const key=`${kd}:${sid}`;dw.sel=dw.sel===key?null:key;dw.pt=null;gear()}
-// Свои исключения есть только у «Оставленного предмета» и только если схема вида поддетектора знает extraZones
-function dwSubExOk(s){const u=dwSubUnits(dwD()||{}).find(x=>x.id===s.id);const kk=u?nodeKind(u):"subdet";return s.kind==="abandoned"&&kindHasProp(kk,"extraZones")&&!kindFieldOff(kk,"extraZones")}
+// Пробелы F137, F221: свои области и исключения — у всех видов, кроме «Маскирования треков», и только если схема вида поддетектора знает extraZones
+function dwSubExOk(s){return s.kind!=="mask"&&dwSubHas(s,"extraZones")}
+// Поле есть у вида поддетектора, и сервер его не прячет (вид по его объекту; у нового — subdet)
+function dwSubHas(s,f){const u=dwSubUnits(dwD()||{}).find(x=>x.id===s.id),kk=u?nodeKind(u):"subdet";return kindHasProp(kk,f)&&!kindFieldOff(kk,f)}
+// Предел фигур extraZones — maxItems схемы; нет схемы — без предела
+function dwSubXMax(s){const u=dwSubUnits(dwD()||{}).find(x=>x.id===s.id);return kindProps(u?nodeKind(u):"subdet").extraZones?.maxItems??null}
 // Заголовок зоны — кнопка раскрытия списка точек: стрелка, цвет, имя, число точек
 function dwArToggle(on,ev,col,name,meta){
   return`<button type="button" class="dw-ar-t" aria-expanded="${on}" data-tip="${i18n(on?"Скрыть точки зоны":"Показать точки зоны")}" ${onEv("click",ev)}><span class="tw">${on?TW_OPEN:TW_SHUT}</span><i class="dw-sw" style="background:${col}"></i><span class="dw-ar-n">${name}</span><span class="sub">${meta}</span></button>`;
@@ -391,8 +408,11 @@ function dwSubsHtml(id,k,c){
       ${op?`<div class="dw-sub-b">${dwSubBodyHtml(id,k,s)}</div>`:""}</div>`}).join("");
   const empty=c.subs.length?"":`<p class="sub">${i18n(k==="tracker"?"У трекера нет поддетекторов. Трекер сам не создаёт событий: чтобы получать события, создать поддетектор.":"Поддетекторов нет. Поддетектор добавляет к событиям детектора событие по своему условию: линия, область, время.")}</p>`;
   if(one)return rows;
+  // Пробел F140: детектор называет, за сколько объектов одновременно следят его поддетекторы (trackedObjectsMax, только чтение)
+  const cap=Number.isInteger(detNodeOf(id)?.trackedObjectsMax)?detNodeOf(id).trackedObjectsMax:null;
+  const lim=cap==null?"":`<p class="sub dw-help" data-dw-tracked>${i18n(cap%10===1&&cap%100!==11?"Поддетекторы следят не больше чем за {n} объектом одновременно.":"Поддетекторы следят не больше чем за {n} объектами одновременно.").replace("{n}",cap)}</p>`;
   const add=dw.subNew?dwSubNewHtml(id,k):`<div class="dw-row"><button type="button" class="btn s" ${onEv("click",["dwSubNewOpen"])}>${lu("plus",14)}${i18n("Создать поддетектор")}</button></div>`;
-  return rows+empty+add+dwHelp("Детектор находит объекты, а поддетектор решает, когда сработать. Зоны детектирования и размер объекта детектора действуют на все его поддетекторы. Свой размер поддетектора пропускает только часть объектов детектора.");
+  return rows+empty+lim+add+dwHelp("Детектор находит объекты, а поддетектор решает, когда сработать. Зоны детектирования и размер объекта детектора действуют на все его поддетекторы. Свой размер поддетектора пропускает только часть объектов детектора.");
 }
 // Правило 2 версии профиля: метка поля поддетектора — по виду его объекта (subdet или вид плагина с vms.subdetector/1)
 function dwSubPf(id,s,f){const u=dwSubUnits(detNodeOf(id)||{}).find(x=>x.id===s.id);return pfa(u?nodeKind(u):"subdet",f)}
@@ -424,6 +444,22 @@ function dwSubSz(id,sid,m,i,v){
   const o=m==="min"?"max":"min";if(m==="min"?s.size.max[i]<v:s.size.min[i]>v){s.size[o][i]=v;const el=dwRoot()?.querySelector(`[data-dw-subsz="${o}.${i}"]`);if(el)el.value=Math.round(v*1000)/10}
   dwSoon();
 }
+// Пробел F136: «Множество объектов» — диапазон тревоги, пауза, кадры подряд. Пределы — из схемы вида поддетектора; у родителя есть
+// trackedObjectsMax (F140) — верхний предел «от» и «до» не выше него
+function dwSubLim(s,f){const u=dwSubUnits(dwD()||{}).find(x=>x.id===s.id),p=kindProps(u?nodeKind(u):"subdet")[f]||{};return{min:p.minimum??1,max:p.maximum??100000}}
+function dwSubCap(id){const v=detNodeOf(id)?.trackedObjectsMax;return Number.isInteger(v)?v:null}
+function dwSubMultiHtml(id,s){
+  const cap=dwSubCap(id),pr=(f,key,l,unit,help,hi)=>{const L=dwSubLim(s,f);return`<div class="dw-f dw-num"${dwSubPf(id,s,f)}><label>${i18n(l)}</label><span class="dw-in"><input type="number" min="${L.min}" max="${hi??L.max}" value="${s[key]}" data-dw-multi="${key}" ${onEv("input",["dwSubSet",id,s.id,key,onEv.value,onEv.el])}><span>${i18n(unit)}</span></span>${help?dwHelp(help):""}</div>`};
+  const hiMin=Math.min(dwSubLim(s,"minObjects").max,cap??1e9),hiMax=Math.min(dwSubLim(s,"maxObjects").max,cap??1e9),bad=dwSubRangeBad(s),over=cap!=null&&(s.count>cap||(s.maxc??0)>cap);
+  const out=[];
+  if(dwSubHas(s,"rangeMode"))out.push(`<div class="dw-f"${dwSubPf(id,s,"rangeMode")}><label>${i18n("Тревога, когда число объектов")}</label><span class="dw-seg" data-dw-rmode>${[["in","В диапазоне"],["out","Вне диапазона"]].map(([v,l])=>`<button type="button" class="${s.rmode===v?"on":""}" aria-pressed="${s.rmode===v}" ${onEv("click",["dwSubRMode",id,s.id,v])}>${i18n(l)}</button>`).join("")}</span>${dwHelp(s.rmode==="out"?"Поддетектор сработает, когда число объектов в областях будет вне диапазона.":"Поддетектор сработает, когда число объектов в областях будет в диапазоне.")}</div>`);
+  out.push(`<div class="dw-f dw-num"${dwSubPf(id,s,"maxObjects")}><span class="dw-in dw-range"><span>${i18n("Объектов от")}</span><input type="number" min="${dwSubLim(s,"minObjects").min}" max="${hiMin}" value="${s.count}" aria-label="${i18n("Объектов от")}" data-dw-multi="count" ${onEv("input",["dwSubSet",id,s.id,"count",onEv.value,onEv.el])}><span>–</span><input type="number" min="${dwSubLim(s,"maxObjects").min}" max="${hiMax}" value="${s.maxc??""}" placeholder="${i18n("без ограничения")}" aria-label="${i18n("Объектов до")}" data-dw-multi="maxc" ${onEv("input",["dwSubMax",id,s.id,onEv.value,onEv.el])}></span>
+    <div class="nt err dw-range-err" role="alert" data-dw-range-err${bad?"":" hidden"}>${i18n("Начало диапазона больше конца.")}</div>${cap==null?"":`<div class="nt dw-range-err" role="status" data-dw-cap-note${over?"":" hidden"}>${over?dwCapPhrase(cap,true):""}</div>`}</div>`);
+  out.push(dwSubHas(s,"cooldownSec")?pr("cooldownSec","cool","Пауза между событиями","с","Поддетектор создаёт не больше одного события за это время."):"",
+    dwSubHas(s,"confirmFrames")?pr("confirmFrames","cf","Кадров подряд","","Поддетектор сработает, когда число объектов останется таким столько кадров подряд. Большее значение даёт меньше ложных событий, но поддетектор может пропустить событие."):"");
+  out.push(`<p class="sub" data-plan-stub>${i18n("Заглушка: превью не учитывает паузу между событиями и число кадров подряд.")}</p>`);
+  return out.filter(Boolean);
+}
 function dwSubBodyHtml(id,k,s){
   const num=(key,l,min,max,unit,help)=>`<div class="dw-f dw-num"${key==="time"?dwSubPf(id,s,"timeSec"):""}><label>${i18n(l)}</label><span class="dw-in"><input type="number" min="${min}" max="${max}" value="${s[key]}" ${onEv("input",["dwSubSet",id,s.id,key,onEv.value,onEv.el])}>${unit?`<span>${i18n(unit)}</span>`:""}</span>${help?dwHelp(help):""}</div>`;
   const seg=o=>`<span class="dw-seg"${dwSubPf(id,s,"timeMode")}>${o.map(([v,l])=>`<button type="button" class="${s.mode===v?"on":""}" ${onEv("click",["dwSubMode",id,s.id,v])}>${i18n(l)}</button>`).join("")}</span>`;
@@ -433,8 +469,16 @@ function dwSubBodyHtml(id,k,s){
   if(s.kind==="abandoned"&&dd&&dwHas(dd,"detectUnattendedObjects")&&dwC(dd).fine?.detectUnattendedObjects===false)
     f.unshift(`<div class="dw-warn" role="status" data-dw-unatt>${lu("triangle-alert",14)}<div><b>${i18n("Трекер не ищет оставленные предметы")}</b><p class="sub">${i18n("У трекера выключен параметр «Искать оставленные предметы». Поддетектор не сработает, пока поиск выключен.")}</p>
       <div class="dw-row"><button type="button" class="btn s" ${onEv("click",["dwUnattOn",id])}>${i18n("Включить поиск у трекера")}</button></div></div></div>`);
-  if(s.kind==="line")f.push(`<div class="dw-f"><label>${i18n("Направление")}</label>${dwDirHtml(id,s.dir,"dwSubDir",s.id,s.line)}${dwHelp("Линия поддетектора показана на кадре. Чтобы изменить линию, тянуть её концы мышью.")}</div>`);
-  else{const c=dwC(detNodeOf(id)),col=DW_SUBC[c.subs.indexOf(s)%DW_SUBC.length];f.push(dwSubZonesHtml(id,s,col)+dwHelp(dwSubExOk(s)?"Область и исключения поддетектора показаны на кадре. Чтобы изменить их, тянуть их или их точки мышью. Исключения детектора тоже действуют на этот поддетектор.":s.kind==="a2a"?"Области 1 и 2 показаны на кадре. Чтобы изменить область, тянуть её или её точки мышью.":"Область поддетектора показана на кадре. Чтобы изменить область, тянуть её или её точки мышью."))}
+  if(dwSubLn(s)){
+    // Линия и полоса: направление, «Показывать линию…» (F385), у полосы — ширина (F220); исключения — строки областей (F221)
+    f.push(`<div class="dw-f"><label>${i18n(s.kind==="stripe"?"Ось полосы":"Направление")}</label>${s.kind==="stripe"?"":dwDirHtml(id,s.dir,"dwSubDir",s.id,s.line)}${dwHelp(s.kind==="stripe"?"Чтобы изменить ось, тянуть её концы мышью. Ширину полосы задаёт поле «Ширина полосы».":"Линия поддетектора показана на кадре. Чтобы изменить линию, тянуть её концы мышью.")}</div>`);
+    if(s.kind==="stripe")f.push(`<div class="dw-f"><label>${i18n("Направление")}</label>${dwDirHtml(id,s.dir,"dwSubDir",s.id,s.line)}</div>`);
+    if(s.kind==="stripe"&&dwSubHas(s,"width"))f.push(
+      `<div class="dw-f dw-num"${dwSubPf(id,s,"width")}><label>${i18n("Ширина полосы")}</label><span class="dw-in"><input type="number" min="${dwSubLim(s,"width").min}" max="${dwSubLim(s,"width").max}" step="0.5" value="${s.width}" aria-label="${i18n("Ширина полосы")}" data-dw-width ${onEv("input",["dwSubWidth",id,s.id,onEv.value,onEv.el])}><span>${i18n("% высоты кадра")}</span></span>${dwHelp("Полоса идёт вдоль линии. Поддетектор сработает, когда объект пересечёт полосу от одного края до другого.")}</div>`);
+    if(dwSubHas(s,"showLine"))f.push(`<div class="dw-f"${dwSubPf(id,s,"showLine")}><label class="dw-swl"><span class="sw ${s.show?"on":""}" role="switch" aria-checked="${s.show}" aria-label="${i18n("Показывать линию в окне наблюдения")}" data-dw-showline ${onEv("click",["dwSubShow",id,s.id])}></span>${i18n("Показывать линию в окне наблюдения")}</label>${dwHelp("Оператор видит линию поверх видео камеры.")}</div>`);
+    if(dwSubExOk(s)){const c=dwC(detNodeOf(id));f.push(dwSubZonesHtml(id,s,DW_SUBC[c.subs.indexOf(s)%DW_SUBC.length])+dwHelp("Исключения поддетектора показаны на кадре. Чтобы изменить их, тянуть их или их точки мышью. Исключения детектора тоже действуют на этот поддетектор."))}
+  }
+  else{const c=dwC(detNodeOf(id)),col=DW_SUBC[c.subs.indexOf(s)%DW_SUBC.length];f.push(dwSubZonesHtml(id,s,col)+dwHelp(s.kind==="multi"&&dwSubExOk(s)?"Поддетектор считает объекты во всех областях вместе. Исключения детектора тоже действуют на этот поддетектор.":dwSubExOk(s)?"Область и исключения поддетектора показаны на кадре. Чтобы изменить их, тянуть их или их точки мышью. Исключения детектора тоже действуют на этот поддетектор.":s.kind==="a2a"?"Области 1 и 2 показаны на кадре. Чтобы изменить область, тянуть её или её точки мышью.":"Область поддетектора показана на кадре. Чтобы изменить область, тянуть её или её точки мышью."))}
   if(s.kind==="dwell")f.push(`<div class="dw-f"><label>${i18n("Сработать, если объект в области")}</label>${seg([["gt","дольше"],["lt","меньше"],["eq","ровно"]])}</div>`,
     num("time","Время",0,172800,"с",s.mode==="gt"?"Поддетектор сработает, когда объект пробудет в области это время.":"Поддетектор сработает, когда объект выйдет из области."));
   if(s.kind==="stop")f.push(num("time","Сработать, если объект стоит дольше",1,172800,"с"));
@@ -443,8 +487,11 @@ function dwSubBodyHtml(id,k,s){
     f.push(`<div class="dw-f"${dwSubPf(id,s,"lostObjectType")}><label>${i18n("Что искать")}</label><span class="dw-seg" data-dw-lost>${lost.map(([v,l])=>`<button type="button" class="${s.lost===v?"on":""}" aria-pressed="${s.lost===v}" ${onEv("click",["dwSubLost",id,s.id,v])}>${i18n(l)}</button>`).join("")}</span>${dwHelp(s.lost==="left"?"Поддетектор сработает, когда в области появится предмет и пролежит без движения это время.":s.lost==="taken"?"Поддетектор сработает, когда предмет пропадёт из области и не вернётся за это время. Превью на кадре не показывает унесённые предметы.":"Поддетектор сработает, когда предмет появится в области или пропадёт из неё.")}</div>`,
       num("time",s.lost==="taken"?"Сработать, если предмета нет дольше":"Сработать, если предмет лежит дольше",1,172800,"с"));
   }
-  if(s.kind==="a2a")f.push(`<div class="dw-f"><label>${i18n("Время перехода из области 1 в область 2")}</label>${seg([["gt","дольше"],["lt","меньше"]])}</div>`,num("time","Время",0,172800,"с","Если время 0, поддетектор не проверяет время перехода."));
-  if(s.kind==="multi")f.push(num("count","Объектов в области не меньше",1,100,"","Поддетектор сработает, когда в области одновременно находится столько объектов."));
+  if(s.kind==="a2a"){
+    if(dwSubHas(s,"direction"))f.push(`<div class="dw-f"${dwSubPf(id,s,"direction")}><label>${i18n("Направление")}</label><span class="dw-seg" data-dw-a2a-dir>${[["ab","Из 1 в 2"],["ba","Из 2 в 1"],["both","В обе стороны"]].map(([v,l])=>`<button type="button" class="${s.dir===v?"on":""}" aria-pressed="${s.dir===v}" ${onEv("click",["dwSubDir",id,s.id,v])}>${i18n(l)}</button>`).join("")}</span>${dwHelp("Поддетектор сработает, когда объект перейдёт из одной области в другую в этом направлении.")}</div>`);
+    f.push(`<div class="dw-f"><label>${i18n("Время перехода между областями")}</label>${seg([["gt","дольше"],["lt","меньше"]])}</div>`,num("time","Время",0,172800,"с","Если время 0, поддетектор не проверяет время перехода."));
+  }
+  if(s.kind==="multi")f.push(...dwSubMultiHtml(id,s));
   if(s.kind!=="mask")f.push(`<div class="dw-f"${dwSubPf(id,s,"classes")}><label>${i18n("Классы объектов")}</label>${dwChips(id,["person","car","bike"],s.classes,"dwSubClass",s.id)}</div>`);
   if(s.kind!=="mask"&&dwSubSzOk(s))f.push(dwSubSizeHtml(id,k,s));
   if(s.kind!=="mask"){
@@ -665,8 +712,11 @@ function dwSelect(aid){dw.sel=dw.sel===aid?null:aid;dw.pt=null;gear()}
 function dwAreaDel(id,aid){const c=dwC(detNodeOf(id));c.areas=c.areas.filter(a=>a.id!==aid);if(dw.pt?.b===`area:${aid}`)dw.pt=null;gear()}
 function dwSubSet(id,sid,key,v,el){
   const s=dwSubOf(id,sid);if(v===""||v==null)return;v=Math.round(+v);if(!s||!Number.isFinite(v)||v<0)return;
-  if(el&&el.min!==""&&v<+el.min)v=+el.min;if(el&&el.max!==""&&v>+el.max)v=+el.max;
+  const typed=v;if(el&&el.min!==""&&v<+el.min)v=+el.min;if(el&&el.max!==""&&v>+el.max)v=+el.max;
   if(key.includes(".")){const[a,i]=key.split(".");s[a][+i]=v;if(a==="spd"&&s.spd[0]>s.spd[1])s.spd[+i?0:1]=v}else s[key]=v;
+  // Поле не даёт число выше предела (схема, trackedObjectsMax): показывает предел
+  if(el&&typed!==v&&el.dataset.dwMulti)el.value=v;
+  if(key==="count"){dwRangeErr(s);dwCapNote(id,el,typed>v,s)}
   dwSoon();
 }
 function dwSubDir(id,sid,v){const s=dwSubOf(id,sid);if(s)s.dir=v;gear()}
@@ -675,12 +725,44 @@ function dwSubGrp(id,sid){const s=dwSubOf(id,sid);if(s)s.grp=!s.grp;dw.subAdv=tr
 function dwSubName(id,sid,v){const s=dwSubOf(id,sid);if(!s)return;s.name=v;const b=dwRoot()?.querySelector(`[data-dw-sub="${CSS.escape(sid)}"] .dw-sub-t b`);if(b)b.textContent=v;dwSoon()}
 // Пробелы F118–F120: что искать, свои исключения, поиск оставленных предметов у трекера
 function dwSubLost(id,sid,v){const s=dwSubOf(id,sid);if(!s||dwRoRefuse(id))return;s.lost=v;gear()}
-function dwSubXId(s){let n=1;while(s.ex.some(x=>x.id==="x"+n))n++;return"x"+n}
+function dwSubXId(s,kd="subx"){const l=dwSubXList(s,kd),p=kd==="subi"?"i":"x";let n=1;while(l.some(x=>x.id===p+n))n++;return p+n}
+// «Область» (subi) и «Исключение» (subx): кнопка включает рисование, ещё нажатие выключает
+function dwSubInTool(id,sid){if(dwRoRefuse(id))return;if(dw.tool==="subi"&&dw.toolSub===sid){dw.tool=null;dw.poly=null;gear();return}dw.tool="subi";dw.toolSub=sid;dw.poly=null;dw.pt=null;dw.sel=null;gear()}
+// Удалить область: 0 — первая (zone), её место занимает следующая; последнюю область удалить нельзя
+function dwSubAreaDel(id,sid,i){
+  const s=dwSubOf(id,sid);if(!s||dwRoRefuse(id)||!s.xin.length)return;
+  // Первая область уходит — в zone встают точки и поля следующей (название, описание, передняя сторона…)
+  if(i===0){const n=s.xin.shift();s.area.pts=n.pts;s.area.raw=dwZoneRaw(n.raw)}else s.xin.splice(i-1,1);
+  dw.sel=null;dw.pt=null;gear();
+}
+function dwSubShow(id,sid){const s=dwSubOf(id,sid);if(!s||dwRoRefuse(id))return;s.show=!s.show;gear()}
+function dwSubRMode(id,sid,v){const s=dwSubOf(id,sid);if(!s||dwRoRefuse(id))return;s.rmode=v;gear()}
+// Ширина полосы, % кадра: 0–100 из схемы, шаг 0,5; пусто — поле ждёт ввода
+function dwSubWidth(id,sid,v,el){
+  const s=dwSubOf(id,sid);if(!s||v===""||v==null||dwRoRefuse(id))return;v=+v;if(!Number.isFinite(v))return;
+  const L=dwSubLim(s,"width"),c=Math.min(L.max,Math.max(L.min,Math.round(v*2)/2));
+  s.width=c;if(el&&c!==v)el.value=c;dwPaintGeo();dwSoon();
+}
+// Пробел F136: «до» — пусто (без верхней границы) или число в пределах схемы и trackedObjectsMax; начало выше конца — ошибка под полем
+function dwSubMax(id,sid,v,el){
+  const s=dwSubOf(id,sid);if(!s||dwRoRefuse(id))return;
+  if(v===""||v==null)s.maxc=null;
+  else{v=Math.round(+v);if(!Number.isFinite(v))return;const L=dwSubLim(s,"maxObjects"),hi=el&&el.max!==""?+el.max:L.max;const c=Math.min(hi,Math.max(L.min,v));s.maxc=c;if(el&&c!==v)el.value=c;dwCapNote(id,el,v>c,s)}
+  dwRangeErr(s);dwSoon();
+}
+// Пробел F140: число выше предела детектора — поле ставит предел и говорит почему (выше предела схемы — только предел)
+// Пояснение остаётся, пока в черновике число выше предела (пришло с сервера): «Уменьшить число до N»
+function dwCapNote(id,el,over,s){
+  const e=dwRoot()?.querySelector("[data-dw-cap-note]"),cap=dwSubCap(id);if(!e||cap==null)return;
+  const set=over&&el&&+el.max===cap,still=!!s&&(s.count>cap||(s.maxc??0)>cap);
+  e.hidden=!(set||still);if(set)e.textContent=dwCapPhrase(cap,false);else if(still)e.textContent=dwCapPhrase(cap,true);
+}
+function dwRangeErr(s){const e=dwRoot()?.querySelector("[data-dw-range-err]");if(e)e.hidden=!dwSubRangeBad(s)}
 function dwSubExTool(id,sid){if(dwRoRefuse(id))return;if(dw.tool==="subx"&&dw.toolSub===sid){dw.tool=null;dw.poly=null;gear();return}dw.tool="subx";dw.toolSub=sid;dw.poly=null;dw.pt=null;dw.sel=null;gear()}
 function dwSubExDel(id,sid,xid){const s=dwSubOf(id,sid);if(!s||dwRoRefuse(id))return;s.ex=s.ex.filter(x=>x.id!==xid);if(dw.sel===`subx:${sid}~${xid}`){dw.sel=null;dw.pt=null}gear()}
 function dwUnattOn(id){const d=detNodeOf(id);if(!d||dwRoRefuse(id))return;dwFinePut(d,"detectUnattendedObjects",true);gear();toast("Консоль включила поиск оставленных предметов у трекера в черновике. Чтобы применить, нажать «Показать план», затем «Применить».")}
 function dwSubClass(id,sid,cl){const s=dwSubOf(id,sid);if(!s)return;const i=s.classes.indexOf(cl);if(i<0)s.classes.push(cl);else s.classes.splice(i,1);gear()}
-function dwSubSel(sid){dw.subSel=dw.subSel===sid?null:sid;dw.subAdv=false;if(/^sub[2x]?:/.test(dw.sel||"")){dw.sel=null;dw.pt=null}dwSubToolDrop();gear();renderTree()}
+function dwSubSel(sid){dw.subSel=dw.subSel===sid?null:sid;dw.subAdv=false;if(/^sub[2xi]?:/.test(dw.sel||"")){dw.sel=null;dw.pt=null}dwSubToolDrop();gear();renderTree()}
 function dwSubNewOpen(){dw.subNew=!dw.subNew;if(dw.subNew)dwSubOkLoad(sel);gear();if(dw.subNew)setTimeout(()=>dwRoot()?.querySelector(".dw-new-q")?.focus(),0)}
 function dwSubAdd(id,kind){
   const c=dwC(detNodeOf(id)),n=c.subs.filter(s=>s.kind===kind).length+1,sid="s"+Date.now()%1e7;
@@ -716,18 +798,18 @@ function dwDown(st,e){
   const d=dwD();if(!d||e.button)return;
   const c=dwC(d),p0=dwXY(st,e),h=e.target.dataset?.h,b=e.target.dataset?.b,mid=e.target.closest?.("[data-m]")?.dataset.m;if(!p0)return;
   let move=null,done=null,reSel=false;
-  const subPick=(kd,id)=>{if(kd==="subx")id=String(id).split("~")[0];if(/^sub/.test(kd)&&dw.subSel!==id){dw.subSel=id;dw.subNew=false;reSel=true}};
+  const subPick=(kd,id)=>{if(kd==="subx"||kd==="subi")id=String(id).split("~")[0];if(/^sub/.test(kd)&&dw.subSel!==id){dw.subSel=id;dw.subNew=false;reSel=true}};
   if(dw.tool){
     e.preventDefault();
     const tool=dw.tool;
     if(dw.poly){dwPolyClick(p0,e.detail);return}
     // «+ Многоугольник» (нейроклассификатор): первый щелчок ставит первую точку, без протяжки
     if(tool==="in"&&dwZm(d)?.rect==="pick"&&dw.zsh==="poly"){dw.poly={type:"in",pts:[p0]};dwPaintGeo();dwHintSet();return}
-    if(tool==="subx"){
+    if(tool==="subx"||tool==="subi"){
       const s=c.subs.find(x=>x.id===dw.toolSub);if(!s){dw.tool=null;gear();return}
-      const x={id:dwSubXId(s),pts:[p0,p0,p0,p0]};s.ex.push(x);dw.sel=`subx:${s.id}~${x.id}`;
+      const L=dwSubXList(s,tool),x={id:dwSubXId(s,tool),pts:[p0,p0,p0,p0]};L.push(x);dw.sel=`${tool}:${s.id}~${x.id}`;
       move=q=>{x.pts=[[p0[0],p0[1]],[q[0],p0[1]],[q[0],q[1]],[p0[0],q[1]]]};
-      done=()=>{if(Math.abs(x.pts[2][0]-p0[0])<.02||Math.abs(x.pts[2][1]-p0[1])<.02){s.ex.splice(s.ex.indexOf(x),1);dw.sel=null;if(dw.tool===tool)dw.poly={type:"subx",sid:s.id,pts:[p0]}}};
+      done=()=>{if(Math.abs(x.pts[2][0]-p0[0])<.02||Math.abs(x.pts[2][1]-p0[1])<.02){L.splice(L.indexOf(x),1);dw.sel=null;if(dw.tool===tool)dw.poly={type:tool,sid:s.id,pts:[p0]}}};
     }
     else if(tool==="line"){const prev=c.line;c.line=[p0,p0];move=q=>{c.line=[p0,q]};done=()=>{if(Math.hypot(c.line[1][0]-p0[0],c.line[1][1]-p0[1])<.02){c.line=prev;if(dw.tool===tool)dw.poly={type:"line",pts:[p0]}}else dw.sel="line"}}
     else{
@@ -752,14 +834,14 @@ function dwDown(st,e){
   }else if(h){
     e.preventDefault();
     const[kd,id,i]=h.split(":");
-    if(kd==="area"||kd==="line"||kd==="sub"||kd==="sub2"||kd==="subx"){const was=dw.pt;if(dwZoneFocus(kd,id))reSel=true;dw.pt={b:`${kd}:${id}`,i:+i};if(!was||was.b!==dw.pt.b||was.i!==dw.pt.i)reSel=true}
+    if(kd==="area"||kd==="line"||kd==="sub"||kd==="sub2"||kd==="subx"||kd==="subi"){const was=dw.pt;if(dwZoneFocus(kd,id))reSel=true;dw.pt={b:`${kd}:${id}`,i:+i};if(!was||was.b!==dw.pt.b||was.i!==dw.pt.i)reSel=true}
     if(kd==="area"){const a=c.areas.find(x=>x.id===id);if(a)move=a.rect?q=>dwRectCorner(a.pts,+i,q):q=>{a.pts[+i]=q};if(a?.rect)done=()=>{a.pts=dwRectPts(a.pts);dw.pt=null}}
     else if(kd==="line")move=q=>{c.line[+i]=q};
     else if(kd==="cal"&&c.fine?.speedCalibArea){const a=dwCalCopy(c);move=q=>{a[+id]=q}}
     else if(kd==="sub"){const s=c.subs.find(x=>x.id===id);if(s)move=q=>{s.area.pts[+i]=q}}
     else if(kd==="sub2"){const s=c.subs.find(x=>x.id===id);if(s)move=q=>{s.area2.pts[+i]=q}}
     else if(kd==="subl"){const s=c.subs.find(x=>x.id===id);if(s)move=q=>{s.line[+i]=q}}
-    else if(kd==="subx"){const{x}=dwSubX(c,id);if(x)move=q=>{x.pts[+i]=q}}
+    else if(kd==="subx"||kd==="subi"){const{x}=dwSubX(c,id,kd);if(x)move=q=>{x.pts[+i]=q}}
     subPick(kd,id);
     // Угол рамки размера: значение — от 1 до 100 % кадра; минимум не выше максимума, как в полях (dwSet)
     if(kd==="min"||kd==="max"){const at=c[kd+"At"];move=q=>{
@@ -769,8 +851,8 @@ function dwDown(st,e){
     e.preventDefault();
     const[kd,id]=b.split(":");
     subPick(kd,id);
-    const pts=kd==="cal"?(c.fine?.speedCalibArea?dwCalCopy(c):null):kd==="area"?c.areas.find(x=>x.id===id)?.pts:kd==="sub"?c.subs.find(x=>x.id===id)?.area.pts:kd==="sub2"?c.subs.find(x=>x.id===id)?.area2?.pts:kd==="line"?c.line:kd==="subl"?c.subs.find(x=>x.id===id)?.line:kd==="subx"?dwSubX(c,id).x?.pts:kd==="min"||kd==="max"?[c[kd+"At"]]:null;
-    if((kd==="area"||kd==="line"||kd==="sub"||kd==="sub2"||kd==="subx")&&dwZoneFocus(kd,id))reSel=true;
+    const pts=kd==="cal"?(c.fine?.speedCalibArea?dwCalCopy(c):null):kd==="area"?c.areas.find(x=>x.id===id)?.pts:kd==="sub"?c.subs.find(x=>x.id===id)?.area.pts:kd==="sub2"?c.subs.find(x=>x.id===id)?.area2?.pts:kd==="line"?c.line:kd==="subl"?c.subs.find(x=>x.id===id)?.line:kd==="subx"||kd==="subi"?dwSubX(c,id,kd).x?.pts:kd==="min"||kd==="max"?[c[kd+"At"]]:null;
+    if((kd==="area"||kd==="line"||kd==="sub"||kd==="sub2"||kd==="subx"||kd==="subi")&&dwZoneFocus(kd,id))reSel=true;
     if(pts){const orig=pts.map(p=>p.slice());move=q=>{const dx=q[0]-p0[0],dy=q[1]-p0[1];orig.forEach((p,i)=>{pts[i][0]=+Math.min(1,Math.max(0,p[0]+dx)).toFixed(4);pts[i][1]=+Math.min(1,Math.max(0,p[1]+dy)).toFixed(4)})}}
     // Счётчик посетителей: щелчок внутри области без протяжки меняет области местами, как в Axxon One
     if(pts&&kd==="area"&&c.areas.find(x=>x.id===id)?.sec){const m0=move;let mv=false;move=q=>{if(Math.hypot((q[0]-p0[0])*DW_X,(q[1]-p0[1])*DW_Y)>1)mv=true;if(mv)m0(q)};done=()=>{if(!mv&&dwVcSwap(c)){dw.sel=null;dw.pt=null;reSel=true;toast("Консоль поменяла области местами")}}}
@@ -784,7 +866,7 @@ function dwDown(st,e){
 }
 // Фокус зоны — dw.sel: id зоны детектора, «sub:<id>» или «sub2:<id>» — область поддетектора. Список точек видно только
 // у зоны в фокусе. Щелчок по зоне на кадре ставит фокус и ведёт панель к хозяину зоны: детектору или поддетектору
-function dwZKey(kd,id){return kd==="line"?"line":kd==="area"?id:kd==="sub"||kd==="sub2"||kd==="subx"?`${kd}:${id}`:null}
+function dwZKey(kd,id){return kd==="line"?"line":kd==="area"?id:kd==="sub"||kd==="sub2"||kd==="subx"||kd==="subi"?`${kd}:${id}`:null}
 function dwZoneFocus(kd,id){
   const key=dwZKey(kd,id);let ch=false;
   if((kd==="area"||kd==="line")&&dwPtab()!=="det"){dw.subSel=null;dw.subNew=false;dw.ptab="det";if(key)dw.zland=key;ch=true}
@@ -831,8 +913,10 @@ function dwCtx(st,e){
   // Линия детектора: стороны — только её отрезки, от последней точки к первой стороны нет
   if(fo==="det"&&c.line&&dwKindOf(d)==="linecross")cand.push(["line","L",c.line,dw.sel==="line",true]);
   const zs=(kd,sid)=>dw.sel===`${kd}:${sid}`;
-  if(DW_SUBP.has(dwKindOf(d)))c.subs.forEach(s=>{if(!s.on||s.kind==="line")return;if(fo!=="subs"&&fo!==s.id)return;
-    cand.push(["sub",s.id,s.area.pts,zs("sub",s.id)]);if(s.kind==="a2a")cand.push(["sub2",s.id,s.area2.pts,zs("sub2",s.id)]);
+  if(DW_SUBP.has(dwKindOf(d)))c.subs.forEach(s=>{if(!s.on)return;if(fo!=="subs"&&fo!==s.id)return;
+    // У линии и полосы нет области — только свои исключения
+    if(!dwSubLn(s)){cand.push(["sub",s.id,s.area.pts,zs("sub",s.id)]);if(s.kind==="a2a")cand.push(["sub2",s.id,s.area2.pts,zs("sub2",s.id)]);}
+    (s.xin||[]).forEach(x=>cand.push(["subi",`${s.id}~${x.id}`,x.pts,zs("subi",`${s.id}~${x.id}`)]));
     (s.ex||[]).forEach(x=>cand.push(["subx",`${s.id}~${x.id}`,x.pts,zs("subx",`${s.id}~${x.id}`)]))});
   cand.sort((a,b)=>b[3]-a[3]);
   let best=null;
@@ -843,7 +927,7 @@ function dwCtx(st,e){
   }if(best)break}
   if(!best)return;
   const j=dwPtIns(best.pts,best.i,best.at);if(j<0)return;
-  dwZoneFocus(best.kd,best.id);const bsid=best.kd==="subx"?best.id.split("~")[0]:best.id;if(best.kd!=="area"&&best.kd!=="line"&&dw.subSel!==bsid){dw.subSel=bsid;dw.subNew=false}
+  dwZoneFocus(best.kd,best.id);const bsid=best.kd==="subx"||best.kd==="subi"?best.id.split("~")[0]:best.id;if(best.kd!=="area"&&best.kd!=="line"&&dw.subSel!==bsid){dw.subSel=bsid;dw.subNew=false}
   dw.pt={b:`${best.kd}:${best.id}`,i:j};
   gear();
 }
@@ -905,7 +989,7 @@ function dwPolyClose(){
   const c=dwC(d);
   if(p.type==="line"){if(p.pts.length<2){toast("Чтобы закончить линию, поставить не меньше двух точек");return}c.line=p.pts.map(q=>q.slice());dw.sel="line";dw.poly=null;dw.tool=null;dw.pt=null;gear();return}
   if(p.pts.length<3){toast("Чтобы замкнуть зону, поставить не меньше трёх точек");return}
-  if(p.type==="subx"){const s=c.subs.find(x=>x.id===p.sid);if(s){const x={id:dwSubXId(s),pts:p.pts.map(q=>q.slice())};s.ex.push(x);dw.sel=`subx:${s.id}~${x.id}`}dw.poly=null;dw.tool=null;dw.pt=null;gear();return}
+  if(p.type==="subx"||p.type==="subi"){const s=c.subs.find(x=>x.id===p.sid);if(s){const x={id:dwSubXId(s,p.type),pts:p.pts.map(q=>q.slice())};dwSubXList(s,p.type).push(x);dw.sel=`${p.type}:${s.id}~${x.id}`}dw.poly=null;dw.tool=null;dw.pt=null;gear();return}
   if(p.type==="in"&&(!dwHas(d,"extraZones")||dwZm(d)?.one))c.areas=c.areas.filter(a=>a.type!=="in");
   const a={id:"a"+Date.now()%1e7,type:p.type,n:c.areas.filter(x=>x.type===p.type).length+1,pts:p.pts.map(q=>q.slice())};
   if(dwZm(d)?.area)a.ar=true;
@@ -1219,14 +1303,15 @@ cardRegister("vms.detector/1",{screen:"det",base:detFormBase,frame:{edit:dweHtml
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
 onReg({detBack,detEnable,detPlace,dwAllGo,dwAreaDel,dwBioSw,dwCtx,dwDown,dwDrawOff,dweCtx,dweDown,dwExtRecSet,dwFocus,
   dwFocusNav,dwFreeze,dwGripDown,dwGripKey,dwGripReset,dwLay,dwLineMeta,dwListsFilter,dwListsMark,dwListsMode,
-  dwListsPick,dwListsSw,dwPtAdd,dwPtDelBtn,dwPtPick,dwPtSet,dwRcSet,dwSelect,dwSizeGo,dwSubAdd,dwSubClass,dwSubDir,
-  dwSubExDel,dwSubExTool,dwSubFilter,dwSubGrp,dwSubKey,dwSubLost,dwSubMode,dwSubName,dwSubNewOpen,dwSubSel,dwSubSet,
-  dwSubSz,dwSubSzMode,dwSubZoneSel,dwTool,dwUnattOn,dwVcOn,dwVcSet,dwVcSwapBtn,dwZoneMeta,dwZTool,metaFix,metaQ,
-  metaSet,nnBrowsed,nnCheck,nnCurFile,nnPath,nnPickA,nnProc,nnScan,nnSet});
+  dwListsPick,dwListsSw,dwPtAdd,dwPtDelBtn,dwPtPick,dwPtSet,dwRcSet,dwSelect,dwSizeGo,dwSubAdd,dwSubAreaDel,
+  dwSubClass,dwSubDir,dwSubExDel,dwSubExTool,dwSubFilter,dwSubGrp,dwSubInTool,dwSubKey,dwSubLost,dwSubMax,dwSubMode,
+  dwSubName,dwSubNewOpen,dwSubRMode,dwSubSel,dwSubSet,dwSubShow,dwSubSz,dwSubSzMode,dwSubWidth,dwSubZoneSel,dwTool,
+  dwUnattOn,dwVcOn,dwVcSet,dwVcSwapBtn,dwZoneMeta,dwZTool,metaFix,metaQ,metaSet,nnBrowsed,nnCheck,nnCurFile,nnPath,
+  nnPickA,nnProc,nnScan,nnSet});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {app,i18n,locName,lu,onEv,onListen,onReg,open,sel,slice,TW_OPEN,TW_SHUT} from "../js/boot.js";
-import {can,cardRegister,DET_AK,DET_KIND_RU,detAkClash,detAkClashText,detSrvOf,hwVer,kindHasProp,KINDS,nodeKind,
-  servers,unitAction} from "../js/data-kinds.js";
+import {can,cardRegister,DET_AK,DET_KIND_RU,detAkClash,detAkClashText,detSrvOf,hwVer,kindHasProp,kindProps,KINDS,
+  nodeKind,servers,unitAction} from "../js/data-kinds.js";
 import {detUnitSchema,formAllSet,kindFieldOff,pfa,pfw,problemText} from "../js/schema-forms.js";
 import {detServerId,gpuId,nodeDomainId,serverGpu} from "../js/system-model.js";
 import {cam,DET_TYPES,find,refEvents,refLabels} from "../js/automation-server.js";
@@ -1238,13 +1323,14 @@ import {plural} from "../js/pager.js";
 import {IC_FIND} from "../js/tables.js";
 import {camDetectors,detKindText,detNodeOf,detOption,detTitle} from "../js/folders.js";
 import {detBackCam,detBackSet,detKindPick,detToCam,dl,dw,DW_FINE,DW_KINDS,DW_PMAX,DW_SIZE,DW_SUBC,DW_SUBK,DW_SUBN,
-  DW_SUBP,DW_X,DW_Y,dwArcHtml,dwAreaName,dwBarHtml,dwC,dwChips,dwD,dwDirHtml,dwEval,dwFineHtml,dwFinePut,dwFocusKey,
-  dwGeoSvg,dwHas,dwHasSubs,dwHdSvg,dwHelp,dwHsSec,dwKindOf,dwLayerAbove,dwLineSvg,dwLoaded,dwMidSvg,dwNoMax,dwNoMin,
-  dwP,dwPaintGeo,dwPaintObj,dwPcHtml,dwPolySvg,dwPrevHtml,dwPtab,dwPtabSet,dwPtNumSvg,dwPtsOf,dwRectCorner,dwRectPts,
-  dwRefresh,dwRodsSec,dwRoot,dwRoRefuse,dwSceneSvg,dwSec,dwSensUi,dwShapeMove,dwSizeHtml,dwSoon,dwStateHtml,dwSubNew,
-  dwSubOf,dwSubOkLoad,dwSubOkOf,dwSubsEnsure,dwSubToolDrop,dwSubUnits,dwSubX,dwWhenList,dwWlHtml,dwXY,dwZm,LST_T,
-  lstCount,lstKindOfDet,lstNum,lstOf,lstStore,META_BASE,META_DEF,META_DRAFT,metaRebase,metaSaved,nn,NN_FILES,NN_PROC,
-  NN_STDK,nnBase,nnD,nnFile,nnProblem,nnProcName,nnSlotOf,recExtList,recExtName} from "../js/detectors.js";
+  DW_SUBP,DW_X,DW_Y,dwArcHtml,dwAreaName,dwBarHtml,dwC,dwCapPhrase,dwChips,dwD,dwDirHtml,dwEval,dwFineHtml,dwFinePut,
+  dwFocusKey,dwGeoSvg,dwHas,dwHasSubs,dwHdSvg,dwHelp,dwHsSec,dwKindOf,dwLayerAbove,dwLineSvg,dwLoaded,dwMidSvg,
+  dwNoMax,dwNoMin,dwP,dwPaintGeo,dwPaintObj,dwPcHtml,dwPolySvg,dwPrevHtml,dwPtab,dwPtabSet,dwPtNumSvg,dwPtsOf,
+  dwRectCorner,dwRectPts,dwRefresh,dwRodsSec,dwRoot,dwRoRefuse,dwSceneSvg,dwSec,dwSensUi,dwShapeMove,dwSizeHtml,
+  dwSoon,dwStateHtml,dwSubLn,dwSubNew,dwSubOf,dwSubOkLoad,dwSubOkOf,dwSubRangeBad,dwSubsEnsure,dwSubToolDrop,
+  dwSubUnits,dwSubX,dwSubXList,dwWhenList,dwWlHtml,dwXY,dwZm,dwZoneRaw,LST_T,lstCount,lstKindOfDet,lstNum,lstOf,
+  lstStore,META_BASE,META_DEF,META_DRAFT,metaRebase,metaSaved,nn,NN_FILES,NN_PROC,NN_STDK,nnBase,nnD,nnFile,nnProblem,
+  nnProcName,nnSlotOf,recExtList,recExtName} from "../js/detectors.js";
 import {dz} from "../js/detector-wizard.js";
 import {camStreams} from "../js/video.js";
 import {chipsHtml} from "../js/server-props.js";
@@ -1254,15 +1340,16 @@ import {spBtn} from "../js/storage.js";
 import {serverNameOf} from "../js/bulk-ops.js";
 export {detBack,detBackHtml,detBackIsCam,detEnable,detFieldsHtml,detFormBase,detPlace,detServerNoteHtml,detWindowHtml,
   DW_ALL_ONLY,DW_RW_KEY,DW_SUB_ONLY,dwAllCardHtml,dwAllGo,dwAreaDel,dwAreasHtml,dwArToggle,dwBioHtml,dwBioOn,dwBioSw,
-  dwCalClose,dwCalCopy,dwCtx,dwDown,dwDrawOff,dwe,dweClose,dweCtx,dweDel,dweDown,dweDrag,dweDrop,dweFig,dweFigPts,
-  dweFigSvg,dweGeoSvg,dweHoverBind,dweHtml,dweIn,dweIns,dweKI,dweOut,dwePolyClick,dweRepaint,dweSt,dweUndo,
+  dwCalClose,dwCalCopy,dwCapNote,dwCtx,dwDown,dwDrawOff,dwe,dweClose,dweCtx,dweDel,dweDown,dweDrag,dweDrop,dweFig,
+  dweFigPts,dweFigSvg,dweGeoSvg,dweHoverBind,dweHtml,dweIn,dweIns,dweKI,dweOut,dwePolyClick,dweRepaint,dweSt,dweUndo,
   dwExtRecSecHtml,dwExtRecSet,dwFocus,dwFocusHtml,dwFocusNav,dwFreeze,dwFreezeHtml,dwGripDown,dwGripKey,dwGripReset,
   dwHintSet,dwHintText,dwHover,dwHoverBind,dwLand,dwLay,dwLayHtml,dwLineMeta,dwListsFilter,dwListsMark,dwListsMode,
   dwListsPick,dwListsPickHtml,dwListsSecHtml,dwListsSw,dwLoop,dwLstHit,dwLstQ,dwNoPrev,dwPanelHtml,dwPolyClick,
-  dwPolyClose,dwPolyUndo,dwPtAdd,dwPtDel,dwPtDelBtn,dwPtIns,dwPtPick,dwPtSet,dwPtsHtml,dwRcSet,dwRwAria,dwRwCss,
-  dwRwNow,dwRwSet,dwSelect,dwSizeGo,dwSizeSec,dwStart,dwStubHtml,dwSubAdd,dwSubBodyHtml,dwSubClass,dwSubDir,
-  dwSubExDel,dwSubExOk,dwSubExTool,dwSubFilter,dwSubGrp,dwSubKey,dwSubKinds,dwSubLost,dwSubMode,dwSubName,
-  dwSubNewHtml,dwSubNewOpen,dwSubPf,dwSubSel,dwSubSet,dwSubsHtml,dwSubSizeHtml,dwSubSz,dwSubSzMode,dwSubSzOk,dwSubXId,
+  dwPolyClose,dwPolyUndo,dwPtAdd,dwPtDel,dwPtDelBtn,dwPtIns,dwPtPick,dwPtSet,dwPtsHtml,dwRangeErr,dwRcSet,dwRwAria,
+  dwRwCss,dwRwNow,dwRwSet,dwSelect,dwSizeGo,dwSizeSec,dwStart,dwStubHtml,dwSubAdd,dwSubAreaDel,dwSubBodyHtml,dwSubCap,
+  dwSubClass,dwSubDir,dwSubExDel,dwSubExOk,dwSubExTool,dwSubFilter,dwSubGrp,dwSubHas,dwSubInTool,dwSubKey,dwSubKinds,
+  dwSubLim,dwSubLost,dwSubMax,dwSubMode,dwSubMultiHtml,dwSubName,dwSubNewHtml,dwSubNewOpen,dwSubPf,dwSubRMode,
+  dwSubSel,dwSubSet,dwSubShow,dwSubsHtml,dwSubSizeHtml,dwSubSz,dwSubSzMode,dwSubSzOk,dwSubWidth,dwSubXId,dwSubXMax,
   dwSubZoneSel,dwSubZonesHtml,dwTagHtml,dwTool,dwToolsHtml,dwUnattOn,dwVcAreasHtml,dwVcCountHtml,dwVcNew,dwVcOn,
   dwVcSet,dwVcSwap,dwVcSwapBtn,dwZKey,dwZoneFocus,dwZoneFormHtml,dwZoneMeta,dwZoneTitleSet,dwZTool,faceClashHtml,
   META_LIM,metaEdit,metaFix,metaNum,metaOf,metaPanelHtml,metaQ,metaQPaint,metaRange,metaSet,metaSw,NN_DIR,nnBrowsed,
