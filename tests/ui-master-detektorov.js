@@ -234,8 +234,10 @@ UiCheck(async ({ ok, until }) => {
 
   // F142: правило ONVIF Profile M — группа в списке, форма по ruleSchema, ruleParams в теле, форма в окне детектора
   await reopen();
-  ok(/Правила ONVIF Profile M/.test(box().querySelector(".dc-grp .dc-sec")?.textContent || ""), "группа «Правила ONVIF Profile M» в столбце «Встроенные»");
-  ok(/Устройство сообщает, какие правила оно умеет\. Настройки правила задаёт устройство\./.test(box().querySelector(".dc-grp .dc-sec small")?.textContent || ""), "подпись группы");
+  // Прототип 152: группа — одна из групп видов, не обязательно первая
+  const pmSec = () => [...box().querySelectorAll(".dc-grp .dc-sec")].find((e) => /Правила ONVIF Profile M/.test(e.textContent));
+  ok(!!pmSec(), "группа «Правила ONVIF Profile M» в списке видов");
+  ok(/Устройство сообщает, какие правила оно умеет\. Настройки правила задаёт устройство\./.test(pmSec()?.querySelector("small")?.textContent || ""), "подпись группы");
   const pm = dc._tpl.find((t) => t.o.profileM && t.o.template === "tmpl.onvif.cellmotion");
   ok(await pickKind(pm.o.name), "правило «" + pm.o.name + "» есть в группе");
   const gate = CAM("30000121");
