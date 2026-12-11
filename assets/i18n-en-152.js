@@ -32,6 +32,8 @@ Object.assign(window.I18N_EN = window.I18N_EN || {}, {
 "Когда детектор сработает, сервер запишет видео с этой камеры, пока идёт событие, и покажет тревогу оператору.":"When the detector triggers, the server records video from this camera while the event continues and shows an alarm to the operator.",
 "Когда детектор сработает, сервер выполнит действия: {list}.":"When the detector triggers, the server does these actions: {list}.",
 "Изменить":"Change",
+"новый детектор":"new detector",
+"новые детекторы":"new detectors",
 "Консоль создаст правило после детекторов. Правило будет слушать только новые детекторы.":"The console creates the rule after the detectors. The rule listens only to the new detectors.",
 "минуту":"minute"
 });

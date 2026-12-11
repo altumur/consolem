@@ -642,7 +642,7 @@ function dcRuleHtml(gs){
   const r=dc.rule,cands=dcRuleCands(gs),c=dcCustomRule(gs),cur=dcActKey(c),on=r.mode==="new"?cur:r.mode;
   const one=gs.length<=1;
   const count=one?"":`<p class="sub dc-note">${gs.length} ${i18n(plural(gs.length,"правило|правила|правил"))}, ${i18n("по одному на вид. У них общие «При условии» и «То».")}</p>`;
-  const head=`<div class="dc-sec">${i18n("Если")}</div>${gs.map(g=>`<div class="dc-plan">${escHtml(triggerLabel(dcRuleWhen(g)))}</div>`).join("")}${count}${dcNoEvHtml()}`;
+  const head=`<div class="dc-sec">${i18n("Если")}</div>${gs.map(g=>`<div class="dc-plan">${escHtml(dcWhenLabel(g))}</div>`).join("")}${count}${dcNoEvHtml()}`;
   if(r.adv){
     const issues=ruleIssues(c);
     return`${head}
@@ -1077,7 +1077,7 @@ function renderDetCreate(){
       :(r.mode==="none"?`<p class="dc-rule-say">${escHtml(dcRuleWords(gs))}</p>`
       :r.mode==="add"?`<p class="sub dc-note">${r.pick?`${i18n("Камеры встанут в правило")} «${escHtml(rules.find(x=>x.id===r.pick)?.name||"")}».${dcPickMiss(gs,r.pick).length?` ${i18n("Без правила останутся")}: ${escHtml(dcPickMiss(gs,r.pick).flatMap(g=>g.names).join(", "))}.`:""}`:i18n("Правило не выбрано. Консоль создаст детекторы без правила.")}</p>`
       // Прототип 152: правило словами — что сделает сервер; подробности события и действий — ниже
-      :`<p class="dc-rule-say">${escHtml(dcRuleWords(gs))}</p><p class="sub dc-note">${gs.some(dcOtherG)?i18n("Консоль создаст правило после детекторов. Правило будет слушать только новые детекторы."):i18n(gs.length>1?"Консоль создаст эти правила вместе с детекторами.":"Консоль создаст это правило вместе с детекторами.")}</p>`+gs.map(g=>`<div class="dc-plan"><div>${escHtml(triggerLabel(dcRuleWhen(g)))}</div><div class="dc-plan-s">${escHtml(acts)}${dc.custom?.cond.length?` · ${i18n("условий")}: ${dc.custom.cond.length}`:""}${r.watch?` · ${i18n("только журнал")}`:""}</div></div>`).join(""))+(dc.noRule?"":dcNoEvHtml());
+      :`<p class="dc-rule-say">${escHtml(dcRuleWords(gs))}</p><p class="sub dc-note">${gs.some(dcOtherG)?i18n("Консоль создаст правило после детекторов. Правило будет слушать только новые детекторы."):i18n(gs.length>1?"Консоль создаст эти правила вместе с детекторами.":"Консоль создаст это правило вместе с детекторами.")}</p>`+gs.map(g=>`<div class="dc-plan"><div>${escHtml(dcWhenLabel(g))}</div><div class="dc-plan-s">${escHtml(acts)}${dc.custom?.cond.length?` · ${i18n("условий")}: ${dc.custom.cond.length}`:""}${r.watch?` · ${i18n("только журнал")}`:""}</div></div>`).join(""))+(dc.noRule?"":dcNoEvHtml());
     // «Изменить» ведёт на шаг «Правило» при любом выборе; правила нет у видов без событий — ссылки нет
     const ruleAt=steps.findIndex(x=>x.k==="rule"),ruleEd=!dc.noRule&&ruleAt>=0?`<button type="button" class="lk" ${onEv("click",["dcStepGo",`${ruleAt}`])}>${i18n("Изменить")}</button>`:"";
     return`<section class="cp-col"><div class="cp-scroll" data-cp-scroll="p"><p class="dc-total"><b>${total}</b> ${i18n(plural(total,"детектор|детектора|детекторов"))} ${i18n("на")} <b>${camsHit}</b> ${i18n(plural(camsHit,"камере|камерах|камерах"))}</p>${skips}
@@ -1368,6 +1368,12 @@ function dcRuleWords(gs){
 // (api/README.md, «x-events»), поэтому правило вида без своих событий слушает только новый детектор — match.detector
 // (контракт 0.18.0, сервер проверяет его с 0.23.0). uid детектора есть только после создания: правило ждёт конца
 // операции, берёт createdId её шагов и ставит в «Если» по событию на каждый новый детектор
+// Подпись события в мастере: у события other — виды новых детекторов, а не «Детектор: другой вид» (проход 2026-12-11)
+function dcWhenLabel(g){
+  if(!dcOtherG(g))return triggerLabel(dcRuleWhen(g));
+  const t=dcRuleWhen(g),nm=[...new Set(g.names)].map(n=>n.charAt(0).toLowerCase()+n.slice(1)).join(", ");
+  return[`${i18n("Детектор")}: ${nm}`,refLabel(t.ref,triggerKind(t).devTypes,"when"),i18n(g.names.length>1?"новые детекторы":"новый детектор")].filter(Boolean).join(" · ");
+}
 function dcOtherG(g){return(g.sub||"det")==="det"&&g.kind==="other"&&!g.match?.template}
 // Новый детектор подходит событию, если он того же вида, что выбран в мастере (ключ s:/a:), и стоит на камере события
 function dcKeyOfUnit(u){const p=u.properties||{};return p.analyticsKind?"a:"+p.analyticsKind:"s:"+(DET_KIND_RU[p.detectorKind]||p.detectorKind)}
@@ -1407,9 +1413,9 @@ import {detFromCam,detKindPick,detNeedsLine,detOpen,detToCam,dl,DW_CODES,DW_SIZE
   dwRuleSchemaOf,dwRuleVals,dwSec,dwSizeHtml,dwWhenList,facetHit,facetRowsHtml} from "./detectors.js";
 import {camStreams,liveFrameHtml,liveSync} from "./video.js";
 import {ACT_ADD,actDeclared,ACTION_KINDS,actionKind,actionLabel,addBarHtml,condRowHtml,ctlKind,detTrig,matchKey,
-  refMake,refParts,rnw,rnwSet,RULE_NEW_STEPS,RULE_STARTS,ruleActAdd,ruleArchOpts,ruleClone,ruleDiffLive,ruleEdit,
-  ruleFieldShown,ruleGoRule,ruleHasEnds,ruleIssues,ruleNewAct,ruleNewRender,ruleNewReturn,ruleNewStartDef,ruleNow,
-  ruleRefField,rulesApplied,ruleSrcOk,srcDeclared,thenListHtml,triggerKind,triggerLabel} from "./rules.js";
+  refLabel,refMake,refParts,rnw,rnwSet,RULE_NEW_STEPS,RULE_STARTS,ruleActAdd,ruleArchOpts,ruleClone,ruleDiffLive,
+  ruleEdit,ruleFieldShown,ruleGoRule,ruleHasEnds,ruleIssues,ruleNewAct,ruleNewRender,ruleNewReturn,ruleNewStartDef,
+  ruleNow,ruleRefField,rulesApplied,ruleSrcOk,srcDeclared,thenListHtml,triggerKind,triggerLabel} from "./rules.js";
 import {ACC_ME,accData,accRole,accUG,accUser} from "./access-roles.js";
 import {ACC_CG,ACC_CT,ACC_IMP,ACC_UD,ACC_WZ,accCat,accCg,accCgRender,accCgSet,accCt,accCtRender,accCtSet,accDrawer,
   accDrawerClose,accDrawerOpen,accIm,accImpRender,accImSet,accUd,accUdRender,accUdSet,accUgd,accUgdSet,accUgPaint,
@@ -1438,8 +1444,8 @@ export {dc,DC_AK_OTHER,DC_ALARM,DC_COLS_KEY,DC_DESC,DC_FE,DC_FORM_SHAPE,DC_FORM_
   dcSetBody,dcSetFtHtml,dcSetFtPaint,dcSetHtml,dcSetPlanHtml,dcSetReset,dcSetRows,dcShapes,dcStemHit,dcStepGo,
   dcStepKey,dcSteps,dcStreamAt,dcStreamBody,dcStreamOpts,dcStreamSet,dcStreamText,dcSummary,dcTemplates,dcTrigs,
   dcUniverse,dcVirtBase,dcVirtHit,dcVirtModel,dcVirtNode,dcVirtRoot,dcVirtSoon,dcWhatFilter,dcWhatOptsHtml,dcWhatType,
-  dcWhy,dcWhyAt,dcZoneClear,dcZoneClose,dcZoneCopy,dcZoneDir,dcZoneDirOf,dcZoneEnter,dcZoneLabel,dcZoneMode,
-  dcZoneNext,dcZoneOf,dcZonePick,dcZoneSet,dcZoneTargets,dcZoneText,detCams,detCreateOpen,dz,dzAsk,dzDrafted,dzEnd,
-  dzFromSel,dzGo,dzOn,dzSave,dzSet,dzStart,renderDetCreate,WZ_SECRET,WZ_SIZES,wzBarHtml,wzCancel,wzCancelQuiet,
-  wzClose,WZD,wzdAdd,wzDock,wzDockFlash,wzDocks,wzDrop,wzErrSum,wzFit,wzFitSt,wzFootHtml,wzKey,wzMem,wzPack,wzPaintBm,
-  wzPaintDr,wzPeek,wzResume,wzSave,wzSize,wzStart,wzToolsHtml};
+  dcWhenLabel,dcWhy,dcWhyAt,dcZoneClear,dcZoneClose,dcZoneCopy,dcZoneDir,dcZoneDirOf,dcZoneEnter,dcZoneLabel,
+  dcZoneMode,dcZoneNext,dcZoneOf,dcZonePick,dcZoneSet,dcZoneTargets,dcZoneText,detCams,detCreateOpen,dz,dzAsk,
+  dzDrafted,dzEnd,dzFromSel,dzGo,dzOn,dzSave,dzSet,dzStart,renderDetCreate,WZ_SECRET,WZ_SIZES,wzBarHtml,wzCancel,
+  wzCancelQuiet,wzClose,WZD,wzdAdd,wzDock,wzDockFlash,wzDocks,wzDrop,wzErrSum,wzFit,wzFitSt,wzFootHtml,wzKey,wzMem,
+  wzPack,wzPaintBm,wzPaintDr,wzPeek,wzResume,wzSave,wzSize,wzStart,wzToolsHtml};

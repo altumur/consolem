@@ -117,6 +117,8 @@ UiCheck(async ({ ok, until }) => {
   await open(hall);
   await pickKind("Движение в запрещённом направлении VI"); await stepTo("end");
   ok(/Консоль создаст правило после детекторов\. Правило будет слушать только новые детекторы\./.test(box().textContent), "«Проверка»: правило после детекторов, слушает только новые детекторы");
+  const evLine = [...box().querySelectorAll(".dc-plan > div:first-child")].map((e) => e.textContent).find((t) => /^Детектор:/.test(t)) || "";
+  ok(/^Детектор: движение в запрещённом направлении VI · Коридор 1 · новый детектор$/.test(evLine) && !/другой вид/.test(box().textContent), "событие other подписано видом нового детектора, не «другой вид»: " + evLine);
   const before = new Set(camDetectors(hall).map((d) => d.id)), rulesBefore = new Set(rules.map((r) => r.id));
   dcRun();
   const madeOf = () => rules.find((r) => !rulesBefore.has(r.id) && (r.when || []).some((t) => t.match?.detector));
