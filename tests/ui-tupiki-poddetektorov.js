@@ -37,6 +37,17 @@ UiCheck(async ({ ok, until, sleep }) => {
   await type(box().querySelector(".rl-tpl-q"), "переход между");
   const note = () => box().querySelector("[data-dcw-sub-note]")?.textContent || "";
   ok(/«Переход из области в область» — поддетектор\. Его создают в детекторе, который следит за объектами/.test(note()) && /кнопка «Создать поддетектор»/.test(note()), "запрос «переход между»: заметка о поддетекторе");
+  // Вид с одноимённым детектором в списке заметка не называет: его создают здесь же, как детектор (ревью 155, находка 1)
+  for (const q of ["оставлен", "линия", "пересечение линии"]) {
+    await type(box().querySelector(".rl-tpl-q"), q);
+    ok(!/«(Оставленный предмет|Пересечение линии)»/.test(note()), `запрос «${q}»: одноимённый детектор в списке — вид не назван как поддетектор`);
+  }
+  // Описание вида в поиск заметки не входит: «трек» есть только в описании «Оставленного предмета»
+  await type(box().querySelector(".rl-tpl-q"), "трек");
+  ok(!/«Оставленный предмет»/.test(note()), "запрос «трек»: заметка не ищет по описанию");
+  // Короткий запрос, как в проходе: «перех» — в списке «Пересечение линии», заметка о «Переходе» всё равно есть
+  await type(box().querySelector(".rl-tpl-q"), "перех");
+  ok(/«Переход из области в область»/.test(note()), "запрос «перех»: заметка называет «Переход из области в область»");
   await type(box().querySelector(".rl-tpl-q"), "");
   ok(!note(), "пустой запрос — заметки нет");
   dcDrop(); closeBulkModal();
@@ -45,7 +56,7 @@ UiCheck(async ({ ok, until, sleep }) => {
   pick(POSE);
   ok(await until(() => main().querySelector(`[data-dw="${POSE}"] .dw-stage`) && dwLoaded.has(POSE)), "окно детектора открыто");
   ok(dwDirText([[0, 0], [0, 1]], "ab", false).endsWith("(A → B)") && /^[А-Я]/.test(dwDirText([[0, 0], [0, 1]], "ab")), "направление: слова, потом буквы в скобках");
-  ok(dwDirText(null, "ab") === "A → B" && dwDirText(null, "both") === "В обе стороны", "нет линии — «A → B»; «В обе стороны» без изменений");
+  ok(dwDirText(null, "ab") === "A → B" && dwDirText(null, "both") === "В обе стороны" && dwDirText(null, "both", true) === "в обе стороны" && dwDirText(null, "ba", true, true) === "из 2 в 1", "нет линии — «A → B»; «В обе стороны» без изменений");
   dwPtabSet("sub");
   ok(await until(() => [...main().querySelectorAll("#dwRight button")].some((b) => /^Создать поддетектор$/.test(b.textContent.trim()))), "кнопка «Создать поддетектор»");
   [...main().querySelectorAll("#dwRight button")].find((b) => /^Создать поддетектор$/.test(b.textContent.trim())).click();
@@ -54,7 +65,9 @@ UiCheck(async ({ ok, until, sleep }) => {
   const dirBtns = () => [...main().querySelectorAll("#dwRight .dw-seg button")].map((b) => b.textContent.trim());
   ok(await until(() => dirBtns().some((t) => /^(Справа налево|Слева направо|Сверху вниз|Снизу вверх) \([AB] → [AB]\)$/.test(t))), "кнопки направления начинаются со слов: " + dirBtns().join(" | "));
   const rowsPlan = () => dwDiffRows(detNodeOf(POSE)).filter((r) => r.keys[0] === "subs");
-  ok(rowsPlan().length === 1 && /^консоль добавит: Пересечение линии, направление: .+ \([AB] → [AB]\)|^консоль добавит: Пересечение линии, направление: В обе стороны/.test(rowsPlan()[0].toT), "план линии: вид и направление словами — " + rowsPlan()[0]?.toT);
+  ok(rowsPlan().length === 1 && rowsPlan()[0].toT === "консоль добавит: Пересечение линии", "план линии с умолчаниями: только вид — " + rowsPlan()[0]?.toT);
+  main().querySelector("#dwRight .dw-seg button").click();
+  ok(await until(() => /^консоль добавит: Пересечение линии, направление: (справа налево|слева направо|сверху вниз|снизу вверх) \((A → B|B → A)\)$/.test(rowsPlan()[0]?.toT || "")), "план линии: направление словами и буквами — " + rowsPlan()[0]?.toT);
   // «Множество объектов»: диапазон, области, исключения. Черновик с линией сброшен: новый поддетектор получает свой номер
   dwRevert(POSE);
   dwSubCreate(POSE);
@@ -64,7 +77,13 @@ UiCheck(async ({ ok, until, sleep }) => {
   [...main().querySelectorAll("[data-dw-rmode] button")].find((b) => /Вне диапазона/.test(b.textContent)).click();
   tp(inp("count"), "2"); tp(inp("maxc"), "9"); tp(inp("cool"), "15");
   const t = rowsPlan().map((r) => r.toT).find((x) => /Множество объектов/.test(x)) || "";
-  ok(/Множество объектов, вне диапазона 2–9, 1 область, пауза между событиями 15 с/.test(t), "план multi: вне диапазона, числа, области — " + t);
+  ok(/^консоль добавит: Множество объектов, вне диапазона 2–9, пауза между событиями 15 с$/.test(t), "план multi: вне диапазона, числа, области — " + t);
+  // Переход между областями: подписи окна, не буквы
+  dwRevert(POSE);
+  dwSubCreate(POSE);
+  await kind("a2a");
+  dwSubDir(POSE, dw.subSel, "ba");
+  ok(rowsPlan().some((r) => /^консоль добавит: Переход из области в область, направление: из 2 в 1$/.test(r.toT)), "план a2a: «из 2 в 1» — " + rowsPlan().map((r) => r.toT).join(" | "));
   dwRevert(POSE);
 
   // 4. После мастера поиск в списке детекторов камеры пуст, новый детектор виден. Камера с детекторами и свободным видом
@@ -75,6 +94,8 @@ UiCheck(async ({ ok, until, sleep }) => {
   ok(await until(() => main().querySelector("[data-lq='" + key + "']")), "список детекторов камеры");
   await type(main().querySelector("[data-lq='" + key + "']"), "zzzzqq");
   ok(/Ничего не найдено/.test(main().textContent), "поиск без совпадений: «Ничего не найдено»");
+  const ids = async () => (await API.get(`/units?parentId=${camId}&kind=det`)).items;
+  const old = new Set((await ids()).map((x) => x.uid));
   detCreateOpen(camId);
   ok(await until(() => dc && dc.ready), "мастер открыт заново");
   const kinds = DET_TYPES.filter((x) => !dcWhy(wc, "s:" + x));
@@ -85,6 +106,8 @@ UiCheck(async ({ ok, until, sleep }) => {
   dcRun();
   ok(await until(() => bq && bq !== was && bq.finished), "операция закончилась");
   ok(await until(() => !(listQ[key] || "").trim()), "поле поиска списка сброшено");
-  ok(await until(() => { const i = main().querySelector("[data-lq='" + key + "']"); return i && i.value === "" && main().querySelectorAll(".pg-rows .it").length > 0 && !/Ничего не найдено/.test(main().textContent); }), "список показывает детекторы, а не «Ничего не найдено»");
+  const fresh = (await ids()).find((x) => !old.has(x.uid));
+  ok(!!fresh, "на сервере появился новый детектор");
+  ok(await until(() => { const i = main().querySelector("[data-lq='" + key + "']"); return i && i.value === "" && [...main().querySelectorAll(".pg-rows .it")].some((r) => r.textContent.includes(fresh.name)); }), "список показывает строку нового детектора «" + fresh?.name + "»");
 });
 }

@@ -1062,10 +1062,12 @@ function dwDirWords(pts,v){
   return Math.abs(mx)>=Math.abs(my)?(mx>0?"слева направо":"справа налево"):(my>0?"сверху вниз":"снизу вверх");
 }
 // Направление: сначала слова, буквы в скобках — «Справа налево (A → B)»; нет линии — «A → B»; «В обе стороны» без изменений.
-// low — со строчной буквы, внутри фразы
-function dwDirText(pts,v,low){
+// low — со строчной буквы, внутри фразы. У перехода между областями (a2a) — подписи окна: «Из 1 в 2»
+function dwDirText(pts,v,low,a2a){
+  const lc=t=>low?t.charAt(0).toLowerCase()+t.slice(1):t;
+  if(a2a)return lc(i18n({ab:"Из 1 в 2",ba:"Из 2 в 1",both:"В обе стороны"}[v]));
   const l=DW_DIR_RU[v],w=dwDirWords(pts,v);
-  if(!w)return i18n(l);
+  if(!w)return v==="both"?lc(i18n(l)):i18n(l);
   const t=i18n(w);
   return`${low?t:t.charAt(0).toUpperCase()+t.slice(1)} (${l})`;
 }
@@ -1106,18 +1108,21 @@ function dwLicGo(id){
 const DW_DIR_RU={ab:"A → B",ba:"B → A",both:"В обе стороны"};
 const DW_CROSS_RU={"":"Нет","in":"Внутрь","out":"Наружу","both":"В обе стороны"};
 function dwFrontText(a){return a.front==null?i18n("Нет"):`${i18n("Сторона")} ${a.front+1}–${(a.front+1)%a.pts.length+1}`}
-// Что добавит консоль: вид поддетектора словами и главные значения, которые отличаются от умолчаний (dwSubNew)
+// Что добавит консоль: вид поддетектора всегда, остальное — только значения, которые отличаются от умолчаний схемы (dwSubNew):
+// диапазон, области, пауза и кадры у «Множества объектов»; направление, ширина полосы, время и режим, что искать, исключения, классы
 function dwSubAddText(x){
   const lc=t=>t.charAt(0).toLowerCase()+t.slice(1),n=(v,f)=>`${v} ${i18n(plural(v,f))}`,def=dwSubNew(x.kind,x.name,x.id),p=[];
   p.push(i18n(DW_SUBN[x.kind]||x.kind));
   if(x.kind==="multi"){
-    p.push(i18n(x.rmode==="out"?"вне диапазона {от}–{до}":"в диапазоне {от}–{до}").replace("{от}",x.count).replace("{до}",x.maxc??"∞"));
-    p.push(n(1+(x.xin||[]).length,"область|области|областей"));
+    if(x.rmode!==def.rmode||x.count!==def.count||x.maxc!==def.maxc)p.push(i18n(x.rmode==="out"?"вне диапазона {от}–{до}":"в диапазоне {от}–{до}").replace("{от}",x.count).replace("{до}",x.maxc??"∞"));
+    if((x.xin||[]).length)p.push(n(1+x.xin.length,"область|области|областей"));
     if(x.cool!==def.cool)p.push(`${lc(i18n("Пауза между событиями"))} ${x.cool} ${i18n("с")}`);
     if(x.cf!==def.cf)p.push(`${lc(i18n("Кадров подряд"))} ${x.cf}`);
   }
-  if(dwSubLn(x)||x.kind==="a2a")p.push(`${lc(i18n("Направление"))}: ${dwDirText(x.line,x.dir,true)}`);
-  if(x.kind==="stripe")p.push(`${lc(i18n("Ширина полосы"))} ${x.width} ${i18n("% высоты кадра")}`);
+  if((dwSubLn(x)||x.kind==="a2a")&&x.dir!==def.dir)p.push(`${lc(i18n("Направление"))}: ${dwDirText(x.line,x.dir,true,x.kind==="a2a")}`);
+  if(x.kind==="stripe"&&x.width!==def.width)p.push(`${lc(i18n("Ширина полосы"))} ${x.width} ${i18n("% высоты кадра")}`);
+  if(["dwell","stop","abandoned"].includes(x.kind)&&(x.time!==def.time||x.mode!==def.mode))p.push(`${i18n({gt:"дольше",lt:"меньше",eq:"ровно"}[x.mode]||x.mode)} ${x.time} ${i18n("с")}`);
+  if(x.kind==="abandoned"&&x.lost!==def.lost)p.push(`${lc(i18n("Что искать"))}: ${lc(i18n({left:"Оставленный",taken:"Унесённый",any:"Любой"}[x.lost]||x.lost))}`);
   if(x.kind!=="mask"&&(x.ex||[]).length)p.push(n(x.ex.length,"исключение|исключения|исключений"));
   if(JSON.stringify([...x.classes].sort())!==JSON.stringify([...def.classes].sort()))p.push(`${lc(i18n("Классы объектов"))}: ${x.classes.map(k=>i18n(DW_CLS[k])).join(", ")||"—"}`);
   return`${i18n("консоль добавит")}: ${p.join(", ")}`;

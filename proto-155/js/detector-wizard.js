@@ -1139,7 +1139,10 @@ function dcStemHit(q,text){
 const DC_SUB_SYN={a2a:"Переход между областями",multi:"Несколько объектов в области"};
 function dcSubNote(q){
   if(!q)return"";
-  const hit=DW_SUBK.filter(([k,n,t])=>dcStemHit(q,`${i18n(n)} ${i18n(t)} ${DC_SUB_SYN[k]?i18n(DC_SUB_SYN[k]):""}`)).map(x=>i18n("«{вид}»").replace("{вид}",escHtml(i18n(x[1]))));
+  // Только имя вида и синонимы, без описания. Вид, у которого в списке видна строка детектора с тем же именем,
+  // заметка не называет: такой вид создают здесь же, как детектор
+  const seen=[...document.querySelectorAll("#bmodal [data-dcw] .cp-det:not([hidden])")].map(r=>r.textContent);
+  const hit=DW_SUBK.filter(([k,n])=>!seen.some(t=>t.includes(i18n(n)))&&dcStemHit(q,`${i18n(n)} ${DC_SUB_SYN[k]?i18n(DC_SUB_SYN[k]):""}`)).map(x=>i18n("«{вид}»").replace("{вид}",escHtml(i18n(x[1]))));
   if(!hit.length)return"";
   return`<div class="nt" role="status" data-dcw-sub-note>${i18n(hit.length>1?"{вид} — поддетекторы. Их создают в детекторе, который следит за объектами: открыть детектор камеры, вкладка «Поддетекторы», кнопка «Создать поддетектор».":"{вид} — поддетектор. Его создают в детекторе, который следит за объектами: открыть детектор камеры, вкладка «Поддетекторы», кнопка «Создать поддетектор».").replace("{вид}",hit.join(", "))}</div>`;
 }

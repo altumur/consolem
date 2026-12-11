@@ -2837,18 +2837,17 @@ function camPmNote(n,dets){
 }
 // Поиск в списке детекторов находит и поддетекторы: имена видов, которые у детектора можно создать, и виды готовых
 // поддетекторов. Что строка и так показывает (имя, вид детектора, имена поддетекторов), — camDetBase
-function camDetBase(d){return[detTitle(d),i18n(d.kind||DET_TYPES[0]),...(dwHasSubs(d)?dwSubUnits(d).map(s=>s.name):[])]}
-function camDetSubKinds(d){
-  if(!dwHasSubs(d))return[];
-  return[...dwSubCreatable(d).map(x=>i18n(x[1])),...dwSubUnits(d).map(dwSubLite).map(s=>s.kind?i18n(DW_SUBN[s.kind]||s.kind):"")].filter(Boolean);
+function camDetBase(d){
+  const sb=dwHasSubs(d)?dwSubUnits(d):[];
+  return[detTitle(d),i18n(d.kind||DET_TYPES[0]),...sb.map(s=>s.name),...sb.map(dwSubLite).map(s=>s.kind?i18n(DW_SUBN[s.kind]||s.kind):"").filter(Boolean)];
 }
-// Строку нашли только по виду поддетектора, которого ещё нет: подсказка говорит, где его создают
+// Виды поддетекторов идут в поиск, только когда запрос не совпал ни с одной строкой camDetBase; текст списка — и то, и другое
+function camDetSubKinds(d){return dwHasSubs(d)?dwSubCreatable(d).map(x=>i18n(x[1])):[]}
+// Строку нашли только по виду поддетектора, которого ещё нет: подсказка называет подходящие виды и говорит, где их создают
 function camDetSubHint(d,key){
-  const q=(listQ[key]||"").trim();if(!q||!dwHasSubs(d))return"";
-  const own=[...camDetBase(d),...dwSubUnits(d).map(dwSubLite).map(s=>s.kind?i18n(DW_SUBN[s.kind]||s.kind):"")];
-  if(matchesText(q,...own))return"";
-  const k=dwSubCreatable(d).find(x=>matchesText(q,i18n(x[1])));
-  return k?`<small data-cam-sub-hint>${i18n("Поддетектор «{вид}» создают в этом детекторе: вкладка «Поддетекторы».").replace("{вид}",escHtml(i18n(k[1])))}</small>`:"";
+  const q=(listQ[key]||"").trim();if(!q||!dwHasSubs(d)||matchesText(q,...camDetBase(d)))return"";
+  const hit=dwSubCreatable(d).filter(x=>matchesText(q,i18n(x[1]))).map(x=>i18n("«{вид}»").replace("{вид}",escHtml(i18n(x[1]))));
+  return hit.length?`<small data-cam-sub-hint>${i18n(hit.length>1?"Поддетекторы {вид} создают в этом детекторе: вкладка «Поддетекторы».":"Поддетектор {вид} создают в этом детекторе: вкладка «Поддетекторы».").replace("{вид}",hit.join(", "))}</small>`:"";
 }
 function camDetectorsHtml(n){
   const dets=camDetectors(n);
@@ -2860,7 +2859,7 @@ function camDetectorsHtml(n){
     key:"det:"+n.id,
     title:"Детекторы камеры",
     items:dets,
-    text:d=>[...camDetBase(d),...camDetSubKinds(d)],
+    text:d=>{const b=camDetBase(d),q=(listQ["det:"+n.id]||"").trim();return q&&!matchesText(q,...b)?[...b,...camDetSubKinds(d)]:b},
     row:d=>{const sb=dwHasSubs(d)?dwSubUnits(d).map(dwSubLite):[];return`<div class="it" ${onEv("click",["detFromCam",d.id])}><span>${ic("det")}</span><span>${escHtml(detTitle(d))}<small>${escHtml(detKindText(d,n))} · ${i18n(d.builtin?"встроенный":"серверный")}${nodeFieldOff(d,"zone")?"":` · ${escHtml(detZoneText(d))}`}${sb.length?` · ${sb.length} ${i18n(plural(sb.length,"поддетектор|поддетектора|поддетекторов"))}`:""}</small>${camDetSubHint(d,"det:"+n.id)}</span>${pendingDelHas(d.id)?`<span class="bd off">${i18n("удаляется")}</span>`:`${bdg(d)}<button type="button" class="btn s det-row-del" ${onEv("click",onEv.stop,["deleteDetector",`${n.id}`,`${d.id}`])}>${i18n("Удалить")}…</button>`}</div>`
       +(sb.length?`<div class="dw-csub">${sb.map((s,i)=>`<button type="button" class="dw-csub-r" ${onEv("click",["dwSubPick",d.id,s.id,1])}><i class="dw-tdot" style="background:${DW_SUBC[i%DW_SUBC.length]}"></i><span>${escHtml(s.name)}</span><small>${escHtml(s.kind?i18n(DW_SUBN[s.kind]||s.kind):"")}${s.on?"":` · ${i18n("выкл")}`}</small></button>`).join("")}</div>`:"")},
     ph:"Имя или тип детектора…",
