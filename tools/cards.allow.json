@@ -562,10 +562,6 @@
     },
     {
       "from": "cards/vms.detector.js",
-      "to": "DW_SUBK"
-    },
-    {
-      "from": "cards/vms.detector.js",
       "to": "DW_SUBN"
     },
     {
@@ -743,10 +739,6 @@
     {
       "from": "cards/vms.detector.js",
       "to": "dwSubOkLoad"
-    },
-    {
-      "from": "cards/vms.detector.js",
-      "to": "dwSubOkOf"
     },
     {
       "from": "cards/vms.detector.js",

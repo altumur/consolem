@@ -5,9 +5,8 @@
 // и мастер — в ядре. Из ядра карточка берёт только имена tools/cards_api.json (долг — tools/cards.allow.json); ядро
 // обращается к ней только через cardRegister в конце файла. Без этого файла детектор показывает форма по схеме.
 // ── Карточка детектора: Поддетекторы, как в Axxon One: детектор находит объекты, поддетектор решает, когда сработать ──
-// До ответа — виды по профилю: у лиц и контроля оператора только линия, вход и пребывание
-const DW_SUB_ONLY={operatorControl:["line","enter","dwell"],face:["line","enter","dwell"]};
-function dwSubKinds(k,id){const ok=dwSubOkOf(detNodeOf(id));return DW_SUBK.filter(([x])=>ok?ok.includes(x):DW_SUB_ONLY[k]?DW_SUB_ONLY[k].includes(x):x!=="abandoned"||k==="tracker")}
+// Виды для меню «Создать поддетектор» — правило ядра (dwSubKindsOf): то же правило даёт поиск в списке детекторов камеры
+function dwSubKinds(k,id){return dwSubKindsOf(detNodeOf(id),k)}
 // ── Карточка детектора: Карточка ──
 onListen(import.meta.url,window,"resize",()=>dwRwAria());
 // Тело карточки детектора в formBase (ключ base регистрации): окно детектора его камеры
@@ -1322,12 +1321,12 @@ import {gear} from "../js/card-tabs.js";
 import {plural} from "../js/pager.js";
 import {IC_FIND} from "../js/tables.js";
 import {camDetectors,detKindText,detNodeOf,detOption,detTitle} from "../js/folders.js";
-import {detBackCam,detBackSet,detKindPick,detToCam,dl,dw,DW_FINE,DW_KINDS,DW_PMAX,DW_SIZE,DW_SUBC,DW_SUBK,DW_SUBN,
-  DW_SUBP,DW_X,DW_Y,dwArcHtml,dwAreaName,dwBarHtml,dwC,dwCapPhrase,dwChips,dwD,dwDirHtml,dwEval,dwFineHtml,dwFinePut,
+import {detBackCam,detBackSet,detKindPick,detToCam,dl,dw,DW_FINE,DW_KINDS,DW_PMAX,DW_SIZE,DW_SUBC,DW_SUBN,DW_SUBP,
+  DW_X,DW_Y,dwArcHtml,dwAreaName,dwBarHtml,dwC,dwCapPhrase,dwChips,dwD,dwDirHtml,dwEval,dwFineHtml,dwFinePut,
   dwFocusKey,dwGeoSvg,dwHas,dwHasSubs,dwHdSvg,dwHelp,dwHsSec,dwKindOf,dwLayerAbove,dwLineSvg,dwLoaded,dwMidSvg,
   dwNoMax,dwNoMin,dwP,dwPaintGeo,dwPaintObj,dwPcHtml,dwPolySvg,dwPrevHtml,dwPtab,dwPtabSet,dwPtNumSvg,dwPtsOf,
   dwRectCorner,dwRectPts,dwRefresh,dwRodsSec,dwRoot,dwRoRefuse,dwSceneSvg,dwSec,dwSensUi,dwShapeMove,dwSizeHtml,
-  dwSoon,dwStateHtml,dwSubLn,dwSubNew,dwSubOf,dwSubOkLoad,dwSubOkOf,dwSubRangeBad,dwSubsEnsure,dwSubToolDrop,
+  dwSoon,dwStateHtml,dwSubKindsOf,dwSubLn,dwSubNew,dwSubOf,dwSubOkLoad,dwSubRangeBad,dwSubsEnsure,dwSubToolDrop,
   dwSubUnits,dwSubX,dwSubXList,dwWhenList,dwWlHtml,dwXY,dwZm,dwZoneRaw,LST_T,lstCount,lstKindOfDet,lstNum,lstOf,
   lstStore,META_BASE,META_DEF,META_DRAFT,metaRebase,metaSaved,nn,NN_FILES,NN_PROC,NN_STDK,nnBase,nnD,nnFile,nnProblem,
   nnProcName,nnSlotOf,recExtList,recExtName} from "../js/detectors.js";
@@ -1339,9 +1338,9 @@ import {accFlash,flashKeepFor} from "../js/access-roles.js";
 import {spBtn} from "../js/storage.js";
 import {serverNameOf} from "../js/bulk-ops.js";
 export {detBack,detBackHtml,detBackIsCam,detEnable,detFieldsHtml,detFormBase,detPlace,detServerNoteHtml,detWindowHtml,
-  DW_ALL_ONLY,DW_RW_KEY,DW_SUB_ONLY,dwAllCardHtml,dwAllGo,dwAreaDel,dwAreasHtml,dwArToggle,dwBioHtml,dwBioOn,dwBioSw,
-  dwCalClose,dwCalCopy,dwCapNote,dwCtx,dwDown,dwDrawOff,dwe,dweClose,dweCtx,dweDel,dweDown,dweDrag,dweDrop,dweFig,
-  dweFigPts,dweFigSvg,dweGeoSvg,dweHoverBind,dweHtml,dweIn,dweIns,dweKI,dweOut,dwePolyClick,dweRepaint,dweSt,dweUndo,
+  DW_ALL_ONLY,DW_RW_KEY,dwAllCardHtml,dwAllGo,dwAreaDel,dwAreasHtml,dwArToggle,dwBioHtml,dwBioOn,dwBioSw,dwCalClose,
+  dwCalCopy,dwCapNote,dwCtx,dwDown,dwDrawOff,dwe,dweClose,dweCtx,dweDel,dweDown,dweDrag,dweDrop,dweFig,dweFigPts,
+  dweFigSvg,dweGeoSvg,dweHoverBind,dweHtml,dweIn,dweIns,dweKI,dweOut,dwePolyClick,dweRepaint,dweSt,dweUndo,
   dwExtRecSecHtml,dwExtRecSet,dwFocus,dwFocusHtml,dwFocusNav,dwFreeze,dwFreezeHtml,dwGripDown,dwGripKey,dwGripReset,
   dwHintSet,dwHintText,dwHover,dwHoverBind,dwLand,dwLay,dwLayHtml,dwLineMeta,dwListsFilter,dwListsMark,dwListsMode,
   dwListsPick,dwListsPickHtml,dwListsSecHtml,dwListsSw,dwLoop,dwLstHit,dwLstQ,dwNoPrev,dwPanelHtml,dwPolyClick,

@@ -2838,6 +2838,20 @@ function camPmNote(n,dets){
   const pm=(n.detectorOptions||[]).filter(o=>o.profileM&&!dets.some(d=>d.template===o.template));
   return pm.length?`<p class="sub">${i18n("Камера умеет правила ONVIF Profile M")}: ${pm.map(o=>`«${escHtml(o.name)}»`).join(", ")}. ${i18n("Чтобы включить правило, нажать «Детектор».")}</p>`:"";
 }
+// Поиск в списке детекторов находит и поддетекторы: имена видов, которые у детектора можно создать, и виды готовых
+// поддетекторов. Что строка и так показывает (имя, вид детектора, имена поддетекторов), — camDetBase
+function camDetBase(d){
+  const sb=dwHasSubs(d)?dwSubUnits(d):[];
+  return[detTitle(d),i18n(d.kind||DET_TYPES[0]),...sb.map(s=>s.name),...sb.map(dwSubLite).map(s=>s.kind?i18n(DW_SUBN[s.kind]||s.kind):"").filter(Boolean)];
+}
+// Виды поддетекторов идут в поиск, только когда запрос не совпал ни с одной строкой camDetBase; текст списка — и то, и другое
+function camDetSubKinds(d){return dwHasSubs(d)?dwSubCreatable(d).map(x=>i18n(x[1])):[]}
+// Строку нашли только по виду поддетектора, которого ещё нет: подсказка называет подходящие виды и говорит, где их создают
+function camDetSubHint(d,key){
+  const q=(listQ[key]||"").trim();if(!q||!dwHasSubs(d)||matchesText(q,...camDetBase(d)))return"";
+  const hit=dwSubCreatable(d).filter(x=>matchesText(q,i18n(x[1]))).map(x=>i18n("«{вид}»").replace("{вид}",escHtml(i18n(x[1]))));
+  return hit.length?`<small data-cam-sub-hint>${i18n(hit.length>1?"Поддетекторы {вид} создают в этом детекторе: вкладка «Поддетекторы».":"Поддетектор {вид} создают в этом детекторе: вкладка «Поддетекторы».").replace("{вид}",hit.join(", "))}</small>`:"";
+}
 function camDetectorsHtml(n){
   const dets=camDetectors(n);
   const addBtn=`<button type="button" class="btn s" ${onEv("click",["detCreateOpen",`${n.id}`])}>${lu("plus")}${i18n("Детектор")}</button>`;
@@ -2848,8 +2862,8 @@ function camDetectorsHtml(n){
     key:"det:"+n.id,
     title:"Детекторы камеры",
     items:dets,
-    text:d=>[detTitle(d),i18n(d.kind||DET_TYPES[0]),...(dwHasSubs(d)?dwSubUnits(d).map(s=>s.name):[])],
-    row:d=>{const sb=dwHasSubs(d)?dwSubUnits(d).map(dwSubLite):[];return`<div class="it" ${onEv("click",["detFromCam",d.id])}><span>${ic("det")}</span><span>${escHtml(detTitle(d))}<small>${escHtml(detKindText(d,n))} · ${i18n(d.builtin?"встроенный":"серверный")}${nodeFieldOff(d,"zone")?"":` · ${escHtml(detZoneText(d))}`}${sb.length?` · ${sb.length} ${i18n(plural(sb.length,"поддетектор|поддетектора|поддетекторов"))}`:""}</small></span>${pendingDelHas(d.id)?`<span class="bd off">${i18n("удаляется")}</span>`:`${bdg(d)}<button type="button" class="btn s det-row-del" ${onEv("click",onEv.stop,["deleteDetector",`${n.id}`,`${d.id}`])}>${i18n("Удалить")}…</button>`}</div>`
+    text:d=>{const b=camDetBase(d),q=(listQ["det:"+n.id]||"").trim();return q&&!matchesText(q,...b)?[...b,...camDetSubKinds(d)]:b},
+    row:d=>{const sb=dwHasSubs(d)?dwSubUnits(d).map(dwSubLite):[];return`<div class="it" ${onEv("click",["detFromCam",d.id])}><span>${ic("det")}</span><span>${escHtml(detTitle(d))}<small>${escHtml(detKindText(d,n))} · ${i18n(d.builtin?"встроенный":"серверный")}${nodeFieldOff(d,"zone")?"":` · ${escHtml(detZoneText(d))}`}${sb.length?` · ${sb.length} ${i18n(plural(sb.length,"поддетектор|поддетектора|поддетекторов"))}`:""}</small>${camDetSubHint(d,"det:"+n.id)}</span>${pendingDelHas(d.id)?`<span class="bd off">${i18n("удаляется")}</span>`:`${bdg(d)}<button type="button" class="btn s det-row-del" ${onEv("click",onEv.stop,["deleteDetector",`${n.id}`,`${d.id}`])}>${i18n("Удалить")}…</button>`}</div>`
       +(sb.length?`<div class="dw-csub">${sb.map((s,i)=>`<button type="button" class="dw-csub-r" ${onEv("click",["dwSubPick",d.id,s.id,1])}><i class="dw-tdot" style="background:${DW_SUBC[i%DW_SUBC.length]}"></i><span>${escHtml(s.name)}</span><small>${escHtml(s.kind?i18n(DW_SUBN[s.kind]||s.kind):"")}${s.on?"":` · ${i18n("выкл")}`}</small></button>`).join("")}</div>`:"")},
     ph:"Имя или тип детектора…",
     unit:"детектор|детектора|детекторов",
@@ -2937,7 +2951,8 @@ import {accDenied,accDown,camArchs,deviceDomain,isRecording,licenses,licErr,licL
 import {cameraTreeServer,DET_TYPES,find,ipsrvOwnerNode,refEvents,refLabels} from "../js/automation-server.js";
 import {cardBase,cardClone,cardDiff,cardDraft,cardFldOrig,cardFootRefresh,draftFor} from "../js/drafts.js";
 import {enabledToggleHtml,hasNoSignal,toggleNodeEnabled} from "../js/net-poll.js";
-import {applyFiltersFromState,askConfirm,escHtml,goApp,renderDomainMenu,setD,toast} from "../js/nav-toasts.js";
+import {applyFiltersFromState,askConfirm,escHtml,goApp,matchesText,renderDomainMenu,setD,
+  toast} from "../js/nav-toasts.js";
 import {fld,fldRo,mainSeen,pick,renderTreeSoon} from "../js/tree.js";
 import {canMultiPick} from "../js/tree-rows.js";
 import {expandTo} from "../js/tree-nav.js";
@@ -2946,15 +2961,15 @@ import {bdg,card} from "../js/export-template.js";
 import {dwSubLite} from "../js/tree-slices.js";
 import {gear} from "../js/card-tabs.js";
 import {plural} from "../js/pager.js";
-import {listCard,nodeOffByField,periphStateWord} from "../js/tables.js";
+import {listCard,listQ,nodeOffByField,periphStateWord} from "../js/tables.js";
 import {camConnHtml,camConnVal,camRtsp,cardNoAddr,csChanged,csDirtyList,csDl,csEdit,csEditBtns,csEditOn,csEditSet,
   csGeoHtml,csHead,csIdentDrvFields,csIdentDrvRows,csLockHtml,csSwSnap,csSwTouchKid,csTabWrap,csWrap,devDraftDrop,
   deviceFoldersCardHtml,drvChanged,drvConds,drvEditCancel,drvEveryProps,drvGroupDev,drvGroupOf,drvGroups,drvOn,
   drvParams,drvSchema,drvSecsHtml,drvSend,drvSnap,drvSolve,drvSrvVal,drvVal,drvVals,drvValText,ipsCamConnHtml,
   ipsModeSet,ipsSendOn,micTypeFieldHtml,streamsModeWrite,tctxWhy} from "../js/devices.js";
 import {camDetectors,detKindText,detTitle} from "../js/folders.js";
-import {detZoneText,DW_SUBC,DW_SUBN,DW_X,DW_Y,dwArcDomain,dwHasSubs,dwP,dwSceneSvg,dwSubUnits,dwXY,facetHit,
-  facetRowsHtml} from "../js/detectors.js";
+import {detZoneText,DW_SUBC,DW_SUBN,DW_X,DW_Y,dwArcDomain,dwHasSubs,dwP,dwSceneSvg,dwSubCreatable,dwSubUnits,dwXY,
+  facetHit,facetRowsHtml} from "../js/detectors.js";
 import {camStreams,cvCfg,cvSrvOk,expFromCam,liveActsHtml,liveEl,liveFrameHtml,liveStreamSet,lv,recTargetCardHtml,
   vwCtlHtml,vwH} from "../js/video.js";
 import {allNodes,camCardOpenFor,colorFull,fontOpts,PTZ_DRV_GROUP,WASH_DRV_GROUP} from "../js/camera-frame.js";
@@ -2973,32 +2988,32 @@ import {closeBulkModal,openBulkModal} from "../js/bulk-ops.js";
 import {cp,cpCanCopy,openCopyDialog,opKey,pendingDelHas,renderCopyDialog,scheduleDelete} from "../js/queue.js";
 export {accCamAccessHtml,accCamOnly,accCamOnlySet,accCamWhy,CAM_ACT_CMD,CAM_CV_KEYS,CAM_DEF_CV,camActAdd,camActLast,
   camActLastSet,camActOpen,camCallOf,camCallRun,camCell,camCheckBegin,camCheckEnd,camCheckErr,camCmdOn,camCtx,
-  camCvFill,camDetectorsHtml,camDevFields,camDevRep,camDevReported,camDevStub,camDrvAfter,camForm,camFormBase,
-  camGenLayout,camIdentSw,camIdentSwPut,camKey,camKidsAsked,camKidsLoad,camLeave,camLoadOpen,camLoadWhy,camMainDev,
-  camMainEdge,camMainPeriph,camModelText,camPlanBase,camPlanCommit,camPlanNote,camPlanRestore,camPlanRows,
-  camPlanTouch,camPm,camPmNote,camPtzHtml,camResetOpen,camResetTarget,camResetWhy,camSendOff,camSmHas,camSrvCv,
-  camSrvRow,camSrvStreams,camStreamKeyRu,camStreamPut,camStreamsDiff,camStreamText,camSwEnabled,camSwSend,camTabs,
-  camTargetRows,camText,camTimeHtml,camTimeOpen,camVideoHtml,camViewHtml,csModeLine,csSwTouch,CV_CODECS,CV_DIRS,
-  CV_KEY_RU,CV_KEYS,CV_PROFILES,CV_QUALITY,CV_SIM,CV_SRV,CV_SRV_DEF,CV_TOUR_KEYS,CV_ZKEYS,cvCalib,cvCfgOf,cvDefOf,
-  cvDirDown,cvDirty,cvDur,cvEditCancel,cvEditDone,cvEditStart,cvFromSrv,cvHoldDown,cvHoldEl,cvHoldWatch,cvJoyKey,
-  cvKbpsText,cvKnob,cvKnobDown,cvKnobMove,cvLeaseEnd,cvModeSet,cvMove,cvMp,cvName,cvOnVidHtml,cvOnVidWheel,cvParamPut,
-  cvPend,cvPresetFlash,cvPresetGo,cvPresetLabel,cvPresetListHtml,cvPresetNew,cvPresetOverwrite,cvPresetsHtml,
-  cvPtzFold,cvPtzFoldSet,cvPtzHtml,cvPut,cvRestore,cvRun,cvSay,cvScrollAt,cvSendPreview,cvSidBusy,cvSidePaint,
-  cvSideTab,cvSideTabKey,cvSideTabSet,cvSideTabsHtml,cvSidHtml,cvSimDraw,cvSimForget,cvSimGo,cvSimHtml,cvSimLast,
-  cvSimOf,cvSimPos,cvSimPre,cvSimPreOf,cvSimRemember,cvSimSnap,cvSimStep,cvSimTest,cvSimTick,cvSimWrap,cvSnap,
-  cvSnapOf,cvSpeed,cvSpeedSet,cvSrvKey,cvSrvNorm,cvStepAdd,cvStepDel,cvStepMove,cvStepSet,cvStepsMax,cvStop,
-  cvStreamColHtml,cvStreamFps,cvStreamKey,cvStreamPickHtml,cvStreamRes,cvStreamsCardHtml,cvStreamSet,cvStubSet,cvTE,
-  cvTestT,cvToSrv,cvTourClamp,cvTourClose,cvTourCycle,cvTourDel,cvTourEdit,cvTourEditorHtml,cvTourEditSnap,
-  cvTourEditStart,cvTourFromWire,cvTourHalt,cvTourIdleHtml,cvTourIdleSet,cvTourLim,cvTourManual,cvTourMore,cvTourNew,
-  cvTourOfRun,cvTourOnScreen,cvTourOpen,cvTourOvHtml,cvTourOvSync,cvTourOvText,cvTourPaintRun,cvTourProblems,
-  cvTourResume,cvTourRunText,cvTourSave,cvToursCommit,cvToursCount,cvToursDiffText,cvTourSetF,cvToursHtml,cvToursMax,
-  cvToursOf,cvToursOn,cvToursRo,cvToursSchema,cvToursServer,cvToursSplit,cvToursSrc,cvTourStart,cvTourState,
-  cvTourSumText,cvToursWire,cvTourTick,cvTourToggle,cvTourTrial,cvTourWire,cvValText,cvVid,cvVidArrow,cvVidDown,
-  cvVidEnd,cvVidMove,cvWheelT,drvSendKey,drvSendToggle,ED_TRIES,ED_TRY_MS,edBackHtml,edCapHtml,edGrab,edKey,edLive,
-  edModeHtml,edModeSet,edShot,edShotPaint,edSync,edTime,edTry,edVid,edWant,fcBodyHtml,fcCircle,fcDown,fcFit,fcGeoSvg,
-  fcInscribed,fcKey,fcLim,fcList,fcMode,fcNode,fcNum,fcNumSet,fcOn,fcPaint,fcPut,fcRepaint,fcReset,fcRo,fcRoom,
-  fcSchema,fcSecHtml,fcSecHtmlSet,fcSet,fcSrc,fcStream,fcStreamPick,fcStreamSel,fcText,fcWire,licRetry,
-  MARK_TYPE_ORDER,MARK_TYPE_RU,markTypeLabel,markTypeRank,ot,OT_COLORS,OT_HEX,OT_KEY_RU,OT_KEYS,OT_NEW_COLOR,
+  camCvFill,camDetBase,camDetectorsHtml,camDetSubHint,camDetSubKinds,camDevFields,camDevRep,camDevReported,camDevStub,
+  camDrvAfter,camForm,camFormBase,camGenLayout,camIdentSw,camIdentSwPut,camKey,camKidsAsked,camKidsLoad,camLeave,
+  camLoadOpen,camLoadWhy,camMainDev,camMainEdge,camMainPeriph,camModelText,camPlanBase,camPlanCommit,camPlanNote,
+  camPlanRestore,camPlanRows,camPlanTouch,camPm,camPmNote,camPtzHtml,camResetOpen,camResetTarget,camResetWhy,
+  camSendOff,camSmHas,camSrvCv,camSrvRow,camSrvStreams,camStreamKeyRu,camStreamPut,camStreamsDiff,camStreamText,
+  camSwEnabled,camSwSend,camTabs,camTargetRows,camText,camTimeHtml,camTimeOpen,camVideoHtml,camViewHtml,csModeLine,
+  csSwTouch,CV_CODECS,CV_DIRS,CV_KEY_RU,CV_KEYS,CV_PROFILES,CV_QUALITY,CV_SIM,CV_SRV,CV_SRV_DEF,CV_TOUR_KEYS,CV_ZKEYS,
+  cvCalib,cvCfgOf,cvDefOf,cvDirDown,cvDirty,cvDur,cvEditCancel,cvEditDone,cvEditStart,cvFromSrv,cvHoldDown,cvHoldEl,
+  cvHoldWatch,cvJoyKey,cvKbpsText,cvKnob,cvKnobDown,cvKnobMove,cvLeaseEnd,cvModeSet,cvMove,cvMp,cvName,cvOnVidHtml,
+  cvOnVidWheel,cvParamPut,cvPend,cvPresetFlash,cvPresetGo,cvPresetLabel,cvPresetListHtml,cvPresetNew,
+  cvPresetOverwrite,cvPresetsHtml,cvPtzFold,cvPtzFoldSet,cvPtzHtml,cvPut,cvRestore,cvRun,cvSay,cvScrollAt,
+  cvSendPreview,cvSidBusy,cvSidePaint,cvSideTab,cvSideTabKey,cvSideTabSet,cvSideTabsHtml,cvSidHtml,cvSimDraw,
+  cvSimForget,cvSimGo,cvSimHtml,cvSimLast,cvSimOf,cvSimPos,cvSimPre,cvSimPreOf,cvSimRemember,cvSimSnap,cvSimStep,
+  cvSimTest,cvSimTick,cvSimWrap,cvSnap,cvSnapOf,cvSpeed,cvSpeedSet,cvSrvKey,cvSrvNorm,cvStepAdd,cvStepDel,cvStepMove,
+  cvStepSet,cvStepsMax,cvStop,cvStreamColHtml,cvStreamFps,cvStreamKey,cvStreamPickHtml,cvStreamRes,cvStreamsCardHtml,
+  cvStreamSet,cvStubSet,cvTE,cvTestT,cvToSrv,cvTourClamp,cvTourClose,cvTourCycle,cvTourDel,cvTourEdit,
+  cvTourEditorHtml,cvTourEditSnap,cvTourEditStart,cvTourFromWire,cvTourHalt,cvTourIdleHtml,cvTourIdleSet,cvTourLim,
+  cvTourManual,cvTourMore,cvTourNew,cvTourOfRun,cvTourOnScreen,cvTourOpen,cvTourOvHtml,cvTourOvSync,cvTourOvText,
+  cvTourPaintRun,cvTourProblems,cvTourResume,cvTourRunText,cvTourSave,cvToursCommit,cvToursCount,cvToursDiffText,
+  cvTourSetF,cvToursHtml,cvToursMax,cvToursOf,cvToursOn,cvToursRo,cvToursSchema,cvToursServer,cvToursSplit,cvToursSrc,
+  cvTourStart,cvTourState,cvTourSumText,cvToursWire,cvTourTick,cvTourToggle,cvTourTrial,cvTourWire,cvValText,cvVid,
+  cvVidArrow,cvVidDown,cvVidEnd,cvVidMove,cvWheelT,drvSendKey,drvSendToggle,ED_TRIES,ED_TRY_MS,edBackHtml,edCapHtml,
+  edGrab,edKey,edLive,edModeHtml,edModeSet,edShot,edShotPaint,edSync,edTime,edTry,edVid,edWant,fcBodyHtml,fcCircle,
+  fcDown,fcFit,fcGeoSvg,fcInscribed,fcKey,fcLim,fcList,fcMode,fcNode,fcNum,fcNumSet,fcOn,fcPaint,fcPut,fcRepaint,
+  fcReset,fcRo,fcRoom,fcSchema,fcSecHtml,fcSecHtmlSet,fcSet,fcSrc,fcStream,fcStreamPick,fcStreamSel,fcText,fcWire,
+  licRetry,MARK_TYPE_ORDER,MARK_TYPE_RU,markTypeLabel,markTypeRank,ot,OT_COLORS,OT_HEX,OT_KEY_RU,OT_KEYS,OT_NEW_COLOR,
   OT_STYLE_RU,OT_W,otAdd,otBodyHtml,otBox,otCanGet,otChange,otClamp,otClear,otColorKey,otColorName,otCommit,otCopy,
   otCopyText,otCount,otCur,otDbl,otDeco,otDef,otDel,otDiffText,otDown,otEdit,otFits,otFocus,otFont,otFontMax,
   otFormHtml,otFs,otGeoSvg,otHas,otHeight,otHeightOfSize,otHint,otInlEnd,otInlKey,otKey,otMax,otNew,otNode,otNorm,

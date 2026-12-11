@@ -64,6 +64,12 @@ function dwSubsOk(){return profileKinds("vms.subdetector/1").some(k=>kindCan(k,"
 // Вид поддетектора — по профилю; описаний нет — по коду subdet
 function isSubdetKind(kind){return KINDS.size?profileKinds("vms.subdetector/1").includes(kind):kind==="subdet"}
 function dwHasSubs(d){const ok=dwSubOkOf(d);return(ok?ok.length>0:dwSubHost(d))&&dwSubsOk()}
+// Виды, которые у детектора можно создать — те же, что даёт кнопка «Создать поддетектор»: ответ сервера (creatable), до ответа — по
+// виду детектора (у лиц и контроля оператора только линия, вход и пребывание; «Оставленный предмет» — только у трекера)
+// Правило одно на ядро и карточку: меню «Создать поддетектор» (cards/vms.detector.js, dwSubKinds) зовёт dwSubKindsOf
+const DW_SUB_ONLY={operatorControl:["line","enter","dwell"],face:["line","enter","dwell"]};
+function dwSubKindsOf(d,k){const ok=dwSubOkOf(d);return DW_SUBK.filter(([x])=>ok?ok.includes(x):DW_SUB_ONLY[k]?DW_SUB_ONLY[k].includes(x):x!=="abandoned"||k==="tracker")}
+function dwSubCreatable(d){return dwHasSubs(d)?dwSubKindsOf(d,dwKindOf(d)):[]}
 // Поддетекторы в кэше — дочерние узлы детектора вида с vms.subdetector/1 (узел по схеме вида: свойства в props)
 function dwSubUnits(d){return(d.devices||[]).filter(x=>isSubdetKind(nodeKind(x)))}
 // Линия из двух точек: у «Пересечения линии» и «Пересечения полосы» (zone — shape: line)
@@ -1054,10 +1060,19 @@ function dwDirWords(pts,v){
   if(!mx&&!my)return"";
   return Math.abs(mx)>=Math.abs(my)?(mx>0?"слева направо":"справа налево"):(my>0?"сверху вниз":"снизу вверх");
 }
-// Три кнопки направления; line — точки линии A–B: тогда у «A → B» и «B → A» есть подпись, куда идёт объект на кадре
+// Направление: сначала слова, буквы в скобках — «Справа налево (A → B)»; нет линии — «A → B»; «В обе стороны» без изменений.
+// low — со строчной буквы, внутри фразы. У перехода между областями (a2a) — подписи окна: «Из 1 в 2»
+function dwDirText(pts,v,low,a2a){
+  const lc=t=>low?t.charAt(0).toLowerCase()+t.slice(1):t;
+  if(a2a)return lc(i18n({ab:"Из 1 в 2",ba:"Из 2 в 1",both:"В обе стороны"}[v]));
+  const l=DW_DIR_RU[v],w=dwDirWords(pts,v);
+  if(!w)return v==="both"?lc(i18n(l)):i18n(l);
+  const t=i18n(w);
+  return`${low?t:t.charAt(0).toUpperCase()+t.slice(1)} (${l})`;
+}
+// Три кнопки направления; line — точки линии A–B: тогда у «A → B» и «B → A» слова идут первыми, куда идёт объект на кадре
 function dwDirHtml(id,cur,fn,sid="",line=null){
-  const o=[["ab","A → B"],["ba","B → A"],["both","В обе стороны"]];
-  return`<span class="dw-seg">${o.map(([v,l])=>{const w=dwDirWords(line,v);return`<button type="button" class="${cur===v?"on":""}" ${onEv("click",sid?[fn,id,sid,v]:[fn,id,v])}>${i18n(l)}${w?`: ${i18n(w)}`:""}</button>`}).join("")}</span>`;
+  return`<span class="dw-seg">${["ab","ba","both"].map(v=>`<button type="button" class="${cur===v?"on":""}" ${onEv("click",sid?[fn,id,sid,v]:[fn,id,v])}>${dwDirText(line,v)}</button>`).join("")}</span>`;
 }
 // Вкладка карточки: «Поддетекторы», если поддетектор выбран или создаётся; иначе — что выбрал пользователь
 function dwPtab(){return dw.subSel||dw.subNew?"sub":(dw.ptab||"det")}
@@ -1092,6 +1107,25 @@ function dwLicGo(id){
 const DW_DIR_RU={ab:"A → B",ba:"B → A",both:"В обе стороны"};
 const DW_CROSS_RU={"":"Нет","in":"Внутрь","out":"Наружу","both":"В обе стороны"};
 function dwFrontText(a){return a.front==null?i18n("Нет"):`${i18n("Сторона")} ${a.front+1}–${(a.front+1)%a.pts.length+1}`}
+// Что добавит консоль: вид поддетектора всегда, остальное — только значения, которые отличаются от умолчаний схемы (dwSubNew):
+// диапазон, области, пауза и кадры у «Множества объектов»; направление, ширина полосы, время и режим, что искать, исключения, классы
+function dwSubAddText(x){
+  const lc=t=>t.charAt(0).toLowerCase()+t.slice(1),n=(v,f)=>`${v} ${i18n(plural(v,f))}`,def=dwSubNew(x.kind,x.name,x.id),p=[];
+  p.push(i18n(DW_SUBN[x.kind]||x.kind));
+  if(x.kind==="multi"){
+    if(x.rmode!==def.rmode||x.count!==def.count||x.maxc!==def.maxc)p.push(i18n(x.rmode==="out"?"вне диапазона {от}–{до}":"в диапазоне {от}–{до}").replace("{от}",x.count).replace("{до}",x.maxc??"∞"));
+    if((x.xin||[]).length)p.push(n(1+x.xin.length,"область|области|областей"));
+    if(x.cool!==def.cool)p.push(`${lc(i18n("Пауза между событиями"))} ${x.cool} ${i18n("с")}`);
+    if(x.cf!==def.cf)p.push(`${lc(i18n("Кадров подряд"))} ${x.cf}`);
+  }
+  if((dwSubLn(x)||x.kind==="a2a")&&x.dir!==def.dir)p.push(`${lc(i18n("Направление"))}: ${dwDirText(x.line,x.dir,true,x.kind==="a2a")}`);
+  if(x.kind==="stripe"&&x.width!==def.width)p.push(`${lc(i18n("Ширина полосы"))} ${x.width} ${i18n("% высоты кадра")}`);
+  if(["dwell","stop","abandoned"].includes(x.kind)&&(x.time!==def.time||x.mode!==def.mode))p.push(`${i18n({gt:"дольше",lt:"меньше",eq:"ровно"}[x.mode]||x.mode)} ${x.time} ${i18n("с")}`);
+  if(x.kind==="abandoned"&&x.lost!==def.lost)p.push(`${lc(i18n("Что искать"))}: ${lc(i18n({left:"Оставленный",taken:"Унесённый",any:"Любой"}[x.lost]||x.lost))}`);
+  if(x.kind!=="mask"&&(x.ex||[]).length)p.push(n(x.ex.length,"исключение|исключения|исключений"));
+  if(JSON.stringify([...x.classes].sort())!==JSON.stringify([...def.classes].sort()))p.push(`${lc(i18n("Классы объектов"))}: ${x.classes.map(k=>i18n(DW_CLS[k])).join(", ")||"—"}`);
+  return`${i18n("консоль добавит")}: ${p.join(", ")}`;
+}
 function dwDiffRows(d){
   const c=dwC(d),s=dwSaved(d),out=[];
   const ne=(a,b)=>JSON.stringify(a)!==JSON.stringify(b),pc=v=>(v*100).toFixed(1).replace(/\.0$/,"");
@@ -1122,7 +1156,7 @@ function dwDiffRows(d){
   if(ne(c.line,s.line))row(["line"],"Линия A → B",s.line?`${s.line.length} ${i18n(plural(s.line.length,"точка|точки|точек"))}`:"—",c.line?`${c.line.length} ${i18n(plural(c.line.length,"точка|точки|точек"))}, ${i18n("другие точки на кадре")}`:"—");
   if(ne(c.lmeta?.name||"",s.lmeta?.name||""))row(["lmeta"],"Название линии",s.lmeta?.name||"—",c.lmeta?.name||"—");
   if(ne(c.lmeta?.desc||"",s.lmeta?.desc||""))row(["lmeta"],"Описание линии",s.lmeta?.desc||"—",c.lmeta?.desc||"—");
-  if(c.dir!==s.dir)row(["dir"],"Направление",i18n(DW_DIR_RU[s.dir]),i18n(DW_DIR_RU[c.dir]));
+  if(c.dir!==s.dir)row(["dir"],"Направление",dwDirText(s.line,s.dir),dwDirText(c.line,c.dir));
   const sz=(a,none)=>a[0]===none&&a[1]===none?i18n("без ограничения"):`${pc(a[0])} × ${pc(a[1])} % ${i18n("кадра")}`;
   if(ne(c.min,s.min))row(["min","minAt"],"Размер объекта не меньше",sz(s.min,0),sz(c.min,0));
   if(ne(c.max,s.max))row(["max","maxAt"],"Размер объекта не больше",sz(s.max,1),sz(c.max,1));
@@ -1143,7 +1177,7 @@ function dwDiffRows(d){
   if(c.arc&&s.arc)DW_ARC_F.forEach(([f,l])=>{if(dwArcHas(d,f)&&c.arc[f]!==s.arc[f])row(["arc"],l,i18n(s.arc[f]?"вкл":"выкл"),i18n(c.arc[f]?"вкл":"выкл"))});
   if(ne(c.subs,s.subs)){
     const was=new Map(s.subs.map(x=>[x.id,x]));
-    c.subs.forEach(x=>{const o=was.get(x.id);if(!o)row(["subs"],`${i18n("Поддетектор")} «${x.name}»`,"—",i18n("консоль добавит"));
+    c.subs.forEach(x=>{const o=was.get(x.id);if(!o)row(["subs"],`${i18n("Поддетектор")} «${x.name}»`,"—",dwSubAddText(x));
       else if(ne(o,x))row(["subs"],`${i18n("Поддетектор")} «${x.name}»`,i18n(o.on?"вкл":"выкл"),o.on!==x.on?i18n(x.on?"вкл":"выкл"):i18n("другие настройки"))});
     s.subs.forEach(o=>{if(!c.subs.some(x=>x.id===o.id))row(["subs"],`${i18n("Поддетектор")} «${o.name}»`,i18n(o.on?"вкл":"выкл"),i18n("консоль удалит"))});
   }
@@ -2271,29 +2305,30 @@ export {camTreeCtx,detAll,detBackCam,detBackSet,detCols,detEnter,detF,detFacet,d
   detListHtml,detListOn,detLoad,detLoadState,detNeedsLine,detOpen,detPlaceText,detRowHtml,detRows,detScope,detSort,
   detSorted,detSortKey,detSrvAdd,detStateHtml,detStateWord,detSubOpen,detSubRowsHtml,detSubToggle,detToCam,
   detZoneText,dl,DL_COL,DL_DIMS,DL_SORT,drlAfter,dw,DW_ALL,DW_ARC_F,DW_ARC_K,DW_CLS,DW_CODES,DW_CROSS_RU,DW_DIR_RU,
-  DW_ESC,DW_FINE,DW_FINE_KEY,DW_KINDS,DW_PIX,DW_PMAX,DW_ROD_AT,DW_ROD_MAX,DW_SIZE,DW_SRV,DW_SUB_OK,DW_SUBC,DW_SUBH,
-  DW_SUBK,DW_SUBN,DW_SUBP,DW_T,DW_T0,DW_UI,DW_WL_F,DW_X,DW_Y,DW_ZMODE,dwA2aSvg,dwApply,dwArcDays,dwArcDomain,
-  dwArcGoKeep,dwArcHas,dwArcHtml,dwArcOf,dwArcSet,dwArcSw,dwAreaName,dwAt,dwBandSvg,dwBarHtml,dwBusy,dwC,dwCalDraw,
-  dwCalOn,dwCapPhrase,dwCardRows,dwChanged,dwChecks,dwChips,dwClass,dwClock,dwClone,dwCls,dwCmpData,dwCmpHtml,
-  dwCmpStripHtml,dwCopy,dwCross,dwD,dwDetProps,dwDiffRows,dwDir,dwDirHtml,dwDirOk,dwDirWords,dwDur,dwEval,dwFail,
-  dwFineChanged,dwFineCount,dwFineCountPaint,dwFineFieldHtml,dwFineGet,dwFineHtml,dwFineList,dwFineNum,dwFineOpenGet,
-  dwFinePut,dwFineQuad,dwFineRng,dwFineSet,dwFineSw,dwFineText,dwFineToggle,dwFineWh,dwFireColor,dwFireLabel,
-  dwFiresIn,dwFocusHov,dwFocusKey,dwFootHtml,dwFromUnit,dwFrontText,dwGeoSvg,dwHas,dwHasSubs,dwHdSvg,dwHelp,dwHidden,
-  dwHsSec,dwHsSet,dwIn,dwKindOf,dwLayerAbove,dwLicGo,dwLicHtml,dwLineSvg,dwListsText,dwLoaded,dwM,dwMasked,dwMidSvg,
-  dwNoFrame,dwNoMax,dwNoMin,dwNum,dwObjFires,dwObjSvg,dwOcal,dwP,dwPaintGeo,dwPaintObj,dwPcA,dwPcDef,dwPcHtml,dwPcOf,
-  dwPer,dwPlan,dwPolyOf,dwPolySvg,dwPrevHtml,dwPropsPatch,dwPtab,dwPtabSet,dwPtNumSvg,dwPtsOf,dwPv,dwPwText,dwRange,
-  dwRawModel,dwRebase,dwRectCorner,dwRectPts,dwRefresh,dwRevert,dwRng,dwRodAdd,dwRodDel,dwRodH,dwRodPick,dwRodsLine,
-  dwRodsOf,dwRodsOn,dwRodsSec,dwRoot,dwRoRefuse,dwRuleOf,dwRuleOpt,dwRuleRows,dwRuleSchemaOf,dwRuleSecHtml,
-  dwRuleTarget,dwRuleVals,dwRun,dwSaved,dwScene,dwSceneCache,dwSceneInner,dwSceneSvg,dwSec,dwSensDef,dwSensUi,dwSet,
-  dwShapeBtn,dwShapeLive,dwShapeMove,dwShapeRows,dwShapeSet,dwShapesSvg,dwShapeWarn,dwSide,dwSig,dwSilSvg,dwSizeHtml,
-  dwSoon,dwStageShow,dwStateHtml,dwSteps,dwStripHtml,dwSubAreas,dwSubBack,dwSubCreate,dwSubCtx,dwSubDel,dwSubFromUnit,
-  dwSubHost,dwSubLn,dwSubMenu,dwSubNew,dwSubOf,dwSubOkKey,dwSubOkLoad,dwSubOkOf,dwSubOn,dwSubPick,dwSubProblem,
-  dwSubProps,dwSubRangeBad,dwSubsEnsure,dwSubsOk,dwSubStep,dwSubToolDrop,dwSubTreeDel,dwSubTreeOn,dwSubUnits,dwSubX,
-  dwSubXList,dwSync,dwThumb,dwVcProps,dwVcSec,dwWhenList,dwWhy,dwWlDef,dwWlHtml,dwWlLevel,dwWlLv,dwWlN,dwWlOf,dwXY,
-  dwZm,dwZoneDecoSvg,dwZoneMetaOf,dwZoneMetaPut,dwZoneRaw,facetHit,facetRowsHtml,isSubdetKind,listsTabHtml,
-  LST_COMBO_MS,LST_KINDS,LST_LAT,LST_PL,LST_SRC,LST_T,lstById,lstComboFetch,lstComboRows,lstCount,lstEnsure,lstEnt,
-  lstEntGet,lstEntLast,lstEntNm,lstEntOne,lstEntPath,lstEntriesCard,lstEntriesSrv,lstEntRow,lstEntryOpts,lstEntText,
-  lstKindOfDet,lstKindSet,lstNum,lstOf,lstOn,lstPick,lstPlateKeys,lstRowHtml,lstStore,lstUsers,lstWhen,META_BASE,
-  META_DEF,META_DRAFT,META_LBL,META_UNIT,metaDiffRows,metaDrop,metaPatch,metaQs,metaRebase,metaSaved,metaVal,nn,
-  NN_FILES,NN_PROC,NN_STDK,nnBase,nnCommit,nnD,nnDiffRows,nnFile,nnInit,nnPickText,nnProblem,nnProcName,nnRevert,nnS,
-  nnSlotOf,recExtList,recExtName,scopeBlockHtml,treeDetInputs,treeDetKinds};
+  DW_ESC,DW_FINE,DW_FINE_KEY,DW_KINDS,DW_PIX,DW_PMAX,DW_ROD_AT,DW_ROD_MAX,DW_SIZE,DW_SRV,DW_SUB_OK,DW_SUB_ONLY,
+  DW_SUBC,DW_SUBH,DW_SUBK,DW_SUBN,DW_SUBP,DW_T,DW_T0,DW_UI,DW_WL_F,DW_X,DW_Y,DW_ZMODE,dwA2aSvg,dwApply,dwArcDays,
+  dwArcDomain,dwArcGoKeep,dwArcHas,dwArcHtml,dwArcOf,dwArcSet,dwArcSw,dwAreaName,dwAt,dwBandSvg,dwBarHtml,dwBusy,dwC,
+  dwCalDraw,dwCalOn,dwCapPhrase,dwCardRows,dwChanged,dwChecks,dwChips,dwClass,dwClock,dwClone,dwCls,dwCmpData,
+  dwCmpHtml,dwCmpStripHtml,dwCopy,dwCross,dwD,dwDetProps,dwDiffRows,dwDir,dwDirHtml,dwDirOk,dwDirText,dwDirWords,
+  dwDur,dwEval,dwFail,dwFineChanged,dwFineCount,dwFineCountPaint,dwFineFieldHtml,dwFineGet,dwFineHtml,dwFineList,
+  dwFineNum,dwFineOpenGet,dwFinePut,dwFineQuad,dwFineRng,dwFineSet,dwFineSw,dwFineText,dwFineToggle,dwFineWh,
+  dwFireColor,dwFireLabel,dwFiresIn,dwFocusHov,dwFocusKey,dwFootHtml,dwFromUnit,dwFrontText,dwGeoSvg,dwHas,dwHasSubs,
+  dwHdSvg,dwHelp,dwHidden,dwHsSec,dwHsSet,dwIn,dwKindOf,dwLayerAbove,dwLicGo,dwLicHtml,dwLineSvg,dwListsText,dwLoaded,
+  dwM,dwMasked,dwMidSvg,dwNoFrame,dwNoMax,dwNoMin,dwNum,dwObjFires,dwObjSvg,dwOcal,dwP,dwPaintGeo,dwPaintObj,dwPcA,
+  dwPcDef,dwPcHtml,dwPcOf,dwPer,dwPlan,dwPolyOf,dwPolySvg,dwPrevHtml,dwPropsPatch,dwPtab,dwPtabSet,dwPtNumSvg,dwPtsOf,
+  dwPv,dwPwText,dwRange,dwRawModel,dwRebase,dwRectCorner,dwRectPts,dwRefresh,dwRevert,dwRng,dwRodAdd,dwRodDel,dwRodH,
+  dwRodPick,dwRodsLine,dwRodsOf,dwRodsOn,dwRodsSec,dwRoot,dwRoRefuse,dwRuleOf,dwRuleOpt,dwRuleRows,dwRuleSchemaOf,
+  dwRuleSecHtml,dwRuleTarget,dwRuleVals,dwRun,dwSaved,dwScene,dwSceneCache,dwSceneInner,dwSceneSvg,dwSec,dwSensDef,
+  dwSensUi,dwSet,dwShapeBtn,dwShapeLive,dwShapeMove,dwShapeRows,dwShapeSet,dwShapesSvg,dwShapeWarn,dwSide,dwSig,
+  dwSilSvg,dwSizeHtml,dwSoon,dwStageShow,dwStateHtml,dwSteps,dwStripHtml,dwSubAddText,dwSubAreas,dwSubBack,
+  dwSubCreatable,dwSubCreate,dwSubCtx,dwSubDel,dwSubFromUnit,dwSubHost,dwSubKindsOf,dwSubLn,dwSubMenu,dwSubNew,
+  dwSubOf,dwSubOkKey,dwSubOkLoad,dwSubOkOf,dwSubOn,dwSubPick,dwSubProblem,dwSubProps,dwSubRangeBad,dwSubsEnsure,
+  dwSubsOk,dwSubStep,dwSubToolDrop,dwSubTreeDel,dwSubTreeOn,dwSubUnits,dwSubX,dwSubXList,dwSync,dwThumb,dwVcProps,
+  dwVcSec,dwWhenList,dwWhy,dwWlDef,dwWlHtml,dwWlLevel,dwWlLv,dwWlN,dwWlOf,dwXY,dwZm,dwZoneDecoSvg,dwZoneMetaOf,
+  dwZoneMetaPut,dwZoneRaw,facetHit,facetRowsHtml,isSubdetKind,listsTabHtml,LST_COMBO_MS,LST_KINDS,LST_LAT,LST_PL,
+  LST_SRC,LST_T,lstById,lstComboFetch,lstComboRows,lstCount,lstEnsure,lstEnt,lstEntGet,lstEntLast,lstEntNm,lstEntOne,
+  lstEntPath,lstEntriesCard,lstEntriesSrv,lstEntRow,lstEntryOpts,lstEntText,lstKindOfDet,lstKindSet,lstNum,lstOf,
+  lstOn,lstPick,lstPlateKeys,lstRowHtml,lstStore,lstUsers,lstWhen,META_BASE,META_DEF,META_DRAFT,META_LBL,META_UNIT,
+  metaDiffRows,metaDrop,metaPatch,metaQs,metaRebase,metaSaved,metaVal,nn,NN_FILES,NN_PROC,NN_STDK,nnBase,nnCommit,nnD,
+  nnDiffRows,nnFile,nnInit,nnPickText,nnProblem,nnProcName,nnRevert,nnS,nnSlotOf,recExtList,recExtName,scopeBlockHtml,
+  treeDetInputs,treeDetKinds};

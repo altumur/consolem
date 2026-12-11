@@ -125,6 +125,7 @@
     "dwSubRangeBad",
     "dwSubXList",
     "dwSubCreatable",
+    "dwSubKindsOf",
     "dwZoneRaw",
     "enabledToggleHtml",
     "escHtml",
