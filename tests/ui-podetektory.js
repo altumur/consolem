@@ -60,6 +60,12 @@ UiCheck(async ({ ok, until, sleep }) => {
   ok(!!from() && !!to() && +to().max === 25 && +from().max === 25, "multi: у трекера поля «от» и «до» не выше 25 (предел родителя)");
   type(to(), "30");
   ok(await until(() => sub(TRK, mt.id).maxc === 25) && to().value === "25", "multi: «до» выше 25 поле не даёт — остаётся 25");
+  const capNote = () => main().querySelector("[data-dw-cap-note]");
+  ok(capNote() && !capNote().hidden && /не больше чем за 25 объектами одновременно\. Консоль поставила 25\./.test(capNote().textContent), "multi: под полем — почему стало 25 (проход за человека: ввод 30 молча становился 25)");
+  type(from(), "30");
+  ok(await until(() => sub(TRK, mt.id).count === 25) && !capNote().hidden, "multi: «от» выше 25 — тоже 25 и пояснение");
+  type(from(), "3");
+  ok(await until(() => sub(TRK, mt.id).count === 3) && capNote().hidden, "multi: число в пределе — пояснения нет");
   type(from(), "10"); type(to(), "5");
   ok(await until(() => sub(TRK, mt.id).count === 10 && sub(TRK, mt.id).maxc === 5), "multi: от 10 до 5 попало в модель");
   const err = main().querySelector("[data-dw-range-err]");

@@ -31,6 +31,8 @@ Object.assign(window.I18N_EN,{
 "Поддетектор сработает, когда число объектов останется таким столько кадров подряд. Большее значение даёт меньше ложных событий, но поддетектор может пропустить событие.":"The subdetector triggers when the number of objects stays the same for this number of frames in a row. A larger value gives fewer false events, but the subdetector can miss an event.",
 "Поддетекторы следят не больше чем за {n} объектом одновременно.":"The subdetectors track at most {n} object at a time.",
 "Поддетекторы следят не больше чем за {n} объектами одновременно.":"The subdetectors track at most {n} objects at a time.",
+"Детектор следит не больше чем за {n} объектом одновременно. Консоль поставила {n}.":"The detector tracks at most {n} object at a time. The console set {n}.",
+"Детектор следит не больше чем за {n} объектами одновременно. Консоль поставила {n}.":"The detector tracks at most {n} objects at a time. The console set {n}.",
 "Время перехода между областями":"Transition time between areas",
 "Из 1 в 2":"From 1 to 2",
 "Из 2 в 1":"From 2 to 1",

@@ -453,7 +453,7 @@ function dwSubMultiHtml(id,s){
   const out=[];
   if(dwSubHas(s,"rangeMode"))out.push(`<div class="dw-f"${dwSubPf(id,s,"rangeMode")}><label>${i18n("Тревога, когда число объектов")}</label><span class="dw-seg" data-dw-rmode>${[["in","В диапазоне"],["out","Вне диапазона"]].map(([v,l])=>`<button type="button" class="${s.rmode===v?"on":""}" aria-pressed="${s.rmode===v}" ${onEv("click",["dwSubRMode",id,s.id,v])}>${i18n(l)}</button>`).join("")}</span>${dwHelp(s.rmode==="out"?"Поддетектор сработает, когда число объектов в областях будет вне диапазона.":"Поддетектор сработает, когда число объектов в областях будет в диапазоне.")}</div>`);
   out.push(`<div class="dw-f dw-num"${dwSubPf(id,s,"maxObjects")}><span class="dw-in dw-range"><span>${i18n("Объектов от")}</span><input type="number" min="${dwSubLim(s,"minObjects").min}" max="${hiMin}" value="${s.count}" aria-label="${i18n("Объектов от")}" data-dw-multi="count" ${onEv("input",["dwSubSet",id,s.id,"count",onEv.value,onEv.el])}><span>${i18n("до")}</span><input type="number" min="${dwSubLim(s,"maxObjects").min}" max="${hiMax}" value="${s.maxc??""}" placeholder="${i18n("без ограничения")}" aria-label="${i18n("Объектов до")}" data-dw-multi="maxc" ${onEv("input",["dwSubMax",id,s.id,onEv.value,onEv.el])}></span>
-    <div class="nt err dw-range-err" role="alert" data-dw-range-err${bad?"":" hidden"}>${i18n("Начало диапазона больше конца.")}</div></div>`);
+    <div class="nt err dw-range-err" role="alert" data-dw-range-err${bad?"":" hidden"}>${i18n("Начало диапазона больше конца.")}</div>${cap==null?"":`<div class="nt dw-range-err" role="status" data-dw-cap-note hidden>${i18n(cap%10===1&&cap%100!==11?"Детектор следит не больше чем за {n} объектом одновременно. Консоль поставила {n}.":"Детектор следит не больше чем за {n} объектами одновременно. Консоль поставила {n}.").replaceAll("{n}",cap)}</div>`}</div>`);
   out.push(dwSubHas(s,"cooldownSec")?pr("cooldownSec","cool","Пауза между событиями","с","Поддетектор создаёт не больше одного события за это время."):"",
     dwSubHas(s,"confirmFrames")?pr("confirmFrames","cf","Кадров подряд","","Поддетектор сработает, когда число объектов останется таким столько кадров подряд. Большее значение даёт меньше ложных событий, но поддетектор может пропустить событие."):"");
   return out.filter(Boolean);
@@ -713,7 +713,7 @@ function dwSubSet(id,sid,key,v,el){
   if(key.includes(".")){const[a,i]=key.split(".");s[a][+i]=v;if(a==="spd"&&s.spd[0]>s.spd[1])s.spd[+i?0:1]=v}else s[key]=v;
   // Поле не даёт число выше предела (схема, trackedObjectsMax): показывает предел
   if(el&&typed!==v&&el.dataset.dwMulti)el.value=v;
-  if(key==="count")dwRangeErr(s);
+  if(key==="count"){dwRangeErr(s);dwCapNote(id,el,typed>v)}
   dwSoon();
 }
 function dwSubDir(id,sid,v){const s=dwSubOf(id,sid);if(s)s.dir=v;gear()}
@@ -743,9 +743,11 @@ function dwSubWidth(id,sid,v,el){
 function dwSubMax(id,sid,v,el){
   const s=dwSubOf(id,sid);if(!s||dwRoRefuse(id))return;
   if(v===""||v==null)s.maxc=null;
-  else{v=Math.round(+v);if(!Number.isFinite(v))return;const L=dwSubLim(s,"maxObjects"),hi=el&&el.max!==""?+el.max:L.max;const c=Math.min(hi,Math.max(L.min,v));s.maxc=c;if(el&&c!==v)el.value=c}
+  else{v=Math.round(+v);if(!Number.isFinite(v))return;const L=dwSubLim(s,"maxObjects"),hi=el&&el.max!==""?+el.max:L.max;const c=Math.min(hi,Math.max(L.min,v));s.maxc=c;if(el&&c!==v)el.value=c;dwCapNote(id,el,v>c)}
   dwRangeErr(s);dwSoon();
 }
+// Пробел F140: число выше предела детектора — поле ставит предел и говорит почему (выше предела схемы — только предел)
+function dwCapNote(id,el,over){const e=dwRoot()?.querySelector("[data-dw-cap-note]"),cap=dwSubCap(id);if(e)e.hidden=!(over&&cap!=null&&el&&+el.max===cap)}
 function dwRangeErr(s){const e=dwRoot()?.querySelector("[data-dw-range-err]");if(e)e.hidden=!dwSubRangeBad(s)}
 function dwSubExTool(id,sid){if(dwRoRefuse(id))return;if(dw.tool==="subx"&&dw.toolSub===sid){dw.tool=null;dw.poly=null;gear();return}dw.tool="subx";dw.toolSub=sid;dw.poly=null;dw.pt=null;dw.sel=null;gear()}
 function dwSubExDel(id,sid,xid){const s=dwSubOf(id,sid);if(!s||dwRoRefuse(id))return;s.ex=s.ex.filter(x=>x.id!==xid);if(dw.sel===`subx:${sid}~${xid}`){dw.sel=null;dw.pt=null}gear()}
@@ -1328,8 +1330,8 @@ import {spBtn} from "../js/storage.js";
 import {serverNameOf} from "../js/bulk-ops.js";
 export {detBack,detBackHtml,detBackIsCam,detEnable,detFieldsHtml,detFormBase,detPlace,detServerNoteHtml,detWindowHtml,
   DW_ALL_ONLY,DW_RW_KEY,DW_SUB_ONLY,dwAllCardHtml,dwAllGo,dwAreaDel,dwAreasHtml,dwArToggle,dwBioHtml,dwBioOn,dwBioSw,
-  dwCalClose,dwCalCopy,dwCtx,dwDown,dwDrawOff,dwe,dweClose,dweCtx,dweDel,dweDown,dweDrag,dweDrop,dweFig,dweFigPts,
-  dweFigSvg,dweGeoSvg,dweHoverBind,dweHtml,dweIn,dweIns,dweKI,dweOut,dwePolyClick,dweRepaint,dweSt,dweUndo,
+  dwCalClose,dwCalCopy,dwCapNote,dwCtx,dwDown,dwDrawOff,dwe,dweClose,dweCtx,dweDel,dweDown,dweDrag,dweDrop,dweFig,
+  dweFigPts,dweFigSvg,dweGeoSvg,dweHoverBind,dweHtml,dweIn,dweIns,dweKI,dweOut,dwePolyClick,dweRepaint,dweSt,dweUndo,
   dwExtRecSecHtml,dwExtRecSet,dwFocus,dwFocusHtml,dwFocusNav,dwFreeze,dwFreezeHtml,dwGripDown,dwGripKey,dwGripReset,
   dwHintSet,dwHintText,dwHover,dwHoverBind,dwLand,dwLay,dwLayHtml,dwLineMeta,dwListsFilter,dwListsMark,dwListsMode,
   dwListsPick,dwListsPickHtml,dwListsSecHtml,dwListsSw,dwLoop,dwLstHit,dwLstQ,dwNoPrev,dwPanelHtml,dwPolyClick,
