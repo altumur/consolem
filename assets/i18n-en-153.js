@@ -27,7 +27,6 @@ Object.assign(window.I18N_EN,{
 "Только когда камера на охране.":"Only when the camera is armed.",
 "Записывать видео при срабатывании":"Record video when it triggers",
 "Другие действия…":"Other actions…",
-"Правила, которые уже есть":"Existing rules",
 "этот детектор":"this detector",
 "любой детектор движения":"any motion detector",
 "любой детектор пересечения линии":"any line crossing detector",

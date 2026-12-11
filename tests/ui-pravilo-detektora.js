@@ -43,7 +43,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   // Вкладка проще (раунд правок 2026-12-11): один список «Другие правила» с метками, одна кнопка «Новое правило»
   {
     const list = main().querySelector("[data-drl-list]");
-    ok(list && /^Правила, которые уже есть \(\d+\)/.test(list.querySelector("h4").textContent), "один список «Правила, которые уже есть (N)»");
+    ok(list && /^Правила \(\d+\)/.test(list.querySelector("h4").textContent), "один список «Правила, которые уже есть (N)»");
     ok(list.compareDocumentPosition(box()) & Node.DOCUMENT_POSITION_FOLLOWING, "список правил стоит над блоком «Правило детектора»");
     ok(!main().querySelector("[data-drl-others],[data-drl-kind],[data-drl-cam]"), "трёх старых списков нет");
     const kin = [...list.querySelectorAll('[data-drl-tag="kind"]')].find((t) => /Охрана входа ночью/.test(t.closest("li").textContent));

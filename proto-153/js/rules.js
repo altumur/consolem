@@ -3186,7 +3186,7 @@ function drlCardHtml(d){
   const n=u.cam.length,more=n?`<li class="drl-morerow"><button type="button" class="lk" data-drl-more aria-expanded="${open}" ${onEv("click",["drlMoreToggle",id])}>${open?i18n("Скрыть правила камеры"):i18n(plural(n,"Ещё {n} правило камеры|Ещё {n} правила камеры|Ещё {n} правил камеры")).replace("{n}",n)}</button></li>`:"";
   const nw=`<button type="button" class="btn s" data-drl-new aria-haspopup="menu" ${onEv("click",["drlNew",onEv.event,id])}>${i18n("Новое правило")}${CHEV_BTN}</button>`;
   // Правила, которые уже есть, — сверху; своё правило детектора — под ними (решение владельца, 2026-12-11)
-  return(rows.length||n?`<div class="drl-list" data-drl-list><div class="drl-lh"><h4>${i18n("Правила, которые уже есть")} (${oth.length+kin.length+n})</h4>${nw}</div><ul class="rl-uses drl-rows">${rows.join("")}${more}</ul></div>`:"")
+  return(rows.length||n?`<div class="drl-list" data-drl-list><div class="drl-lh"><h4>${i18n("Правила")} (${oth.length+kin.length+n})</h4>${nw}</div><ul class="rl-uses drl-rows">${rows.join("")}${more}</ul></div>`:"")
     +drlBlockHtml(d)+(rows.length||n?"":`<div class="drl-newrow">${nw}</div>`);
 }
 function drlEdit(id){

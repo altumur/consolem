@@ -4177,9 +4177,11 @@ body:has(.ttu) #tst:not(.in-fs){bottom:144px}
 .drl-fold-in>.drl-lab:first-child{margin-top:12px}
 @media(prefers-reduced-motion:reduce){.drl-fold,.drl-fold-in{transition:none}}
 /* Один список «Другие правила»: метка справа, серым */
-.drl-list{margin-top:18px}
+.drl-list{margin-top:0}
+.drl-list+.drl{margin-top:16px;padding-top:14px;border-top:1px solid var(--ln)}
 .drl-lh{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .drl-lh h4{margin:0;font-size:12px}
+.drl-lh .btn{white-space:nowrap;flex:none}
 .drl-newrow{display:flex;justify-content:flex-end;margin-top:14px}
 .drl-rows li{display:flex;align-items:center;gap:6px;min-width:0}
 .drl-rows li .lk{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
