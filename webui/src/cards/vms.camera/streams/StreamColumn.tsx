@@ -10,7 +10,7 @@ import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { AdviceList, StreamEdit } from "./StreamEdit";
 import { StreamValues, Value } from "./StreamValues";
-import { plain, useStream } from "./useStream";
+import { declaredIn, plain, useStream } from "./useStream";
 
 interface Props {
   camera: Unit;
@@ -33,7 +33,8 @@ export function StreamColumn({ camera, stream, streams, main, cameraUrl, rtsp, e
   const system = useSystem();
   const id = useId();
   const schema = useUnitSchema(stream);
-  const { get, set } = useStream(camera, stream, main);
+  const declared = declaredIn(schema?.properties);
+  const { get, set } = useStream(camera, stream, main, declared);
   const pending = usePending(stream.uid);
   if (!schema) return null;
   const state = get("enabled") === false ? "off" : stream.status?.link === "offline" ? "bad" : "ok";
@@ -94,7 +95,7 @@ export function StreamColumn({ camera, stream, streams, main, cameraUrl, rtsp, e
       {editing ? (
         <StreamEdit stream={stream} streams={streams} schema={schema} get={get} set={set} url={url} send={send} />
       ) : (
-        <StreamValues get={get} url={url} />
+        <StreamValues get={get} url={url} declared={declared} />
       )}
       {editing && send && <AdviceList get={get} main={main} />}
     </div>

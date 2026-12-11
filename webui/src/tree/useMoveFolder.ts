@@ -27,7 +27,9 @@ export function useMoveFolder() {
   const pathOf = (uid: string) => all?.find((f) => f.uid === uid);
 
   const step = async ({ uid, name, version, domainId }: Unit, target: string) => {
-    const started = await start({ items: [{ uid, move: target }], expectedVersions: { [uid]: version }, wait: true });
+    // Корень домена — null, а не uid домена: родитель папки — папка или никто
+    const move = target === domainId ? null : target;
+    const started = await start({ items: [{ uid, move }], expectedVersions: { [uid]: version }, wait: true });
     const { items } = await track(t("folder.title"), started, new Map([[uid, name]]));
     for (const key of [["tree"], ["units"], ["unit", uid]]) void client.invalidateQueries({ queryKey: key });
     const bad = items.find((i) => i.state === "fail");

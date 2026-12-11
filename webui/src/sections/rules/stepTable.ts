@@ -151,6 +151,11 @@ export const STEPS: Readonly<Record<string, StepDesc>> = {
   "rule.runrule": { group: "other", fields: [field("rule")("ruleId")] },
 };
 
+/** Значения без полей, которые сейчас не видны. */
+export function dropHidden(key: string, values: Values): Record<string, unknown> {
+  const hidden = new Set((STEPS[key]?.fields ?? []).filter((f) => f.on && !f.on(values)).map((f) => f.id));
+  return Object.fromEntries(Object.entries(values).filter(([id]) => !hidden.has(id)));
+}
 export const isUntil = (duration: unknown) => duration === "endEvent" || duration === "minOrEvent";
 /** Поля, где набирают число */
 export const NUMBERS = new Set([

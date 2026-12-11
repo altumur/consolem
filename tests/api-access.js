@@ -517,6 +517,20 @@
     assert.status(await ok.call("PUT", `/units/${c.uid}/ptz`, { pan: 0.5, ttlSec: 3 }), 200, null, "tel с LOWEST — можно");
   }, { needs: ["putUnitPtz", "implements:vms.ptz/1", "class:tel"] });
 
+  test("Команда ptz.test (vms.ptz/1 1.7): право tel не ниже LOWEST — без него 403 PERMISSION_DENIED, params.right; с LOWEST — 200", async () => {
+    const need = { class: "tel", level: "LOWEST" };
+    assert.eq((kindOf("camera").actions || []).find((x) => x.id === "ptz.test").right, need, "у команды есть право");
+    const env = await makeEnv();
+    const c = (await env.pages("/units?kind=camera&limit=1000")).find((u) => u.properties.ptz === true && u.properties.ptzEnabled !== false && u.status.link !== "offline");
+    if (!c) ApiTest.skip("нужна PTZ-камера на связи");
+    const low = await asRole({ kindAccess: { cam: "FULL", tel: "NO" } });
+    const no = await low.call("POST", `/units/${c.uid}/actions/ptz.test`, {});
+    assert.status(no, 403, "PERMISSION_DENIED", "камеры — да, телеметрии нет");
+    assert.eq(no.body.params.right, need, "какое право нужно");
+    const ok = await asRole({ kindAccess: { cam: "MON", tel: "LOWEST" } });
+    assert.status(await ok.call("POST", `/units/${c.uid}/actions/ptz.test`, {}), 200, null, "tel с LOWEST — можно");
+  }, { needs: ["runUnitAction", "implements:vms.ptz/1", "class:tel"], layer: "profile:vms.ptz/1", since: "1.7" });
+
   test("Синхронизация каталога: сразу run, через 1,5 с ok и время; во время — 409; группа отдельно", async () => {
     const env = await makeEnv();
     const c = A.catalogs[0];

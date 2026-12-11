@@ -561,10 +561,14 @@ function decorateTreeSelRun(){
   // того же черновика (канал входа, камеры хранилища)
   const draftIds=new Set();
   if(cardDraft)cardDiff().forEach(r=>{const id=r.node?.id||cardDraft.id;if(id===cardDraft.id||id===cardDraft.ioCh?.id||cardDraft.cams?.has(id))draftIds.add(id)});
+  // Прототип 153 (пункт D9): детектор с черновиком окна или правила детектора — та же метка (план карточки детектора, dwDiffRows)
+  if(app==="hw")[...new Set([sel,...drlDrafts()])].forEach(id=>{const n=find(id)?.n;if(n&&handOf(n,"det")&&(drlRows(n).length||!dwNoFrame(n,dwKindOf(n))&&dwDiffRows(n).length))draftIds.add(id)});
   // Прототип 124: объекты с правками в черновике вкладки — та же метка
   const parked=new Set(draftsParked().map(x=>x.id).filter(id=>!draftIds.has(id)));
   // Во время отсчёта удаления метки «не применено» нет: о правках, которые пропадут, говорит полоса карточки
-  [...draftIds,...parked].filter(id=>!pendingDelHas(id)).forEach(id=>treeEl.querySelectorAll(`.n[data-pick="${id}"]`).forEach(row=>{
+  // Прототип 153: детектор без своей строки стоит на строке камеры (detHostRow) — метка на ней
+  const rowsOf=id=>{const rs=treeEl.querySelectorAll(`.n[data-pick="${id}"]`),p=find(id)?.p;return!rs.length&&p&&p.id===detHostRow&&handOf(find(id).n,"det")?treeEl.querySelectorAll(`.n[data-pick="${p.id}"]`):rs};
+  [...draftIds,...parked].filter(id=>!pendingDelHas(id)).forEach(id=>rowsOf(id).forEach(row=>{
     const chip=document.createElement("span");chip.className="draft-chip";chip.textContent=i18n("не применено");
     chip.dataset.tip=i18n(parked.has(id)?"Изменения этого объекта в черновике вкладки. Чтобы применить их, открыть объект и нажать «Показать план»":"Изменения ещё не применены. Чтобы применить их, нажать «Показать план» внизу карточки");
     if(parked.has(id))chip.dataset.draftParked="";
@@ -803,8 +807,8 @@ import {closeTreeCtx,closeUserMenu,escapeLayer,escHtml,goClose,goSearch,hasActiv
   runConfirmOk,setD,toast,walkSliceObjects,wizOpen} from "./nav-toasts.js";
 import {canFav,favs,favSelected,hwFlashLanding,modalOpen,pick,renderTree,renderTreeSoon,sl,toggleFav,
   treeCollapseBelow,treeExpandSiblings,treeOpenFollow} from "./tree.js";
-import {archCtxTab,canMultiPick,childSelCtx,normalizeTreeCtx,resetTreeSel,selCtx,selCtxSet,selRowPick,selShownAt,
-  selShownIn,visibleMultiIds} from "./tree-rows.js";
+import {archCtxTab,canMultiPick,childSelCtx,detHostRow,normalizeTreeCtx,resetTreeSel,selCtx,selCtxSet,selRowPick,
+  selShownAt,selShownIn,visibleMultiIds} from "./tree-rows.js";
 import {expandTo,treeKeyNav} from "./tree-nav.js";
 import {canTreeCtx,openTreeCtx,rcDetKind,tctxItem,tctxNewTabIcon,tctxPlusIcon,tctxSep,
   tctxStarIcon} from "./tree-menu.js";
@@ -813,9 +817,10 @@ import {learnSel,learnSelSet,learnTitle} from "./learn.js";
 import {gear} from "./card-tabs.js";
 import {csDirtyList,csLeaveAsk} from "./devices.js";
 import {cutBuf,cutClear,treeCut,treePaste} from "./folders.js";
-import {detKindIds,dwSubCtx} from "./detectors.js";
+import {detKindIds,dwDiffRows,dwKindOf,dwNoFrame,dwSubCtx} from "./detectors.js";
 import {expJobTitle,expRowOf,expSel,expSelSet} from "./video.js";
 import {ruleDraft,ruleGuard,ruleSpecial} from "./rules.js";
+import {drlDrafts,drlRows} from "./det-rule.js";
 import {ruleCtx,schName} from "./schedules-modes.js";
 import {accFlash,accFoc,accFocSet,accGroupName,accMemSel,accMenuClose,accMenuOpen,accRole,accRoleName,accSel,
   accSelMeSet,accSelSet,accTab,accTabSet,accTipClose,accUG,accUGName,accUser,accUserMenu,accUsers,

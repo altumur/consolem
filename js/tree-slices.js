@@ -684,7 +684,7 @@ function vis(n,q){
   searchMatchCache.set(key,hit);return hit;
 }
 // Реестр обработчиков: функции файла, которые зовут по имени-строкой. Пишет python3 tools/onreg.py --write
-onReg({archGroupOpen,archGroupPick,archUnlinkedMore,optGo,vis});
+onReg({archGroupOpen,archGroupPick,archUnlinkedMore,optGo,vis:function(...a){return vis.apply(this,a)}});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {app,detSrvObj,domainFilter,group,i18n,ic,ict,isLaySlice,layBranch,layNode,layReach,locName,lu,onEv,onReg,open,
   OPT_GROUPS,searchFields,searchMatchCache,sel,slice,sliceLayoutOf,statusFilts,strictIdSearch,sys,sysOpts,sysSet,tab,

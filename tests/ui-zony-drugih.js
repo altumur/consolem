@@ -1,10 +1,10 @@
-/* Зоны других видов детекторов (прототип 150, пробелы F129, F180, F226, F134, F135 против Axxon One): поза и остановившийся
+/* Зоны других видов детекторов (пробелы F129, F180, F226, F134, F135 против Axxon One): поза и остановившийся
    объект — зона и исключение; драка — одна область-прямоугольник; нейроклассификатор — прямоугольники и многоугольники;
    запрещённое направление — линия A–B, направление и одна область. Фигуры тянет мышь (события на кадре), тело запроса — по
    серверу после «Применить». Прямоугольник остаётся прямоугольником: угол тянется — соседние углы идут за ним. Мастер рисует
    и правит фигуры редактором окна детектора (frame.edit карточки vms.detector): ручки, «+», правый щелчок, подписи.
-   Страница: index_150_zony-drugih-detektorov.html. На странице без режимов зон проверять нечего.
-   Запуск: python3 tools/check_ui.py --page index_150_zony-drugih-detektorov.html tests/ui-zony-drugih.js */
+   Перенесено в index.html из прототипа 150 (index_150_zony-drugih-detektorov.html (удалён)). На странице без режимов зон
+   проверять нечего. Запуск: python3 tools/check_ui.py tests/ui-zony-drugih.js */
 with (appScope) {
 UiCheck(async ({ ok, until, sleep }) => {
   let has = false;
@@ -164,10 +164,12 @@ UiCheck(async ({ ok, until, sleep }) => {
   await until(() => dw.tool === "line");
   await dragOn(stage(), [0.2, 0.7], [0.8, 0.7]);
   ok(model(WRONG).line?.length === 2, "запрещённое направление: линия протянута мышью");
-  const dirBtn = [...main().querySelectorAll("#dwRight .dw-seg button")].find((b) => /^A → B/.test(b.textContent.trim()));
+  // Подпись направления: «A → B: сверху вниз» (index.html) или «Сверху вниз (A → B)» (прототип 155) — к одному виду
+  const dirNorm = (t) => { const m = t.match(/^(.+) \((A → B|B → A)\)$/); return m ? `${m[2]}: ${m[1][0].toLowerCase()}${m[1].slice(1)}` : t; };
+  const dirBtn = [...main().querySelectorAll("#dwRight .dw-seg button")].find((b) => /^A → B/.test(dirNorm(b.textContent.trim())));
   ok(!!dirBtn, "запрещённое направление: выбор направления — как у пересечения линии");
   // Пункт 4: подпись по геометрии линии. Линия слева направо: сторона A сверху, объект идёт сверху вниз
-  const dirTexts = () => [...main().querySelectorAll("#dwRight .dw-seg button")].map((b) => b.textContent.trim());
+  const dirTexts = () => [...main().querySelectorAll("#dwRight .dw-seg button")].map((b) => dirNorm(b.textContent.trim()));
   ok(dirTexts().join("|") === "A → B: сверху вниз|B → A: снизу вверх|В обе стороны", "запрещённое направление: подписи кнопок направления — " + dirTexts().join("|"));
   dirBtn.click();
   ok(await until(() => model(WRONG).dir === "ab"), "запрещённое направление: направление A → B");
@@ -233,7 +235,8 @@ UiCheck(async ({ ok, until, sleep }) => {
   const CAMID = `${CAM}00-4000-8000-000000000000`, WKEY = "cfg.detCreate";
   const wbox = () => document.querySelector("#bmodal.open .dc-box");
   const wopen = async () => { dcDrop(); closeBulkModal(); localStorage.removeItem(WKEY); detCreateOpen(CAMID); await until(() => dc && dc.ready); await sleep(80); };
-  const kindRow = (re) => [...wbox().querySelectorAll(".cp-det")].find((l) => re.test(l.querySelector(".cp-det-nm")?.textContent || ""));
+  // Имя вида — первый текст строки: описание (прототип 152) может называть другой вид
+  const kindRow = (re) => [...wbox().querySelectorAll(".cp-det")].find((l) => re.test(l.querySelector(".cp-det-nm")?.firstChild?.textContent || ""));
   const dragSvg = async (from, to) => {
     const sv = wbox().querySelector("svg.zone-svg"), r = sv.getBoundingClientRect(), ev = (t, f) => new MouseEvent(t, { bubbles: true, cancelable: true, button: 0, detail: 1, clientX: r.x + r.width * f[0], clientY: r.y + r.height * f[1] });
     sv.dispatchEvent(ev("mousedown", from));
@@ -286,12 +289,15 @@ UiCheck(async ({ ok, until, sleep }) => {
   ok(wrow.line && dc.draw?.shape === "line", "мастер: запрещённому направлению нужна линия — рисование линии включено сразу");
   ok([...wbox().querySelectorAll("[data-zone-shape]")].map((b) => b.dataset.zoneShape).join() === "line,rect,polygon", "мастер: у запрещённого направления линия и область (прямоугольник или многоугольник)");
   ok(!wbox().querySelector(".dc-z-dir") && /нужна линия/.test(wbox().textContent), "мастер: без линии направления нет, есть предупреждение «нужна линия»");
+  wbox().querySelector('[data-zone-shape="line"]').click(); await sleep(80);
+  ok(dc.draw?.shape === "line" && /Протянуть мышью по кадру, чтобы нарисовать линию/.test(wbox().textContent), "мастер: линии ещё нет — щелчок по выбранной «Линия» рисование не выключает (проход 2026-12-10)");
   await dragSvg([0.2, 0.7], [0.8, 0.7]);
   ok(dcZoneOf(wrow.id)?.shape === "line", "мастер: линия протянута мышью");
-  const wdir = () => [...wbox().querySelectorAll(".dc-z-dir .dw-seg button")].map((b) => b.textContent.trim());
+  const wNorm = (t) => { const m = t.match(/^(.+) \((A → B|B → A)\)$/); return m ? `${m[2]}: ${m[1][0].toLowerCase()}${m[1].slice(1)}` : t; };
+  const wdir = () => [...wbox().querySelectorAll(".dc-z-dir .dw-seg button")].map((b) => wNorm(b.textContent.trim()));
   ok(wdir().join("|") === "A → B: сверху вниз|B → A: снизу вверх|В обе стороны" && wbox().querySelector(".dc-z-dir .dw-seg .on")?.textContent.trim() === "В обе стороны", "мастер: три кнопки направления с подписями, по умолчанию «В обе стороны»: " + wdir().join("|"));
   [...wbox().querySelectorAll(".dc-z-dir .dw-seg button")][1].click(); await sleep(100);
-  ok(dc.zoneBy[wrow.id].dir === "ba" && wbox().querySelector(".dc-z-dir .dw-seg .on")?.textContent.startsWith("B → A"), "мастер: «B → A» выбрана");
+  ok(dc.zoneBy[wrow.id].dir === "ba" && wbox().querySelector(".dc-z-dir .dw-seg .on")?.textContent.trim() && wNorm(wbox().querySelector(".dc-z-dir .dw-seg .on").textContent.trim()).startsWith("B → A"), "мастер: «B → A» выбрана");
   // Линию перерисовали — направление осталось, подписи по новой линии
   const btn0 = [...wbox().querySelectorAll("[data-zone-shape]")][0]; btn0.click(); await sleep(80);
   await dragSvg([0.5, 0.1], [0.5, 0.9]);
@@ -336,7 +342,7 @@ UiCheck(async ({ ok, until, sleep }) => {
   [...wbox().querySelectorAll(".dc-z-dir .dw-seg button")][1].click(); await sleep(100);
   const wd = await wcreate();
   const wsrv = await srv(wd.id);
-  ok(wsrv.zone?.shape === "line" && wsrv.direction === "ba" && wsrv.extraZones?.length === 1 && wsrv.extraZones[0].type === "in" && wsrv.extraZones[0].shape === "polygon" && wsrv.extraZones[0].points.length === 3 && wsrv.extraZones[0].name === "Область 1", "сервер: из мастера — zone line, direction ba, extraZones in polygon");
+  ok(wsrv.zone?.shape === "line" && wsrv.direction === "ba" && wsrv.extraZones?.length === 1 && wsrv.extraZones[0].type === "in" && wsrv.extraZones[0].shape === "polygon" && wsrv.extraZones[0].points.length === 3 && !("name" in wsrv.extraZones[0]), "сервер: из мастера — zone line, direction ba, extraZones in polygon без имени (подпись даёт окно)");
   await open(wd.id);
   ok(!/Не применено/.test(main().querySelector("#dwRight").textContent) && /Детектор работает с этими настройками/.test(main().querySelector("#dwRight").textContent), "запрещённое направление из мастера: окно сразу «Детектор работает с этими настройками», без «Не применено»");
   ok(model(wd.id).line?.length === 2 && model(wd.id).dir === "ba" && model(wd.id).areas.length === 1 && !!main().querySelector(`[data-dw-zone="${model(wd.id).areas[0].id}"]`) && !dwChanged(find(wd.id).n), "запрещённое направление из мастера: окно показывает линию, направление и область в списке, правок нет");
@@ -364,11 +370,15 @@ UiCheck(async ({ ok, until, sleep }) => {
     const b0 = dcCreateBody(r1.key, r1.cam, dc._tpl, c1.z, c1.dir, null);
     ok(!("extraZones" in b0), "тело создания: без области extraZones нет");
     dcStepGo(dcSteps().findIndex((x) => x.k === "zones")); await sleep(150);
+    dcZonePick(r1.id); await sleep(100);
+    [...wbox().querySelectorAll(".dc-z-dir .dw-seg button")][1].click(); await sleep(80);
+    ok(dc.zoneBy[r1.id].dir === "ba" && !dc.zoneBy[r1.id].from, "мастер: направление копии изменено рукой — это уже не копия, «Такую же остальным» её не заменит");
     dcZonePick(r0.id); await sleep(100);
     wbox().querySelector(".dc-z-acts button:not([data-zone-shape]):not([data-zone-close])").click(); await sleep(120);
     ok(!dc.zoneBy[r0.id], "мастер: «Сбросить» убирает линию и область");
   } else ok(true, "на демо-наборе нет двух камер для копии зон");
   dcDrop(); closeBulkModal(); localStorage.removeItem(WKEY);
+  ok(dwe.size === 0, "мастер закрыт: состояние редакторов кадра сброшено (frame.drop)");
 
   // Без линии мастер ведёт себя как у пересечения линии: создать можно, детектор без линии
   await wopen();

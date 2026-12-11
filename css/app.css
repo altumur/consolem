@@ -1261,6 +1261,9 @@ select:not([multiple]){white-space:nowrap;overflow:hidden}:root select:not([mult
 .rl-pq-row{display:flex;align-items:center;gap:6px;margin-bottom:8px}.rl-pq-row .rl-pq{flex:1 1 auto;min-width:0;margin-bottom:0}.rl-pq-row .ph-choice{height:32px}
 .rl-pl{max-height:50vh;overflow:auto}
 /* Окно выбора областей — колонка: поиск и итог закреплены, прокручивается один средний блок. */
+/* Высота окна выбора постоянная: окно по центру, и новый чип или строка «Выбрано отдельно» иначе меняли бы высоту и сдвигали
+   весь список (проход за человека 2026-12-10) */
+.bbox-pick{height:min(720px,90vh)}
 .bbox-pick .cbody{display:flex;flex-direction:column;overflow:hidden;min-height:0}
 .bbox-pick .rl-pkw{display:flex;flex-direction:column;min-height:0;flex:1}
 .bbox-pick .rl-pq{flex:none}
@@ -1272,6 +1275,22 @@ select:not([multiple]){white-space:nowrap;overflow:hidden}:root select:not([mult
 .bbox-pick .rl-complist{max-height:none;overflow:visible}
 .rl-live{margin-top:2px}
 .rl-pk-g{margin:10px 0 4px;color:var(--mu);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+/* Оповещатель действия: не настроен или без связи — цвет предупреждения (текст называет причину) */
+.rl-via.bad{color:var(--one-warning-text)}
+/* Пользователи, которые увидят тревогу: столбцы, чтобы сотни имён не растягивали карточку */
+.rl-who-list{columns:3 200px;column-gap:24px;max-height:240px;overflow:auto;margin:2px 0 6px 22px}
+.rl-whom{border-left:2px solid var(--ln);padding:2px 0 2px 12px;margin:4px 0 8px}
+.rl-who-t{margin:2px 0 2px;font-size:12px;font-weight:600}
+.rl-who-q{width:320px;margin:4px 0 6px}
+.rl-who-m{margin:4px 0 0}
+.rl-who-h{display:flex;align-items:center;gap:4px;background:none;border:0;padding:2px 0;font:inherit;color:inherit;cursor:pointer}
+.rl-who-h svg{transition:transform .15s}
+.rl-who-h[aria-expanded="true"] svg{transform:rotate(90deg)}
+.rl-who-c{color:var(--mu);font-size:12px}
+.rl-who-n{margin:4px 0 0}
+.rl-who-n:empty{display:none}
+/* Список под подсказкой тревоги: в строке действия подсказка стоит последней (order:9) — список идёт сразу за ней */
+.rl-row>.cs-sec{order:9;flex:1 1 100%;margin-left:36px}
 .rl-pk{display:flex;gap:10px;align-items:baseline;width:100%;padding:6px 8px;border:0;border-radius:var(--one-radius-container);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .rl-pk:hover{background:var(--one-control-hover)}
 .rl-pk.on{background:var(--x-soft);box-shadow:inset 0 0 0 1px var(--x-edge)}
@@ -3683,7 +3702,7 @@ body.pj-hdlog .gojump{display:none}
 @container (max-width:900px){.vw-b{grid-template-columns:minmax(0,1fr)}.vw-b .vw-panel{max-height:none;position:static}}
 @media (prefers-reduced-motion:reduce){.vw *{transition:none!important}}
 /* Окно детектора (прототип 55): слева кадр и превью сработок, справа настройки по типам */
-.dw{--dw-in:#4ea1ff;--dw-ex:#ff7a7a;--dw-ln:#fde047;--dw-cal:#5eead4;--dw-s2:var(--one-palette-amber)}
+.dw,.dwe{--dw-in:#4ea1ff;--dw-ex:#ff7a7a;--dw-ln:#fde047;--dw-cal:#5eead4;--dw-s2:var(--one-palette-amber)}
 /* Столбец настроек — доля ширины карточки (на широком экране шире), разделитель тянется мышью и стрелками */
 .dw-grid{display:grid;grid-template-columns:minmax(0,1fr) 12px var(--dw-rw,clamp(320px,44%,calc(100% - 400px)));column-gap:2px;row-gap:12px;align-items:start}
 .dw-grip{align-self:stretch;position:relative;cursor:col-resize;touch-action:none;border-radius:var(--one-radius-control);outline:0;min-height:120px}
@@ -3942,6 +3961,9 @@ body.dw-resizing,body.dw-resizing *{cursor:col-resize!important;user-select:none
 .dw-pt input{width:4.6em}
 .dw-pt .sub{margin:0;flex:1;white-space:nowrap}
 .dw-pt-n{min-width:1.6em;text-align:right;font-variant-numeric:tabular-nums}
+/* Прототип 150: у прямоугольника подпись угла — своей строкой над парой X / Y */
+.dw-pt-rc{flex-wrap:wrap;row-gap:2px}
+.dw-pt-rc .dw-pt-n{flex:0 0 100%;text-align:left}
 .dw-pts .dw-row{margin-top:4px}
 @keyframes dwPtsIn{from{opacity:0;transform:translateY(-3px)}}
 .dw-del{padding:3px 6px;display:inline-grid;place-items:center}
@@ -4037,8 +4059,7 @@ body.dw-resizing,body.dw-resizing *{cursor:col-resize!important;user-select:none
 .dw-stage.geo-off [data-dw-geo]{display:none}
 .lf-wrap{position:relative}
 .lf-wrap.frz .live-frame *{animation-play-state:paused!important}
-.lf-wrap.geo-off .zone-svg>g:first-child{display:none}
-.lf-frz-tag{position:absolute;top:8px;right:8px;z-index:2;display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:var(--one-radius-container);background:rgba(0,0,0,.62);color:#fff;font-size:12px;font-weight:600;pointer-events:none}
+.lf-wrap.geo-off [data-dwe-geo]{display:none}
 .dc-z-frz{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px}
 .dw-frz.on{background:var(--bl);color:#fff;border-color:var(--bl)}
 .dw-stage.frz{outline:2px solid var(--bl);outline-offset:-2px}
@@ -4140,3 +4161,72 @@ body:has(.ttu) #tst:not(.in-fs){bottom:144px}
 .dc-form select,.dc-form input[type=text],.dc-form input[type=number]{max-width:100%}
 .dc-set>.dw-sec .ln-sw{justify-content:flex-start;gap:12px;padding:0}
 @media(max-height:800px){.dc-wo{gap:4px;margin-top:8px;padding-top:8px}.dc-form{gap:8px}}
+/* Прототип 150: направление линии на шаге зон мастера — в строку, при нехватке места кнопки переносятся */
+.dc-z-dir{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.dc-z-dir .dw-seg{flex-wrap:wrap}
+/* Прототип 150: три кнопки направления с подписями не обрезаются в узкой панели окна — переносятся */
+.dw-seg{flex-wrap:wrap}
+/* Прототип 152: виды на шаге «Что создать» — группами по задаче, столбец групп слева */
+.dc-gwrap{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;min-height:0;flex:0 1 auto}
+.dc-g{margin:0 0 16px;break-inside:avoid}
+.dc-g[hidden],.dc-gn[hidden]{display:none}
+.dc-g .dc-sec{margin-top:0}
+.dc-g-n{font-weight:400;color:var(--mu);font-variant-numeric:tabular-nums;margin-left:4px}
+.dc-g .cp-det-nm small{white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.dc-g-note{margin:0}
+.dc-glist{min-height:0}
+.dc-gnav{display:flex;flex-direction:column;gap:2px;overflow:auto;min-height:0;scrollbar-width:thin}
+.dc-gn{display:flex;align-items:center;justify-content:space-between;gap:8px;height:var(--row-h);padding:0 8px;border:0;background:0;color:var(--tx);font-size:12px;text-align:left;border-radius:var(--one-radius-control);cursor:pointer;transition:background-color .12s}
+.dc-gn:hover{background:var(--one-control-hover)}
+.dc-gn.on{background:var(--one-selected-neutral);font-weight:600}
+.dc-gn:focus-visible{outline:2px solid var(--one-focus-ring);outline-offset:2px}
+.dc-gn span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Прототип 152: правило словами на «Проверке», «Изменить» — рядом с заголовком */
+.dc-sec-act{display:flex;align-items:baseline;gap:8px}
+.dc-sec-act .lk{font-weight:400;font-size:12px}
+.dc-rule-say{margin:4px 0 2px;font-size:14px;line-height:20px}
+@media (prefers-reduced-motion:reduce){.dc-gn{transition:none}}
+/* Прототип 152: подпись группы кнопок области у запрещённого направления */
+.dc-z-lab{margin-left:10px;color:var(--mu);font-size:12px}
+/* ── Правило детектора в карточке детектора (прототип 153, пункт D9) ── */
+.drl-on{display:inline-flex;align-items:center;gap:8px}
+.drl-off{margin:0 0 8px}
+.drl-lab{margin:0 0 4px;font-size:12px;color:var(--mu)}
+.drl-chk{display:flex;align-items:center;gap:8px;min-height:26px;font-size:13px;cursor:pointer}
+.drl-chk.dis{opacity:.55;cursor:default}
+/* Поля записи: место занято и без записи, поле появляется плавно — соседи не сдвигаются */
+.drl-rec{margin:2px 0 4px 24px;transition:opacity .2s}
+.drl-rec.drl-hide{visibility:hidden;opacity:0}
+.drl-rec.drl-in{animation:drl-in .2s ease-out}
+@keyframes drl-in{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.drl-rec,.drl-rec.drl-in{transition:none;animation:none}}
+.drl-more{margin:6px 0 0}
+.drl-when{display:flex;align-items:center;gap:8px;margin:10px 0 4px}
+.drl-when .drl-lab{margin:0;flex:none}
+.drl-when select{flex:1 1 auto;min-width:0}
+.drl-sum{margin:0;flex:1 1 auto;min-width:0}
+/* Итог и «Изменить» — в одной строке; поля под ними раскрываются плавно (правило «Раскрытие не двигает соседей») */
+.drl-sumrow{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-top:8px}
+.drl-sumrow .drl-edit{flex:none}
+.drl:not(.drl-has):not(.drl-open) .drl-edit,.drl-forced .drl-edit,.drl-open .drl-acts,.drl-has .drl-acts{display:none}
+.drl-acts{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:10px}
+.drl-acts .btn{white-space:nowrap}
+.drl-fold{display:grid;grid-template-rows:0fr;transition:grid-template-rows .26s cubic-bezier(.2,.7,.2,1)}
+.drl-fold-in{overflow:hidden;min-height:0;visibility:hidden;padding:0 2px;margin:0 -2px;transition:visibility 0s .26s}
+.drl-open .drl-fold,.drl-forced .drl-fold{grid-template-rows:1fr}
+.drl-open .drl-fold-in,.drl-forced .drl-fold-in{visibility:visible;transition-delay:0s}
+.drl-fold-in>.drl-lab:first-child{margin-top:12px}
+@media(prefers-reduced-motion:reduce){.drl-fold,.drl-fold-in{transition:none}}
+/* Один список «Другие правила»: метка справа, серым */
+.drl-list{margin-top:0}
+.drl-list+.drl{margin-top:16px;padding-top:14px;border-top:1px solid var(--ln)}
+.drl-lh{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.drl-lh h4{margin:0;font-size:12px}
+.drl-lh .btn{white-space:nowrap;flex:none}
+.drl-newrow{display:flex;justify-content:flex-end;margin-top:14px}
+.drl-rows li{display:flex;align-items:center;gap:6px;min-width:0}
+.drl-rows li .lk{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drl-tag{margin-left:auto;padding-left:12px;flex:none;max-width:65%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--mu)}
+.drl-morerow{padding-left:22px}
+/* Подпись детектора уступает место имени правила: полный текст — в подсказке */
+.rl-det-tag{flex:0 1000 auto;min-width:24px;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

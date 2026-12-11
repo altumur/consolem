@@ -89,6 +89,7 @@
 | 0.77.0 | Группы пользователей необязательны (по `listAccessGroups`), возможность `accessRoleUntil` — сроки назначений (запрос ngp 113040Z). Только добавление | механизм | `Feature`, `/access/groups`, `AccessUser.roleUntil` — описания |
 | 0.78.0 | Правила, которые исполняет сама VMS: `Reference.ruleStoredOnly` (хранит, не исполняет `ratePerMinute`, `repeat`), код `fire.noTrace` у шага, `RuleStatus.code` (`rule.changedOutside`); условия тестов `ruleCheck:`, `ruleEvent:` (запрос ngp 231122Z). Только добавление | механизм | `Reference`, `RuleFire`, `RuleStatus` |
 | 0.79.0 | Ломающее: ручной запуск и повтор правила требуют право `macro` `FULL` на правило (`403 PERMISSION_DENIED`, `params.right`); запись и чтение — по выбору системы (запрос ngp 154757Z) | механизм | `/rules/{ruleId}/run`, `/rules/{ruleId}/fires/{fireId}/retry` — ответ 403 и описания |
+| 0.80.0 | Служебные операции тестового стенда необязательны, кроме `POST /test/reset`: стенд без операции отвечает `404 NO_ROUTE`, тест — `SKIP` (запрос ngp 142914Z) | механизм | тег `test-support`, `testPutKind` — только описания; `tests/harness.js` |
 
 ## Как дополнять
 

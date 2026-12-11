@@ -1462,12 +1462,29 @@ export interface VmsDetector1Properties {
   externalRecognizer?: string | null;
   /** «Биометрические данные»: С профиля 1.17. Детектор лиц (faceVA, faceTV, faceVL): детектор собирает признаки лиц для поиска лиц и для мультикамерного трекера (вид `tracker.global`). `false` — не собирает: поиск по фото и мультикамерный трекер его не берут. Правило выбора источника трекера — дело клиента, сервер `sources` по этому полю не проверяет. Axxon One: «Биометрические данные» (Biometric data, recognitionEnable, по умолчанию «Да»). Нет поля — `true` */
   biometricData?: boolean;
+  /**
+     * «Объектов одновременно»: Только чтение. Сколько объектов одновременно ведут поддетекторы детектора (в Axxon One стандартные поддетекторы трекера — до 25). Нет поля — без предела. Поддетектор `multi` с `minObjects` или `maxObjects` больше предела родителя — 422 `VALIDATION_FAILED`, `field: /properties/minObjects` или `/properties/maxObjects`, `params.reason: "aboveTracked"`, `params.max` — предел. Проверка идёт при создании поддетектора и в правке, где есть `minObjects`, `maxObjects` или `subdetectorKind`; другая правка поддетектора (например `enabled`) предел не проверяет. Снижение предела не меняет числа уже созданных поддетекторов
+     * @minimum 1
+     */
+  readonly trackedObjectsMax?: number;
   /** «Прямоугольник и сектора»: Счётчик людей (analyticsKind: peopleCounter), в Axxon One — прямоугольник с секторами (SectoredRectangle): rect — два противоположных угла прямоугольника [x, y] в долях кадра; entryDeg — два луча из центра прямоугольника, углы в градусах от направления вверх (−Y) по часовой стрелке (к +X), от 0 до 359. Сектор «Вход» — от первого луча до второго по часовой стрелке (событие visitor.in), остальные направления — «Выход» (visitor.out). У другого семейства — 422 VALIDATION_FAILED, field /properties/peopleZone, params.reason: notPeopleCounter; прямоугольник нулевой ширины или высоты — params.reason: emptyRect; равные лучи — field /properties/peopleZone/entryDeg, params.reason: sameRays. Нет поля — прямоугольника нет, детектор не считает */
   peopleZone?: VmsDetector1PropertiesPeopleZone;
   /** «Шкала и линии уровня воды»: Детектор уровня воды (analyticsKind: waterLevel), в Axxon One — Water level detector: scale — четыре угла мерной шкалы в кадре [x, y] в долях кадра; eventLine — верхняя линия (вода выше — событие water), warningLine — нижняя линия (вода выше — предупреждение); max и min — наибольшее и наименьшее значение шкалы (от −1000 до 1000, нет — 20 и 0); step — цена деления (от 0,001 до 1000, нет — 1); visibleMin и visibleMax — значения шкалы, которые видно в кадре при обычном уровне воды (нет — 0 и 1). У другого семейства — 422 VALIDATION_FAILED, field /properties/waterGauge, params.reason: notWater; min не меньше max — field /properties/waterGauge/min, params.reason: minAboveMax; visibleMin больше visibleMax — field /properties/waterGauge/visibleMin, params.reason: visibleAboveMax. Нет поля — шкалы нет, детектор не меряет */
   waterGauge?: VmsDetector1PropertiesWaterGauge;
   /** «Настройки правила»: С профиля 1.16. Настройки правила ONVIF Profile M — значения по ruleSchema шаблона камеры (vms.camera/1 1.17, detectorOptions[]). Только у встроенного детектора (builtin: true) с шаблоном profileM: true; у другого — 422 VALIDATION_FAILED, field /properties/ruleParams, params.reason: notProfileM. Значение вне схемы (тип, enum, minimum, maximum, неизвестный ключ) — 422 VALIDATION_FAILED, field /properties/ruleParams/<ключ>. Нет поля — настройки по умолчанию, как их сообщило устройство */
   ruleParams?: VmsDetector1PropertiesRuleParams;
+  /**
+     * «Время остановки»: С профиля 1.20. Детектор остановившегося объекта (analyticsKind: stoppedObject): через сколько секунд на месте объект считается остановившимся. Нет поля — 5
+     * @minimum 1
+     * @maximum 60
+     */
+  stopTimeSec?: number;
+  /**
+     * «Время ожидания»: С профиля 1.20. Детектор остановившегося объекта (analyticsKind: stoppedObject): сколько секунд детектор ждёт, что пропавший остановившийся объект появится снова. Нет поля — 3
+     * @minimum 1
+     * @maximum 60
+     */
+  stopWaitSec?: number;
 }
 
 export interface VmsDetector1Status { [key: string]: unknown }
@@ -3223,7 +3240,7 @@ export interface VmsSubdetector1Properties {
      */
   timeSec?: number;
   /**
-     * С 0.15.0. `stripe`: ширина полосы вокруг линии. Нет поля — 5
+     * С 0.15.0. `stripe`: ширина полосы вокруг линии — процент высоты кадра; полоса — по половине ширины с каждой стороны линии. Нет поля — 5
      * @minimum 0
      * @maximum 100
      */

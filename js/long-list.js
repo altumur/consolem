@@ -173,6 +173,8 @@ function cbxFollow(){
   cbxPlace();
   cbx.frame=requestAnimationFrame(cbxFollow);
 }
+// Перерисовка, которую ждали после перехода фокуса (rulePaintKeep): список переходит к новому полю сразу, а не на кадре
+function cbxRefollow(){if(!cbx)return;cancelAnimationFrame(cbx.frame);cbxFollow()}
 onListen(import.meta.url,document,"mousedown",e=>{
   const s=e.target.closest?.("select"),same=!!cbx&&cbx.sel===s;
   if(cbx&&!cbx.box.contains(e.target))cbxClose();
@@ -201,4 +203,4 @@ onListen(import.meta.url,document,"keydown",e=>{
 import {i18n,onListen,typeDrop,typeFlush,typeLater} from "./boot.js";
 import {escHtml,hlText,matchesText} from "./nav-toasts.js";
 export {cbx,CBX_MIN,cbxActive,cbxCat,cbxCatStep,cbxClose,cbxFits,cbxFollow,cbxItems,cbxKey,cbxOpen,cbxPaint,cbxPick,
-  cbxPlace,cbxRef,cbxSig,cbxStep,cbxTwin,cbxTwinSure,cbxType,cbxWhy};
+  cbxPlace,cbxRef,cbxRefollow,cbxSig,cbxStep,cbxTwin,cbxTwinSure,cbxType,cbxWhy};

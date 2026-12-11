@@ -8,8 +8,30 @@ const pixels = (res: unknown) => {
   const m = /^(\d+)x(\d+)$/.exec(typeof res === "string" ? res : "");
   return m ? (Number(m[1]) * Number(m[2])) / 1e6 : 0;
 };
-/** Значения потока, о которых сервер молчит; у основного разрешение и частота — камеры. */
-export function streamDefaults(camera: Unit, main: boolean, own: Get): Readonly<Record<string, unknown>> {
+/** Параметры самой камеры, которым консоль подставляет значение, если сервер о нём молчит. */
+const GUESSED = ["codec", "codecProfile", "bitrateMode", "bitrateKbps", "quality", "gopFrames"];
+/** Есть ли поле в схеме вида потока. */
+export type Declared = (name: string) => boolean;
+export const declaredIn =
+  (properties: unknown): Declared =>
+  (name) =>
+    typeof properties === "object" && properties !== null && Object.hasOwn(properties, name);
+
+/**
+ * Значения потока, о которых сервер молчит; у основного разрешение и частота — камеры.
+ * Параметр, которого система не объявила, не угадываем: оператор принял бы его за настройку камеры.
+ */
+export function streamDefaults(
+  camera: Unit,
+  main: boolean,
+  own: Get,
+  declared: Declared,
+): Readonly<Record<string, unknown>> {
+  return Object.fromEntries(
+    Object.entries(guesses(camera, main, own)).filter(([name]) => !GUESSED.includes(name) || declared(name)),
+  );
+}
+function guesses(camera: Unit, main: boolean, own: Get): Readonly<Record<string, unknown>> {
   const { res: cameraRes, fps: cameraFps } = camera.properties;
   const res = own("res") ?? (main ? cameraRes : undefined);
   const fps = own("fps") ?? (main ? cameraFps : undefined);
@@ -29,10 +51,10 @@ export function streamDefaults(camera: Unit, main: boolean, own: Get): Readonly<
 }
 
 /** Значения потока с правками черновика. */
-export function useStream(camera: Unit, stream: Unit, main: boolean) {
+export function useStream(camera: Unit, stream: Unit, main: boolean, declared: Declared) {
   const draft = useDrafts((s) => s.drafts[stream.uid]);
   const own: Get = (name) => shown(stream, draft, name === "name" ? ["name"] : ["properties", name]);
-  const defaults = streamDefaults(camera, main, own);
+  const defaults = streamDefaults(camera, main, own, declared);
   const get: Get = (name) => own(name) ?? defaults[name];
   const set = (name: string, value: unknown) =>
     editUnit(stream, ["properties", name], value === "" ? undefined : value);

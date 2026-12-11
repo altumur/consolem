@@ -284,6 +284,11 @@ function ruleSrvStatusHtml(r){
   // «Не проверено» говорит, что делать: правило работает, сервер проверит устройства на связи (Rule.status в контракте)
   const todo=s.state==="unchecked"?` ${i18n("Правило работает. Сервер проверит устройства, когда связь с ними появится.")}`:"";
   const parts=ruleSrvParts(s),head=`${i18n("Сервер")}: ${i18n(RULE_SRV_STATUS[s.state]||s.state)}`;
+  // «Следит за событиями» — с числом устройств, чьи события правило ждёт: то же число, что в «Составе» (проход 2026-12-10)
+  if(s.state==="watching"&&!s.reason){
+    const ids=new Set();(r.when||[]).forEach(t=>{if(t.ref&&t.ref!=="$src")refNodes(t.ref,ruleSlotKind("when",t).devTypes).forEach(n=>ids.add(n.id))});
+    if(ids.size)return`<p class="sub" data-rule-status="watching">${head}. ${i18n("Устройств в событиях правила")}: ${ids.size}.</p>`;
+  }
   if(!parts)return`<p class="sub" data-rule-status="${escHtml(s.state)}">${head}${s.reason?` — ${escHtml(s.reason)}.`:""}${escHtml(todo)}</p>`;
   const open=ruleSrvOpen===r.id,id=`rl-srv-${escHtml(r.id)}`,names=parts.slice(0,3).map(x=>x.match(/^«[^»]+»/)[0]).join(", ");
   // У всех частей одна причина («нет связи…», как пишет встроенный сервер) — она идёт словами в короткий вид
@@ -1783,8 +1788,8 @@ import {actionKind,actionLabelBare,ctlKind,curRule,raTrig,refBroken,refName,refN
   ruleActSteps,ruleAsideSync,ruleClone,ruleCntOf,ruleDaysText,ruleDiffLive,ruleDiffOf,ruleDraft,ruleDraftSet,ruleEdit,
   ruleFeat,ruleFilt,ruleFiltOk,ruleFiltSet,ruleFireIn,ruleFlashLanding,ruleGuard,ruleIdxDrop,ruleIssues,ruleMuteIc,
   ruleMuteNow,ruleMuteOpen,ruleMuteTill,ruleNewId,ruleNewOpen,ruleNow,ruleOpen,ruleOrd,rulePlan,ruleRestore,
-  ruleSearchFields,ruleState,ruleStateName,ruleStepGood,ruleSummary,ruleTraceFiltSet,ruleTraceKeepSet,ruleTraceKey,
-  ruleTraceOpen,selHtml} from "./rules.js";
+  ruleSearchFields,ruleSlotKind,ruleState,ruleStateName,ruleStepGood,ruleSummary,ruleTraceFiltSet,ruleTraceKeepSet,
+  ruleTraceKey,ruleTraceOpen,selHtml} from "./rules.js";
 import {ACC_LV,ACC_ME,accFlash,accJumpDef,accJumpObj,accNewId,accRoleLevel,accRoles,
   accUsers} from "./access-roles.js";
 import {addSplitMenu} from "./add-wizard.js";

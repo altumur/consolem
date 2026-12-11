@@ -31,6 +31,7 @@ import { StatusBand } from "./StatusBand";
 import { useNow } from "../../core/now";
 import { useSave } from "./editor/useSave";
 import { askDraft, dropDraft, usePage, useView, view } from "./view";
+import { useMayRun } from "./runRight";
 import { useRuleWords } from "./words";
 
 const TABS = ["cfg", "runs", "pass", "hist"] as const;
@@ -107,6 +108,8 @@ export function RulePage({ rule }: { rule: Rule }) {
   const problems = !seen.length && !dirty ? serverWord(rule) : seen;
   const broken = problems.length > 0;
   const menu = useRuleMenu(rule, now, broken);
+  // Ручной запуск — только с «Выполнением» на правило (0.79.0): без него кнопки нет
+  const mayRun = useMayRun(rule.id);
   const whyNoTest = pending ? t("rules.why.pending") : broken ? t("rules.why.test") : null;
   const whyNoRun = pending
     ? t("rules.why.pending")
@@ -138,7 +141,7 @@ export function RulePage({ rule }: { rule: Rule }) {
                 {t("rules.test")}
               </Button>
             )}
-            {can("runRule") && (
+            {can("runRule") && mayRun && (
               <Button
                 small
                 title={whyNoRun ?? t("rules.run.hint")}

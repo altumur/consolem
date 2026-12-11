@@ -11449,7 +11449,7 @@
       "lang": "ru"
      },
      "execution": "instant",
-     "description": "Камера поворачивается на один шаг и возвращается. Отказ: у камеры нет PTZ, PTZ выключен, камера без связи. Команда поворачивает камеру: нужно право управления поворотом (класс tel, уровень не ниже LOWEST). Пока ngp не ответил на запрос о праве, поля right у команды нет: стенд право не судит"
+     "description": "Камера поворачивается на один шаг и возвращается. Отказ: у камеры нет PTZ, PTZ выключен, камера без связи. Команда поворачивает камеру: нужно право управления поворотом (класс tel, уровень не ниже LOWEST); без него — 403 PERMISSION_DENIED, params.right — нужное право"
     }
    ],
    "events": [
@@ -13961,6 +13961,17 @@
       "type": "boolean",
       "description": "С профиля vms.detector/1 1.17. Только у детектора лиц (faceVA, faceTV, faceVL): детектор собирает признаки лиц для поиска лиц и для мультикамерного трекера. false — признаки не собирает: поиск по фото и мультикамерный трекер его не берут. Нет поля — true. Axxon One: «Биометрические данные» (Biometric data, recognitionEnable)",
       "default": true
+     },
+     "trackedObjectsMax": {
+      "x-label": {
+       "key": "field.trackedObjectsMax",
+       "text": "Объектов одновременно",
+       "lang": "ru"
+      },
+      "type": "integer",
+      "minimum": 1,
+      "readOnly": true,
+      "description": "С профиля vms.detector/1 1.19. Только чтение: сколько объектов одновременно ведут поддетекторы детектора (в Axxon One стандартные поддетекторы трекера — до 25). Нет поля — без предела. Поддетектор multi с minObjects или maxObjects больше предела — 422 VALIDATION_FAILED, params.reason aboveTracked, params.max."
      },
      "ruleParams": {
       "x-label": {
@@ -16884,7 +16895,7 @@
     "text": "Детектор",
     "lang": "ru"
    },
-   "version": "1.18",
+   "version": "1.20",
    "uses": [
     {
      "id": "vms.camera/1",
@@ -16920,6 +16931,7 @@
     "repeatFilter",
     "maskParts",
     "biometricData",
+    "trackedObjectsMax",
     "ruleParams"
    ]
   },
@@ -17155,7 +17167,7 @@
     "text": "PTZ",
     "lang": "ru"
    },
-   "version": "1.6",
+   "version": "1.7",
    "uses": [
     {
      "id": "vms.camera/1",

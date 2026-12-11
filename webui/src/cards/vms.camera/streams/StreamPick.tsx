@@ -4,7 +4,8 @@ import { shown } from "../../../core/draft/draft";
 import { useDrafts } from "../../../core/draft/drafts";
 import { useT } from "../../../core/i18n/I18n";
 import type { Player } from "../../../core/video/player";
-import { streamDefaults, type Get } from "./useStream";
+import { useSystem } from "../../../core/kinds/SystemProvider";
+import { declaredIn, streamDefaults, type Get } from "./useStream";
 import { useStreamText } from "./useStreamText";
 
 const STEPS: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
@@ -13,6 +14,7 @@ const STEPS: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1
 export function StreamPick({ camera, streams, player }: { camera: Unit; streams: Unit[]; player: Player }) {
   const t = useT();
   const text = useStreamText();
+  const { kinds } = useSystem();
   // Как в старой: имя и параметры — с правками, ещё до «Применить»
   const drafts = useDrafts((d) => d.drafts);
   const [chosen, setChosen] = useState("");
@@ -48,7 +50,7 @@ export function StreamPick({ camera, streams, player }: { camera: Unit; streams:
         const own: Get = (name) => shown(s, drafts[s.uid], ["properties", name]);
         const edited = shown(s, drafts[s.uid], ["name"]);
         const name = typeof edited === "string" ? edited : s.name;
-        const defaults = streamDefaults(camera, i === 0, own);
+        const defaults = streamDefaults(camera, i === 0, own, declaredIn(kinds.get(s.kind)?.schema.properties));
         const words = text.short((name) => own(name) ?? defaults[name]);
         const off = !alive.includes(s);
         return (

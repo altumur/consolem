@@ -120,7 +120,7 @@ Tour.add({
     const drag = (a, b) => async () => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       let el = null;
-      for (let t = 0; t < 100 && !el; t++) { const dr = dc && dc.draw !== undefined ? dc.draw : zoneDraw; el = dr && document.querySelector(`#bmodal.open svg[data-zone="${CSS.escape(dr.id)}"]`); if (!el) await wait(50); }
+      for (let t = 0; t < 100 && !el; t++) { const dr = dc?.draw; el = dr && document.querySelector(`#bmodal.open svg[data-zone="${CSS.escape(dr.id)}"]`); if (!el) await wait(50); }
       if (!el) return;
       const r = el.getBoundingClientRect(), at = ([x, y]) => ({ clientX: r.left + x * r.width, clientY: r.top + y * r.height, bubbles: true });
       const cur = document.querySelector(".tour-cur");
@@ -199,7 +199,7 @@ Tour.add({
         say: "У этой камеры детекторов нет. Кнопка «Детектор» открывает мастер. Мастер уже знает эту камеру.",
         before: () => { closeBulkModal(); dcDrop(); goApp("hw"); return hwEnsure([CAM_NEW]).then(() => { pick(CAM_NEW, { force: true }); goTab("det"); }); },
         at: byText("#main .btn", /^Детектор$/), act: "click" },
-      { say: "Выберем вид «Движение». Он работает на сервере, поэтому подходит любой камере.", at: item(/^Движение$/), act: "click" },
+      { say: "Выберем вид «Движение». Он работает на сервере, поэтому подходит любой камере.", at: item(/^Движение(?![ \u00a0])/), act: "click" },
       { say: "Мы выбрали вид. Камера уже известна, поэтому мастер сразу переходит к зонам.", at: dwStep(0, btn(/^Далее$/)), act: "click" },
       { say: "Зону рисовать необязательно: без зоны детектор смотрит на весь кадр. Её можно нарисовать позже, в окне детектора.", at: dwStep(1, btn(/^Далее$/)), act: "click" },
       { say: "Мастер предлагает правило по событию. Оставим его как есть.", at: dwStep(2, btn(/^Далее$/)), act: "click" },

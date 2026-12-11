@@ -189,7 +189,8 @@ let opEarly=[];
 // Кто ждёт конца операции, которую очередь не показывает (откат по «Отменить»)
 const opWait=new Map();
 // Шаг с o.call — отдельный запрос (не шаг операции): очередь выполняет такие шаги по одному до операции, итог каждого — в
-// его строке. Очередь занята с первого шага, поэтому другая операция не начнётся между ними. call=null — операции нет
+// его строке. Очередь занята с первого шага, поэтому другая операция не начнётся между ними. call=null — операции нет.
+// Шаг с o.call и o.late — после операции и только когда она прошла целиком (queueFinish): правило детектора
 let apiQueue=function(steps,title,opts,call,apiOps,noopOps){
   startQueue(steps,title,Object.assign({},opts,{api:"pending"}));
   const q=bq;if(!q||q.api!=="pending")return;
@@ -202,7 +203,7 @@ let apiQueue=function(steps,title,opts,call,apiOps,noopOps){
     renderRailStatus();renderTree();
   }
   q.apiOps=apiOps||steps.flatMap(s=>s.ops);
-  const callOps=steps.flatMap(s=>s.ops).filter(o=>o.call&&!o.done);
+  const callOps=steps.flatMap(s=>s.ops).filter(o=>o.call&&!o.done&&!o.late);
   if(callOps.length||!call){
     (async()=>{
       for(const o of callOps){
@@ -226,7 +227,8 @@ function apiQueueCall(q,call){
   call().then(op=>{q.api=op.id;const early=opEarly;opEarly=[];early.forEach(opOnEvent);if(q.cancelled&&!q.finished&&bq===q)apiQueueOp("cancel").catch(e=>toast(problemText(e)))}).catch(e=>{
     // Сервер не принял операцию целиком (план устарел, объект занят, ошибка в поле): ни один шаг не выполнен
     const msg=foundAttachText(e)||problemText(e);q.apiErr=e;
-    q.steps.forEach(s=>s.ops.forEach(o=>{if(!o.done){o.state="fail";o.msg=msg;o.done=true;q.fail++;q.done++}}));
+    // Шаг после операции (o.late) не начинался: он «отменён до выполнения», а не провален с ошибкой операции
+    q.steps.forEach(s=>s.ops.forEach(o=>{if(o.done)return;if(o.late){o.state="cancel";o.msg=i18n("отменено до выполнения")}else{o.state="fail";o.msg=msg;q.fail++}o.done=true;q.done++}));
     if(bq===q)queueFinish();
   });
 }
@@ -302,11 +304,34 @@ function queueTick(){
 }
 function queueCancel(){
   if(!bq||bq.finished)return;
+  // Операция уже прошла, идут шаги после неё (o.late): отменять на сервере нечего — оставшиеся шаги не начнутся
+  if(bq.lateRun){bq.cancelled=true;syncQueueModal();return}
   // Пока сервер не принял операцию, отмена запоминается и уходит, как только придёт её id
   if(bq.api){bq.cancelled=true;if(bq.api!=="pending")apiQueueOp("cancel").catch(e=>toast(problemText(e)));return}
   bq.cancelled=true;queueTick()}
 function queueFinish(){
-  if(!bq)return;
+  // Пока идут шаги после операции, повтор события «операция закончилась» (переподключение потока) очередь не закрывает
+  if(!bq||bq.lateBusy)return;
+  // Шаги после операции (o.late): операция прошла целиком — они идут по одному, потом конец очереди. Не прошла — они
+  // остаются невыполненными и ниже получают «отменено до выполнения»
+  const lq=bq,late=lq.steps.flatMap(s=>s.ops).filter(o=>o.late&&o.call&&!o.done);
+  if(late.length&&!lq.lateRun){
+    lq.lateRun=true;
+    if(!lq.fail&&!lq.cancelled&&!lq.apiErr&&lq.steps.every(s=>s.ops.every(o=>o.late||o.done))){
+      lq.lateBusy=true;
+      (async()=>{
+        for(const o of late){
+          if(lq.cancelled)break;
+          o.state="run";lq.cur=lq.steps.find(s=>s.ops.includes(o))?.label||"";renderRailStatus();syncQueueModal();
+          try{await o.call();o.state="ok";o.msg="";lq.ok++}catch(e){o.state="fail";o.msg=problemText(e,o.n);lq.fail++}
+          o.done=true;lq.done++;renderRailStatus();syncQueueModal();
+        }
+        lq.lateBusy=false;
+        if(bq===lq)queueFinish();
+      })();
+      return;
+    }
+  }
   bq.finished=true;bq.cur="";
   if(bq.api&&bq.api!=="pending"&&!bq.apiErr)queueRulesRead(bq);
   bq.steps.forEach(s=>s.ops.forEach(o=>{if(!o.done){o.done=true;o.state="cancel";o.msg=i18n("отменено до выполнения")}}));
@@ -449,7 +474,7 @@ function retryFailed(){
   const q0=bq;
   // Отказ без запроса (o.refuse: сервер поле не меняет) повтор не исправит — он не повторяется
   const copy=new Map();
-  const steps=q0.steps.map(s=>({label:s.label,ops:s.ops.filter(o=>o.state==="fail"&&!o.refuse).map(o=>{const c={...o,state:"wait",done:false,msg:"",retry:true};copy.set(o,c);return c})})).filter(s=>s.ops.length);
+  const steps=q0.steps.map(s=>({label:s.label,ops:s.ops.filter(o=>o.state==="fail"&&!o.refuse||o.late&&o.state==="cancel").map(o=>{const c={...o,state:"wait",done:false,msg:"",retry:true};copy.set(o,c);return c})})).filter(s=>s.ops.length);
   // Строки одного шага (op.also) идут за ведущей и в повторе: шаг операции — только у ведущей
   const also=new Set(q0.steps.flatMap(s=>s.ops).flatMap(o=>o.also||[]));
   copy.forEach(c=>{if(c.also)c.also=c.also.map(x=>copy.get(x)).filter(Boolean)});
@@ -474,7 +499,8 @@ function retryFailed(){
   // Шаг после очереди, который отказ не дал выполнить (правило записи после операции, перенос), — после повтора без отказов.
   // Правила, которые консоль удалила (camRecRulesDrop), консоль создаёт заново: шаг createRule прошёл и сам не повторится
   // Отменённый шаг повтор не берёт: шаг после очереди (правило после операции) тогда не выполняется
-  const was=q0.steps.some(s=>s.ops.some(o=>o.state==="cancel"))?null:q0.afterOk,afterOk=()=>{was?.();Promise.resolve(q0.recDrop).then(rows=>{if(rows?.length)camRecRulesAfter(rows)})};
+  // Шаг после операции (o.late), который не начался, повтор берёт сам — он не мешает шагу после очереди
+  const was=q0.steps.some(s=>s.ops.some(o=>o.state==="cancel"&&!o.late))?null:q0.afterOk,afterOk=()=>{was?.();Promise.resolve(q0.recDrop).then(rows=>{if(rows?.length)camRecRulesAfter(rows)})};
   const opts={afterOk,afterBad:id==="pending"?q0.afterBad:null};
   bqSet(null);
   if(id||[...copy.keys()].some(o=>o.call)){apiQueue(steps,title+` · ${i18n("повтор")}`,opts,call,srv);openQueueModal();return}
@@ -540,7 +566,9 @@ function deleteSelected(only){
 }
 function confirmDeleteNodes(roots,back,skipped,lastVols){
   const nodes=roots.map(id=>find(id).n);
-  const used=ruleUsersOf(nodes);
+  // Прототип 153 (пункт D9): правила детекторов удаляются вместе с детекторами — в строке «перестанут работать» их нет
+  const dr=drlDelRules(nodes),drIds=new Set(dr.all.map(r=>r.id));
+  const used=ruleUsersOf(nodes).filter(r=>!drIds.has(r.id));
   // Запись регистратора снимается, его камеры остаются и теряют только родителя
   const cams=[];nodes.filter(n=>!handOf(n,"ipsrv")).forEach(n=>walk(x=>{if(handCam(x))cams.push(x)},[n]));
   const rec=cams.filter(isRecording).length,dets=cams.reduce((s,c)=>s+camDetectors(c).length,0);
@@ -553,6 +581,8 @@ function confirmDeleteNodes(roots,back,skipped,lastVols){
   if(dets)lines.push(`${i18n("детекторов")}: ${dets} — ${i18n("удалятся вместе с правилами")}`);
   const ownDets=nodes.filter(n=>handOf(n,"det")).length;
   if(ownDets&&!one)lines.push(`${i18n("детекторов")}: ${ownDets} — ${i18n("вместе с зонами и настройками. Камеры и их записи останутся")}`);
+  // Прототип 153 (пункт D9): правило детектора удаляется вместе с детектором — после того, как сервер удалил детектор
+  lines.push(...drlDelLines(dr));
   if(used.length)lines.push(`${i18n("правил автоматизации перестанут работать")}: ${used.length} (${used.slice(0,3).map(r=>`«${escHtml(r.name)}»`).join(", ")}${used.length>3?`, ${i18n("и ещё")} ${used.length-3}`:""}) — ${i18n("в них консоль отметит удалённое устройство или область как удалённые")}`);
   if(fold.size)lines.push(`${i18n("папок, из которых пропадут объекты")}: ${fold.size}`);
   // Прототип 124: правки черновика у удаляемых объектов пропадут
@@ -577,7 +607,7 @@ function confirmDeleteNodes(roots,back,skipped,lastVols){
     const keep=delFilesKeep();
     const fileNote=keep==null?"":` (${i18n(keep?"консоль оставит файлы записей":"консоль удалит файлы записей")})`;
     const options=keep==null?null:Object.fromEntries(keepNodes.map(n=>[n.id,{keepFiles:keep}]));
-    scheduleDelete(roots,{label:baseLabel+fileNote,back,options});
+    scheduleDelete(roots,{label:baseLabel+fileNote,back,options,detRules:dr.all});
   },{html:true,typeCount:count});
 }
 // opts.label — подпись в тосте вместо «N объектов»; opts.commit — своё
@@ -585,7 +615,7 @@ function confirmDeleteNodes(roots,back,skipped,lastVols){
 // перейти, если удалённый объект был открыт.
 function scheduleDelete(ids,opts={}){
   const key="del"+(++pendingSeq),delay=ids.length>3?15000:10000;
-  const p={key,ids,deadline:Date.now()+delay,delay,timer:null,paused:false,left:0,commit:opts.commit||null,options:opts.options||null,back:opts.back||null,cancel:opts.cancel||null};
+  const p={key,ids,deadline:Date.now()+delay,delay,timer:null,paused:false,left:0,commit:opts.commit||null,options:opts.options||null,back:opts.back||null,cancel:opts.cancel||null,detRules:opts.detRules||null};
   p.timer=setTimeout(()=>commitDelete(key),delay);
   pendingDel.set(key,p);
   if(!pendingTicker)pendingTicker=setInterval(tickPending,1000);
@@ -621,12 +651,18 @@ function commitDelete(key){
   const kinds=new Set(p.ids.map(id=>find(id)?.n.type));
   // Отсчёт кончился — удаляет сервер, одним запросом (POST /objects/delete, как база); каскады (дочерние, тома,
   // запись камер) — его, поэтому перечитывается то, что есть в кэше
-  unitsDelete(p.ids.filter(id=>hwVer.has(id)),p.options).then(res=>hwReload().then(()=>res)).then(res=>{
+  // Прототип 153: правила детекторов, которые сервер удалил, консоль удаляет следом (drlDropRules); детектор не удалён — правило остаётся
+  unitsDelete(p.ids.filter(id=>hwVer.has(id)),p.options).then(res=>hwReload().then(()=>res)).then(async res=>{
+    const dr=(p.detRules||[]).filter(x=>res.done.includes(x.root)&&!find(x.det)).map(x=>x.id);
+    res.rulesGone=dr.length?await drlDropRules(dr):0;
+    return res;
+  }).then(res=>{
     const n=res.done.length;
     p.ids.forEach(id=>open.delete(id));if(selFolder&&!folderById(selFolder))selFolderSet(null);
     if(!find(sel)){const b=p.back&&(find(p.back)||folderById(p.back))?p.back:domains[0]?.id;tabSet(tabOpen(find(b||sel)?.n));selSet(b||sel);resetTreeSel(sel);expandTo(sel)}
     if(res.failed.length)toast(`${i18n("Удалено объектов")}: ${n} · ${i18n("не удалено")}: ${res.failed.length} — ${problemText(res.failed[0].code)}`);
     else toast(n===1?(kinds.has("folder")||kinds.has("archive")||kinds.has("vol")?"Объект удалён":"Устройство удалено"):`${i18n("Удалено объектов")}: ${n}`);
+    if(res.rulesGone)toast(drlGoneText(res.rulesGone));
     paint();
   }).catch(e=>{toast(problemText(e));paint()});
 }
@@ -1018,6 +1054,7 @@ import {dw,facetHit,scopeBlockHtml} from "./detectors.js";
 import {expRepaint} from "./video.js";
 import {POS_PROTO_KEYS,posProtoSet} from "./server-props.js";
 import {ruleIdxDrop,ruleUsersOf} from "./rules.js";
+import {drlDelLines,drlDelRules,drlDropRules,drlGoneText} from "./det-rule.js";
 import {logOpsLoad,opRevertToast} from "./system-pages.js";
 import {archForeignReason,archLiveVols,archObjectFiles,camRecRulesAfter,delFilesHtml,delFilesKeep,foundAttachText,
   ipsrvCameras,keepFilesOpt,recordModeLabel,volSpec,volToUnit} from "./storage.js";

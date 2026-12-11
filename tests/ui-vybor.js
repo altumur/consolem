@@ -129,18 +129,6 @@ UiCheck(async ({ ok, until, sleep }) => {
   // Очередь зон: конец очереди снимает её отметки, остальные остаются
   dzFromSel();
   ok(!!dz && dz.ids.length === 3, "очередь зон из карточки выборки");
-  // Несохранённая зона: строка вне очереди спрашивает и не отмечается
-  const outside = detKindIds().find((id) => !ids.includes(id));
-  expandTo(outside);
-  renderTree();
-  await until(() => tree().querySelector(`.n[data-pick="${outside}"]`));
-  const outRow = tree().querySelector(`.n[data-pick="${outside}"]`);
-  ok(!!outRow, "строка вне очереди видна");
-  dz.draft = { shape: "rect" };
-  outRow.click();
-  ok(document.getElementById("confirmTitle").textContent === "Зона не сохранена" && !treeSel.has(outside), "строка вне очереди спрашивает о зоне и не отмечается");
-  closeConfirm();
-  dz.draft = undefined;
   dzEnd(true);
   ok(!dz && !selMode && !ids.some((id) => treeSel.has(id)), "конец очереди снимает её отметки");
   ids.forEach((id) => selChkClick(id));

@@ -447,12 +447,12 @@
       for (let x = f; x && x.kind === "folder"; x = x.parentId ? store().get(x.parentId) : null) out.push(x);
       return out;
     }
-    // Права роли на область: папка и домен — своя запись или умолчание роли, сервер — только умолчание
+    // Права роли на область: папка и домен — своя запись или умолчание роли; сервер, хранилище и другие области — только умолчание
     function roleAllowsArea(id, x, right) {
       const role = roleById(id);
       if (!role) return false;
       if (role.global.unr || !right) return true;
-      const own = x.area === "server" ? null : (role.folderAccess[x.uid] || {})[right.cls];
+      const own = x.area === "folder" || x.area === "domain" ? (role.folderAccess[x.uid] || {})[right.cls] : null;
       return enough(classLevels(right.kind, right.cls), right.level)(own || (role.kindAccess || {})[right.cls]);
     }
     // Права, которые нужны на элемент цели: по видам события или действия (у объекта — его вид, у области — все виды)
@@ -1112,7 +1112,10 @@
       const unfit = [], unchecked = [];
       const name = (n) => `«${n.name}»`;
       const down = (n) => n.online === false && unchecked.push(`${name(n)}: нет связи, что умеет устройство, не проверено`);
-      r.triggers.forEach((t) => (t.target && !broken(t.target) ? nodes(t.target, trigKinds(t)) : []).forEach(down));
+      // Событие поворотной камеры (ptz.*) шлёт только камера с PTZ: камеры области без PTZ это событие не шлют, их связь
+      // правилу не важна (проход за человека 2026-12-10: «не проверено» называло 11 камер без PTZ)
+      const sends = (t, n) => !/^ptz\./.test(t.event || "") || !!n.ptz;
+      r.triggers.forEach((t) => (t.target && !broken(t.target) ? nodes(t.target, trigKinds(t)) : []).filter((n) => sends(t, n)).forEach(down));
       items(r).forEach(({ it: a }) => {
         if (!isUnitAction(a) || !a.target || a.target.fromEvent) return;
         const p = paramsOf(a);

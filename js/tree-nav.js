@@ -76,8 +76,8 @@ function bindTreeDbl(){
     clearTimeout(treePickTimer);treePickTimer=null;
     // Галочка — всегда выбор; в режиме выбора и вся строка работает как галочка,
     // раскрытие остаётся на стрелке.
-    // Очередь зон: несохранённую зону молча не теряем, галочка сначала спросит, а строка идёт через pick
-    if(e.target.closest(".n-chk")){e.stopPropagation();if(dz)dzAsk(()=>{dzSet(null);zoneDrawSet(null);selChkClick(id,ctx)});else selChkClick(id,ctx);return}
+    // Очередь зон: галочка закрывает очередь, строка идёт через pick
+    if(e.target.closest(".n-chk")){e.stopPropagation();if(dz)dzSet(null);selChkClick(id,ctx);return}
     if(selMode&&app==="hw"&&!dz){
       const f=find(id);
       if(f&&(canMultiPick(f.n)||selDescendants(f.n).length)){selChkClick(id,ctx);return}
@@ -235,9 +235,8 @@ import {FAV_NODE,fs,pick,renderFavs,renderTree,revealAtSet,treeActsBind,treeHtml
 import {canMultiPick,detHostRowSet,sameCtx,selCtx,selCtxSet,selRowPick} from "./tree-rows.js";
 import {archSliceOpen,svcgroupId} from "./tree-slices.js";
 import {archStaysInSlice,archTbl} from "./arch-table.js";
-import {zoneDrawSet} from "./folders.js";
 import {camTreeCtx,detKindChk,detKindPick,detListOn} from "./detectors.js";
-import {dz,dzAsk,dzSet} from "./detector-wizard.js";
+import {dz,dzSet} from "./detector-wizard.js";
 import {lv} from "./video.js";
 import {selChkClick,selDescendants,selMode} from "./shell.js";
 export {bindTreeDbl,expandTo,openCamDets,revealPlan,revealSearch,revealSel,rowLevel,toggleDom,toggleNode,toggleSrv,

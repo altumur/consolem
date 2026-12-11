@@ -62,7 +62,8 @@ UiCheck(async ({ ok, until }) => {
   // Проход за человека 2026-12-10: на одной камере вид, который уже есть, помечен, и повтор включается сам
   const motionHave = dcSameN(CAM("30000013"), "s:Движение", camDetectors(CAM("30000013"))), motionAll = dcSameN(CAM("30000013"), "s:Движение", camDetectors(CAM("30000013")), true);
   const motionTxt = motionAll === motionHave ? "уже есть: " + motionAll : "уже есть: " + motionAll + ", на потоке «Основной»: " + motionHave;
-  ok(motionHave > 0 && (kindRow("Движение")?.querySelector("small")?.textContent || "") === motionTxt, "строка «Движение» говорит «" + motionTxt + "»: " + (kindRow("Движение")?.querySelector("small")?.textContent || ""));
+  // Прототип 152: за счётом может идти описание вида через « · »
+  ok(motionHave > 0 && (kindRow("Движение")?.querySelector("small")?.textContent || "").split(" · ")[0] === motionTxt, "строка «Движение» говорит «" + motionTxt + "»: " + (kindRow("Движение")?.querySelector("small")?.textContent || ""));
   await pickKind("Движение");
   ok(box().querySelector(".dc-wo .sw")?.getAttribute("aria-checked") === "true", "выбор вида, который уже есть, включает «Создать ещё один»");
   const swOn = () => box().querySelector(".dc-wo .sw")?.getAttribute("aria-checked") === "true";
@@ -86,7 +87,8 @@ UiCheck(async ({ ok, until }) => {
   const atRule = priAt();
   dcStepGo(ruleI + 1); await wait(400);
   ok(priAt() === atRule, "кнопка подвала на шагах «Правило» и «Проверка» на одном месте: " + atRule + " и " + priAt());
-  const chg = [...box().querySelectorAll("button.lk")].find((x) => x.textContent === "Изменить правило");
+  // Прототип 152: ссылка «Изменить» — у заголовка «Правило по событию»
+  const chg = [...box().querySelectorAll("button.lk")].find((x) => x.textContent === "Изменить правило" || (x.textContent === "Изменить" && x.closest(".dc-sec-act")));
   ok(!!chg && /Консоль создаст это правило вместе с детекторами\./.test(box().textContent), "«Проверка» говорит о новом правиле и даёт «Изменить правило»");
   chg?.click(); await wait(100);
   ok(dcStepKey() === "rule", "«Изменить правило» ведёт на шаг «Правило»");
@@ -234,8 +236,10 @@ UiCheck(async ({ ok, until }) => {
 
   // F142: правило ONVIF Profile M — группа в списке, форма по ruleSchema, ruleParams в теле, форма в окне детектора
   await reopen();
-  ok(/Правила ONVIF Profile M/.test(box().querySelector(".dc-grp .dc-sec")?.textContent || ""), "группа «Правила ONVIF Profile M» в столбце «Встроенные»");
-  ok(/Устройство сообщает, какие правила оно умеет\. Настройки правила задаёт устройство\./.test(box().querySelector(".dc-grp .dc-sec small")?.textContent || ""), "подпись группы");
+  // Прототип 152: группа — одна из групп видов, не обязательно первая
+  const pmSec = () => [...box().querySelectorAll(".dc-grp .dc-sec")].find((e) => /Правила ONVIF Profile M/.test(e.textContent));
+  ok(!!pmSec(), "группа «Правила ONVIF Profile M» в списке видов");
+  ok(/Устройство сообщает, какие правила оно умеет\. Настройки правила задаёт устройство\./.test(pmSec()?.querySelector("small")?.textContent || ""), "подпись группы");
   const pm = dc._tpl.find((t) => t.o.profileM && t.o.template === "tmpl.onvif.cellmotion");
   ok(await pickKind(pm.o.name), "правило «" + pm.o.name + "» есть в группе");
   const gate = CAM("30000121");
@@ -283,7 +287,13 @@ UiCheck(async ({ ok, until }) => {
     const mev = (t, f) => new MouseEvent(t, { bubbles: true, cancelable: true, button: 0, detail: 1, ...at(f) });
     const near = (a, b) => Math.abs(a - b) < 0.011;
     ok(!!fr() && dc.draw?.id === zrow.id && dc.draw.shape === "rect", "шаг «Настройка»: кадр с редактором окна детектора, сразу рисуется прямоугольник");
+    box().querySelector('[data-zone-shape="rect"]').click(); await wait(80);
+    ok(dc.draw?.shape === "rect", "зоны ещё нет: щелчок по выбранной «Прямоугольник» рисование не выключает");
     box().querySelector('[data-zone-shape="polygon"]').click(); await wait(80);
+    // Escape бросает недорисованный многоугольник, рисование остаётся
+    for (const f of [[0.3, 0.3], [0.4, 0.3]]) { fr().dispatchEvent(mev("mousedown", f)); window.dispatchEvent(mev("mouseup", f)); await wait(40); }
+    fr().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); await wait(60);
+    ok(!!box() && !dcZoneOf(zrow.id) && dc.draw?.shape === "polygon" && !fr().querySelector(".dw-tmp, [data-dwe-geo] circle"), "Escape бросил недорисованный многоугольник, мастер открыт");
     for (const f of [[0.1, 0.2], [0.6, 0.2], [0.5, 0.7]]) { fr().dispatchEvent(mev("mousedown", f)); window.dispatchEvent(mev("mouseup", f)); await wait(40); }
     const close = box().querySelector("[data-zone-close]");
     ok(!!close && !close.disabled, "после трёх точек «Замкнуть» доступна");
