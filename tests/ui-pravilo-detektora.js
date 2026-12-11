@@ -7,6 +7,7 @@
    5) Снять запись и тревогу — правило удаляется.
    6) Удалить детектор — его правило удаляется следом; в окне удаления строка о правиле.
    7) Мастер: один детектор на одной камере с записью — правило с match.detector нового детектора.
+   8) Удалить камеру — правила её детекторов удаляются следом; другие правила с камерой остаются.
    Запуск: python3 tools/check_ui.py --page index_153_pravilo-detektora.html tests/ui-pravilo-detektora.js */
 with (appScope) {
 UiCheck(async ({ ok, until, confirmWith }) => {
@@ -122,5 +123,18 @@ UiCheck(async ({ ok, until, confirmWith }) => {
   ok(await until(() => rules.some((r) => !ids.has(r.id))), "мастер создал правило");
   const made = rules.find((r) => !ids.has(r.id));
   ok(ruleIsDetRule(made) && find(made.when[0].match.detector)?.p?.id === CAM, "правило мастера — правило нового детектора камеры: " + JSON.stringify(made.when[0].match));
+
+  // 8) Удалить камеру — правила её детекторов удаляются вместе с ними; другие правила с камерой остаются
+  const camUsers = ruleUsersOf([find(CAM).n]).filter((r) => !ruleIsDetRule(r)).map((r) => r.id);
+  deleteSelected([CAM]);
+  const msg = document.getElementById("confirmMsg").textContent;
+  ok(msg.includes(`правил детекторов: 1 («${made.name}») — удалятся вместе с детекторами`), "в окне удаления камеры — правила детекторов: " + msg);
+  const lost = [...document.querySelectorAll("#confirmMsg li")].find((li) => li.textContent.startsWith("правил автоматизации перестанут работать"));
+  ok(!lost || !lost.textContent.includes(`«${made.name}»`), "правило детектора не посчитано среди правил, которые перестанут работать");
+  await confirmWith(1);
+  ok(await until(() => !find(CAM), 30000), "камера удалена");
+  ok(await until(() => !rules.some((r) => r.id === made.id), 10000), "правила детектора камеры нет в консоли");
+  ok((await API.raw("GET", `/rules/${made.id}`)).status === 404, "и на сервере");
+  ok(camUsers.length > 0 && camUsers.every((id) => rules.some((r) => r.id === id)), "другие правила с камерой остались: " + camUsers.length);
 });
 }

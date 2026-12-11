@@ -540,7 +540,9 @@ function deleteSelected(only){
 }
 function confirmDeleteNodes(roots,back,skipped,lastVols){
   const nodes=roots.map(id=>find(id).n);
-  const used=ruleUsersOf(nodes);
+  // Прототип 153 (пункт D9): правила детекторов удаляются вместе с детекторами — в строке «перестанут работать» их нет
+  const dr=drlDelRules(nodes),drIds=new Set(dr.all.map(r=>r.id));
+  const used=ruleUsersOf(nodes).filter(r=>!drIds.has(r.id));
   // Запись регистратора снимается, его камеры остаются и теряют только родителя
   const cams=[];nodes.filter(n=>!handOf(n,"ipsrv")).forEach(n=>walk(x=>{if(handCam(x))cams.push(x)},[n]));
   const rec=cams.filter(isRecording).length,dets=cams.reduce((s,c)=>s+camDetectors(c).length,0);
@@ -554,8 +556,7 @@ function confirmDeleteNodes(roots,back,skipped,lastVols){
   const ownDets=nodes.filter(n=>handOf(n,"det")).length;
   if(ownDets&&!one)lines.push(`${i18n("детекторов")}: ${ownDets} — ${i18n("вместе с зонами и настройками. Камеры и их записи останутся")}`);
   // Прототип 153 (пункт D9): правило детектора удаляется вместе с детектором — после того, как сервер удалил детектор
-  lines.push(...drlDelLines(nodes));
-  const detRules=nodes.filter(n=>handOf(n,"det")).flatMap(n=>ruleDetRulesOf(n.id).map(r=>({id:r.id,det:n.id})));
+  lines.push(...drlDelLines(dr));
   if(used.length)lines.push(`${i18n("правил автоматизации перестанут работать")}: ${used.length} (${used.slice(0,3).map(r=>`«${escHtml(r.name)}»`).join(", ")}${used.length>3?`, ${i18n("и ещё")} ${used.length-3}`:""}) — ${i18n("в них консоль отметит удалённое устройство или область как удалённые")}`);
   if(fold.size)lines.push(`${i18n("папок, из которых пропадут объекты")}: ${fold.size}`);
   // Прототип 124: правки черновика у удаляемых объектов пропадут
@@ -580,7 +581,7 @@ function confirmDeleteNodes(roots,back,skipped,lastVols){
     const keep=delFilesKeep();
     const fileNote=keep==null?"":` (${i18n(keep?"консоль оставит файлы записей":"консоль удалит файлы записей")})`;
     const options=keep==null?null:Object.fromEntries(keepNodes.map(n=>[n.id,{keepFiles:keep}]));
-    scheduleDelete(roots,{label:baseLabel+fileNote,back,options,detRules});
+    scheduleDelete(roots,{label:baseLabel+fileNote,back,options,detRules:dr.all});
   },{html:true,typeCount:count});
 }
 // opts.label — подпись в тосте вместо «N объектов»; opts.commit — своё
@@ -625,11 +626,11 @@ function commitDelete(key){
   // Отсчёт кончился — удаляет сервер, одним запросом (POST /objects/delete, как база); каскады (дочерние, тома,
   // запись камер) — его, поэтому перечитывается то, что есть в кэше
   // Прототип 153: правила детекторов, которые сервер удалил, консоль удаляет следом (drlDropRules); детектор не удалён — правило остаётся
-  unitsDelete(p.ids.filter(id=>hwVer.has(id)),p.options).then(async res=>{
-    const dr=(p.detRules||[]).filter(x=>res.done.includes(x.det)).map(x=>x.id);
+  unitsDelete(p.ids.filter(id=>hwVer.has(id)),p.options).then(res=>hwReload().then(()=>res)).then(async res=>{
+    const dr=(p.detRules||[]).filter(x=>res.done.includes(x.root)&&!find(x.det)).map(x=>x.id);
     res.rulesGone=dr.length?await drlDropRules(dr):0;
     return res;
-  }).then(res=>hwReload().then(()=>res)).then(res=>{
+  }).then(res=>{
     const n=res.done.length;
     p.ids.forEach(id=>open.delete(id));if(selFolder&&!folderById(selFolder))selFolderSet(null);
     if(!find(sel)){const b=p.back&&(find(p.back)||folderById(p.back))?p.back:domains[0]?.id;tabSet(tabOpen(find(b||sel)?.n));selSet(b||sel);resetTreeSel(sel);expandTo(sel)}
@@ -1026,7 +1027,7 @@ import {camDetectors,detTitle,fl,kindLabel} from "./folders.js";
 import {dw,facetHit,scopeBlockHtml} from "./detectors.js";
 import {expRepaint} from "./video.js";
 import {POS_PROTO_KEYS,posProtoSet} from "./server-props.js";
-import {drlDelLines,drlDropRules,drlGoneText,ruleDetRulesOf,ruleIdxDrop,ruleUsersOf} from "./rules.js";
+import {drlDelLines,drlDelRules,drlDropRules,drlGoneText,ruleIdxDrop,ruleUsersOf} from "./rules.js";
 import {logOpsLoad,opRevertToast} from "./system-pages.js";
 import {archForeignReason,archLiveVols,archObjectFiles,camRecRulesAfter,delFilesHtml,delFilesKeep,foundAttachText,
   ipsrvCameras,keepFilesOpt,recordModeLabel,volSpec,volToUnit} from "./storage.js";

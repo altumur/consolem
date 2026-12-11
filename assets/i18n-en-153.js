@@ -36,6 +36,8 @@ Object.assign(window.I18N_EN,{
 "Правила детекторов":"Detector rules",
 "Правило детектора «{имя}» удалится вместе с ним.":"The detector rule “{имя}” is deleted together with the detector.",
 "Консоль удалила правило детектора.":"The console deleted the detector rule.",
+"правил детекторов":"detector rules",
+"удалятся вместе с детекторами":"are deleted together with the detectors",
 "Консоль удалила правила детекторов: {n}.":"The console deleted detector rules: {n}.",
 "Консоль создаст правило этого детектора. Правило будет видно в карточке детектора, на вкладке «Автоматизация».":"The console creates a rule of this detector. You can see the rule in the detector card, on the “Automation” tab.",
 });
