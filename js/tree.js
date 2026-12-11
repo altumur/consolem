@@ -1411,7 +1411,6 @@ function pick(id,opts){
   closeTreeCtx();
   periphWaitReset(id);
   if(dz&&!dz.ids.includes(id)){
-    if(dzDrafted(dz.ids[dz.at])){dzAsk(()=>{dzSet(null);pick(id,opts)});return}
     dzSet(null);
   }
   const f=find(id);
@@ -1533,7 +1532,7 @@ import {plural} from "./pager.js";
 import {csDirtyList,csGo,csLeave,csLeaveAsk} from "./devices.js";
 import {flCntDrop,flDomainTab} from "./folders.js";
 import {detAll,detEnter,detLoad,detLoadState,dwSubPick,isSubdetKind} from "./detectors.js";
-import {dz,dzAsk,dzDrafted,dzSet} from "./detector-wizard.js";
+import {dz,dzSet} from "./detector-wizard.js";
 import {expSel,liveSync,lv,periphWaitReset,treeExp} from "./video.js";
 import {ruleIdxDrop,treeRules} from "./rules.js";
 import {accFlash,accGroupRow,accMemSel,accMenuClose,accSel,accSelMeSet,accSelSet,accTab,accTipClose,accUserSel,

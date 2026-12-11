@@ -1203,24 +1203,8 @@ function dzOn(id){return!!dz&&dz.ids[dz.at]===id}
 function dzGo(i){
   if(!dz)return;
   if(i>=dz.ids.length){dzEnd();return}
-  dz.at=Math.max(0,i);dz.draft=undefined;
+  dz.at=Math.max(0,i);
   detOpen(dz.ids[dz.at]);
-}
-// Черновик: нарисованная зона до «Сохранить». undefined — черновика нет, null — зону убрали
-function dzDrafted(id){return dzOn(id)&&dz.draft!==undefined}
-function dzSave(then){
-  const d=detNodeOf(dz?.ids[dz.at]);if(!d)return;
-  const z=dz.draft;
-  devicesMutate([d],()=>{d.zone=z||null}).then(res=>{
-    if(res.failed.length){toast(`${i18n("Зона не сохранена")}: ${locName(d)}`);return}
-    if(z)dz.drawn++;
-    dz.draft=undefined;then();
-  }).catch(e=>toast(problemText(e)));
-}
-// С черновиком не уходим молча: нарисованное теряется
-function dzAsk(then){
-  if(!dzDrafted(dz?.ids[dz.at])){then();return}
-  askConfirm("Зона не сохранена",i18n("Вы нарисовали зону, но не сохранили её."),i18n("Сохранить зону или остаться на этой камере."),i18n("Сохранить"),()=>dzSave(then));
 }
 // quiet: итог покажет отчёт групповой операции
 function dzEnd(quiet){
@@ -1242,7 +1226,7 @@ import {app,i18n,ic,locName,lu,onEv,onListen,onReg,open,rule,searchMatchCache,tr
   typeFocused,typeLater,WIZ} from "./boot.js";
 import {API,cardFn,DET_AK,DET_AK_EV,DET_KIND_CODE,DET_KIND_RU,detAkClash,detAkClashText,detAkEvText,detAkOn,detSrvOf,
   handCam,handOf,KINDS,LIM,propLabel,servers,sfEntries,sfFieldHtml,sfReadOnly,sfText} from "./data-kinds.js";
-import {devicesMutate,hwAddRow,hwEnsure,hwFullAll,problemText} from "./schema-forms.js";
+import {hwAddRow,hwEnsure,hwFullAll,problemText} from "./schema-forms.js";
 import {archKindName,foldersOfDevice,nodeDomainId,ruleRefCovers,rules} from "./system-model.js";
 import {autoVer,cam,DET_TYPES,domainOf,find,ruleBody,ruleHistLoad,ruleSave,srv,walkAll} from "./automation-server.js";
 import {domainById} from "./drafts.js";
@@ -1289,6 +1273,6 @@ export {dc,DC_COLS_KEY,DC_FE,DC_FORM_SHAPE,DC_FORM_SKIP,DC_KEY,DC_MASK_ORDER,DC_
   dcStreamText,dcSummary,dcTemplates,dcTrigs,dcUniverse,dcVirtBase,dcVirtHit,dcVirtModel,dcVirtNode,dcVirtRoot,
   dcVirtSoon,dcWhatFilter,dcWhatOptsHtml,dcWhatType,dcWhy,dcWhyAt,dcZoneClear,dcZoneClose,dcZoneCopy,dcZoneDir,
   dcZoneDirOf,dcZoneEnter,dcZoneLabel,dcZoneMode,dcZoneNext,dcZoneOf,dcZonePick,dcZoneSet,dcZoneTargets,dcZoneText,
-  detCams,detCreateOpen,dz,dzAsk,dzDrafted,dzEnd,dzFromSel,dzGo,dzOn,dzSave,dzSet,dzStart,renderDetCreate,WZ_SECRET,
-  WZ_SIZES,wzBarHtml,wzCancel,wzCancelQuiet,wzClose,WZD,wzdAdd,wzDock,wzDockFlash,wzDocks,wzDrop,wzErrSum,wzFit,
-  wzFitSt,wzFootHtml,wzKey,wzMem,wzPack,wzPaintBm,wzPaintDr,wzPeek,wzResume,wzSave,wzSize,wzStart,wzToolsHtml};
+  detCams,detCreateOpen,dz,dzEnd,dzFromSel,dzGo,dzOn,dzSet,dzStart,renderDetCreate,WZ_SECRET,WZ_SIZES,wzBarHtml,
+  wzCancel,wzCancelQuiet,wzClose,WZD,wzdAdd,wzDock,wzDockFlash,wzDocks,wzDrop,wzErrSum,wzFit,wzFitSt,wzFootHtml,wzKey,
+  wzMem,wzPack,wzPaintBm,wzPaintDr,wzPeek,wzResume,wzSave,wzSize,wzStart,wzToolsHtml};
