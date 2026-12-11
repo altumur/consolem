@@ -452,7 +452,8 @@ async function dwSubsEnsure(id){
 }
 function dwC(d){if(d._dcv)return dcVirtModel(d);dwSync(d);return dw.cfg[d.id]}
 function dwSaved(d){if(d._dcv)return dcVirtBase(d);dwSync(d);return dw.saved[d.id]}
-function dwChanged(d){return dwDiffRows(d).length>0}
+// Правки самого детектора: строка правила детектора (пункт D9) ленту сработок не меняет
+function dwChanged(d){return dwDiffRows(d).some(r=>r.keys[0]!=="drule")}
 // ── Почему объект не считается: первая причина по порядку проверок ──
 // Проверки детектора по порядку: на них строятся причина на рамке (вариант A) и воронка отсева (вариант B)
 function dwChecks(c,k){
@@ -1072,15 +1073,18 @@ function dwDiffRows(d){
       else if(ne(o,x))row(["subs"],`${i18n("Поддетектор")} «${x.name}»`,i18n(o.on?"вкл":"выкл"),o.on!==x.on?i18n(x.on?"вкл":"выкл"):i18n("другие настройки"))});
     s.subs.forEach(o=>{if(!c.subs.some(x=>x.id===o.id))row(["subs"],`${i18n("Поддетектор")} «${o.name}»`,i18n(o.on?"вкл":"выкл"),i18n("консоль удалит"))});
   }
+  // Правило детектора (пункт D9): строка после строк детектора — создать, изменить или удалить правило
+  out.push(...drlRows(d));
   return out;
 }
 // Нижняя полоса карточки: та же, что у карточки объекта — «Не применено: N · Сбросить · Показать план»
 function dwFootHtml(){
   if(app!=="hw")return null;
-  const n=find(sel)?.n;if(!n||!handOf(n,"det")||dwNoFrame(n,dwKindOf(n)))return null;
+  // Детектор без кадра — полоса карточки; есть строка правила детектора (пункт D9) — эта полоса
+  const n=find(sel)?.n;if(!n||!handOf(n,"det")||dwNoFrame(n,dwKindOf(n))&&!drlRows(n).length)return null;
   // Правки полей контракта («Включён», «Дополнительно») идут прежним черновиком карточки (cardDiff) — их строки тоже здесь
   const d=[...dwDiffRows(n),...dwCardRows(n)];
-  if(dw.sent[n.id])return`<div class="main-actions bk-foot card-foot" id="cardFoot"><span class="sub bk-foot-text">${i18n("Консоль применяет изменения. Править настройки можно после конца операции.")}</span></div>`;
+  if(dw.sent[n.id]||drlBusy.has(n.id))return`<div class="main-actions bk-foot card-foot" id="cardFoot"><span class="sub bk-foot-text">${i18n("Консоль применяет изменения. Править настройки можно после конца операции.")}</span></div>`;
   if(!d.length)return`<div id="cardFoot" hidden></div>`;
   const busy=bq&&!bq.finished;
   // Полоса появляется только с первой правкой — плавно, а не рывком
@@ -1095,11 +1099,14 @@ function dwPlan(id){
   if(bq&&!bq.finished){toast("Групповая операция ещё не закончена. Подождать её конца");return}
   const rows=d.map((r,i)=>`<tr><td class="bk-num">${i+1}</td><td>${escHtml(i18n(r.label))}</td><td class="bk-note">${escHtml(r.fromT)}</td><td><b>${escHtml(r.toT)}</b></td></tr>`).join("");
   const k=dwKindOf(n),P=dw.per*60,nb=dwFiresIn(dwSaved(n),k,dw.T-P,dw.T).length;
+  // Правило детектора (пункт D9): своя строка плана и свой запрос; только правило — без слов о сработках и операции
+  const dr=d.some(r=>r.keys?.[0]==="drule"),onlyR=d.every(r=>r.keys?.[0]==="drule");
   openBulkModal(`${i18n("План")}: «${escHtml(locName(n))}», ${d.length} ${i18n(plural(d.length,"изменение|изменения|изменений"))}`,
     `<table class="bk-table"><thead><tr><th>#</th><th>${i18n("Параметр")}</th><th>${i18n("Было")}</th><th>${i18n("Станет")}</th></tr></thead><tbody>${rows}</tbody></table>
-     <p class="sub" style="margin:10px 0 0">${i18n("Детектор начнёт работать с новыми настройками после «Применить». Вкладка «Сработки до и после новых настроек» под кадром покажет сработки прежних и новых настроек.")} ${i18n("За последние")} ${dw.per} ${i18n("мин")}: ${nb} ${i18n(plural(nb,"сработка|сработки|сработок"))}.</p>
-     <p class="sub">${i18n("Консоль отправит изменения детектора и его поддетекторов на сервер одной операцией. Итог будет в отчёте. Чтобы вернуть прежние настройки, нажать «Отменить» в уведомлении.")}</p>
-     <p class="sub" data-plan-stub>${i18n("Заглушка: превью сработок консоль считает в браузере, сервер его не отдаёт.")}</p>`,
+     ${onlyR?"":`<p class="sub" style="margin:10px 0 0">${i18n("Детектор начнёт работать с новыми настройками после «Применить». Вкладка «Сработки до и после новых настроек» под кадром покажет сработки прежних и новых настроек.")} ${i18n("За последние")} ${dw.per} ${i18n("мин")}: ${nb} ${i18n(plural(nb,"сработка|сработки|сработок"))}.</p>
+     <p class="sub">${i18n("Консоль отправит изменения детектора и его поддетекторов на сервер одной операцией. Итог будет в отчёте. Чтобы вернуть прежние настройки, нажать «Отменить» в уведомлении.")}</p>`}
+     ${dr?`<p class="sub" data-plan-drule${onlyR?` style="margin:10px 0 0"`:""}>${i18n("Консоль отправит правило детектора на сервер отдельным запросом. Итог будет в отчёте. Чтобы вернуть прежнее правило, нажать «Отменить» в уведомлении.")}</p>`:""}
+     ${onlyR?"":`<p class="sub" data-plan-stub>${i18n("Заглушка: превью сработок консоль считает в браузере, сервер его не отдаёт.")}</p>`}`,
     `<button type="button" class="btn" ${onEv("click",["closeBulkModal"])}>${i18n("Назад")}</button><button type="button" class="btn pri" ${onEv("click",["closeBulkModal"],["dwApply",`${id}`])}>${i18n("Применить")} (${d.length})</button>`,"bbox-wide");
 }
 // «Применить»: ОДНА операция POST /operations. Шаги: patch детектора (настройки окна и поля карточки вместе), createUnit
@@ -1142,15 +1149,17 @@ function dwSteps(n,cr){
   return{items,names,made};
 }
 function dwApply(id){
-  const n=detNodeOf(id),d=dwDiffRows(n),cr=dwCardRows(n);if(!d.length&&!cr.length)return;
+  // Строка правила детектора (пункт D9) — не шаг операции: отдельный запрос в той же очереди (drlOps)
+  const n=detNodeOf(id),all=dwDiffRows(n),d=all.filter(r=>r.keys[0]!=="drule"),rr=all.length-d.length,cr=dwCardRows(n);if(!all.length&&!cr.length)return;
   // Файл нейросети — заглушка в странице. Ошибка выбора не пускает «Применить»; только эти правки — без операции
   const nnP=nnProblem(n,dwKindOf(n));if(nnP){toast(nnP.t);return}
   // Только правки нейросети (и, может быть, поля карточки): выбор нейросети сохраняется в странице, карточка — своей операцией
-  if(d.length&&d.every(r=>r.keys[0]==="nn")){nnCommit(id);toast("Консоль сохранила выбор нейросети. Заглушка: сервер его не получил.");if(cr.length)cardApply();else gear();return}
+  if(d.length&&d.every(r=>r.keys[0]==="nn")){nnCommit(id);toast("Консоль сохранила выбор нейросети. Заглушка: сервер его не получил.");if(cr.length)cardApply();else if(rr)drlApply(n);else gear();return}
   // Вместе с настройками детектора выбор нейросети сохраняется, только когда операция прошла (afterOk)
   const nnSnap=JSON.parse(JSON.stringify(nnD(id)));
   if(bq&&!bq.finished){toast("Групповая операция ещё не закончена. Подождать её конца");return}
-  if(!d.length){cardApply();return}
+  if(!d.length&&!cr.length){drlApply(n);return}
+  if(!d.length&&!rr){cardApply();return}
   if(busyRefuse(id))return;
   // Детектора ещё нет на сервере (черновик «Новый детектор»): настройки окна уходят после его создания
   if(!hwVer.has(id)){
@@ -1158,7 +1167,7 @@ function dwApply(id){
     toast("Консоль применит новый детектор. Потом нажать «Применить» ещё раз, чтобы отправить настройки окна.");cardApply();return}
   const st=dwSteps(n,cr);
   if(!st||!st.items.length){toast("Консоль не может отправить эти изменения одной операцией. Применить изменения карточки отдельно или нажать «Сбросить».");return}
-  const s=dwSaved(n),prev=dwClone(s),T0=dw.T,rows=[...d,...cr].filter(r=>r.keys?.[0]!=="nn"),own=rows.filter(r=>r.keys?.[0]!=="subs"),q0=bq;
+  const s=dwSaved(n),prev=dwClone(s),T0=dw.T,rows=[...d,...cr].filter(r=>r.keys?.[0]!=="nn"),own=rows.filter(r=>r.keys?.[0]!=="subs"),q0=bq,ro=drlOps(n);
   // Черновик и сохранённое на момент «Применить»: если операция пройдёт не целиком, черновик вернётся (dwSync)
   const draft=dwClone(dwC(n));
   dw.pv="cmp";
@@ -1171,9 +1180,13 @@ function dwApply(id){
   // «Отменить» удаления поддетектора из черновика после «Применить» уже не к месту: откат — «Отменить» операции
   removeToastAction("dwsub");
   const targets=[...new Set([id,...st.items.map(opTarget)])].filter(x=>hwVer.has(x));
-  apiQueue([{label:`«${locName(n)}»: ${rows.length} ${plural(rows.length,"изменение|изменения|изменений")}`,ops}],`«${locName(n)}»`,{undo:true,afterOk:()=>{dw.ap[id]={T:T0,prev};nn.saved[id]=nnSnap;metaDrop(id)}},
+  // Шаг правила детектора идёт в той же строке очереди, после шагов детектора; очередь выполняет его до операции
+  const k=rows.length+ro.length;
+  apiQueue([{label:`«${locName(n)}»: ${k} ${plural(k,"изменение|изменения|изменений")}`,ops:[...ops,...ro]}],`«${locName(n)}»`,{undo:true,afterOk:()=>{dw.ap[id]={T:T0,prev};nn.saved[id]=nnSnap;metaDrop(id)}},
     bump=>API.post("/operations",{idempotencyKey:opKey(),items:st.items,expectedVersions:{...Object.fromEntries(targets.map(x=>[x,hwVer.get(x)])),...bump}}),ops);
-  if(bq&&bq!==q0)dw.sent[id]={q:bq,draft,base:prev,made:st.made};
+  if(bq&&bq!==q0){dw.sent[id]={q:bq,draft,base:prev,made:st.made};
+    // «Отменить» откатывает операцию детектора; правило возвращает свой обратный запрос
+    if(ro.length)bq.afterUndo=()=>{if(ro[0].state==="ok")ro[0].undo?.()}}
   gear();
 }
 // ── Мета-детектор (C28) ──
@@ -1647,7 +1660,7 @@ function dwSubCreate(did){
   dw.id=did+dwKindOf(d);dw.sel=null;dw.tool=null;dw.pt=null;dw.poly=null;dw.subSel=null;dw.subNew=true;dwSubOkLoad(did);
   if(sel===did){gear();renderTree()}else pick(did);
 }
-function dwRevert(id){if(dw.sent[id])return;nnRevert(id);metaDrop(id);const d=detNodeOf(id);dw.cfg[id]=dwClone(dwSaved(d));if(dwCardRows(d).length)cardRestore();gear();toast("Консоль сбросила изменения")}
+function dwRevert(id){if(dw.sent[id]||drlBusy.has(id))return;nnRevert(id);metaDrop(id);drlRevert(id);const d=detNodeOf(id);dw.cfg[id]=dwClone(dwSaved(d));if(dwCardRows(d).length)cardRestore();gear();toast("Консоль сбросила изменения")}
 // Рисование и правка на кадре: инструмент — протяжкой; без инструмента — точки и фигуры тянутся мышью
 function dwXY(st,e){const r=st.getBoundingClientRect();if(!r.width||!r.height)return null;return[+Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)).toFixed(4),+Math.min(1,Math.max(0,(e.clientY-r.top)/r.height)).toFixed(4)]}
 // Точки зоны: area — зона детектора, sub и sub2 — области поддетектора (line — точки линии детектора)
@@ -2148,7 +2161,7 @@ import {detKindText,detNodeOf,detOption,fl} from "./folders.js";
 import {dc,DC_V,dcPeek,dcVirtBase,dcVirtModel,dcVirtRoot,dcVirtSoon} from "./detector-wizard.js";
 import {camStreams,expTimeText} from "./video.js";
 import {licGoAll,licPageOn} from "./server-props.js";
-import {ruleIdxDrop} from "./rules.js";
+import {drlApply,drlBusy,drlOps,drlRevert,drlRows,ruleIdxDrop} from "./rules.js";
 import {accFlash} from "./access-roles.js";
 import {optVal,SETTINGS} from "./access-groups.js";
 import {LIC_KEYS,licDetInfo,licDetNo,licTot,optText} from "./system-pages.js";
