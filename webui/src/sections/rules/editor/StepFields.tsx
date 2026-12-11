@@ -6,6 +6,7 @@ import { isControl, isUnitStep, sourceFits, type SystemStep, type UnitStep } fro
 import { useReference } from "../queries";
 import { STEPS } from "../stepTable";
 import { AlarmNote } from "./AlarmNote";
+import { AlarmWho } from "./AlarmWho";
 import { ControlFields } from "./ControlFields";
 import type { StepContext } from "./context";
 import { ParamGrid } from "./ParamGrid";
@@ -50,6 +51,7 @@ function UnitFields({ step, onChange, ...ctx }: StepContext & { step: UnitStep; 
         <ParamGrid fields={fields} required={required} values={step.params} words={words} onChange={set} />
       )}
       {step.action === "alarm" && <AlarmNote content={content} words={words} />}
+      {step.action === "alarm" && <AlarmWho target={step.target} />}
     </>
   );
 }

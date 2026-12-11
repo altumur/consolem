@@ -390,6 +390,18 @@
   padding-left: 0;
   padding-right: 22px;
 }
+:where([dir="rtl"]) .rl-who-list {
+  margin: 2px 22px 6px 0;
+}
+:where([dir="rtl"]) .rl-whom {
+  border-left: 0;
+  border-right: 2px solid var(--ln);
+  padding: 2px 12px 2px 0;
+}
+:where([dir="rtl"]) .rl-row>.cs-sec {
+  margin-left: 0;
+  margin-right: 36px;
+}
 :where([dir="rtl"]) .rl-pk {
   text-align: right;
 }
@@ -1604,6 +1616,30 @@
 :where([dir="rtl"]) .spk-file-act {
   margin-left: 0;
   margin-right: auto;
+}
+:where([dir="rtl"]) .dc-g-n {
+  margin-left: 0;
+  margin-right: 4px;
+}
+:where([dir="rtl"]) .dc-gn {
+  text-align: right;
+}
+:where([dir="rtl"]) .dc-z-lab {
+  margin-left: 0;
+  margin-right: 10px;
+}
+:where([dir="rtl"]) .drl-rec {
+  margin: 2px 24px 4px 0;
+}
+:where([dir="rtl"]) .drl-tag {
+  margin-left: 0;
+  margin-right: auto;
+  padding-left: 0;
+  padding-right: 12px;
+}
+:where([dir="rtl"]) .drl-morerow {
+  padding-left: 0;
+  padding-right: 22px;
 }
 html:where([dir="rtl"])[data-theme] .dr {
   border-left-color: currentcolor;
