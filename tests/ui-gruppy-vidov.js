@@ -115,7 +115,13 @@ UiCheck(async ({ ok, until }) => {
 
   // Событие other поднимает любой детектор камеры: правило запрещённого направления слушает только новый детектор
   await open(hall);
-  await pickKind("Движение в запрещённом направлении VI"); await stepTo("end");
+  await pickKind("Движение в запрещённом направлении VI"); await stepTo("zones");
+  // Область запрещённого направления: кнопки фигур области подписаны «Область» и рисуют область, а не линию
+  const zLab = box().querySelector(".dc-z-lab")?.textContent || "", zArea = [...box().querySelectorAll('[data-zone-key="area"]')].map((b) => b.textContent.trim());
+  ok(/^Область \(необязательно\)$/.test(zLab) && zArea.join("|") === "Прямоугольник|Полигон", "шаг «Настройка»: группа «Область (необязательно)» — Прямоугольник, Полигон: " + zLab + " / " + zArea.join(", "));
+  box().querySelector('[data-zone-key="area"][data-zone-shape="rect"]')?.click(); await wait(80);
+  ok(dc.draw?.key === "area" && dc.draw?.shape === "rect", "«Прямоугольник» в группе «Область» рисует область");
+  await stepTo("end");
   ok(/Консоль создаст правило после детекторов\. Правило будет слушать только новые детекторы\./.test(box().textContent), "«Проверка»: правило после детекторов, слушает только новые детекторы");
   const evLine = [...box().querySelectorAll(".dc-plan > div:first-child")].map((e) => e.textContent).find((t) => /^Детектор:/.test(t)) || "";
   ok(/^Детектор: движение в запрещённом направлении VI · Коридор 1 · новый детектор$/.test(evLine) && !/другой вид/.test(box().textContent), "событие other подписано видом нового детектора, не «другой вид»: " + evLine);

@@ -1052,7 +1052,10 @@ function renderDetCreate(){
       <div class="lf-wrap${dc.frz?" frz":""}${dc.geoOff&&!draw?" geo-off":""}">${liveFrameHtml(r.cam,ed?ed(DC_FE,spec):"")}</div>
       ${dcNeedsLine(r)?`<div class="nt">${i18n("Детектору линии нужна линия. Без линии детектор не сработает.")}</div>`:""}
       <div class="dc-z-acts">
-        ${ed?shapes.map(x=>{const key=isWd&&x!=="line"?"area":"z";return`<button type="button" class="btn s${draw&&draw.key===key&&draw.shape===x?" pri":""}" data-zone-shape="${x}" ${onEv("click",["dcZoneMode",r.id,key,x])}>${i18n(DC_SHAPE_L[x])}</button>`}).join(""):""}
+        ${ed?shapes.map(x=>{const key=isWd&&x!=="line"?"area":"z";
+          // Прототип 152: у запрещённого направления прямоугольник и полигон рисуют область — группа подписана «Область» (проход 2026-12-11)
+          const lab=isWd&&x==="rect"?`<span class="dc-z-lab" id="dcZArea">${i18n("Область")}${area?"":` (${i18n("необязательно")})`}</span>`:"";
+          return`${lab}<button type="button" class="btn s${draw&&draw.key===key&&draw.shape===x?" pri":""}" data-zone-shape="${x}"${isWd&&key==="area"?` data-zone-key="area" aria-describedby="dcZArea"`:""} ${onEv("click",["dcZoneMode",r.id,key,x])}>${i18n(DC_SHAPE_L[x])}</button>`}).join(""):""}
         ${draw?.shape==="polygon"?`<button type="button" class="btn s" data-zone-close disabled ${onEv("click",["dcZoneClose",`${draw.id}`])}>${i18n("Замкнуть")}</button>`:""}
         <button type="button" class="btn s" ${z||area?"":"disabled"} ${onEv("click",["dcZoneClear",`${r.id}`])}>${i18n("Сбросить")}</button>
         <span class="tfoot-gap"></span>
@@ -1061,7 +1064,7 @@ function renderDetCreate(){
       </div>
       ${r.key==="a:wrongDirection"&&z?.shape==="line"?`<div class="dc-z-dir"><span class="sub">${i18n("Направление")}</span>${dwDirHtml(r.id,dcZoneDirOf(r.id),"dcZoneDir","",z.points)}</div>`:""}
       <p class="sub">${hint}</p>
-      ${isWd?`<p class="sub dc-note">${i18n("Область необязательна. Без области детектор смотрит весь кадр.")}</p>`:""}
+      ${isWd?`<p class="sub dc-note">${area?i18n("Детектор смотрит только в области."):i18n("Область необязательна. Без области детектор смотрит весь кадр. Чтобы смотреть только часть кадра, нарисовать область: прямоугольник или полигон.")}</p>`:""}
       ${same?`<p class="sub dc-note">${i18n("У камер разные кадры. Консоль поставит зону на то же место кадра, а не на тот же объект. Консоль не заменит зоны, нарисованные вручную.")}</p>`:""}
     </div>${dcGripHtml("v","Ширина кадра")}${dcSetHtml(r,rows,tpl)}</div></section>`;
   };

@@ -4167,3 +4167,5 @@ body:has(.ttu) #tst:not(.in-fs){bottom:144px}
 .dc-sec-act .lk{font-weight:400;font-size:12px}
 .dc-rule-say{margin:4px 0 2px;font-size:14px;line-height:20px}
 @media (prefers-reduced-motion:reduce){.dc-gn{transition:none}}
+/* Прототип 152: подпись группы кнопок области у запрещённого направления */
+.dc-z-lab{margin-left:10px;color:var(--mu);font-size:12px}
