@@ -80,9 +80,18 @@
     const op = CAPS && ConsolemTestLayers.undeclaredOperation(spec, CAPS, method, path);
     if (op) throw new Undeclared(op);
   }
+  // Служебная операция стенда (тег test-support), кроме POST /test/reset, — необязательна: стенд, чья система её не умеет,
+  // отвечает 404 NO_ROUTE, как на любую необъявленную операцию, и тест пропускается (запрос ngp 142914Z). 404 NOT_FOUND —
+  // маршрут есть, нет вида или объекта: это ответ, а не пропуск
   async function guardedCall(method, path, body, headers) {
     guard(method, path);
-    return raw(method, path, body, headers);
+    const res = await raw(method, path, body, headers);
+    if (res.status === 404 && res.body && res.body.code === "NO_ROUTE") {
+      const found = ConsolemContract.operationOf(spec, method, path);
+      const op = found && found.op;
+      if (op && (op.tags || []).includes("test-support") && op.operationId !== "testReset") skip(`стенд не умеет служебную операцию ${op.operationId} (404 NO_ROUTE)`);
+    }
+    return res;
   }
   const fmt = (v) => JSON.stringify(v);
   // assert.eq сравнивает значения, а не запись: порядок ключей объекта в JSON ничего не значит (бэкенд на Go отдаёт их по
@@ -347,7 +356,7 @@
       if (n.startsWith("ruleFeature:")) return !REF || !(REF.ruleFeatures || []).includes(n.slice(12));
       // section:<id> — раздел приложения объявила система (capabilities.sections): без объявления тест пропускается
       if (n.startsWith("section:")) return !((CAPS.sections || []).some((x) => x.id === n.slice(8)));
-      // Служебные операции стенда (testEvent, testStreamElsewhere) в capabilities не входят: у стенда они есть всегда, а в needs
+      // Служебные операции стенда (testEvent, testStreamElsewhere) в capabilities не входят: до вызова считаются доступными (не умеет — 404 NO_ROUTE и SKIP в guardedCall), а в needs
       // их называют ради покрытия — тест, который не шёл (нет вида), освобождает и их
       if (allOps().some((o) => o.test && o.id === n)) return false;
       return !CAPS.operations.includes(n);
