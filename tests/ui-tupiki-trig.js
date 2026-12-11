@@ -88,7 +88,23 @@ UiCheck(async ({ ok, until }) => {
   {
     const d = document.createElement("div"); d.innerHTML = who;
     const btn = d.querySelector("button[aria-controls]"), sec = d.querySelector(".cs-sec");
-    ok(btn && sec && sec.classList.contains("closed") && sec.querySelectorAll(".rl-who-list > div").length === +(who.match(/Тревогу увидят пользователи: (\d+)/) || [])[1], "полный список пользователей — под «Показать все», имён столько же, сколько в числе");
+    ok(btn && sec && sec.classList.contains("closed") && new Set([...sec.querySelectorAll("[data-who-l]")].map((x) => x.dataset.whoL)).size === +(who.match(/Тревогу увидят пользователи: (\d+)/) || [])[1], "полный список пользователей — под «Показать пользователей», людей столько же, сколько в числе");
+    // Группы по ролям: у каждой — роль и число, группы свёрнуты, над ними — поиск
+    const gs = [...sec.querySelectorAll(".rl-who-g")];
+    ok(gs.length > 1 && gs.every((g) => /^«.+» \d+$/.test(g.querySelector(".rl-who-h").textContent.trim()) && g.querySelector(".rl-who-list").hidden) && sec.querySelector("input.rl-who-q") && /раскрыть роль/.test(sec.querySelector(".rl-who-t").textContent), "список — группы по ролям со счётом, свёрнуты, есть поиск: " + gs.map((g) => g.querySelector(".rl-who-h").textContent.trim()).join(", "));
+    // Поиск: группы с совпадениями раскрыты, пустые скрыты, итог «Показано N из M», совпадение подсвечено
+    const row0 = sec.querySelector("[data-who-l]"), login = row0.dataset.whoL, box = sec.querySelector(".rl-whom");
+    document.getElementById("main").append(d);
+    ruleWhoQ.set(cam.id, login); ruleWhoApply(box);
+    const vis = gs.filter((g) => !g.hidden);
+    ok(vis.length >= 1 && vis.every((g) => !g.querySelector(".rl-who-list").hidden) && /^Показано \d+ из \d+$/.test(box.querySelector(".rl-who-n").textContent) && box.querySelector("[data-who-l]:not([hidden]) mark, [data-who-l]:not([hidden]) .hit"), "поиск по логину: группы с совпадением раскрыты, итог — " + box.querySelector(".rl-who-n").textContent);
+    ruleWhoQ.set(cam.id, "нет-такого-пользователя"); ruleWhoApply(box);
+    ok(gs.every((g) => g.hidden) && box.querySelector(".rl-who-n").textContent.startsWith("Показано 0 из"), "нет совпадений — групп нет, итог «Показано 0 из …»");
+    // Запрос помнится по камере: новая разметка (перерисовка) рисует то же состояние
+    ruleWhoQ.set(cam.id, login);
+    const w2 = document.createElement("div"); w2.innerHTML = actAlarmWhoNote(al, { ref: cam.id });
+    ok(w2.querySelector(".rl-who-q").value === login && /^Показано/.test(w2.querySelector(".rl-who-n").textContent), "после перерисовки запрос и итог на месте");
+    ruleWhoQ.delete(cam.id); d.remove();
     // В строке действия подсказка стоит последней (order) — список идёт сразу за ней, а не выше полей
     const row = document.createElement("div"); row.className = "rl-row"; row.innerHTML = '<div class="rl-f">поле</div>' + who;
     document.getElementById("main").append(row);

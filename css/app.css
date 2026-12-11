@@ -1278,7 +1278,17 @@ select:not([multiple]){white-space:nowrap;overflow:hidden}:root select:not([mult
 /* Оповещатель действия: не настроен или без связи — цвет предупреждения (текст называет причину) */
 .rl-via.bad{color:var(--one-warning-text)}
 /* Пользователи, которые увидят тревогу: столбцы, чтобы сотни имён не растягивали карточку */
-.rl-who-list{columns:3 200px;column-gap:24px;max-height:240px;overflow:auto}
+.rl-who-list{columns:3 200px;column-gap:24px;max-height:240px;overflow:auto;margin:2px 0 6px 22px}
+.rl-whom{border-left:2px solid var(--ln);padding:2px 0 2px 12px;margin:4px 0 8px}
+.rl-who-t{margin:2px 0 2px;font-size:12px;font-weight:600}
+.rl-who-q{width:320px;margin:4px 0 6px}
+.rl-who-m{margin:4px 0 0}
+.rl-who-h{display:flex;align-items:center;gap:4px;background:none;border:0;padding:2px 0;font:inherit;color:inherit;cursor:pointer}
+.rl-who-h svg{transition:transform .15s}
+.rl-who-h[aria-expanded="true"] svg{transform:rotate(90deg)}
+.rl-who-c{color:var(--mu);font-size:12px}
+.rl-who-n{margin:4px 0 0}
+.rl-who-n:empty{display:none}
 /* Список под подсказкой тревоги: в строке действия подсказка стоит последней (order:9) — список идёт сразу за ней */
 .rl-row>.cs-sec{order:9;flex:1 1 100%;margin-left:36px}
 .rl-pk{display:flex;gap:10px;align-items:baseline;width:100%;padding:6px 8px;border:0;border-radius:var(--one-radius-container);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}

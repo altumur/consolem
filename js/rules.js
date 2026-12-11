@@ -2414,9 +2414,62 @@ function actAlarmWhoNote(k,a){
   const acc=cam&&tabsFor(cam).some(([t])=>t==="acc");
   // Полный список — раскрытием, как «Показать все» у «не проверено» (ruleSrvToggle): имена поимённо, без перерисовки
   const wid=cam?`who:${cam.id}`:"",open=ruleSrvOpen===wid,sid=`rl-who-${escHtml(cam?.id||"")}`;
-  const list=ppl.length?` <button type="button" class="lk lk-act" aria-expanded="${open}" aria-controls="${sid}" ${onEv("click",["ruleSrvToggle",wid,onEv.el])}>${i18n(open?"Свернуть":"Показать все")}</button>`:"";
+  const list=ppl.length?` <button type="button" class="lk lk-act" aria-expanded="${open}" aria-controls="${sid}" ${onEv("click",["ruleWhoToggle",wid,onEv.el])}>${i18n(open?"Скрыть пользователей":"Показать пользователей")}</button>`:"";
   return`<div class="sub rl-cond-sub rl-alarm-who">${escHtml(i18n("Тревогу видят операторы, роль которых даёт право на тревоги и показывает камеру тревоги."))}${escHtml(who)}${escHtml(pplTxt)}${escHtml(more)}${list}${acc?` <button type="button" class="lk" ${onEv("click",["ruleGoDevice",`${cam.id}`,"acc"])}>${i18n("Кто видит камеру")}</button>`:""}</div>`
-    +(ppl.length?`<div class="cs-sec${open?"":" closed"}" id="${sid}"><div class="cs-body"${open?"":" inert"}><div class="cs-bin"><div class="sub rl-who-list">${pplU.map(u=>`<div>${escHtml(u.login)}${u.name&&u.name!==u.login?` — ${escHtml(u.name)}`:""}</div>`).join("")}</div></div></div></div>`:"");
+    +(ppl.length?`<div class="cs-sec${open?"":" closed"}" id="${sid}"><div class="cs-body"${open?"":" inert"}><div class="cs-bin">${ruleWhoHtml(cam.id,alert.filter(r=>seeR.has(r.id)),pplU)}</div></div></div>`:"");
+}
+// ── «Поднять тревогу»: кто увидит тревогу — группы по ролям и поиск ──
+// 300 человек одним списком не прочитать (проход за человека 2026-12-11): группа на роль со счётом, свёрнута; поиск по
+// логину и имени раскрывает группы с совпадениями и прячет пустые, итог «Показано N из M». Поиск и раскрытые группы
+// помнятся по камере: перерисовка карточки их не сбрасывает. Поиск не перерисовывает карточку — меняет строки на месте
+const ruleWhoQ=new Map();      // id камеры → запрос
+const ruleWhoOpen=new Set();   // «камера:роль» — группы, раскрытые человеком
+function ruleWhoHtml(camId,roles,users){
+  const gs=roles.map(r=>({r,us:users.filter(u=>accUserRoles(u,true).includes(r.id))})).filter(g=>g.us.length);
+  const q=(ruleWhoQ.get(camId)||"").trim(),words=ruleWhoWords(q),hit=u=>words.every(w=>normText(u.login+" "+(u.name||"")).includes(w));
+  const seen=new Set(),all=new Set();
+  const row=u=>{const h=hit(u);all.add(u.login);if(h)seen.add(u.login);
+    return`<div data-who-t="${escHtml(normText(u.login+" "+(u.name||"")))}" data-who-l="${escHtml(u.login)}" data-who-n="${escHtml(u.name||"")}"${h?"":" hidden"}>${ruleWhoRowText(u.login,u.name,q)}</div>`};
+  const body=gs.map(g=>{
+    const rows=g.us.map(row).join(""),n=g.us.filter(hit).length;
+    const on=words.length?n>0:gs.length===1||ruleWhoOpen.has(`${camId}:${g.r.id}`);
+    return`<div class="rl-who-g" data-who-role="${escHtml(g.r.id)}"${words.length&&!n?" hidden":""}><button type="button" class="rl-who-h" aria-expanded="${on}" ${onEv("click",["ruleWhoGroup",camId,g.r.id,onEv.el])}>${lu("chevron-right",14)}<span>«${escHtml(g.r.n)}»</span> <span class="rl-who-c">${ruleWhoCount(n,g.us.length,words)}</span></button><div class="sub rl-who-list"${on?"":" hidden"}>${rows}</div></div>`}).join("");
+  // Подпись над группами: без неё роли читались как продолжение ссылки «Кто видит камеру», а поиск не замечали (проход 2026-12-11)
+  const sum=gs.reduce((n,g)=>n+g.us.length,0),multi=sum>new Set(gs.flatMap(g=>g.us.map(u=>u.login))).size;
+  return`<div class="rl-whom" data-who-cam="${escHtml(camId)}"><p class="rl-who-t">${i18n("Кто увидит тревогу — по ролям. Чтобы увидеть имена, раскрыть роль или найти пользователя по логину или имени.")}</p><input type="search" class="rl-who-q" aria-label="${i18n("Найти пользователя")}" placeholder="${i18n("Найти пользователя по логину или имени")}" value="${escHtml(q)}" ${onEv("input",["ruleWhoFind",camId,onEv.el])}>`
+    +body+(multi?`<p class="sub rl-who-m">${i18n("У некоторых пользователей несколько ролей: такой пользователь стоит в каждой своей роли и в итоге считается один раз.")}</p>`:"")+`<p class="sub rl-who-n" aria-live="polite">${ruleWhoTotal(seen.size,all.size,words)}</p></div>`;
+}
+function ruleWhoWords(q){return normText(q).split(/\s+/).filter(Boolean)}
+function ruleWhoCount(n,m,words){return words.length?`${n} ${i18n("из")} ${m}`:String(m)}
+function ruleWhoTotal(n,m,words){return words.length?`${i18n("Показано")} ${n} ${i18n("из")} ${m}`:""}
+function ruleWhoRowText(login,name,q){return hlText(login,q)+(name&&name!==login?` — ${hlText(name,q)}`:"")}
+// «Показать пользователей»: раскрытие, как «Показать все» (ruleSrvToggle), но подпись называет, что раскроется — «Показать все»
+// посреди абзаца два прохода подряд принимали за раскрытие того же текста (2026-12-11)
+function ruleWhoToggle(id,btn){ruleSrvToggle(id,btn);btn.textContent=i18n(btn.getAttribute("aria-expanded")==="true"?"Скрыть пользователей":"Показать пользователей")}
+function ruleWhoGroup(camId,roleId,btn){
+  const k=`${camId}:${roleId}`,on=btn.getAttribute("aria-expanded")!=="true";
+  if(on)ruleWhoOpen.add(k);else ruleWhoOpen.delete(k);
+  btn.setAttribute("aria-expanded",String(on));btn.nextElementSibling.hidden=!on;
+}
+function ruleWhoFind(camId,el){ruleWhoQ.set(camId,el.value);typeLater("rlwho",()=>ruleWhoApply(el.closest(".rl-whom")))}
+// Строки, группы и итог по запросу. Человек с несколькими ролями стоит в каждой своей группе, в итоге считается один раз
+function ruleWhoApply(box){
+  if(!box)return;
+  const camId=box.dataset.whoCam,q=(ruleWhoQ.get(camId)||"").trim(),words=ruleWhoWords(q),gs=box.querySelectorAll(".rl-who-g");
+  const all=new Set(),seen=new Set();
+  gs.forEach(g=>{
+    const btn=g.querySelector(".rl-who-h"),list=g.querySelector(".rl-who-list");let n=0;
+    list.querySelectorAll("[data-who-l]").forEach(r=>{
+      const hit=words.every(w=>r.dataset.whoT.includes(w));all.add(r.dataset.whoL);
+      r.hidden=!hit;if(hit){n++;seen.add(r.dataset.whoL)}
+      r.innerHTML=ruleWhoRowText(r.dataset.whoL,r.dataset.whoN,q);
+    });
+    g.hidden=!!words.length&&!n;
+    const on=words.length?n>0:gs.length===1||ruleWhoOpen.has(`${camId}:${g.dataset.whoRole}`);
+    btn.setAttribute("aria-expanded",String(on));list.hidden=!on;
+    g.querySelector(".rl-who-c").textContent=ruleWhoCount(n,list.children.length,words);
+  });
+  box.querySelector(".rl-who-n").textContent=ruleWhoTotal(seen.size,all.size,words);
 }
 // Тревога в правиле, где ни одно событие не от камеры (реле, источник событий, хранилище): тревогу поднимает камера,
 // как в Axxon One (RaiseAlertAction.zone — камера). Подсказка говорит, какую камеру выбрать и что делать без камеры
@@ -3731,9 +3784,9 @@ onReg({addCond,addItemKind,addTriggerKind,condKindSet,condSched,condSchedEdit,co
   ruleOrderMove,rulePickDone,rulePickRef,rulePickType,rulePkAll,rulePkClear,rulePkClick,rulePkDrop,rulePkEx,
   rulePkFold,rulePkFoldersToggle,rulePkKey,rulePkSrc,rulePkTok,rulePkWinKey,rulePlan,ruleReset,ruleSegFocus,
   ruleSegKey,ruleSetManual,ruleTplIns,ruleTplType,ruleTraceFiltPick,ruleTraceRetry,ruleTraceToggle,ruleVarMenu,
-  scenCamFind,scenCamSet,scenCancel,scenDelAsk,scenEdit,scenNew,scenPick,scenSave,scenSet,setActionField,setCondLogic,
-  setCtlField,setCtlParam,setRuleField,setRuleState,setStepKind,setTriggerExtra,setTriggerField,setTriggerKind,
-  setWevExtra,setWevField,setWevKind,setWhenLogic});
+  ruleWhoFind,ruleWhoGroup,ruleWhoToggle,scenCamFind,scenCamSet,scenCancel,scenDelAsk,scenEdit,scenNew,scenPick,
+  scenSave,scenSet,setActionField,setCondLogic,setCtlField,setCtlParam,setRuleField,setRuleState,setStepKind,
+  setTriggerExtra,setTriggerField,setTriggerKind,setWevExtra,setWevField,setWevKind,setWhenLogic});
 // Связи модуля: что файл берёт у других файлов набора и что отдаёт. Пишет python3 tools/esm_imports.py --write
 import {afterPress,app,CHEV_BTN,dirty,domainFilter,group,i18n,IC,ic,LB,locName,lu,onEv,onListen,onReg,onStart,open,
   rule,ruleSet,ruleTab,ruleTabSet,searchMatchCache,sel,tab,tabSet,treeMatchCache,TW_OPEN,TW_SHUT,TYPE_PAUSE_MS,
@@ -3750,7 +3803,7 @@ import {accDenied,accDown,arch,archById,archCameras,archCamIds,archCamsLoad,arch
 import {ACT_OUT,autoVer,cam,condBody,CTL_OUT,DET_TRIG_OWN,domainOf,find,fireAdd,fireNode,kids,path,refDetKinds,
   refEventsSet,refFieldOpts,refRuleCross,ruleBody,ruleDrop,ruleHistLoad,ruleSave,rulesUpdate,walk,
   walkAll} from "./automation-server.js";
-import {asideAdd,askConfirm,closeTreeCtx,escHtml,hlText,mainHd,matchesText,qval,renderRail,setApp,
+import {asideAdd,askConfirm,closeTreeCtx,escHtml,hlText,mainHd,matchesText,normText,qval,renderRail,setApp,
   toast} from "./nav-toasts.js";
 import {hwJumpFlashSet,paintMain,pick,renderTree,sl,treeTail} from "./tree.js";
 import {treeCntHtml} from "./tree-rows.js";
@@ -3769,9 +3822,10 @@ import {drlCardHtml,ruleDetTagHtml,ruleDetUsers,ruleIsDetRule} from "./det-rule.
 import {evpBtnHtml} from "./rule-ev-pick.js";
 import {ruleChainHtml,ruleFromDevice,ruleGoApp,ruleHist,ruleHistCard,ruleIdleNote,ruleLiveMsgSet,ruleLiveTake,
   ruleMenuHtml,ruleModesHtml,ruleModesUI,ruleOverviewUI,rulePassportBody,rulePendingIds,rulePl,rulePresetFor,
-  ruleRtVars,ruleRunAsName,ruleSchedBody,ruleSel,ruleServerName,ruleSrvOpen,ruleSrvStatusHtml,ruleStatusBand,
-  ruleSumHtml,ruleTabsHtml,ruleUndoSeq,ruleUndoSeqSet,schActive,schBlank,schById,schDlgOpen,SCHEDS,schEmpty,schGuard,
-  schName,schOwnerBind,schPageUI,schPickHtml,schText,schTreeHtml,umList} from "./schedules-modes.js";
+  ruleRtVars,ruleRunAsName,ruleSchedBody,ruleSel,ruleServerName,ruleSrvOpen,ruleSrvStatusHtml,ruleSrvToggle,
+  ruleStatusBand,ruleSumHtml,ruleTabsHtml,ruleUndoSeq,ruleUndoSeqSet,schActive,schBlank,schById,schDlgOpen,SCHEDS,
+  schEmpty,schGuard,schName,schOwnerBind,schPageUI,schPickHtml,schText,schTreeHtml,
+  umList} from "./schedules-modes.js";
 import {ACC_ME,accCursor,accEff,accFlash,accFullOk,accLoad,accRoleCam,accRoles,accShown,accUserActive,accUserRoles,
   accUsers,accVisible,localStamp,stampIso} from "./access-roles.js";
 import {LOG_ROWS} from "./journal.js";
@@ -3835,11 +3889,12 @@ export {ACT_ADD,ACT_DEFAULT,ACT_FIND_WORDS,actAlarmCamNote,actAlarmSrvNote,actAl
   ruleTraceKeepSet,ruleTraceKey,ruleTraceOpen,ruleTraceRetry,ruleTraceToggle,ruleTrigAdd,ruleTypesHooks,ruleTypesNeed,
   ruleTypesOnLoad,ruleTypesRead,ruleUnitOps,ruleUnitWords,ruleUniverse,ruleUnqueue,ruleUsersOf,ruleUsersOfId,
   ruleUsesActsHtml,ruleUsesCardHtml,ruleUsesFor,ruleUsesListHtml,ruleUsesScan,ruleVarMenu,ruleViaAsked,ruleViaFailed,
-  ruleViaHtml,ruleWordOpts,SCEN,scenAct,scenCam,scenCamFind,scenCamFld,scenCamSet,scenCancel,scenDelAsk,scenDelRun,
-  scenDid,scenEdit,scenFindT,scenFormHtml,scenLoad,scenNew,scenPick,scenSave,scenSet,scenStateHtml,scenUI,scenWrite,
-  selHtml,setActionField,setCondLogic,setCtlField,setCtlParam,setRuleField,setRuleState,setStepKind,setTriggerExtra,
-  setTriggerField,setTriggerKind,setWevExtra,setWevField,setWevKind,setWhenLogic,srcDeclared,startDeclared,
-  STEP_GROUPS,stepKindSel,stepRowHtml,thenListHtml,tplAttach,tplFieldHtml,tplNightCond,treeRules,TRIG_FIND_WORDS,
-  TRIG_GROUPS,TRIG_HEALTH,TRIG_HEALTH_SUBS,TRIG_SYS,TRIG_SYS_PREFIX,trigDeclared,trigDomRef,trigFind,trigFindAlias,
-  TRIGGER_KINDS,triggerBare,triggerKind,triggerLabel,triggerRowHtml,trigGroup,trigGroupList,trigKindNames,
-  trigSelHtml};
+  ruleViaHtml,ruleWhoApply,ruleWhoCount,ruleWhoFind,ruleWhoGroup,ruleWhoHtml,ruleWhoOpen,ruleWhoQ,ruleWhoRowText,
+  ruleWhoToggle,ruleWhoTotal,ruleWhoWords,ruleWordOpts,SCEN,scenAct,scenCam,scenCamFind,scenCamFld,scenCamSet,
+  scenCancel,scenDelAsk,scenDelRun,scenDid,scenEdit,scenFindT,scenFormHtml,scenLoad,scenNew,scenPick,scenSave,scenSet,
+  scenStateHtml,scenUI,scenWrite,selHtml,setActionField,setCondLogic,setCtlField,setCtlParam,setRuleField,
+  setRuleState,setStepKind,setTriggerExtra,setTriggerField,setTriggerKind,setWevExtra,setWevField,setWevKind,
+  setWhenLogic,srcDeclared,startDeclared,STEP_GROUPS,stepKindSel,stepRowHtml,thenListHtml,tplAttach,tplFieldHtml,
+  tplNightCond,treeRules,TRIG_FIND_WORDS,TRIG_GROUPS,TRIG_HEALTH,TRIG_HEALTH_SUBS,TRIG_SYS,TRIG_SYS_PREFIX,
+  trigDeclared,trigDomRef,trigFind,trigFindAlias,TRIGGER_KINDS,triggerBare,triggerKind,triggerLabel,triggerRowHtml,
+  trigGroup,trigGroupList,trigKindNames,trigSelHtml};
