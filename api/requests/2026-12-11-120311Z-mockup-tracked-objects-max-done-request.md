@@ -4,7 +4,7 @@
 
 Кому: w2c, ngp, владелец контракта
 
-**Статус: в работе** — [ответ ngp, 2026-12-11](2026-12-11-120311Z-mockup-tracked-objects-max-done-response.md)
+**Статус: в работе** — [ответы ngp и владельца контракта, 2026-12-11](2026-12-11-120311Z-mockup-tracked-objects-max-done-response.md)
 
 ## Что мы сделали
 
