@@ -3194,13 +3194,16 @@ function drlCardHtml(d){
   const oth=rest.filter(bound),kin=rest.filter(x=>!bound(x)),open=drlCamOpen.has(id);
   const kt=i18n(DRL_KIND_TAG[ruleDetTrigs(d)[0]?.kind]||"любой детектор этого вида");
   const row=(x,k,text,tip)=>`<li>${ruleIcon(x.r)} <button type="button" class="lk" ${onEv("click",["ruleGoRule",`${x.r.id}`])}>${escHtml(x.r.name)}</button><span class="drl-tag" data-drl-tag="${k}"${tip?` data-tip="${escHtml(i18n(tip))}"`:""}>${escHtml(text)}</span></li>`;
+  // Нет правил с детектором и по его виду — список «Правила камеры «…» (N)» сразу, без «Ещё N…»: «Правила (0)» над
+  // своим правилом читали как противоречие (проход за человека перед переносом, 2026-12-11)
+  const camOnly=!oth.length&&!kin.length&&u.cam.length>0,camOpen=open||camOnly;
   const rows=[...oth.map(x=>row(x,"det",i18n("этот детектор"))),
     ...kin.map(x=>row(x,"kind",kt,"Правило ловит событие любого детектора этого вида на камере. Правило не изменится, когда консоль удалит этот детектор.")),
-    ...(open?u.cam.map(x=>row(x,"cam",i18n("камера «{камера}»").replace("{камера}",locName(cam)))):[])];
-  const n=u.cam.length,more=n?`<li class="drl-morerow"><button type="button" class="lk" data-drl-more aria-expanded="${open}" ${onEv("click",["drlMoreToggle",id])}>${open?i18n("Скрыть правила камеры"):i18n(plural(n,"Ещё {n} правило камеры|Ещё {n} правила камеры|Ещё {n} правил камеры")).replace("{n}",n)}</button></li>`:"";
+    ...(camOpen?u.cam.map(x=>row(x,"cam",i18n("камера «{камера}»").replace("{камера}",locName(cam)))):[])];
+  const n=u.cam.length,more=n&&!camOnly?`<li class="drl-morerow"><button type="button" class="lk" data-drl-more aria-expanded="${open}" ${onEv("click",["drlMoreToggle",id])}>${open?i18n("Скрыть правила камеры"):i18n(plural(n,"Ещё {n} правило камеры|Ещё {n} правила камеры|Ещё {n} правил камеры")).replace("{n}",n)}</button></li>`:"";
   const nw=`<button type="button" class="btn s" data-drl-new aria-haspopup="menu" ${onEv("click",["drlNew",onEv.event,id])}>${i18n("Новое правило")}${CHEV_BTN}</button>`;
   // Правила, которые уже есть, — сверху; своё правило детектора — под ними (решение владельца, 2026-12-11)
-  return(rows.length||n?`<div class="drl-list" data-drl-list><div class="drl-lh"><h4>${i18n("Правила")} (${oth.length+kin.length})</h4>${nw}</div><ul class="rl-uses drl-rows">${rows.join("")}${more}</ul></div>`:"")
+  return(rows.length||n?`<div class="drl-list" data-drl-list><div class="drl-lh"><h4>${camOnly?escHtml(i18n("Правила камеры «{камера}»").replace("{камера}",locName(cam))):i18n("Правила")} (${camOnly?n:oth.length+kin.length})</h4>${nw}</div><ul class="rl-uses drl-rows">${rows.join("")}${more}</ul></div>`:"")
     +drlBlockHtml(d)+(rows.length||n?"":`<div class="drl-newrow">${nw}</div>`);
 }
 function drlEdit(id){
@@ -3211,6 +3214,8 @@ function drlEdit(id){
   const open=drlOpen.has(id);
   el.classList.toggle("drl-open",open);b.setAttribute("aria-expanded",open);b.textContent=i18n(open?"Свернуть":"Изменить");
   b.focus();
+  // Поля раскрылись ниже края — после раскрытия показать блок целиком (проход за человека, 2026-12-11)
+  if(open)setTimeout(()=>el.isConnected&&el.scrollIntoView({block:"nearest",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"}),300);
 }
 function drlStart(id){drlOpen.add(id);drlSet(id,"rec",true)}
 function drlMoreToggle(id){drlCamOpen.has(id)?drlCamOpen.delete(id):drlCamOpen.add(id);gear()}

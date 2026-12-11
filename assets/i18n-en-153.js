@@ -32,6 +32,7 @@ Object.assign(window.I18N_EN,{
 "любой детектор номера":"any plate detector",
 "любой детектор этого вида":"any detector of this type",
 "камера «{камера}»":"camera “{камера}”",
+"Правила камеры «{камера}»":"Rules of camera “{камера}”",
 "Ещё {n} правило камеры":"{n} more camera rule",
 "Ещё {n} правила камеры":"{n} more camera rules",
 "Ещё {n} правил камеры":"{n} more camera rules",

@@ -73,6 +73,17 @@ UiCheck(async ({ ok, until, confirmWith }) => {
     await until(() => !document.querySelector("#bmodal.open"));
     await show();
     // Список «Правила» над блоком, у правил по виду — метка «любой детектор …» (ревью, С3: правило без match.detector — по виду)
+    // Детектор без правил с ним и по его виду: сразу «Правила камеры «…» (N)», без «Ещё N…» (проход перед переносом)
+    const d2 = camDetectors(find(CAM).n).find((x) => { const u = ruleDetUsers(x); return x.id !== DET && !ruleOfDetector(x.id) && u.det.length === 0 && u.cam.length > 0; });
+    if (d2) {
+      pick(d2.id);
+      ok(await until(() => main().querySelector(`[data-dw="${d2.id}"]`)), "окно второго детектора открыто");
+      main().querySelector('[data-dw-ptab="rules"]').click();
+      await until(() => main().querySelector("[data-drl-list]")); const l2 = main().querySelector("[data-drl-list]");
+      const n2 = ruleDetUsers(d2).cam.length;
+      ok(l2 && l2.querySelector("h4").textContent.startsWith("Правила камеры «") && l2.querySelector("h4").textContent.endsWith(`(${n2})`) && !l2.querySelector("[data-drl-more]") && l2.querySelectorAll('[data-drl-tag="cam"]').length === n2, "без правил детектора — «Правила камеры «…» (N)» сразу, без «Ещё…»");
+      await show();
+    } else ok(false, "в наборе нет детектора камеры без правил с ним");
     const tagOk = (t) => { const nm = t.closest("li").querySelector("button").textContent; const r = rules.find((x) => x.name === nm); return !!r && (t.dataset.drlTag === "kind") === drlKindOnly(r, find(DET).n); };
     const dk = [...main().querySelectorAll("[data-drl-list] [data-drl-tag=det], [data-drl-list] [data-drl-tag=kind]")];
     ok(dk.some((t) => t.dataset.drlTag === "kind") && dk.every(tagOk), "метки «этот детектор» и «любой детектор …» совпадают с событием правила");
