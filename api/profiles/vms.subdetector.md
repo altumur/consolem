@@ -1,7 +1,7 @@
 <!-- Собрано tools/build_api.py из api/profiles/vms.subdetector.json — руками не править -->
 # `vms.subdetector/1` — Поддетектор
 
-Версия 1.4 · ведёт: mockup · смотрят правку: ngp
+Версия 1.5 · ведёт: mockup · смотрят правку: ngp
 
 Использует: —
 
@@ -29,7 +29,7 @@
 | `subdetectorKind` | string: `line`, `enter`, `exit`, `dwell`, `stop`, `move`, `multi`, `a2a`, `abandoned`, `mask`, `stripe` | Вид поддетектора (не меняется после создания). Незнакомое значение клиент показывает кодом, только чтение | 1.0 |
 | `timeMode` | string: `gt`, `lt`, `eq` | `dwell`, `stop`, `abandoned`. Нет поля — `gt` | 1.0 |
 | `timeSec` | integer | Время в области. `stop`, `abandoned` — не меньше 1 | 1.0 |
-| `width` | number | С 0.15.0. `stripe`: ширина полосы вокруг линии. Нет поля — 5 | 1.0 |
+| `width` | number | С 0.15.0. `stripe`: ширина полосы вокруг линии — процент высоты кадра; полоса — по половине ширины с каждой стороны линии. Нет поля — 5 | 1.0 |
 | `zone` | object | Обязательна. `line` и `stripe` — `shape: line` или (с 0.15.0) `polyline`; остальные виды — `rect` или `polygon`. Свойства зоны 0.15.0 — как у детектора | 1.0 |
 | `zoneTo` | object | Только `a2a`: вторая область (многоугольник) | 1.0 |
 
@@ -41,6 +41,7 @@
 
 | Версия | Что |
 |---|---|
+| 1.5 | Уточнение описания width (прототип 154, как в Axxon One DetectorStripeCross): процент высоты кадра, полоса — по половине ширины с каждой стороны линии. Поведение сервера не меняется |
 | 1.4 | Пункт D3 отчёта о пробелах против Axxon One: 18 событий стандартных поддетекторов Axxon One в `events` вида `subdet` (`subdet.line`, `subdet.loiter`, `subdet.stop`, `subdet.move`, `subdet.enter`, `subdet.exit`, `subdet.multi`, `subdet.a2a` и их варианты «группа» и «время»); парные — `ends: true`. `subdet.triggered` остаётся. Поля и типы не менялись |
 | 1.3 | Пункт отчёта о пробелах F122: поддетекторы принимает и трекер людей (analyticsKind: humanTracker, vms.detector/1 1.7) — все виды, кроме abandoned. Поля и типы не менялись |
 | 1.2 | Пункт отчёта о пробелах F122: поддетекторы принимают и детектор номеров (detectorKind: lpr), детектор поз (analyticsKind: pose), детектор СИЗ (ppe) и детектор штрихкодов (barcode) — все виды, кроме abandoned; детекторы лиц (faceTV, faceVA, faceVL) — только line, enter, dwell. GET /units/{uid}/creatable сужает subdetectorKind и под ними, а под детектором, который поддетекторов не принимает, отдаёт строку subdet с allowed: false, reason NOT_SUPPORTED (до 1.2 — allowed: true, а создание давало 422 noSubdetectors). Поля и типы не менялись |

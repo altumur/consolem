@@ -1,6 +1,6 @@
 {
  "id": "vms.subdetector/1",
- "version": "1.4",
+ "version": "1.5",
  "label": "Поддетектор",
  "owner": "mockup",
  "reviewers": [
@@ -311,7 +311,7 @@
     "minimum": 0,
     "maximum": 100
    },
-   "meaning": "С 0.15.0. `stripe`: ширина полосы вокруг линии. Нет поля — 5",
+   "meaning": "С 0.15.0. `stripe`: ширина полосы вокруг линии — процент высоты кадра; полоса — по половине ширины с каждой стороны линии. Нет поля — 5",
    "since": "1.0"
   },
   "zone": {
@@ -399,6 +399,10 @@
   }
  },
  "changes": [
+  {
+   "version": "1.5",
+   "what": "Уточнение описания width (прототип 154, как в Axxon One DetectorStripeCross): процент высоты кадра, полоса — по половине ширины с каждой стороны линии. Поведение сервера не меняется"
+  },
   {
    "version": "1.4",
    "what": "Пункт D3 отчёта о пробелах против Axxon One: 18 событий стандартных поддетекторов Axxon One в `events` вида `subdet` (`subdet.line`, `subdet.loiter`, `subdet.stop`, `subdet.move`, `subdet.enter`, `subdet.exit`, `subdet.multi`, `subdet.a2a` и их варианты «группа» и «время»); парные — `ends: true`. `subdet.triggered` остаётся. Поля и типы не менялись"
