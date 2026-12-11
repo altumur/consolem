@@ -39,6 +39,12 @@ UiCheck(async ({ ok, until, confirmWith }) => {
 
   await show();
   ok(!ruleOfDetector(DET), "в наборе у детектора нет своего правила");
+  // Проход цели 3: правила по виду детектора на камере — отдельным списком с пояснением, а не «с этим детектором»
+  {
+    const kin = main().querySelector("[data-drl-kind]"), oth = main().querySelector("[data-drl-others]");
+    ok(kin && /Охрана входа ночью/.test(kin.textContent) && /любого детектора этого вида/.test(kin.textContent), "правила по виду детектора — в списке «Правила события … камеры» с пояснением");
+    ok(!oth || !/Охрана входа ночью/.test(oth.textContent), "правило по виду детектора не стоит в «Других правилах с этим детектором»");
+  }
   ok(/нет своего правила/.test(box().textContent), "итог блока: правила нет, события — только в журнал");
   ok(box().querySelector("[data-drl-on]").getAttribute("aria-disabled") === "true", "без действия «Работает» неактивен");
   ok(box().querySelector(".drl-rec").classList.contains("drl-hide"), "поля записи скрыты, но место под ними занято");

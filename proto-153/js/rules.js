@@ -3158,9 +3158,15 @@ function drlBlockHtml(d){
 }
 // Вкладка «Автоматизация» детектора на камере: блок, «Другие правила с этим детектором», свёрнутые «Правила камеры», кнопки
 function drlCardHtml(d){
-  const cam=drlCam(d),u=ruleDetUsers(d),oth=u.det.filter(x=>x.r!==u.own);
+  const cam=drlCam(d),u=ruleDetUsers(d),rest=u.det.filter(x=>x.r!==u.own);
+  // Проход цели 3 (2026-12-11): правило по виду детектора на камере читали как правило этого детектора и ждали, что удаление
+  // детектора его изменит. Правила этого детектора (match.detector) и правила любого детектора вида — отдельными списками
+  const bound=x=>x.r.when.some(t=>t.match?.detector===d.id)||!x.r.when.some(t=>t.sub==="det");
+  const oth=rest.filter(bound),kin=rest.filter(x=>!bound(x));
+  const kl=i18n(triggerKind(ruleDetTrigs(d)[0]||{}).label||"");
   return drlBlockHtml(d)
     +(oth.length?`<div class="drl-list" data-drl-others><h4>${i18n("Другие правила с этим детектором")} (${oth.length})</h4>${ruleUsesListHtml(oth)}</div>`:"")
+    +(kin.length?`<div class="drl-list" data-drl-kind><h4>${escHtml(i18n("Правила события «{событие}» камеры").replace("{событие}",kl))} (${kin.length})</h4><p class="sub">${escHtml(i18n("Эти правила ловят событие любого детектора этого вида на камере «{камера}». Удаление этого детектора их не изменит.").replace("{камера}",locName(cam)))}</p>${ruleUsesListHtml(kin)}</div>`:"")
     +(u.cam.length?`<details class="dw-adv drl-cam" data-drl-cam><summary>${escHtml(i18n("Правила камеры «{камера}»").replace("{камера}",locName(cam)))} (${u.cam.length})</summary><div class="dw-adv-b">${ruleUsesListHtml(u.cam)}</div></details>`:"")
     +ruleUsesActsHtml(d);
 }

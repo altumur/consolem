@@ -26,6 +26,8 @@ Object.assign(window.I18N_EN,{
 "Только когда камера на охране.":"Only when the camera is armed.",
 "Другие правила с этим детектором":"Other rules with this detector",
 "Правила камеры «{камера}»":"Rules of the camera “{камера}”",
+"Правила события «{событие}» камеры":"Rules for the camera event “{событие}”",
+"Эти правила ловят событие любого детектора этого вида на камере «{камера}». Удаление этого детектора их не изменит.":"These rules catch the event of any detector of this type on the camera “{камера}”. Deleting this detector does not change them.",
 "Удалить правило":"Delete the rule",
 "тревога":"alarm",
 "архив":"archive",
