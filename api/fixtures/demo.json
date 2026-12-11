@@ -18394,6 +18394,32 @@
       },
       "type": "object",
       "description": "С профиля vms.detector/1 1.16. Настройки правила ONVIF Profile M — значения по ruleSchema шаблона камеры (detectorOptions[] у vms.camera/1 1.17). Только у встроенного детектора с шаблоном profileM: true; у другого — 422 VALIDATION_FAILED, params.reason: notProfileM. Значение вне схемы — 422, field /properties/ruleParams/<ключ>"
+     },
+     "stopTimeSec": {
+      "x-label": {
+       "key": "field.stopTimeSec",
+       "text": "Время остановки",
+       "lang": "ru"
+      },
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60,
+      "default": 5,
+      "x-ui-unit": "с",
+      "description": "С профиля vms.detector/1 1.20. Детектор остановившегося объекта (analyticsKind: stoppedObject): через сколько секунд на месте объект считается остановившимся. Нет поля — 5"
+     },
+     "stopWaitSec": {
+      "x-label": {
+       "key": "field.stopWaitSec",
+       "text": "Время ожидания",
+       "lang": "ru"
+      },
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60,
+      "default": 3,
+      "x-ui-unit": "с",
+      "description": "С профиля vms.detector/1 1.20. Детектор остановившегося объекта (analyticsKind: stoppedObject): сколько секунд детектор ждёт, что пропавший остановившийся объект появится снова. Нет поля — 3"
      }
     },
     "allOf": [
@@ -19070,6 +19096,24 @@
         },
         "x-ui-order": 856,
         "description": ""
+       },
+       "stopTimeSec": {
+        "x-ui-group": {
+         "key": "group.det.fire",
+         "text": "Условия срабатывания",
+         "lang": "ru"
+        },
+        "x-ui-order": 232,
+        "description": ""
+       },
+       "stopWaitSec": {
+        "x-ui-group": {
+         "key": "group.det.fire",
+         "text": "Условия срабатывания",
+         "lang": "ru"
+        },
+        "x-ui-order": 233,
+        "description": ""
        }
       }
      },
@@ -19234,6 +19278,12 @@
          "x-hidden": true
         },
         "ruleParams": {
+         "x-hidden": true
+        },
+        "stopTimeSec": {
+         "x-hidden": true
+        },
+        "stopWaitSec": {
          "x-hidden": true
         }
        }
@@ -19419,6 +19469,12 @@
         },
         "ruleParams": {
          "x-hidden": true
+        },
+        "stopTimeSec": {
+         "x-hidden": true
+        },
+        "stopWaitSec": {
+         "x-hidden": true
         }
        }
       }
@@ -19590,6 +19646,12 @@
          "x-hidden": true
         },
         "ruleParams": {
+         "x-hidden": true
+        },
+        "stopTimeSec": {
+         "x-hidden": true
+        },
+        "stopWaitSec": {
          "x-hidden": true
         }
        }
@@ -19781,6 +19843,12 @@
         },
         "ruleParams": {
          "x-hidden": true
+        },
+        "stopTimeSec": {
+         "x-hidden": true
+        },
+        "stopWaitSec": {
+         "x-hidden": true
         }
        }
       }
@@ -19967,6 +20035,12 @@
          "x-hidden": true
         },
         "ruleParams": {
+         "x-hidden": true
+        },
+        "stopTimeSec": {
+         "x-hidden": true
+        },
+        "stopWaitSec": {
          "x-hidden": true
         }
        }
@@ -20155,6 +20229,12 @@
         },
         "ruleParams": {
          "x-hidden": true
+        },
+        "stopTimeSec": {
+         "x-hidden": true
+        },
+        "stopWaitSec": {
+         "x-hidden": true
         }
        }
       }
@@ -20297,6 +20377,12 @@
          "x-hidden": true
         },
         "ruleParams": {
+         "x-hidden": true
+        },
+        "stopTimeSec": {
+         "x-hidden": true
+        },
+        "stopWaitSec": {
          "x-hidden": true
         }
        }
@@ -20443,6 +20529,12 @@
          "x-hidden": true
         },
         "ruleParams": {
+         "x-hidden": true
+        },
+        "stopTimeSec": {
+         "x-hidden": true
+        },
+        "stopWaitSec": {
          "x-hidden": true
         }
        }
@@ -20623,6 +20715,12 @@
         },
         "ruleParams": {
          "x-hidden": true
+        },
+        "stopTimeSec": {
+         "x-hidden": true
+        },
+        "stopWaitSec": {
+         "x-hidden": true
         }
        }
       }
@@ -20796,6 +20894,12 @@
          "x-hidden": true
         },
         "ruleParams": {
+         "x-hidden": true
+        },
+        "stopTimeSec": {
+         "x-hidden": true
+        },
+        "stopWaitSec": {
          "x-hidden": true
         }
        }
@@ -20994,6 +21098,12 @@
         },
         "ruleParams": {
          "x-hidden": true
+        },
+        "stopTimeSec": {
+         "x-hidden": true
+        },
+        "stopWaitSec": {
+         "x-hidden": true
         }
        }
       }
@@ -21178,6 +21288,12 @@
          "x-hidden": true
         },
         "ruleParams": {
+         "x-hidden": true
+        },
+        "stopTimeSec": {
+         "x-hidden": true
+        },
+        "stopWaitSec": {
          "x-hidden": true
         }
        }
@@ -21366,6 +21482,12 @@
         },
         "ruleParams": {
          "x-hidden": true
+        },
+        "stopTimeSec": {
+         "x-hidden": true
+        },
+        "stopWaitSec": {
+         "x-hidden": true
         }
        }
       }
@@ -21407,6 +21529,12 @@
         },
         "ruleParams": {
          "x-hidden": true
+        },
+        "stopTimeSec": {
+         "x-hidden": true
+        },
+        "stopWaitSec": {
+         "x-hidden": true
         }
        }
       }
@@ -21447,6 +21575,12 @@
          "x-ui-manual": true
         },
         "ruleParams": {
+         "x-hidden": true
+        },
+        "stopTimeSec": {
+         "x-hidden": true
+        },
+        "stopWaitSec": {
          "x-hidden": true
         }
        }
@@ -21633,6 +21767,224 @@
         },
         "zoneTo": {
          "x-hidden": true
+        },
+        "stopTimeSec": {
+         "x-hidden": true
+        },
+        "stopWaitSec": {
+         "x-hidden": true
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "detectorKind": {
+         "const": "other"
+        },
+        "analyticsKind": {
+         "const": "stoppedObject"
+        }
+       },
+       "required": [
+        "detectorKind",
+        "analyticsKind"
+       ]
+      },
+      "then": {
+       "properties": {
+        "confidence": {
+         "x-hidden": true
+        },
+        "crowdHoldSec": {
+         "x-hidden": true
+        },
+        "crowdMin": {
+         "x-hidden": true
+        },
+        "detectUnattendedObjects": {
+         "x-hidden": true
+        },
+        "direction": {
+         "x-hidden": true
+        },
+        "humanSize": {
+         "x-hidden": true
+        },
+        "minDurationSec": {
+         "x-hidden": true
+        },
+        "minTriggers": {
+         "x-hidden": true
+        },
+        "objectSize": {
+         "x-hidden": true
+        },
+        "plateWidth": {
+         "x-hidden": true
+        },
+        "recordMask": {
+         "x-hidden": true
+        },
+        "recordTracks": {
+         "x-hidden": true
+        },
+        "scanWindow": {
+         "x-hidden": true
+        },
+        "sensitivity": {
+         "x-hidden": true
+        },
+        "showMask": {
+         "x-hidden": true
+        },
+        "showTrackLifespan": {
+         "x-hidden": true
+        },
+        "showTracks": {
+         "x-hidden": true
+        },
+        "similarSearch": {
+         "x-hidden": true
+        },
+        "similarTrackSec": {
+         "x-hidden": true
+        },
+        "speedCalibArea": {
+         "x-hidden": true
+        },
+        "stillSec": {
+         "x-hidden": true
+        },
+        "metaQueries": {
+         "x-hidden": true
+        },
+        "metaThreshold": {
+         "x-hidden": true
+        },
+        "metaFrames": {
+         "x-hidden": true
+        },
+        "metaFps": {
+         "x-hidden": true
+        },
+        "metaSearch": {
+         "x-hidden": true
+        },
+        "metaSkipSimilar": {
+         "x-hidden": true
+        },
+        "metaDiff": {
+         "x-hidden": true
+        },
+        "alarmEndSec": {
+         "x-hidden": true
+        },
+        "frameWidth": {
+         "x-hidden": true
+        },
+        "abandonedSensitivity": {
+         "x-hidden": true
+        },
+        "objectSpeed": {
+         "x-hidden": true
+        },
+        "analysisFps": {
+         "x-hidden": true
+        },
+        "checkLists": {
+         "x-hidden": true
+        },
+        "lists": {
+         "x-hidden": true
+        },
+        "autoSensitivity": {
+         "x-hidden": true
+        },
+        "longTimeUnattended": {
+         "x-hidden": true
+        },
+        "longTimeIdleSec": {
+         "x-hidden": true
+        },
+        "zoneTo": {
+         "x-hidden": true
+        },
+        "indoorCount": {
+         "x-hidden": true
+        },
+        "indoorMax": {
+         "x-hidden": true
+        },
+        "indoorStart": {
+         "x-hidden": true
+        },
+        "neuralNet": {
+         "x-hidden": true
+        },
+        "neuralFilter": {
+         "x-hidden": true
+        },
+        "objectCalibration": {
+         "x-hidden": true
+        },
+        "levelingRods": {
+         "x-hidden": true
+        },
+        "decoder": {
+         "x-hidden": true
+        },
+        "processor": {
+         "x-hidden": true
+        },
+        "liveness": {
+         "x-hidden": true
+        },
+        "faceAttributes": {
+         "x-hidden": true
+        },
+        "countries": {
+         "x-hidden": true
+        },
+        "vehicleAttributes": {
+         "x-hidden": true
+        },
+        "repeatFilter": {
+         "x-hidden": true
+        },
+        "maskParts": {
+         "x-hidden": true
+        },
+        "externalRecognizer": {
+         "x-hidden": true
+        },
+        "biometricData": {
+         "x-hidden": true
+        },
+        "trackedObjectsMax": {
+         "x-hidden": true
+        },
+        "peopleZone": {
+         "x-hidden": true
+        },
+        "waterGauge": {
+         "x-hidden": true
+        },
+        "ruleParams": {
+         "x-hidden": true
+        },
+        "stopTimeSec": {
+         "x-hidden": false
+        },
+        "stopWaitSec": {
+         "x-hidden": false
+        },
+        "classes": {
+         "x-hidden": false
+        },
+        "cameraPosition": {
+         "x-hidden": false
         }
        }
       }
@@ -28955,7 +29307,7 @@
     "text": "Детектор",
     "lang": "ru"
    },
-   "version": "1.19",
+   "version": "1.20",
    "uses": [
     {
      "id": "vms.camera/1",
@@ -29044,7 +29396,9 @@
     "trackedObjectsMax",
     "peopleZone",
     "waterGauge",
-    "ruleParams"
+    "ruleParams",
+    "stopTimeSec",
+    "stopWaitSec"
    ]
   },
   {

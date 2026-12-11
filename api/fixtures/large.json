@@ -16895,7 +16895,7 @@
     "text": "Детектор",
     "lang": "ru"
    },
-   "version": "1.19",
+   "version": "1.20",
    "uses": [
     {
      "id": "vms.camera/1",
