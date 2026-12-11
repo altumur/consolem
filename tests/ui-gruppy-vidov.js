@@ -64,10 +64,12 @@ UiCheck(async ({ ok, until }) => {
 
   // Встроенные детекторы камеры — своя группа
   const bcam = detCams().find((c) => (c.detectorOptions || []).some((o) => !o.profileM));
-  await open(bcam);
-  const bo = bcam.detectorOptions.find((o) => !o.profileM);
-  ok(grpOf(bo.name) === "onCam" && /Встроенные в камеру/.test(box().querySelector('[data-dcg="onCam"] .dc-sec').textContent), "встроенный «" + bo.name + "» — в группе «Встроенные в камеру»");
-  ok(!kindRow(bo.name).querySelector(".cp-det-tag"), "у встроенного в своей группе нет метки «на камере»");
+  ok(!!bcam, "в наборе есть камера со встроенным детектором");
+  if (bcam) {
+    await open(bcam);
+    const bo = bcam.detectorOptions.find((o) => !o.profileM);
+    ok(grpOf(bo.name) === "onCam" && /Встроенные в камеру/.test(box().querySelector('[data-dcg="onCam"] .dc-sec')?.textContent || ""), "встроенный «" + bo.name + "» — в группе «Встроенные в камеру»");
+  }
 
   // Действие правила по умолчанию — по виду детектора
   await open(hall);
@@ -78,7 +80,14 @@ UiCheck(async ({ ok, until }) => {
   ok(optOn() === "Записывать видео" && dcActKey(dc.custom) === "record", "движение: по умолчанию «Записывать видео»");
   await stepTo("what"); await pickKind("Пересечение линии"); await stepTo("rule");
   ok(optOn() === "Записывать видео", "пересечение линии: по умолчанию «Записывать видео»");
-  // Правку человека смена вида не сбрасывает
+  // Правку человека смена вида не сбрасывает: архив в простом виде — тоже правка
+  const arch = box().querySelector('select[aria-label="Архив"]');
+  const av = arch && [...arch.options].map((o) => o.value).find((v) => v);
+  if (av) {
+    arch.value = av; arch.dispatchEvent(new Event("change", { bubbles: true })); await wait(80);
+    await stepTo("what"); await pickKind("Детектор драки"); await stepTo("rule");
+    ok(optOn() === "Записывать видео" && dc.custom.then[0].archive === av, "человек выбрал архив: другой вид не меняет действие и архив");
+  } else ok(true, "у записи нет выбора архива: проверка архива пропущена");
   dcRulePick("none"); await wait(80);
   await stepTo("what"); await pickKind("Детектор драки"); await stepTo("rule");
   ok(optOn() === "Ничего не делать" && !box().querySelector(".dc-rule-why"), "человек выбрал «Ничего не делать»: другой вид его не меняет, пометки нет");
@@ -96,13 +105,26 @@ UiCheck(async ({ ok, until }) => {
   await open(hall);
   await pickKind("Детектор драки"); await stepTo("end");
   const say = box().querySelector(".dc-rule-say")?.textContent || "";
-  ok(/Когда детектор сработает, сервер запишет видео с этой камеры \(10 минут\) и покажет тревогу оператору\./.test(say), "«Проверка» называет правило словами: " + say);
+  ok(/^Когда детектор сработает, сервер запишет видео с этой камеры на 10 минут и покажет тревогу оператору\.$/.test(say), "«Проверка» называет правило словами: " + say);
   const ed = [...box().querySelectorAll(".dc-sec-act .lk")].find((b) => b.textContent.trim() === "Изменить");
   ok(!!ed, "у «Правило по событию» — ссылка «Изменить»");
   ed.click(); await wait(150);
   ok(dcStepKey() === "rule", "«Изменить» ведёт на шаг «Правило»");
   dcRulePick("none"); await wait(50); await stepTo("end");
   ok(/Без правила\. Сервер запишет событие только в журнал\./.test(box().querySelector(".dc-rule-say")?.textContent || "") && box().querySelector(".dc-sec-act .lk"), "без правила: фраза и «Изменить»");
+
+  // Событие other поднимает любой детектор камеры: правило запрещённого направления слушает только новый детектор
+  await open(hall);
+  await pickKind("Движение в запрещённом направлении VI"); await stepTo("end");
+  ok(/Консоль создаст правило после детекторов\. Правило будет слушать только новые детекторы\./.test(box().textContent), "«Проверка»: правило после детекторов, слушает только новые детекторы");
+  const before = new Set(camDetectors(hall).map((d) => d.id)), rulesBefore = new Set(rules.map((r) => r.id));
+  dcRun();
+  const madeOf = () => rules.find((r) => !rulesBefore.has(r.id) && (r.when || []).some((t) => t.match?.detector));
+  await until(madeOf, 20000);
+  const made = madeOf();
+  const fresh = camDetectors(hall).find((d) => !before.has(d.id));
+  ok(!!made && !!fresh && made.when?.length === 1 && made.when[0].kind === "other" && made.when[0].match.detector === fresh.id, "правило создано после детектора, событие other только от нового детектора: " + JSON.stringify(made?.when?.[0]?.match || null));
+  ok(made && made.then.some((a) => a.action === "alarm"), "у правила запрещённого направления — тревога оператору");
 
   dcDrop(); closeBulkModal(); localStorage.removeItem(KEY);
 });

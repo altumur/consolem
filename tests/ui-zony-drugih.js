@@ -233,7 +233,8 @@ UiCheck(async ({ ok, until, sleep }) => {
   const CAMID = `${CAM}00-4000-8000-000000000000`, WKEY = "cfg.detCreate";
   const wbox = () => document.querySelector("#bmodal.open .dc-box");
   const wopen = async () => { dcDrop(); closeBulkModal(); localStorage.removeItem(WKEY); detCreateOpen(CAMID); await until(() => dc && dc.ready); await sleep(80); };
-  const kindRow = (re) => [...wbox().querySelectorAll(".cp-det")].find((l) => re.test(l.querySelector(".cp-det-nm")?.textContent || ""));
+  // Имя вида — первый текст строки: описание (прототип 152) может называть другой вид
+  const kindRow = (re) => [...wbox().querySelectorAll(".cp-det")].find((l) => re.test(l.querySelector(".cp-det-nm")?.firstChild?.textContent || ""));
   const dragSvg = async (from, to) => {
     const sv = wbox().querySelector("svg.zone-svg"), r = sv.getBoundingClientRect(), ev = (t, f) => new MouseEvent(t, { bubbles: true, cancelable: true, button: 0, detail: 1, clientX: r.x + r.width * f[0], clientY: r.y + r.height * f[1] });
     sv.dispatchEvent(ev("mousedown", from));
