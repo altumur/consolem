@@ -278,7 +278,7 @@ function dwFromUnit(d){
     // Рейки и расчёт по рейкам (профиль 1.10); место рамки человека на кадре — только окно; сектора и шкала (профиль 1.15): нет поля — null
     rods:dwRodsOf(d),ocal:d.objectCalibration===true,hsAt:[.3,.96],pc:dwPcOf(d),wl:dwWlOf(d),
     // Тонкая настройка: поля схемы как есть; нет поля — undefined
-    fine:Object.fromEntries(["cameraPosition","detectUnattendedObjects","minTriggers","scanWindow","similarSearch","similarTrackSec","humanSize","speedCalibArea","analysisFps","alarmEndSec","frameWidth","abandonedSensitivity","objectSpeed","autoSensitivity","longTimeUnattended","longTimeIdleSec","checkLists","lists","externalRecognizer","biometricData"].map(f=>[f,d[f]==null?undefined:JSON.parse(JSON.stringify(d[f]))]))};
+    fine:Object.fromEntries(["cameraPosition","detectUnattendedObjects","minTriggers","scanWindow","similarSearch","similarTrackSec","humanSize","speedCalibArea","analysisFps","alarmEndSec","frameWidth","abandonedSensitivity","objectSpeed","autoSensitivity","longTimeUnattended","longTimeIdleSec","stopTimeSec","stopWaitSec","checkLists","lists","externalRecognizer","biometricData"].map(f=>[f,d[f]==null?undefined:JSON.parse(JSON.stringify(d[f]))]))};
 }
 // Поля зоны сверх shape и points (название, описание, передняя сторона…): остаются у зоны при правке
 function dwZoneRaw(z){if(!z)return null;const r=JSON.parse(JSON.stringify(z));delete r.shape;delete r.points;delete r.type;return Object.keys(r).length?r:null}
@@ -1539,6 +1539,9 @@ const DW_FINE=[
   {f:"abandonedSensitivity",l:"Чувствительность к оставленным предметам",fam:["tracker"],t:"num",min:1,max:100,def:9,unit:"",dep:"detectUnattendedObjects",off:"autoSensitivity",help:"Чем выше значение, тем меньший предмет трекер замечает."},
   {f:"longTimeUnattended",l:"Надолго оставленные предметы",fam:["tracker"],t:"sw",def:false,dep:"detectUnattendedObjects",help:"Трекер ищет и предметы, которые лежат без движения дольше максимального времени покоя. Так ложных срабатываний меньше."},
   {f:"longTimeIdleSec",l:"Максимальное время покоя",fam:["tracker"],t:"num",min:15,max:1800,def:60,unit:"с",dep:"longTimeUnattended",help:"Трекер считает предмет надолго оставленным, если предмет лежит без движения дольше этого времени. Значение — от 15 до 1800 с."},
+  // Детектор остановившегося объекта (профиль 1.20): ak — поле только у этого analyticsKind, остальным видам other оно не нужно
+  {f:"stopTimeSec",l:"Время остановки",fam:["other"],ak:"stoppedObject",basic:true,t:"num",min:1,max:60,def:5,unit:"с",help:"Объект считается остановившимся, если стоит на месте столько секунд. Детектор сработает после этого времени."},
+  {f:"stopWaitSec",l:"Время ожидания",fam:["other"],ak:"stoppedObject",basic:true,t:"num",min:1,max:60,def:3,unit:"с",help:"Остановившийся объект мог пропасть из кадра. Детектор ждёт столько секунд, пока объект появится снова."},
   {f:"objectSpeed",l:"Скорость объекта",fam:["tracker","neural","linecross"],t:"rng",min:0,max:500,def:[0,500],unit:"усл. ед.",help:"Детектор пропускает объекты медленнее и быстрее. Скорость — в условных единицах. Подобрать её помогает поиск в архиве."},
   {f:"minTriggers",l:"Срабатываний до трека",fam:["neural"],t:"num",min:2,max:100,def:6,unit:"раз",help:"Сколько раз подряд нейросеть должна найти объект, чтобы трекер завёл трек. Больше значение — меньше ложных треков."},
   {f:"scanWindow",l:"Сканирующее окно",fam:["neural"],t:"wh",unit:"пикс.",help:"Сервер разбирает кадр окнами этого размера, чтобы найти мелкие и дальние объекты. Пустые поля выключают окно."},
@@ -1555,7 +1558,7 @@ const DW_FINE=[
   {f:"speedCalibArea",l:"Область калибровки скорости",fam:["lpr"],t:"quad",help:"Четырёхугольник на дороге. По нему сервер оценивает скорость машины. Без области скорость не оценивается."}
 ];
 // Встроенный детектор считает на камере: серверной тонкой настройки у него нет
-function dwFineList(d,k,basic){return d.builtin?[]:DW_FINE.filter(x=>!x.own&&!(d._dcv&&x.t==="quad")&&x.fam.includes(k)&&!!x.basic===!!basic&&(x.t==="stream"?dwHas(d,"stream")&&!!find(d.id)?.p:dwHas(d,x.f)))}
+function dwFineList(d,k,basic){return d.builtin?[]:DW_FINE.filter(x=>!x.own&&!(d._dcv&&x.t==="quad")&&x.fam.includes(k)&&(!x.ak||x.ak===d.analyticsKind)&&!!x.basic===!!basic&&(x.t==="stream"?dwHas(d,"stream")&&!!find(d.id)?.p:dwHas(d,x.f)))}
 function dwFineGet(d,x){
   if(x.t==="stream")return d.stream||"";
   const c=dwC(d),v=c.fine?.[x.f];

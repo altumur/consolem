@@ -677,7 +677,8 @@ function dwPanelHtml(cam,d,k,c){
   if(ptab==="rules")return head+tabs+`<section class="dw-sec dw-rules">${ruleUsesCardHtml(d)}</section>`;
   // Пункт F122: у лиц и серверных семейств (позы, СИЗ, штрихкод) своя вкладка «Детектор», а поддетекторы — как у трекера
   if(hasS&&ptab==="sub"&&(k==="face"||k==="other"))return head+(k==="face"?faceClashHtml(d):"")+tabs+`<section class="dw-sec dw-subs-tab">${dwSubsHtml(id,k,c)}</section>`;
-  if(k==="other"){const zm=dwZm(d);return head+tabs+(zm?dwSec(zm.sec,dwAreasHtml(id,k,c)):"")+dwSec("Параметры",detFieldsHtml(cam,d,"Имя"))+dwFineHtml(d,k)}
+  // Условия срабатывания у семейства other — поля, которые схема даёт только ему (остановившийся объект: время остановки и ожидания)
+  if(k==="other"){const zm=dwZm(d),wo=dwWhenList(cam,d,k,c);return head+tabs+(zm?dwSec(zm.sec,dwAreasHtml(id,k,c)):"")+(wo.length?dwSec("Условия срабатывания",wo.join("")):"")+dwSec("Параметры",detFieldsHtml(cam,d,"Имя"))+dwFineHtml(d,k)}
   if(k==="meta")return head+tabs+metaPanelHtml(d)+`<details class="dw-adv"><summary>${i18n("Дополнительно")}</summary><div class="dw-adv-b">${detFieldsHtml(cam,d,"Имя",true)}${cam?detServerNoteHtml(cam,d):""}</div></details>`;
   if(k==="people")return head+tabs+dwSec("Область и направления",dwPcHtml(d,c))+dwSec("Детектор",detFieldsHtml(cam,d,"Имя",true,true))+dwAllCardHtml(d);
   if(k==="water")return head+tabs+dwSec("Шкала и линии",dwWlHtml(d,c))+dwSec("Детектор",detFieldsHtml(cam,d,"Имя",true,true))+dwAllCardHtml(d);
