@@ -14,6 +14,7 @@ Object.assign(window.I18N_EN,{
 "Сначала выбрать действие: «Записывать видео» или «Поднять тревогу».":"First select an action: “Record video” or “Raise an alarm”.",
 "Правило выключено. Сервер не выполнит его действия.":"The rule is off. The server does not do its actions.",
 "У детектора нет своего правила. Сервер пишет его события только в журнал.":"The detector has no rule of its own. The server writes its events only to the journal.",
+"У детектора нет своего правила. Его события обрабатывают другие правила из списка ниже.":"The detector has no rule of its own. Other rules in the list below process its events.",
 "Этот детектор не поднимает событий. Правило для него не создать.":"This detector does not raise events. You cannot create a rule for it.",
 "Сервер запишет видео с камеры «{камера}», пока идёт {событие}.":"The server records video from the camera “{камера}” while {событие} lasts.",
 "движение":"motion",

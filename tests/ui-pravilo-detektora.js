@@ -79,7 +79,7 @@ UiCheck(async ({ ok, until, confirmWith }) => {
     box().querySelector("[data-drl-edit]").click();
     ok(!box().classList.contains("drl-open"), "«Свернуть» сворачивает поля");
   }
-  ok(/нет своего правила/.test(box().textContent), "итог блока: правила нет, события — только в журнал");
+  ok(/нет своего правила/.test(box().textContent) && /обрабатывают другие правила/.test(box().textContent) && !/только в журнал/.test(box().textContent), "итог блока: своего правила нет, события ловят другие правила списка");
   ok(box().querySelector("[data-drl-on]").getAttribute("aria-disabled") === "true", "без действия «Работает» неактивен");
   ok(box().querySelector(".drl-rec").classList.contains("drl-hide"), "поля записи скрыты, но место под ними занято");
 
